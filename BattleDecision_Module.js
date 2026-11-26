@@ -40336,7 +40336,9 @@
         count: r20LedgerNum(rates.countOf[row]), countFrom: root.__LWCS_TUNE__?.ACTION_COUNT !== true ? '开关关（按 1）'
           : n('turnLog') ? `先验 ${R20_COUNT_PRIOR} 次 + 记录 ${n('turnLog')} 回合` : '没有记录（按 1）' });
     }
-    const run = { tag: plan.ledgerTag || '主推演', weight: r20LedgerNum(plan.traceWeight ?? 1), units, steps: [] };
+    // detailUntil：系数链记到推演第几回合（r20Race 每步的 u；默认 2，root.__LWCS_DEBUG__.detailRounds 可调，Infinity 全记）。
+    const run = { tag: plan.ledgerTag || '主推演', weight: r20LedgerNum(plan.traceWeight ?? 1), units, steps: [],
+      detailUntil: Number(lwcsDebug()?.detailRounds ?? 2) };
     (plan.ledger.runs ||= []).push(run);
     return run;
   }
@@ -40429,8 +40431,8 @@
     const debug = lwcsDebug(), entry = r20LedgerCurrent;
     if (!debug || !entry) return;
     const full = debug.full === true || (Array.isArray(debug.full) && debug.full.includes(entry.opportunityId));
-    // 游戏里（座舱设了条数上限 limit）默认不补记——3v3 一局账本会从约 2 MB 涨到 12 MB；分析工具不设上限时补记，或 extra / full 指定。
-    if (!full && debug.extra !== true && Number.isFinite(debug.limit)) return;
+    // 只在点名时补记（root.__LWCS_DEBUG__.extra 或 full；用户 11-26「3v3 一局就 12 MB？」：补记一项就占一局账本的三成）。
+    if (!full && debug.extra !== true) return;
     const taken = new Set(done), families = new Set(done.map(id => r20LedgerFamily(frozenById.get(id)?.declaration)));
     const order = ranked.filter(row => valued[row.candidateId] && frozenById.get(row.candidateId)).sort((a, b) => Number(b.score) - Number(a.score));
     for (const row of order) {
@@ -42489,8 +42491,11 @@
     for (let step = 0; step < 64 && time < horizon - 1e-9; step += 1) {
       r20Work.steps += 1;
       // DEBUG：这一步的账——每人打谁、为什么、这一下的系数链；步末补挨的、回复、倒下（decided / winMass / loseMass 是到上一步末已分出的）。
-      const lgStep = lg ? { t: r20LedgerNum(time), decided: r20LedgerNum(decided), winMass: r20LedgerNum(winMassRaw), loseMass: r20LedgerNum(loseMass), left0: r20LedgerRow(left), u: new Array(count).fill(null) } : null;
-      if (lgStep) lg.steps.push(lgStep);
+      // 体积（用户 11-26「3v3 一局就 12 MB？」）：每人这一下的系数链（u）、维持记录、召唤物只记推演前 detailRounds 回合（默认 2，
+      // root.__LWCS_DEBUG__.detailRounds 可调大）；之后的步只留步末的整列数（挨的、回复、剩余、倒下概率、没打敌人的原因……）。
+      const lgRow = lg ? { t: r20LedgerNum(time), decided: r20LedgerNum(decided), winMass: r20LedgerNum(winMassRaw), loseMass: r20LedgerNum(loseMass), left0: r20LedgerRow(left), u: null } : null;
+      if (lgRow) { if (time < lg.detailUntil - 1e-9) lgRow.u = new Array(count).fill(null); lg.steps.push(lgRow); }
+      const lgStep = lgRow?.u ? lgRow : null;
       // D2 退场：期望已打穿剩余、存活概率低于 tailEps 的人这一步起不在场（按退场时的状态与上一步的速率外推，见 oddsAt）。
       if (flowOn) for (let unit = 0; unit < count; unit += 1) {
         if (!(left[unit] > 1e-9) || !(debt[unit] > 1e-12) || !(surv[unit] < tailEps) || (revive && revive[unit] > 0)) continue;
@@ -43286,10 +43291,14 @@
       }
       // DEBUG：步末——步长与截步的候选（下一次变化 next、拖尾封顶 tailStep、各人按当前速率倒下 falls）、每人每轮挨的 dealt、回复 mended、
       // 剩余 left、倒下概率 fall、拖尾欠账 debt、没打敌人的原因 idle。
-      if (lgStep) {
-        const why = unit => !(lgStep.left0[unit] > 1e-9) ? '已倒' : denied && time < denied[unit] ? '没轮到或被打断' : busy && time < busy[unit] ? '在出招（前摇）'
+      if (lgRow) {
+        const why = unit => !(lgRow.left0[unit] > 1e-9) ? '已倒' : denied && time < denied[unit] ? '没轮到或被打断' : busy && time < busy[unit] ? '在出招（前摇）'
           : idle && time < idle[unit] ? '让过这一回合' : idleWhy ? R20_LEDGER_IDLE[idleWhy[unit]] || String(idleWhy[unit]) : '';
-        Object.assign(lgStep, { dt: r20LedgerNum(stepTime), next: r20LedgerNum(nextChange - time), ...(flowOn ? { tailStep: r20LedgerNum(tailStep) } : {}), falls: r20LedgerRow(falls),
+        // 系数链窗口之外的步只留常用的整列数（挨的、回复、剩余、倒下概率、拖尾欠账、没打敌人的原因）。
+        if (!lgRow.u) Object.assign(lgRow, { dt: r20LedgerNum(stepTime), dealt: r20LedgerRow(dealt), mended: r20LedgerRow(mended), left: r20LedgerRow(left),
+          ...(distOn ? { fall: Array.from({ length: count }, (value, unit) => r20LedgerNum(oddsAt(unit, time + stepTime).fall)), debt: r20LedgerRow(debt) } : {}),
+          idle: Array.from({ length: count }, (value, unit) => why(unit)) });
+        else Object.assign(lgRow, { dt: r20LedgerNum(stepTime), next: r20LedgerNum(nextChange - time), ...(flowOn ? { tailStep: r20LedgerNum(tailStep) } : {}), falls: r20LedgerRow(falls),
           dealt: r20LedgerRow(dealt), mended: r20LedgerRow(mended), hits: r20LedgerRow(hits), left: r20LedgerRow(left), held: r20LedgerRow(heldShare), pace: r20LedgerRow(pace),
           surv: r20LedgerRow(surv), ...(distOn ? { fall: Array.from({ length: count }, (value, unit) => r20LedgerNum(oddsAt(unit, time + stepTime).fall)), debt: r20LedgerRow(debt), varIn: r20LedgerRow(varIn) } : {}),
           tick: tick ? r20LedgerRow(tick) : null, tickAdd: r20LedgerRow(tickAdd), off: r20LedgerRow(offMul), def: r20LedgerRow(defMul), summonOut: r20LedgerRow(summonOut),
@@ -43723,7 +43732,8 @@
         { pendingIds: new Set(ids.filter((id, row) => table.pending[row] || id === String(request.actorId))) });
     // DEBUG：最外层决策的推演表摘要，与现局推演（不带候选，每一方一份，r20Race 第 4 个参数）。
     const ledgerTable = r20LedgerCurrent && providerDepth === 1 && request === r20LedgerRequest && !r20LedgerCurrent.table ? (r20LedgerCurrent.table = r20LedgerTable(table)) : null;
-    table.score = Object.fromEntries([...new Set(sides)].map(side => [side, r20Race(table, side, null, ledgerTable ? (ledgerTable.base[side] = { runs: [] }) : null)]));
+    // 现局推演只记决策者这一方的（估值里的「现局」只用它；另一方的那份占一局账本的两成）。
+    table.score = Object.fromEntries([...new Set(sides)].map(side => [side, r20Race(table, side, null, ledgerTable && side === request.actorSide ? (ledgerTable.base[side] = { runs: [] }) : null)]));
     if (ledgerTable) for (const side of Object.keys(ledgerTable.base)) {
       const run = ledgerTable.base[side].runs[0] || null;
       if (run) run.value = r20LedgerNum(table.score[side]);
