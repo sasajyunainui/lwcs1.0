@@ -2095,6 +2095,15 @@
   const sideKnowsExposure = (world, observer, target) => sideKnowers(world, observer).some(unit => beliefKnowsExposure(unit, target, world));
   const sideFamiliarExchanges = (world, observer, target) => Math.max(0, ...sideKnowers(world, observer).map(unit => beliefFamiliarExchanges(unit, target, world)));
   const sideSenses = (world, observer, target) => sideKnowers(world, observer).some(unit => beliefSenses(unit, target));
+  // 名人互知（用户 11-27「声望极高并且声望接近的都知道对方的实力」，门槛 ≥ 50000、低的 ≥ 高的一半，知道实力与系别；「负声望也算」——恶名
+  // 按绝对值）：一方知道，全队都知道（同旧识、感知）。
+  const BELIEF_RENOWN_FLOOR = 50000, BELIEF_RENOWN_CLOSE = 0.5;
+  const renownOf = unit => Math.abs(Number(unit?.社交?.声望) || 0);
+  function beliefRenowned(observer = {}, target = {}) {
+    const mine = renownOf(observer), theirs = renownOf(target);
+    return mine >= BELIEF_RENOWN_FLOOR && theirs >= BELIEF_RENOWN_FLOOR && Math.min(mine, theirs) >= BELIEF_RENOWN_CLOSE * Math.max(mine, theirs);
+  }
+  const sideRenowned = (world, observer, target) => sideKnowers(world, observer).some(unit => beliefRenowned(unit, target));
   // 共享视野（精神共享类，用户 11-22「除了提高命中和闪避外，上面说的也一起接上」）：持有者之间看破立即互通（seenThroughBy），看破骗招、
   // 看穿来招时精神力优势按本方持有者里最高的那份算（linkedSenseEdge：施放者的精神探测分给队友）。
   const holdsSharedVision = unit => Object.values(unit?.状态效果 || {}).some(state => /共享视野/.test(String(state?.状态 || state?.状态名称 || '')));
@@ -2123,39 +2132,50 @@
   // itself / its side), 召唤, 造物, 其他. The likelihood of each kind by system is SKILL_CLASS_LIKELIHOOD (the game's generator).
   // 系别信念（信息模型 0b，用户 2026-11-17「开武魂后对方能看出自己武魂倾向……根据倾向猜测自身是什么系别……根据释放的魂技原型
   // 可进一步加深判断……结果自己其实是控制系」）: an enemy's system is not public. Before its 武魂 is out it is the battles' own
-  // spread (SYSTEM_PRIOR_UNSEEN); once out, its look (表象名称) gives a leaning (SPIRIT_TENDENCY_KEYWORDS, the first that matches)
-  // and the spread of systems behind that leaning (SYSTEM_PRIOR_BY_TENDENCY); each skill it is seen to release then weighs each
-  // system by how often that kind of skill is in its kits (SKILL_CLASS_LIKELIHOOD) — so a 控制系 that opens with a buff on itself
-  // and a hit is taken for a 强攻系 until its controls tell. Tables: scratchpad c13/info/spirit-tendency.cjs (the four role
-  // libraries' 517 looks and systems, +1 smoothing) and skill-class-calibration.mjs (the game's generator, 5 levels × 12 a cell,
-  // +0.5 smoothing); rerun them when the libraries or the generator change.
+  // spread (SYSTEM_PRIOR_UNSEEN); once out, its 属性倾向 shows (spiritTendency) and gives the spread of systems behind it
+  // (SYSTEM_PRIOR_BY_TENDENCY); each skill it is seen to release then weighs each system by how often that kind of skill is in its
+  // kits (SKILL_CLASS_LIKELIHOOD) — so a 控制系 with a sword 武魂 that opens with a buff on itself and a hit is taken for a 强攻系
+  // until its controls tell. SKILL_CLASS_LIKELIHOOD: scratchpad skill-class-calibration.mjs (the game's generator, 5 levels × 12 a
+  // cell, +0.5 smoothing); rerun it when the generator changes.
   const BELIEF_SYSTEMS = Object.freeze(['强攻系', '敏攻系', '防御系', '控制系', '元素系', '精神系', '辅助系', '治疗系', '召唤系', '食物系']);
+  // 倾向从哪来（11-27）：武魂的「属性倾向」字段（MVU 更新时 AI 按形态选，11 套，MVU_Skill_Runtime 武魂属性倾向系数表_V1）；没填（待补全、空、
+  // 不认识）时按武魂名读形态（先匹配先得，同待补全文案的例子），读不出算均衡。11-27 补「铠」（重铠护体武魂读成了看不出）、「蓝银」（蓝银皇
+  // 被「皇」读成攻击）。
+  const SPIRIT_TENDENCIES = Object.freeze(['均衡', '偏攻击', '偏防御', '偏速度', '偏精神', '偏控制', '偏元素', '偏辅助', '偏治疗', '偏召唤', '偏食物']);
   const SPIRIT_TENDENCY_KEYWORDS = Object.freeze([
-    ['食物', /包子|香肠|馒头|鸡腿|糖|雪茄|饼|肉|酒/],
-    ['召唤', /幡|神笔|召唤|之门/],
-    ['精神', /眼|瞳|眸|脑|识|精神|灵魂本源|梦/],
-    ['治疗', /针|莲|生命|祈愿|生机|翡翠|雪莲/],
-    ['辅助', /塔|炉|光环|冠|书|彩虹|樱花|仙草|麒麟|阁/],
-    ['防御', /盾|甲|龟|犀|猛犸|象|鼎|壁|鳄|刺豚|金身/],
-    ['控制', /草|藤|锁|链|绳|网|铃|镜|盘|棋|琴|箫|笛|埙|珠|伞|钟|罩|扇|蛇|狐|蝶|蛛|蚕|海棠|含羞|葫芦|天书|球|旋涡|沙|雾|偶|傀/],
-    ['敏捷', /匕|刺|镰|鹰|燕|猫|豹|隼|蜂|影|风|翼|翅|鸟|雀|镖|兔|螳螂|蝙蝠|飞|闪/],
-    ['元素', /冰|雷|电|火|焰|炎|水|潮|土|岩|光|暗|月|日|阳|元素/],
-    ['攻击', /剑|刀|枪|戟|锤|槌|斧|棍|棒|矛|拳|爪|弓|镰刀|龙|虎|熊|狮|猿|狼|牛|鲸|鲨|兽|魔|神|王|皇/],
+    ['偏食物', /包子|香肠|馒头|鸡腿|糖|雪茄|饼|肉|酒/],
+    ['偏召唤', /幡|神笔|召唤|之门/],
+    ['偏精神', /眼|瞳|眸|脑|识|精神|灵魂本源|梦/],
+    ['偏治疗', /针|莲|生命|祈愿|生机|翡翠|雪莲/],
+    ['偏辅助', /塔|炉|光环|冠|书|彩虹|樱花|仙草|麒麟|阁/],
+    ['偏防御', /盾|甲|铠|龟|犀|猛犸|象|鼎|壁|鳄|刺豚|金身/],
+    ['偏控制', /蓝银|草|藤|锁|链|绳|网|铃|镜|盘|棋|琴|箫|笛|埙|珠|伞|钟|罩|扇|蛇|狐|蝶|蛛|蚕|海棠|含羞|葫芦|天书|球|旋涡|沙|雾|偶|傀/],
+    ['偏速度', /匕|刺|镰|鹰|燕|猫|豹|隼|蜂|影|风|翼|翅|鸟|雀|镖|兔|螳螂|蝙蝠|飞|闪/],
+    ['偏元素', /冰|雷|电|火|焰|炎|水|潮|土|岩|光|暗|月|日|阳|元素/],
+    ['偏攻击', /剑|刀|枪|戟|锤|槌|斧|棍|棒|矛|拳|爪|弓|镰刀|龙|虎|熊|狮|猿|狼|牛|鲸|鲨|兽|魔|神|王|皇/],
   ]);
   const SYSTEM_PRIOR_UNSEEN = Object.freeze({ 强攻系: 0.493, 敏攻系: 0.122, 防御系: 0.036, 控制系: 0.204, 元素系: 0.025, 精神系: 0.016, 辅助系: 0.073, 治疗系: 0.012, 召唤系: 0.009, 食物系: 0.009 });
-  const SYSTEM_PRIOR_BY_TENDENCY = Object.freeze({
-    控制: { 强攻系: 0.253, 敏攻系: 0.023, 防御系: 0.011, 控制系: 0.575, 元素系: 0.057, 精神系: 0.034, 辅助系: 0.011, 治疗系: 0.011, 召唤系: 0.011, 食物系: 0.011 },
-    无: { 强攻系: 0.422, 敏攻系: 0.088, 防御系: 0.027, 控制系: 0.245, 元素系: 0.007, 精神系: 0.027, 辅助系: 0.156, 治疗系: 0.014, 召唤系: 0.007, 食物系: 0.007 },
-    攻击: { 强攻系: 0.796, 敏攻系: 0.049, 防御系: 0.015, 控制系: 0.068, 元素系: 0.034, 精神系: 0.005, 辅助系: 0.015, 治疗系: 0.005, 召唤系: 0.01, 食物系: 0.005 },
-    元素: { 强攻系: 0.591, 敏攻系: 0.064, 防御系: 0.009, 控制系: 0.2, 元素系: 0.073, 精神系: 0.009, 辅助系: 0.027, 治疗系: 0.009, 召唤系: 0.009, 食物系: 0.009 },
-    敏捷: { 强攻系: 0.15, 敏攻系: 0.688, 防御系: 0.013, 控制系: 0.037, 元素系: 0.013, 精神系: 0.013, 辅助系: 0.05, 治疗系: 0.013, 召唤系: 0.013, 食物系: 0.013 },
-    食物: { 强攻系: 0.053, 敏攻系: 0.053, 防御系: 0.053, 控制系: 0.053, 元素系: 0.053, 精神系: 0.053, 辅助系: 0.211, 治疗系: 0.053, 召唤系: 0.053, 食物系: 0.368 },
-    辅助: { 强攻系: 0.069, 敏攻系: 0.034, 防御系: 0.034, 控制系: 0.103, 元素系: 0.034, 精神系: 0.034, 辅助系: 0.586, 治疗系: 0.034, 召唤系: 0.034, 食物系: 0.034 },
-    召唤: { 强攻系: 0.118, 敏攻系: 0.059, 防御系: 0.059, 控制系: 0.118, 元素系: 0.059, 精神系: 0.059, 辅助系: 0.059, 治疗系: 0.059, 召唤系: 0.353, 食物系: 0.059 },
-    精神: { 强攻系: 0.143, 敏攻系: 0.029, 防御系: 0.057, 控制系: 0.429, 元素系: 0.029, 精神系: 0.2, 辅助系: 0.029, 治疗系: 0.029, 召唤系: 0.029, 食物系: 0.029 },
-    防御: { 强攻系: 0.156, 敏攻系: 0.031, 防御系: 0.594, 控制系: 0.031, 元素系: 0.031, 精神系: 0.031, 辅助系: 0.031, 治疗系: 0.031, 召唤系: 0.031, 食物系: 0.031 },
-    治疗: { 强攻系: 0.105, 敏攻系: 0.053, 防御系: 0.053, 控制系: 0.053, 元素系: 0.053, 精神系: 0.053, 辅助系: 0.105, 治疗系: 0.421, 召唤系: 0.053, 食物系: 0.053 },
-  });
+  // 倾向 → 认作各系别（用户 11-27 定：偏攻击七成认作强攻系；防御、敏攻好猜；其次辅助；元素、控制猜中一半，猜错的多半当成精神、敏攻；精神、召唤
+  // 最难——外形看不出来）。均衡（兼具多种或难判断）看不出倾向，按开武魂前的先验。表里没写的系别各保底 0.005（之后亮出的魂技还能把它推上来），
+  // 再归一。测试角色按系别生成倾向的比例是同一份设计的另一张表（tools/battle-analytics runtime.mjs ANALYTICS_TENDENCY_BY_SYSTEM；
+  // project-state 预测量与终局价值设计稿 11-27）。旧表是四个角色库外观 × 系别的统计（c13 spirit-tendency.cjs），按强攻系的多数把元素、
+  // 精神两系的判对率压成 0。
+  const SYSTEM_PRIOR_BY_TENDENCY = Object.freeze(Object.fromEntries([...Object.entries({
+    偏攻击: { 强攻系: 70, 敏攻系: 10, 防御系: 5, 控制系: 5, 元素系: 5, 召唤系: 5 },
+    偏速度: { 敏攻系: 70, 强攻系: 10, 控制系: 10, 元素系: 5, 召唤系: 5 },
+    偏防御: { 防御系: 75, 强攻系: 15, 辅助系: 5, 控制系: 5 },
+    偏控制: { 控制系: 55, 元素系: 15, 精神系: 15, 敏攻系: 5, 辅助系: 5, 召唤系: 5 },
+    偏精神: { 精神系: 45, 控制系: 35, 辅助系: 10, 元素系: 5, 召唤系: 5 },
+    偏元素: { 元素系: 60, 控制系: 20, 强攻系: 15, 精神系: 5 },
+    偏辅助: { 辅助系: 60, 治疗系: 15, 控制系: 10, 精神系: 10, 食物系: 5 },
+    偏治疗: { 治疗系: 65, 辅助系: 25, 食物系: 5, 控制系: 5 },
+    偏召唤: { 召唤系: 70, 控制系: 15, 精神系: 10, 元素系: 5 },
+    偏食物: { 食物系: 75, 辅助系: 15, 治疗系: 10 },
+  }).map(([tendency, row]) => {
+    const raw = BELIEF_SYSTEMS.map(name => [name, row[name] ? row[name] / 100 : 0.005]);
+    const total = raw.reduce((sum, [, value]) => sum + value, 0);
+    return [tendency, Object.freeze(Object.fromEntries(raw.map(([name, value]) => [name, value / total])))];
+  }), ['均衡', SYSTEM_PRIOR_UNSEEN]]));
   const SKILL_CLASS_LIKELIHOOD = Object.freeze({
     强攻系: { 伤害: 0.384, 硬控: 0.008, 软控: 0.229, 治疗: 0.002, 自身增益: 0.247, 友方增益: 0.083, 召唤: 0.008, 造物: 0.002, 其他: 0.038 },
     敏攻系: { 伤害: 0.219, 硬控: 0.005, 软控: 0.144, 治疗: 0.002, 自身增益: 0.425, 友方增益: 0.02, 召唤: 0.023, 造物: 0.002, 其他: 0.162 },
@@ -2168,18 +2188,22 @@
     召唤系: { 伤害: 0.029, 硬控: 0.005, 软控: 0.056, 治疗: 0.002, 自身增益: 0.311, 友方增益: 0.093, 召唤: 0.472, 造物: 0.002, 其他: 0.032 },
     食物系: { 伤害: 0.019, 硬控: 0.001, 软控: 0.013, 治疗: 0.001, 自身增益: 0.061, 友方增益: 0.001, 召唤: 0.004, 造物: 0.886, 其他: 0.01 },
   });
-  // The look of a unit's 武魂 once it is out (BattlePreview spiritReleasedMarker, __武魂外观), and the leaning read off it.
-  function spiritLeaning(unit = {}) {
+  // 开武魂后看得见的倾向：{ tendency, source }——source「字段」是武魂的属性倾向（也是真实面板的系数），「外形」是字段没填时按武魂名读的
+  // （只用来猜系别；真实面板此时按均衡）。武魂没开返回 null。看的是外观里第一个有名字的武魂（BattlePreview spiritReleasedMarker __武魂外观）。
+  function spiritTendency(unit = {}) {
     const marker = unit?.状态效果?.[preview.SPIRIT_UNRELEASED_KEY];
     if (marker?.__武魂已释放 !== true) return null;
-    const look = (Array.isArray(marker.__武魂外观) ? marker.__武魂外观 : []).map(entry => String(entry?.表象名称 || '').trim()).find(Boolean) || '';
-    return (SPIRIT_TENDENCY_KEYWORDS.find(([, pattern]) => pattern.test(look)) || ['无'])[0];
+    const entry = (Array.isArray(marker.__武魂外观) ? marker.__武魂外观 : []).find(item => String(item?.表象名称 || '').trim()) || null;
+    const field = String(unit?.[entry?.武魂 || '第1武魂']?.属性倾向 || '').trim();
+    if (SPIRIT_TENDENCIES.includes(field)) return { tendency: field, source: '字段' };
+    const look = String(entry?.表象名称 || '').trim();
+    return { tendency: (SPIRIT_TENDENCY_KEYWORDS.find(([, pattern]) => pattern.test(look)) || ['均衡'])[0], source: '外形' };
   }
-  // The spread of systems the deciding side gives an enemy: its leaning's, weighed by the skills it has been seen to release.
+  // The spread of systems the deciding side gives an enemy: its tendency's, weighed by the skills it has been seen to release.
   // Each skill counts once however often it is seen; `known` are the skills known from earlier battles (战斗暴露, 信息模型 0c).
   function beliefSystemPosterior(unit = {}, beliefState = {}, known = []) {
-    const leaning = spiritLeaning(unit);
-    const weights = { ...(leaning ? SYSTEM_PRIOR_BY_TENDENCY[leaning] || SYSTEM_PRIOR_BY_TENDENCY.无 : SYSTEM_PRIOR_UNSEEN) };
+    const seenTendency = spiritTendency(unit);
+    const weights = { ...(seenTendency ? SYSTEM_PRIOR_BY_TENDENCY[seenTendency.tendency] || SYSTEM_PRIOR_UNSEEN : SYSTEM_PRIOR_UNSEEN) };
     const seen = new Map();
     for (const entry of beliefState?.publicResponses?.[preview.unitId(unit)] || []) {
       const skill = entry?.declaration?.skill;
@@ -2201,7 +2225,8 @@
   // 看不出系别（没有任何线索）时威胁按会打伤害的系别估（用户 11-22）。
   const BELIEF_THREAT_SYSTEMS = Object.freeze(['强攻系', '敏攻系', '控制系', '元素系', '精神系', '召唤系']);
   function beliefHasEvidence(unit = {}, beliefState = {}, known = []) {
-    if (spiritLeaning(unit) && spiritLeaning(unit) !== '无') return true;
+    const seenTendency = spiritTendency(unit);
+    if (seenTendency && seenTendency.tendency !== '均衡') return true;
     if ((known || []).length || unit?.蓄力技能?.skill) return true;
     return (beliefState?.publicResponses?.[preview.unitId(unit)] || []).some(entry => String(entry?.declaration?.actionKind || '').trim() === 'RELEASE_SKILL');
   }
@@ -2428,7 +2453,9 @@
       const fullClarity = root.__LWCS_TUNE__?.MEASURE_FULL_CLARITY === true;   // 测量专用（11-25 推演对账：拆开信息模型与规则的误差），不是玩法开关
       const seen = Number(exchanges.get(id) || 0) + sideFamiliarExchanges(worldSnapshot, sourceActor, sourceUnit), clarity = fullClarity ? 1 : seen / (seen + BELIEF_EXCHANGE_PRIOR);
       const senses = sideSenses(worldSnapshot, sourceActor, sourceUnit);
-      const gauged = seen + (senses ? BELIEF_SENSE_EXCHANGES : 0), strengthClarity = fullClarity ? 1 : gauged / (gauged + BELIEF_EXCHANGE_PRIOR);
+      // 名人互知（sideRenowned，11-27）：实力看清取 1，系别直接知道（见下 systemBelief）。
+      const renowned = sideRenowned(worldSnapshot, sourceActor, sourceUnit);
+      const gauged = seen + (senses ? BELIEF_SENSE_EXCHANGES : 0), strengthClarity = fullClarity || renowned ? 1 : gauged / (gauged + BELIEF_EXCHANGE_PRIOR);
       const toward = (estimate, truth) => Number.isFinite(Number(truth)) ? estimate + (Number(truth) - estimate) * strengthClarity : estimate;
       const truePanel = key => preview.readCombatStatBreakdown(sourceUnit, key).base;
       // 估计等级（BELIEF_LEVEL_MEDIAN，11-25 A）：取等级区间的中位，不再按没把握往高处取（0.75 − 0.25 × 把握）——谨慎放在估值的试探溢价里
@@ -2445,8 +2472,16 @@
       // and the agility correction are the believed systems' blended by their weights; 系别 names the likeliest.
       // 跨场情报（0c）: what it showed in earlier battles, when the deciding unit knows of them (beliefKnowsExposure).
       const exposed = publicUnitRole !== 'SUMMON' && sideKnowsExposure(worldSnapshot, sourceActor, sourceUnit) ? preview.exposedSkills(sourceUnit) : [];
-      const systemBelief = publicUnitRole === 'SUMMON' ? { [String(beliefUnit.visibleSystem || '').trim()]: 1 } : beliefSystemPosterior(sourceUnit, beliefState, exposed);
+      const trueSystem = String(sourceUnit?.系别 || sourceUnit?.type || sourceUnit?.第1武魂?.系别 || sourceUnit?.属性?.系别 || '').trim();
+      const systemBelief = publicUnitRole === 'SUMMON' ? { [String(beliefUnit.visibleSystem || '').trim()]: 1 }
+        : renowned && BELIEF_SYSTEMS.includes(trueSystem) ? { [trueSystem]: 1 } : beliefSystemPosterior(sourceUnit, beliefState, exposed);
       const system = beliefMostLikelySystem(systemBelief);
+      // 看得见的倾向乘在面板上（11-27）：属性倾向字段就是真实面板的系数（MVU_Skill_Runtime 应用武魂属性倾向_V1），开武魂后看得见；字段没填时真实
+      // 面板按均衡，按外形读出的倾向只用来猜系别，不乘。典型面板（TYPICAL_SYSTEM_STAT_BY_LEVEL）是生成器按均衡生成的角色标定的，不会乘两遍。
+      // 宿主没有系数表（root.武魂属性倾向系数表_V1）时不乘。
+      const seenTendency = publicUnitRole !== 'SUMMON' ? spiritTendency(sourceUnit) : null;
+      const tendencyShape = seenTendency?.source === '字段' ? root.武魂属性倾向系数表_V1?.[seenTendency.tendency] || {} : {};
+      const shapeOf = key => Number(tendencyShape[key] ?? 1) || 1;
       const blend = (read, weights = systemBelief) => Object.entries(weights).reduce((sum, [name, weight]) => sum + weight * read(name), 0);
       // 看不出系别时威胁偏谨慎（用户 11-22 定「威胁按偏强的系别估」）：没有任何线索（武魂没开或外观对不上、没亮过招、没在蓄力、没有往场情报）时，
       // 力量与典型常规攻击只在会打伤害的系别里按信念平均（不混入辅助、治疗、食物、防御的低输出）；防御、敏捷仍按全体平均。有线索就照常按信念。
@@ -2478,7 +2513,7 @@
         const start = Number.isFinite(seenShare[resource]) ? seenShare[resource] : Number.isFinite(own) ? own : 0.5;
         return senses && Number.isFinite(truth) ? truth : toward(start, truth); };
       const soulMax = toward(baseStats.sp_max * typical.sp_max, preview.readResourceMax(sourceUnit, '魂力'));
-      const spiritMax = toward(baseStats.men_max * typical.men_max, preview.readResourceMax(sourceUnit, '精神力'));
+      const spiritMax = toward(baseStats.men_max * typical.men_max * shapeOf('men_max'), preview.readResourceMax(sourceUnit, '精神力'));
       const staminaMax = toward(baseStats.vit_max * typical.vit_max, preview.readResourceMax(sourceUnit, '体力'));
       // 应对时顺带开武魂: an enemy that has not hidden its 武魂 meets a move released (spiritOpensOnAnswer).
       const states = Object.fromEntries((beliefUnit.visibleStates || []).filter(state => !(String(state?.name || '').trim() === '武魂未释放' && spiritOpensOnAnswer(sourceUnit))).map((state, index) => [`visible:${id}:${index}`, {
@@ -2503,7 +2538,7 @@
           : {}),
       }]));
       // 接战链 阶段 2e/2f: the agility pictured, and the bounds settled clashes and preemptions put on it.
-      const pictureAgility = toward(combatBase * systemScale.agi * typical.agi * (systemCalib ? 1 : blend(name => systemAgilityCorrection(perceivedLevel, name))), truePanel('agi'));
+      const pictureAgility = toward(combatBase * systemScale.agi * typical.agi * shapeOf('agi') * (systemCalib ? 1 : blend(name => systemAgilityCorrection(perceivedLevel, name))), truePanel('agi'));
       const boundLow = Number(beliefState?.agilityBounds?.[id]?.lo) || 0, boundHigh = Number(beliefState?.agilityBounds?.[id]?.hi) || Infinity;
       const projected = {
         id,
@@ -2532,8 +2567,8 @@
         men_max: spiritMax,
         vit: staminaMax * clamp(resourceRatios.stamina ?? unknownShare('vit'), 0, 1),
         vit_max: staminaMax,
-        str: Math.max(1, toward(combatBase * systemScale.str * typical.str, truePanel('str'))),
-        def: Math.max(1, toward(combatBase * systemScale.def * typical.def, truePanel('def'))),
+        str: Math.max(1, toward(combatBase * systemScale.str * typical.str * shapeOf('str'), truePanel('str'))),
+        def: Math.max(1, toward(combatBase * systemScale.def * typical.def * shapeOf('def'), truePanel('def'))),
         // 接战链 阶段 2e: corrected by the system's measured agility (systemAgilityCorrection), then held within what this
         // side has seen of the unit's speed in settled clashes and preemptions (beliefState.agilityBounds, BattleRuntime).
         agi: Math.max(1, clamp(pictureAgility, boundLow, boundHigh)),
@@ -2696,7 +2731,8 @@
       preview.syncStaminaMaxGain(projected, { credit: false });
       // DEBUG：信念是怎么算出来的（看清几成、等级区间与估计、系别后验、是否按系别典型值校准、推出的面板对真值）；最外层决策准备时记，
       // 决策条目建好时挂上（r20LedgerOpen → beliefTrace）。
-      if (!providerDepth && lwcsDebug()) r20BeliefLog.push({ observer: String(actorId || ''), id, seen: r20LedgerNum(seen), senses: !!senses, clarity: r20LedgerNum(clarity),
+      if (!providerDepth && lwcsDebug()) r20BeliefLog.push({ observer: String(actorId || ''), id, seen: r20LedgerNum(seen), senses: !!senses, renowned: !!renowned,
+        tendency: seenTendency ? `${seenTendency.tendency}（${seenTendency.source}）` : '武魂没开', shape: Object.keys(tendencyShape).length ? tendencyShape : null, clarity: r20LedgerNum(clarity),
         strengthClarity: r20LedgerNum(strengthClarity), level: { range: [r20LedgerNum(lower), r20LedgerNum(upper)], perceived: r20LedgerNum(perceivedLevel), true: r20LedgerNum(unitLevel(sourceUnit)) },
         system: Object.fromEntries(Object.entries(systemBelief || {}).sort((a, b) => b[1] - a[1]).slice(0, 4).map(([name, share]) => [name, r20LedgerNum(share)])), pictured: system,
         calib: !!systemCalib, panel: Object.fromEntries(['str', 'def', 'agi'].map(key => [key, { belief: r20LedgerNum(projected[key]), true: r20LedgerNum(truePanel(key)) }])) });
