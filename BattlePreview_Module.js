@@ -1553,7 +1553,6 @@
 
   // 这个魂技（declaration.skill）给 unit 上的护盾还剩着吗（BattleRuntime runtimeShieldStateName：护盾状态按魂技名）。
   function sameSkillShieldActive(unit = {}, declaration = null) {
-    if (root.__LWCS_TUNE__?.SHIELD_STACK_LEGACY === true) return false;
     const name = String(declaration?.skill?.魂技名 || declaration?.skill?.name || '').trim();
     if (!name) return false;
     const stateName = /护盾|屏障|结界/.test(name) ? name : `${name}护盾`;
@@ -1973,14 +1972,13 @@
   // 近身与远程（用户 2026-11-15，起始值）: ATTACK is a melee strike (×1.5), ATTACK_RANGED a ranged one (×0.5; its 精神力 is paid
   // apart, rangedActionMentalCost). The other melee/ranged rules sit by classifyDamageType.
   // 普攻与闪避的体力（用户 11-25「闪避的体力消耗是普攻防御的两倍」，选「普攻和防御拉平、闪避两倍」「远程普攻再减半」）：普攻（BASIC）按防御的费率，
-  // 远程普攻（BASIC_RANGED）减半，闪避（EVADE，前压、后撤、突进赶路与它同价）防御的两倍。伤害魂技照旧按 ATTACK / ATTACK_RANGED。STAMINA_BASIC_OFF 回旧。
-  const STAMINA_BASIC_ON = root.__LWCS_TUNE__?.STAMINA_BASIC_OFF !== true;
+  // 远程普攻（BASIC_RANGED）减半，闪避（EVADE，前压、后撤、突进赶路与它同价）防御的两倍。伤害魂技照旧按 ATTACK / ATTACK_RANGED。
   const ACTION_STAMINA_RATES = Object.freeze(Object.fromEntries([
     ...Object.entries(ACTION_STAMINA_BASE_RATES).map(([nature, rate]) => [nature, rate * ACTION_STAMINA_SCALE * (nature === 'ATTACK' ? 1.5 : 1)]),
     ['ATTACK_RANGED', ACTION_STAMINA_BASE_RATES.ATTACK * ACTION_STAMINA_SCALE * 0.5],
     ['BASIC', ACTION_STAMINA_BASE_RATES.DEFEND * ACTION_STAMINA_SCALE],
     ['BASIC_RANGED', ACTION_STAMINA_BASE_RATES.DEFEND * ACTION_STAMINA_SCALE * 0.5],
-    ...(STAMINA_BASIC_ON ? [['EVADE', ACTION_STAMINA_BASE_RATES.DEFEND * ACTION_STAMINA_SCALE * 2]] : []),
+    ['EVADE', ACTION_STAMINA_BASE_RATES.DEFEND * ACTION_STAMINA_SCALE * 2],
   ]));
   const ACTION_STAMINA_RATIO_CAP = 4;
   // 基础动作带魂力（用户 11-25「都要加一个基础魂力消耗……有魂力时用的普攻，防御，会比没魂力时强很多」「普攻和闪避加强吧，普攻就按之前说的，
@@ -1991,7 +1989,7 @@
   //     魂技威力中位 124 的伤害系数 1.055 的一半 ≈ 威力 53），普通版威力 ×BASIC_PLAIN_SHARE；
   //   闪避：带魂力闪避 +EVADE_SOUL_BONUS，普通版照旧；
   //   防御：带魂力照旧，普通版挡下的份额 ×GUARD_PLAIN_SHARE。
-  // 起始值，实测校准。BASIC_SOUL_OFF 回旧（不扣、不分版本）。
+  // 起始值，实测校准。
   const BASIC_SOUL_POWER = Number(root.__LWCS_TUNE__?.BASIC_SOUL_POWER ?? 53), EVADE_SOUL_BONUS = Number(root.__LWCS_TUNE__?.EVADE_SOUL_BONUS ?? 0.1),
     GUARD_PLAIN_SHARE = Number(root.__LWCS_TUNE__?.GUARD_PLAIN_SHARE ?? 0.6),
     BASIC_PLAIN_SHARE = Number(root.__LWCS_TUNE__?.BASIC_PLAIN_SHARE ?? 0.6), BASIC_SOUL_COST_SHARE = 0.5, BASIC_SOUL_MAX_SHARE = 0.005;
@@ -2002,7 +2000,7 @@
   }
   // 这一下带不带魂力：规则关着返回 null（照旧），否则当前魂力够不够付。
   function basicSoulReady(unit = {}, kind = 'BASIC_ATTACK') {
-    if (root.__LWCS_TUNE__?.BASIC_SOUL_OFF === true || !unit || typeof unit !== 'object') return null;
+    if (!unit || typeof unit !== 'object') return null;
     return (Number(readResource(unit, '魂力')) || 0) >= basicSoulCost(unit, kind) - 1e-9;
   }
   // On unless a world opts out with 战斗规则.行动体力消耗 === false, or the host's default battle rules do
@@ -2018,13 +2016,13 @@
 
   function actionStaminaNature(declaration = {}) {
     const kind = String(declaration?.actionKind || '').trim().toUpperCase();
-    if (kind === 'BASIC_ATTACK') return STAMINA_BASIC_ON ? (declarationIsRanged(declaration) ? 'BASIC_RANGED' : 'BASIC') : declarationIsRanged(declaration) ? 'ATTACK_RANGED' : 'ATTACK';
+    if (kind === 'BASIC_ATTACK') return declarationIsRanged(declaration) ? 'BASIC_RANGED' : 'BASIC';
     if (kind === 'EVADE') return 'EVADE';
     if (kind === 'DEFEND' || kind === 'GUARD') return 'DEFEND';
     // 两档距离（T25，用户 11-18「后撤前进都要耗体力才对」）：前压 / 后撤按闪避同价付体力。
     if (kind === 'EQUIP' && /^(前压|后撤)$/.test(String(declaration?.releaseSlot || ''))) return 'EVADE';
     // 砸控制物（T29）：按普攻付体力。
-    if (kind === 'EQUIP' && /^砸(?:装备)?·/.test(String(declaration?.releaseSlot || ''))) return STAMINA_BASIC_ON ? 'BASIC' : 'ATTACK';
+    if (kind === 'EQUIP' && /^砸(?:装备)?·/.test(String(declaration?.releaseSlot || ''))) return 'BASIC';
     if (kind !== 'RELEASE_SKILL' && kind !== 'USE_ITEM') return '';
     const effects = Array.isArray(declaration?.skill?._效果数组) ? declaration.skill._效果数组 : [];
     const prototypes = new Set(effects.map(effect => String(effect?.原型 || '').trim()));
@@ -2408,7 +2406,6 @@
   const BESIEGE_KEEP = Number(root.__LWCS_TUNE__?.BESIEGE_KEEP ?? 0.7), PRESS_SHARE = Number(root.__LWCS_TUNE__?.PRESS_SHARE ?? 1.5),
     PRESS_SPEED_MIN = Number(root.__LWCS_TUNE__?.PRESS_SPEED_MIN ?? 0.5), PRESS_SPEED_MAX = Number(root.__LWCS_TUNE__?.PRESS_SPEED_MAX ?? 2);
   function besiegeFactor(reactor = {}, attacker = {}) {
-    if (root.__LWCS_TUNE__?.PRESSURE_OFF === true) return 1;
     const by = reactor?.__battleRuntime?.pressure?.by;
     if (!Array.isArray(by) || !by.length) return 1;
     const self = String(unitId(attacker)), others = by.filter(id => String(id) !== self).length;
@@ -2424,24 +2421,23 @@
   }
   // 压制按威胁（用户 11-24「不可能不管对方能造成什么伤害，只要打过来我就只能匆忙应对吧？如果对方甚至都不破防呢？」，选「按威胁打折 + 硬吃不占」）：
   // 这一下不接会掉的生命份额（incomingHitShare，按双方眼下的攻防）÷ PRESS_THREAT_BASE，封顶 1——破不了防、几乎不掉血的一下几乎不占时间。
-  // 不带伤害的来招（控制、减益）按 1。起始值，按原著压制份额与先手胜率实测校准。PRESS_THREAT_OFF 回旧（一律 1）。
+  // 不带伤害的来招（控制、减益）按 1。起始值，按原著压制份额与先手胜率实测校准。
   const PRESS_THREAT_BASE = Number(root.__LWCS_TUNE__?.PRESS_THREAT_BASE ?? 0.1);
   // 硬吃（不接、或硬吃还手）按威胁的这一份占时间（BattleRuntime 接招处）。
   const PRESS_TAKE_SHARE = Number(root.__LWCS_TUNE__?.PRESS_TAKE_SHARE ?? 0.5);
   function pressThreat(attacker = {}, declaration = {}, reactor = {}, worldSnapshot = null) {
-    if (root.__LWCS_TUNE__?.PRESS_THREAT_OFF === true) return 1;
     const share = incomingHitShare(attacker, declaration, reactor, worldSnapshot);
     return share === null ? 1 : clamp(share / PRESS_THREAT_BASE, 0, 1);
   }
   // 这个单位下一次主动行动还剩的时间。
   function pressedBudget(unit = {}) {
-    const used = root.__LWCS_TUNE__?.PRESSURE_OFF === true ? 0 : Math.max(0, Number(unit?.__battleRuntime?.pressure?.used) || 0);
+    const used = Math.max(0, Number(unit?.__battleRuntime?.pressure?.used) || 0);
     return Math.max(0, CONTINUOUS_ACTION_BUDGET - used);
   }
   // 被压满：接招占掉的时间已满一次行动，来不及再应对（BattleRuntime structuredActorCanAct 对应对、反击、援护判否）。
   function isPressedOut(unit = {}) {
-    // 默认关（用户 11-24：被压的人照样能接，压制到位体现在抢不回主动、抓不到反击空当）；PRESS_OUT_ON 开。
-    return root.__LWCS_TUNE__?.PRESS_OUT_ON === true && root.__LWCS_TUNE__?.PRESSURE_OFF !== true && pressedBudget(unit) <= 1e-9;
+    // 被压的人照样能接（用户 11-24：压制到位体现在抢不回主动、抓不到反击空当），不再判被压满。
+    return false;
   }
   // 被压后的这次主动机会归谁（运行时与推演共用，11-24 第一阶段：此前推演按效率损失部分转给压制者，运行时只在整次丢掉时转，两份规则不一致）：
   // 剩下的时间不够一记普攻（remaining < basicWindup）就丢掉这次主动行动，整次转给按占用时间排序后第一个能接的敌方压制者（pressers：
@@ -6886,7 +6882,7 @@
   }
   // 控制、减益的类别（用户 11-25「控制减益啥的技能还是和伤害技能一样处理吧」「精神力判定的……和物理的不能一样处理吧」→ 按驱动属性分、精神类
   // 不给应对；同日「软控也直接按照精神驱动那套设定」→ 软控、减益命中与应对都按精神类）：对敌方、不带伤害的效果，物理驱动的硬控（带不能行动、
-  // 跳过回合的状态）按物理远程，其余（精神力驱动的硬控、所有软控与减益）按精神类。CONTROL_CLASS_OFF 回旧（不分类别、不给应对）。
+  // 跳过回合的状态）按物理远程，其余（精神力驱动的硬控、所有软控与减益）按精神类。
   // 带伤害的、对己方的返回 null。
   function hardControlEffect(effect = {}) {
     if (String(effect?.原型 || '').trim() !== '状态施加') return false;
@@ -6894,7 +6890,7 @@
     return stops.cannot_act === true || stops.skip_turn === true;
   }
   function controlMoveClass(effect = {}) {
-    if (root.__LWCS_TUNE__?.CONTROL_CLASS_OFF === true || !effect || String(effect?.原型 || '').trim() === '伤害结算' || effectTargetsAllies(effect)) return null;
+    if (!effect || String(effect?.原型 || '').trim() === '伤害结算' || effectTargetsAllies(effect)) return null;
     return hardControlEffect(effect) && String(effect?.驱动属性 || '').trim() !== '精神力上限' ? 'RANGED' : 'MENTAL';
   }
   // 这一手给不给对方应对机会、按哪条效果给（BattleRuntime 开应对机会与推演压制起点共用）：普攻与带伤害的按伤害效果；不带伤害的，对敌主效果
@@ -7190,7 +7186,7 @@
     modifierAttributionEnabled = false,
   ) {
     const damageClass = classifyDamageType(effect?.伤害类型);
-    // 带魂力的普攻（basicSoulReady）：威力 ×BASIC_SOUL_POWER ÷ 50，魂力不够的普通版 ×BASIC_PLAIN_SHARE（BASIC_SOUL_OFF 时 null，照旧）。
+    // 带魂力的普攻（basicSoulReady）：威力 ×BASIC_SOUL_POWER ÷ 50，魂力不够的普通版 ×BASIC_PLAIN_SHARE。
     // 运行时在出手前判好记在效果上（魂力强化），预演按当下魂力判。
     const basicSouled = effect?.基础动作 !== '普攻' ? null
       : typeof effect?.魂力强化 === 'boolean' ? effect.魂力强化 : basicSoulReady(actor, 'BASIC_ATTACK');
@@ -9972,9 +9968,9 @@ function conditionSubject(condition = {}, actor = {}, target = {}, context = {})
   // 能不能坐下（用户 11-23「战斗时正常来说不可能有冥想机会」）：到自己下次行动前没有敌人打得到自己——每个敌人都被控住、在蓄力
   // （disengageIsSafe），或正和别人缠着而没缠着自己；有队友守护着自己（护卫状态 __守护，守护者还能打）也算安全（原作检验题第 22 题
   // 戴沐白透支后由朱竹清接住）。队友需不需要自己不设硬规则，交给估值比（用户同日定）。此前对手刚出完手就坐下、回合末回满，对手出过手的
-  // 回合里召唤系冥想 0% 被打断。MEDITATION_LEGACY 恢复旧规则。
+  // 回合里召唤系冥想 0% 被打断。
   function meditationSafe(unit = {}, worldSnapshot = null) {
-    if (!worldSnapshot || root.__LWCS_TUNE__?.MEDITATION_LEGACY === true) return true;
+    if (!worldSnapshot) return true;
     const own = sideOf(worldSnapshot, unit), id = String(unitId(unit));
     const guarded = Object.values(unit?.状态效果 || {}).some(state => state?.__守护 && Number(state.duration ?? state.持续回合 ?? 1) > 0 &&
       listUnits(worldSnapshot).some(entry => String(unitId(entry.unit)) === String(state.来源ID || '') && isBattleCapable(entry.unit)));
@@ -10003,13 +9999,12 @@ function conditionSubject(condition = {}, actor = {}, target = {}, context = {})
     const natural = naturalRecoveryRatios(unit);
     // 撑到下次行动才回（同日用户定）：回复记在 __冥想回复，BattleRuntime 在它下一次主动行动开始时结算（没被打断才给），回合末不回；
     // 持续到那时（duration 2）。cannot_react: no answer while it sits (BattleRuntime gives it no answer, the race's stand is blocked).
-    // 精神力自然恢复最多回到 90%，只有睡觉能回满（用户 11-20）：冥想回的精神力也到此为止。MEDITATION_LEGACY 恢复回合末回复。
-    const legacy = root.__LWCS_TUNE__?.MEDITATION_LEGACY === true;
-    unit.状态效果 = { ...(unit.状态效果 || {}), [MEDITATION_KEY]: { 状态: '冥想', 状态名称: '冥想', 类型: 'buff', duration: legacy ? 1 : 2, 持续回合: legacy ? 1 : 2,
-      描述: legacy ? '冥想：回合末额外恢复魂力与精神力；冥想中不能应对，被打中就中断、只恢复一半' : '冥想：撑到下次行动时恢复魂力与精神力；这期间不能应对，被攻击就打断、什么也不回',
+    // 精神力自然恢复最多回到 90%，只有睡觉能回满（用户 11-20）：冥想回的精神力也到此为止。
+    unit.状态效果 = { ...(unit.状态效果 || {}), [MEDITATION_KEY]: { 状态: '冥想', 状态名称: '冥想', 类型: 'buff', duration: 2, 持续回合: 2,
+      描述: '冥想：撑到下次行动时恢复魂力与精神力；这期间不能应对，被攻击就打断、什么也不回',
       面板修改比例: {}, 面板固定修正: {},
-      战斗效果: legacy ? { sp_gain_ratio: natural.魂力 * MEDITATION_MULT, men_gain_ratio: natural.精神力 * MEDITATION_MULT, men_gain_ceiling: MENTAL_NATURAL_CEILING, cannot_react: true } : { cannot_react: true },
-      ...(legacy ? {} : { __冥想回复: { 魂力: natural.魂力 * MEDITATION_MULT, 精神力: natural.精神力 * MEDITATION_MULT, 精神力上限比: MENTAL_NATURAL_CEILING } }), __冥想: true } };
+      战斗效果: { cannot_react: true },
+      __冥想回复: { 魂力: natural.魂力 * MEDITATION_MULT, 精神力: natural.精神力 * MEDITATION_MULT, 精神力上限比: MENTAL_NATURAL_CEILING }, __冥想: true } };
     return true;
   }
   // A hit on a meditating unit breaks it: half the recovery, and it answers again. A new state object (frozen battles).
@@ -26660,11 +26655,10 @@ function conditionSubject(condition = {}, actor = {}, target = {}, context = {})
     // 战斗经验抓空当：× (1 + (经验 − 0.5) × EXPERIENCE_COUNTER_SLOPE)。
     const seasoned = 1 + (battleExperience(reactor) - 0.5) * EXPERIENCE_COUNTER_SLOPE;
     // 压制到位就没有反击空当（用户 11-24「不能每次都吃反击，本质上是压制不到位，给了反击机会导致的」）：× (1 − 自上次主动行动以来接招占掉的
-    // 时间 ÷ 一次行动的时间)——压满了只能接、抓不到空当，压得松才会被抓住反打。PRESS_COUNTER_OFF 回旧。
+    // 时间 ÷ 一次行动的时间)——压满了只能接、抓不到空当，压得松才会被抓住反打。
     // 只算这一招之前累积的压制（recent：这次接招里刚记上的，BattleRuntime 接招开头清零）——挨一下不叫被压住。
     const pressure = reactor?.__battleRuntime?.pressure;
-    const pressFill = root.__LWCS_TUNE__?.PRESS_COUNTER_OFF === true || root.__LWCS_TUNE__?.PRESSURE_OFF === true ? 0
-      : clamp((Math.max(0, Number(pressure?.used) || 0) - Math.max(0, Number(pressure?.recent) || 0)) / CONTINUOUS_ACTION_BUDGET, 0, 1);
+    const pressFill = clamp((Math.max(0, Number(pressure?.used) || 0) - Math.max(0, Number(pressure?.recent) || 0)) / CONTINUOUS_ACTION_BUDGET, 0, 1);
     // 打完就走：出手的人一击就退开，抓空当反击更难。
     const leaving = declaration?.hitAndRun === true ? HIT_RUN_COUNTER_MULT : 1;
     return clamp(base * seasoned, 0, COUNTER_CAP) * (1 - pressFill) * leaving * passiveStreakFactor(reactor) * COUNTER_FADE ** Math.max(0, Math.floor(Number(options?.prior) || 0)) * besiegeFactor(reactor, sourceActor) *

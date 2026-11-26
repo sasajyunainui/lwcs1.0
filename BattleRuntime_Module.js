@@ -461,15 +461,14 @@
     const existing = unit.状态效果[stateName];
     // 同技能已生效时重施一律无效（设计规则：不补层数、不刷新持续时间）：这个魂技的护盾还剩着，再放不加也不刷新；打破了才能重新上。
     // 长局诊断 11-23：同一护盾每回合（连续行动里一回合两次）往上叠，长局里防御系挨的伤害 74% 被护盾吸收（正常局 7%），对面整局打不进去。
-    // LWCS_TUNE.SHIELD_STACK_LEGACY 恢复旧的累加。
-    if (existing && Number(existing.shield_value || 0) > 0 && root.__LWCS_TUNE__?.SHIELD_STACK_LEGACY !== true) return 0;
+    if (existing && Number(existing.shield_value || 0) > 0) return 0;
     if (existing) {
       existing.状态 = String(existing.状态 || stateName).trim() || stateName;
       existing.状态名称 = String(existing.状态名称 || stateName).trim() || stateName;
       if (timed) existing.duration = Math.max(Number(existing.duration || 0), normalizedDuration);
       else delete existing.duration;
       existing.__本回合新附加 = true;
-      // 走到这里：旧的累加（SHIELD_STACK_LEGACY），或这个护盾已经打空（重新上）。11-22 试过的「刷新到这一次的量」引出的 3v3 打满，
+      // 走到这里：这个护盾已经打空（重新上）。11-22 试过的「刷新到这一次的量」引出的 3v3 打满，
       // 根子是推演残局拖延（11-23 已修），估值也改成同技能护盾还在时计 0（BattlePreview calculateBaseActionValue）。返回实际多出的量。
       const before = Math.max(0, Number(existing.shield_value || 0));
       existing.shield_value = before + amount;
@@ -5999,14 +5998,12 @@
 
   // 冥想（BattlePreview interruptMeditation）: a hit that does damage breaks it. Returns the unit broken out of it (T26 第 2 批：
   // writeLedgerEvent 在这一击之后记 meditation_interrupted).
-  // 撑到下次行动的冥想（用户 11-23）：被敌人攻击就打断，中没中都算（旧规则 MEDITATION_LEGACY：打中有伤害才断）。
+  // 撑到下次行动的冥想（用户 11-23）：被敌人攻击就打断，中没中都算（此前打中有伤害才断）。
   function breakMeditationOnHit(combatData = {}, payload = {}) {
     if (String(payload?.eventKind || '').trim() !== 'hit_result') return null;
-    const legacy = root.__LWCS_TUNE__?.MEDITATION_LEGACY === true;
-    if (legacy && !(Number(payload?.meta?.incomingDamage ?? payload?.meta?.appliedDamage ?? 0) > 0)) return null;
     const targetId = String(payload.targetId || '').trim();
     const target = targetId ? listCombatUnits(combatData).find(unit => isUnitIdentityMatch(unit, targetId)) : null;
-    if (!legacy && target) {
+    if (target) {
       const attacker = listCombatUnits(combatData).find(unit => isUnitIdentityMatch(unit, String(payload.actorId || '')));
       if (!attacker || inferUnitSide(combatData, attacker) === inferUnitSide(combatData, target)) return null;
     }
@@ -11690,11 +11687,11 @@
       if (actionRole !== 'REACTION') previewRuntime.setAttackOpening(actor, previewRuntime.attackOpeningStrength(combatData, actor, { ...declaration, actionKind },
         targetId => listCombatUnits(combatData).find(unit => isUnitIdentityMatch(unit, targetId))), actionEvent.actionId);
       // 持续守护（用户 11-22 定、11-23 定运行时照此）：守护者再出别的招，守护不撤，只是之后按这一招的前摇拦得住的份额（guardHoldFor）；
-      // 改去守护别人时撤掉原来那份。GUARD_LIFT_LEGACY 恢复「下一次正式行动就撤」。
+      // 改去守护别人时撤掉原来那份。
       if (actionRole === 'ACTIVE') {
         sweepFallenGuards(combatData);
         // 守护放手（用户 11-23 定 A）：决策推演「放手」更好时声明带 releaseGuard，这一手同时撤掉自己施加的守护。
-        if (root.__LWCS_TUNE__?.GUARD_LIFT_LEGACY === true || actionKind === 'GUARD' || declaration?.releaseGuard === true) liftOwnGuard(combatData, actor);
+        if (actionKind === 'GUARD' || declaration?.releaseGuard === true) liftOwnGuard(combatData, actor);
         else setOwnGuardHold(combatData, actor, previewRuntime.guardHoldFor(actor, declaration));
       }
     }
@@ -11711,7 +11708,7 @@
         if (ward && ward !== actor && inferUnitSide(combatData, ward) === inferUnitSide(combatData, actor)) {
           ward.状态效果 = ward.状态效果 && typeof ward.状态效果 === 'object' ? ward.状态效果 : {};
           ward.状态效果[`守护·${previewRuntime.unitName(actor)}`] = { 状态: '护卫', 状态名称: '护卫', 类型: 'buff', 来源角色: previewRuntime.unitName(actor), 来源ID: previewRuntime.unitId(actor),
-            ...(root.__LWCS_TUNE__?.GUARD_LIFT_LEGACY === true ? { duration: 2, 持续回合: 2 } : { duration: 1000000, 持续回合: 1000000, __守护挡下: 1 }),
+            duration: 1000000, 持续回合: 1000000, __守护挡下: 1,
             战斗效果: { guarded: true }, __守护: true, 描述: `${previewRuntime.unitName(actor)}守在身前，单体攻击先落到守护者身上` };
         }
       }
@@ -14859,7 +14856,7 @@
     }
     if (!previewRuntime.isBattleCapable(unit)) return false;
     // 被压满（用户 11-24 选「被压满就应对不了」）：自上次主动行动以来接招占掉的时间已满一次行动（pressedBudget 为 0），来不及再应对、反击、
-    // 援护——下一下只能硬吃，出手的人按「对方无法应对才能连续」接着连续出手（节奏转移给压的一方）。默认关，PRESS_OUT_ON 开（用户 11-24：被压的人照样能接）。
+    // 援护——下一下只能硬吃，出手的人按「对方无法应对才能连续」接着连续出手（节奏转移给压的一方）。用户 11-24 定被压的人照样能接，isPressedOut 恒为否。
     if (normalizeActionRole(actionRole) !== 'ACTIVE' && previewRuntime.isPressedOut?.(unit)) return false;
     return !Object.values(unit?.状态效果 || {}).some(state => structuredControlPreventsOpportunity(state, actionRole));
   }
@@ -15218,7 +15215,7 @@
       }
     }
   }
-  // 守护: the guard's own 守护 states lifted (it guards another ally; GUARD_LIFT_LEGACY: its next formal action ends the guard it set up).
+  // 守护: the guard's own 守护 states lifted (it guards another ally).
   function liftOwnGuard(combatData = {}, guard = {}) {
     const guardId = previewRuntime.unitId(guard);
     for (const unit of listCombatUnits(combatData)) {
@@ -19425,37 +19422,35 @@
               consumeAutonomousSummonWindow(actor, node);
               queue.recordTrace('CANCELLED', node, { reason: 'PRESSED' });
               // 节奏转移（用户 11-24 选「归压他的人」）：被压得失去的这次主动行动归占它时间最多、还能行动的敌方压制者——立刻多一次主动行动
-              // （同连续行动，满额 40）。此前只是被压者丢掉行动、压的人什么也不多得，1v1 总出手变少、仗变长。PRESS_TRANSFER_OFF 回旧。
-              if (root.__LWCS_TUNE__?.PRESS_TRANSFER_OFF !== true) {
-                const from = pressure?.from && typeof pressure.from === 'object' ? pressure.from : {};
-                const ranked = Object.entries(from).sort((a, b) => Number(b[1]) - Number(a[1])).map(([id]) => listCombatUnits(combatData).find(unit => isUnitIdentityMatch(unit, id)));
-                const pressers = ranked.map((unit, at) => ({ id: at, get eligible() { return !!unit && unit !== actor && inferUnitSide(combatData, unit) !== inferUnitSide(combatData, actor) && structuredActorPhysicallyAlive(unit) &&
-                    structuredActorCanAct(unit, 'ACTIVE') && !unit.蓄力技能; } }));
-                const outcome = previewRuntime.pressedOpportunityOutcome(budget, basicWindupNow, pressers);
-                const presser = outcome.presserId !== null ? ranked[outcome.presserId] : undefined;
-                if (presser) {
-                  const presserId = String(previewRuntime.unitId(presser) || '');
-                  writeLedgerEvent(combatData, {
-                    eventKind: 'tempo_transfer', round: Number(combatData.回合 || 0),
-                    actorId: presserId, actorName: previewRuntime.unitName(presser), targetId: previewRuntime.unitId(actor) || '', targetName: previewRuntime.unitName(actor),
-                    actionName: '抢到节奏', actionType: 'extra_action', actorControl: String(presser?.__battleRuntime?.control || 'AI'), actionRole: 'ACTIVE',
-                    result: 'granted', resultState: 'SUCCESS', ruleCode: 'PRESS_TEMPO_TRANSFER',
-                    meta: { source: 'structured_shadow', lostGrantId: String(node.grantId || ''), pressedUsed: naturalActionBudget - budget, from },
-                  });
-                  queue.enqueue({
-                    actorEntry: { char: presser, side: inferUnitSide(combatData, presser) },
-                    actorControl: String(presser?.__battleRuntime?.control || 'AI'),
-                    actorTurnSequence: node.actorTurnSequence,
-                    parentActionSequence: node.parentActionSequence || node.actionSequence,
-                    phasePriority: 66,
-                    grantId: `tempo:${String(node.grantId || '')}`,
-                    nodeKind: 'CONTINUATION',
-                    actionRole: 'ACTIVE',
-                    sourceActionId: String(node.sourceActionId || '').trim(),
-                    grantType: 'EXTRA_ACTION',
-                    state: { continuationDepth: 1, windupUsed: 0, chainDepth: 0, tempoTransfer: true, immediateBudget: previewRuntime.CONTINUOUS_ACTION_BUDGET - 1e-6 },
-                  });
-                }
+              // （同连续行动，满额 40）。此前只是被压者丢掉行动、压的人什么也不多得，1v1 总出手变少、仗变长。
+              const from = pressure?.from && typeof pressure.from === 'object' ? pressure.from : {};
+              const ranked = Object.entries(from).sort((a, b) => Number(b[1]) - Number(a[1])).map(([id]) => listCombatUnits(combatData).find(unit => isUnitIdentityMatch(unit, id)));
+              const pressers = ranked.map((unit, at) => ({ id: at, get eligible() { return !!unit && unit !== actor && inferUnitSide(combatData, unit) !== inferUnitSide(combatData, actor) && structuredActorPhysicallyAlive(unit) &&
+                  structuredActorCanAct(unit, 'ACTIVE') && !unit.蓄力技能; } }));
+              const outcome = previewRuntime.pressedOpportunityOutcome(budget, basicWindupNow, pressers);
+              const presser = outcome.presserId !== null ? ranked[outcome.presserId] : undefined;
+              if (presser) {
+                const presserId = String(previewRuntime.unitId(presser) || '');
+                writeLedgerEvent(combatData, {
+                  eventKind: 'tempo_transfer', round: Number(combatData.回合 || 0),
+                  actorId: presserId, actorName: previewRuntime.unitName(presser), targetId: previewRuntime.unitId(actor) || '', targetName: previewRuntime.unitName(actor),
+                  actionName: '抢到节奏', actionType: 'extra_action', actorControl: String(presser?.__battleRuntime?.control || 'AI'), actionRole: 'ACTIVE',
+                  result: 'granted', resultState: 'SUCCESS', ruleCode: 'PRESS_TEMPO_TRANSFER',
+                  meta: { source: 'structured_shadow', lostGrantId: String(node.grantId || ''), pressedUsed: naturalActionBudget - budget, from },
+                });
+                queue.enqueue({
+                  actorEntry: { char: presser, side: inferUnitSide(combatData, presser) },
+                  actorControl: String(presser?.__battleRuntime?.control || 'AI'),
+                  actorTurnSequence: node.actorTurnSequence,
+                  parentActionSequence: node.parentActionSequence || node.actionSequence,
+                  phasePriority: 66,
+                  grantId: `tempo:${String(node.grantId || '')}`,
+                  nodeKind: 'CONTINUATION',
+                  actionRole: 'ACTIVE',
+                  sourceActionId: String(node.sourceActionId || '').trim(),
+                  grantType: 'EXTRA_ACTION',
+                  state: { continuationDepth: 1, windupUsed: 0, chainDepth: 0, tempoTransfer: true, immediateBudget: previewRuntime.CONTINUOUS_ACTION_BUDGET - 1e-6 },
+                });
               }
               continue;
             }
@@ -19485,7 +19480,7 @@
               const reactionTargetId = String(node?.state?.targetId || actorId).trim();
               const summonGuard = node?.state?.summonGuard === true && !!actor?.召唤键;
               const sourceActorId = previewRuntime.unitId(sourceActor);
-              recordPressure(actor, sourceActor, shared.declaration, root.__LWCS_TUNE__?.PRESS_THREAT_OFF === true);
+              recordPressure(actor, sourceActor, shared.declaration, false);
               const preparedDefense = actor?.__battleRuntime?.activeDefenseStance || null;
               const sourceActionEvent = shared?.actionContext?.actionEvent;
               const sourceActionId = String(sourceActionEvent?.actionId || '').trim();
@@ -19576,14 +19571,14 @@
               const answerWindupTaken = Math.max(0, Number(reactionDeclaration?.skill?.前摇 ?? reactionDeclaration?.skill?.cast_time ?? 0) || 0);
               // 压制：接招时出手（对轰、换血、防御魂技、抢先控制——用技能或普攻去接）也花掉它自己的前摇，记进下一次主动行动的占用，同反击
               // （用户 11-24 选「接招也算花时间」：原著 1v1 一方连着出手、对方只能接的段占 36%，AI 9%——用技能接完下一回合照样满额反打）。
-              // 防御、闪避前摇为 0 不变。REACT_PRESS_OFF 回旧。
-              if (reactionDeclaration && root.__LWCS_TUNE__?.REACT_PRESS_OFF !== true) addPressTime(actor, previewRuntime.actionWindup(actor, reactionDeclaration, { travel: false }), sourceActorId);
+              // 防御、闪避前摇为 0 不变。
+              if (reactionDeclaration) addPressTime(actor, previewRuntime.actionWindup(actor, reactionDeclaration, { travel: false }), sourceActorId);
               // 接招花的时间（11-25 推演对账：推演按先验份额 × 主力前摇估，实际防御系每下对轰 +20、精神系从不出手接）：最近 8 次应对各花了多少，公开可见，推演 r20AnswerTime。
               if (reactionDeclaration && !summonGuard) actor.__battleRuntime = { ...(actor.__battleRuntime || {}), answerTimeLog: [...(Array.isArray(actor.__battleRuntime?.answerTimeLog) ? actor.__battleRuntime.answerTimeLog : []),
-                root.__LWCS_TUNE__?.REACT_PRESS_OFF === true ? 0 : Math.max(0, Number(previewRuntime.actionWindup(actor, reactionDeclaration, { travel: false })) || 0)].slice(-8) };
+                Math.max(0, Number(previewRuntime.actionWindup(actor, reactionDeclaration, { travel: false })) || 0)].slice(-8) };
               // 来招占的时间：接了按威胁占（BattlePreview pressTime）；硬吃（不防、不闪、不出手接，或硬吃还手）按 PRESS_TAKE_SHARE 占——
               // 重击硬挨下来也会被打乱节奏（11-24：硬吃完全不占时，硬吃还手占应对 27%，原著攻击还手约 10%）。
-              if (root.__LWCS_TUNE__?.PRESS_THREAT_OFF !== true && reactionDeclaration) {
+              if (reactionDeclaration) {
                 const answerKind = String(reactionDeclaration?.actionKind || '').trim().toUpperCase();
                 const answered = reactionDeclaration.tradeBack !== true && (['DEFEND', 'GUARD', 'EVADE', 'RELEASE_SKILL', 'BASIC_ATTACK', 'USE_ITEM'].includes(answerKind) || !!reactionDeclaration?.engagement);
                 recordPressure(actor, sourceActor, shared.declaration, true, answered ? 1 : previewRuntime.PRESS_TAKE_SHARE ?? 0.5);
