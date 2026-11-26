@@ -3205,7 +3205,7 @@
 
   /* 推演对账（用户 11-26「接上吧」）：旧引擎的预测（healthTrajectory、goalProjection）在新估值下是空的，「预测对实际」只剩这一手的即时结算。
      新估值每次决策都留出招记录（reasonRecord，正式游玩也记），这里核对选中那手的推演：
-     ① 每人头两回合平均每回合挨的（round1[].takes2，占生命上限；没有时取 takes）对 实际这一回合与下一回合的平均（落下 + 护盾吸收 + 持续伤害跳血）；
+     ① 每人头两回合平均每回合挨的（round1[].takes2，占生命上限；没有时取 takes）对 实际从这次决策起两回合（到这个人两回合后第一次主动行动为止）每回合挨的（落下 + 护盾吸收 + 持续伤害跳血）；
         差在 max(5%, 预计的一半) 以内算准，两边都几乎不挨打的不列。
      ② 两回合内倒下的概率（round1[].pf2）对 实际到下一回合末是否已出局；推演给了确切倒下时刻的（falls[].time，从这次决策起算、
         取整到回合）另对实际出局的回合，差一回合以内算准。
@@ -3218,8 +3218,17 @@
     const hpMaxOf = unitId => Math.max(1, number(options?.hpMaxById?.get?.(text(unitId)), 1));
     const events = Array.isArray(ledger) ? ledger.filter(Boolean) : [];
     const round = number(decision?.round, 0), lastRound = Math.max(0, ...events.map(event => number(event?.round, 0)));
-    const lossIn = (unitId, at) => events.reduce((sum, event) => {
-      if (number(event?.round, -1) !== at || !rawEventHitsTarget(event, unitId)) return sum;
+    // 对齐窗口：推演从这次决策那一刻往后两回合，实际同样取 从这次决策落地的第一个事件（带它的 opportunityId）到这个人两回合后第一次
+    // 主动行动为止，战斗提前结束就算到结束（推演里倒下、打完之后也按 0 计）。窗口没走完的待定。
+    const opportunityId = text(decision?.opportunityId), actorId = text(decision?.actorId);
+    const start = opportunityId ? events.findIndex(event => text(rawMeta(event).opportunityId || event?.opportunityId) === opportunityId) : -1;
+    const startRound = start >= 0 ? number(events[start].round, round) : round;
+    const endAt = start < 0 ? -1 : events.findIndex((event, index) => index > start && rawEventKindIs(event, 'action_start') &&
+      text(event?.actorId) === actorId && text(event?.actionRole).toUpperCase() === 'ACTIVE' && number(event?.round, 0) >= startRound + 2);
+    const windowClosed = start >= 0 && (endAt >= 0 || options?.battleOver === true);
+    const windowEvents = start < 0 ? [] : events.slice(start, endAt >= 0 ? endAt : events.length);
+    const lossIn = unitId => windowEvents.reduce((sum, event) => {
+      if (!rawEventHitsTarget(event, unitId)) return sum;
       const meta = rawMeta(event);
       if (rawEventKindIs(event, 'hit_result')) return sum + Math.max(0, number(event?.appliedDamage, 0)) + Math.max(0, number(meta.shieldAbsorb, 0));
       if (rawEventKindIs(event, 'state_tick') && /生命|hp/i.test(text(meta.resource || meta.resourceKey)) && number(meta.delta, 0) < 0) return sum - number(meta.delta, 0);
@@ -3230,11 +3239,11 @@
     for (const row of Array.isArray(record.chosen.round1) ? record.chosen.round1 : []) {
       const unitId = text(row?.id), expected = Number(row?.takes2 ?? row?.takes);
       if (!unitId || !Number.isFinite(expected)) continue;
-      if (lastRound < round + 1) {
+      if (!windowClosed) {
         if (expected > 0.005) rows.push({ kind: 'RACE_ROUND_LOSS', unitId, status: 'UNCONFIRMED', expected: { share: two(expected) }, actual: null, factIds: [] });
         continue;
       }
-      const actual = (lossIn(unitId, round) + lossIn(unitId, round + 1)) / 2 / hpMaxOf(unitId);
+      const actual = lossIn(unitId) / 2 / hpMaxOf(unitId);
       if (!(expected > 0.005) && !(actual > 0.005)) continue;
       rows.push({ kind: 'RACE_ROUND_LOSS', unitId, status: Math.abs(actual - expected) <= Math.max(RACE_LOSS_TOLERANCE, 0.5 * expected) ? 'CONFIRMED' : 'MISSED',
         expected: { share: two(expected) }, actual: { share: two(actual) }, factIds: [] });

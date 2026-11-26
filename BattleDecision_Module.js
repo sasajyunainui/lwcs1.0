@@ -40260,22 +40260,53 @@
   const R20_LEDGER_IDLE = Object.freeze(['打了', '够不着或没有能打的', '帮队友比打划算', '交换不划算又没有更好的目标', '被压住', '份额或倍率为零',
     '这一下全被挡下', '被控住', '维持控制', '维持增益或召唤', '维持破防']);
   // r20Cell 最近一次的组成（DEBUG 开时）：取的哪一项、普攻、取的那招整招、技能份额；填格子的地方记下（r20NoteCell）。
-  // 记录按「攻方编号 > 守方编号 | 格子值」存在 DEBUG 对象上：格子行会被分阶段拼表、候选重算、到期后的表多次复制，值相同就是同一次计算。
+  // 记录按「攻方编号 > 守方编号 | 格子值」找：格子行会被分阶段拼表、候选重算、到期后的表多次复制，按值找才找得到。值相同不一定是同一次
+  // 计算（C3 外部意见：两个候选里同一对因不同原因都得 keep = 1；实测开局接法 7.6% 的写入同键不同说明），所以记录按这次最外层决策分开存，
+  // 同键的不同说明都留下，找到不止一种时标「多个来源」（r20NoteFind），不悄悄取一条。
   let r20CellLast = null;
+  const r20EntryNotes = new WeakMap();
+  // 记录来自哪张表：r20NoteCtx 由建格子的地方设（r20WithNoteCtx）；推演表在 DEBUG 下编号（r20TableSerials）。
+  let r20NoteCtx = '', r20TableSerialNext = 0;
+  const r20TableSerials = new WeakMap();
+  function r20WithNoteCtx(ctx, build) {
+    const before = r20NoteCtx;
+    r20NoteCtx = ctx;
+    try { return build(); } finally { r20NoteCtx = before; }
+  }
+  function r20NoteStore(kind) {
+    const debug = lwcsDebug();
+    if (!debug) return null;
+    if (r20LedgerCurrent) { let maps = r20EntryNotes.get(r20LedgerCurrent); if (!maps) r20EntryNotes.set(r20LedgerCurrent, maps = { cell: new Map(), pair: new Map() }); return maps[kind]; }
+    return r20NoteCapped(kind === 'cell' ? (debug.cellNotes ||= new Map()) : (debug.pairNotes ||= new Map()));
+  }
+  function r20NoteAdd(kind, key, note) {
+    const map = r20NoteStore(kind);
+    if (!map) return;
+    const list = map.get(key), item = { ctx: r20NoteCtx, note }, text = JSON.stringify(item);
+    if (!list) map.set(key, [item]);
+    else if (!list.some(other => JSON.stringify(other) === text)) list.push(item);
+  }
+  // 按上下文 ctx 找（推演当时读的那张表）；没有这张表的记录才退回按值（标 ctxFallback），仍不止一种就标多个来源。
+  function r20NoteFind(kind, key, ctx = '') {
+    const list = r20NoteStore(kind)?.get(key);
+    if (!list?.length) return null;
+    const exact = ctx ? list.filter(item => item.ctx === ctx) : [];
+    const pool = exact.length ? exact : list, notes = [...new Map(pool.map(item => [JSON.stringify(item.note), item])).values()];
+    if (notes.length === 1) return { ...notes[0].note, ctx: notes[0].ctx, ...(exact.length || !ctx ? {} : { ctxFallback: true }) };
+    return { ambiguous: notes.length, ...(exact.length ? {} : { ctxFallback: true }), options: notes.slice(0, 3).map(item => ({ ...item.note, ctx: item.ctx })) };
+  }
   const r20NoteKey = (attacker, defender, value) => `${preview.unitId(attacker)}>${preview.unitId(defender)}|${Number(value)}`;
   function r20NoteCell(row, col, attacker, defender, aim = 1, computed = true) {
-    const debug = lwcsDebug();
-    if (!debug || !row) return;
+    if (!lwcsDebug() || !row) return;
     const last = computed && r20CellLast && r20CellLast.unit === attacker && r20CellLast.other === defender ? r20CellLast : null;
-    r20NoteCapped(debug.cellNotes ||= new Map()).set(r20NoteKey(attacker, defender, row[col]), last ? { from: last.from, basic: r20LedgerNum(last.basic), best: r20LedgerNum(last.best),
+    r20NoteAdd('cell', r20NoteKey(attacker, defender, row[col]), last ? { from: last.from, basic: r20LedgerNum(last.basic), best: r20LedgerNum(last.best),
       skill: r20LedgerSkill(last.skill), value: r20LedgerNum(last.value), share: r20LedgerNum(last.share), aim: r20LedgerNum(aim), ...(last.why ? { why: last.why } : {}) }
       : { from: computed ? '未记录' : '不出手（0）', aim: r20LedgerNum(aim) });
   }
   // 每一对（攻 → 守）开局这一下假定的来招与接法（r20FillPair），按「攻 > 守 | 留下的份额 keep」存。
   function r20NotePair(attacker, defender, keep, note) {
-    const debug = lwcsDebug();
-    if (!debug) return;
-    r20NoteCapped(debug.pairNotes ||= new Map()).set(r20NoteKey(attacker, defender, keep), Object.fromEntries(Object.entries(note).map(([key, value]) => [key, typeof value === 'number' ? r20LedgerNum(value) : value])));
+    if (!lwcsDebug()) return;
+    r20NoteAdd('pair', r20NoteKey(attacker, defender, keep), Object.fromEntries(Object.entries(note).map(([key, value]) => [key, typeof value === 'number' ? r20LedgerNum(value) : value])));
   }
   const r20LedgerTag = (plan, tag) => { if (plan?.ledger) plan.ledgerTag = tag; return plan; };
   function r20LedgerValue(plan, value) {
@@ -40302,10 +40333,10 @@
     return run;
   }
   // 这一下的系数链：格子（取的哪一招）、开局这一下的接法、以及 r20Race 乘上的各系数（ids：推演表的编号）。
-  function r20LedgerStrike(view, unit, target, factors, ids) {
-    const debug = lwcsDebug(), key = value => `${ids?.[unit]}>${ids?.[target]}|${Number(value)}`;
-    return { out: r20LedgerNum(view.out?.[unit]?.[target]), cell: debug?.cellNotes?.get(key(view.out?.[unit]?.[target])) || null,
-      pair: debug?.pairNotes?.get(key(view.keep?.[target]?.[unit])) || null, ...Object.fromEntries(Object.entries(factors).map(([k, value]) => [k, r20LedgerNum(value)])) };
+  function r20LedgerStrike(view, unit, target, factors, ids, ctx = '') {
+    const key = value => `${ids?.[unit]}>${ids?.[target]}|${Number(value)}`;
+    return { out: r20LedgerNum(view.out?.[unit]?.[target]), cell: r20NoteFind('cell', key(view.out?.[unit]?.[target]), ctx),
+      pair: r20NoteFind('pair', key(view.keep?.[target]?.[unit]), ctx), ...(ctx ? { view: ctx } : {}), ...Object.fromEntries(Object.entries(factors).map(([k, value]) => [k, r20LedgerNum(value)])) };
   }
   // 一次最外层决策的账本条目（K38）：providerDepth 从 0 进到 1 时建（只建已准备好的请求），出来时收；估值里嵌套推测别人怎么应对的
   //（providerDepth > 1）只计数。决策里各处的记录——看到的局面、剪枝、逐个估值、排序与抽选、离场估值、推演表与现局推演、出招记录——都挂在这一条上。
@@ -40366,7 +40397,8 @@
     const debug = lwcsDebug(), ids = table.ids || [], pairs = {};
     for (let at = 0; at < ids.length; at += 1) for (let to = 0; to < ids.length; to += 1) {
       if (at === to || table.sides?.[at] === table.sides?.[to]) continue;
-      const cell = debug?.cellNotes?.get(`${ids[at]}>${ids[to]}|${Number(table.out?.[at]?.[to])}`) || null, pair = debug?.pairNotes?.get(`${ids[at]}>${ids[to]}|${Number(table.keep?.[to]?.[at])}`) || null;
+      const ctx = `cur#${r20TableSerials.get(table) || 0}`;
+      const cell = r20NoteFind('cell', `${ids[at]}>${ids[to]}|${Number(table.out?.[at]?.[to])}`, ctx), pair = r20NoteFind('pair', `${ids[at]}>${ids[to]}|${Number(table.keep?.[to]?.[at])}`, ctx);
       if (cell || pair) pairs[`${ids[at]}>${ids[to]}`] = { cell, pair };
     }
     return { ...Object.fromEntries(keys.filter(key => table[key] !== undefined).map(key => [key, r20LedgerPlain(table[key])])),
@@ -42338,6 +42370,15 @@
     const lg = plan?.ledger ? r20LedgerRun(plan, facts, count, { attackRate, hitRate, countOf, rateUnits, rateActor, intentRate })
       : baseLedger ? r20LedgerRun({ ledger: baseLedger, ledgerTag: '现局（不带候选）' }, facts, count, { attackRate, hitRate, countOf, rateUnits, rateActor, intentRate }) : null;
     const lgIds = plan?.ledgerIds || facts.ids || plan?.base?.ids || null, lgId = row => lgIds?.[row] ?? `+${row}`;
+    // 这一下读的那张格子表（与 r20Shadow / r20Facts 记录时的 r20NoteCtx 同名）：推演表 base 的编号 × 当前 / 到期后 / 全清 / 候选重算 / 过期。
+    const lgSerial = lg ? r20TableSerials.get(plan?.base || facts) || 0 : 0, lgCid = plan?.ledgerCandidate || '';
+    const lgCtx = (view, unit, other) => {
+      if (!lg) return '';
+      const moved = unit >= held || other >= held || !!(changed && (changed[unit] || changed[other]));
+      return view === base ? `cur#${lgSerial}` : view === base.late ? `late#${lgSerial}` : view === base.bare ? `bare#${lgSerial}`
+        : expired && view === expired ? `expired:${lgCid}#${lgSerial}` : facts.late && view === facts.late ? (moved ? `late:${lgCid}#${lgSerial}` : `late#${lgSerial}`)
+        : view === facts ? (moved ? `main:${lgCid}#${lgSerial}` : `cur#${lgSerial}`) : '';
+    };
     const observedCache = new Map(), observedRef = plan?.base || facts;
     const observedRatio = (unit, target) => {
       // 默认关（OBSERVED_STRIKE 开）：11-23 逐目标对账（ec3|6|4 B1 元素系开武魂真身）推演两回合 218%、实际约 84%/下——比例拿单次重击（实际）
@@ -42908,7 +42949,7 @@
         // DEBUG：这一下的系数链（strike = 格子 out × 留下 takes × 出手份额 [held·pace·press·surv·burst] × 攻防倍率 × 伤害份额 × 观察校准 × 每回合次数）。
         if (lgStep) Object.assign(lgStep.u[unit], r20LedgerStrike(cells(unit, target), unit, target, { takes: takes(cells(unit, target), target, unit), held: heldShare[unit], pace: pace[unit],
           press: pressEff[unit], surv: surv[unit], burst: burst ? burst[unit] : 1, off: offMul[unit], def: defMul[target], hitRate: hitRate[unit], observed: observedRatio(unit, target),
-          count: countOf[unit], strike }, lgIds), { target: lgId(target) });
+          count: countOf[unit], strike }, lgIds, lgCtx(cells(unit, target), unit, target)), { target: lgId(target) });
         // 围攻：同时挨 n 人打，挡下的份额打折（见 pressEff 处）。
         if (besiegedBy[target] > 1 && strike > 0) {
           const kept = takes(cells(unit, target), target, unit);
@@ -42949,7 +42990,7 @@
               // DEBUG：换目标这一下照乘出手份额、攻防倍率、伤害份额与观察校准，没乘每回合次数与围攻（与上面的 strike 不同）。
               if (lgStep) lgStep.u[unit] = { ...lgKeep, ...r20LedgerStrike(cells(unit, other), unit, other, { takes: takes(cells(unit, other), other, unit), held: heldShare[unit], pace: pace[unit],
                 press: pressEff[unit], surv: surv[unit], burst: burst ? burst[unit] : 1, off: offMul[unit], def: defMul[other],
-                hitRate: hitRate[unit], observed: observedRatio(unit, other), count: 1, strike: hit }, lgIds),
+                hitRate: hitRate[unit], observed: observedRatio(unit, other), count: 1, strike: hit }, lgIds, lgCtx(cells(unit, other), unit, other)),
                 target: lgId(other), why: '换目标（原目标交换不划算）', siege: null, switchCost: r20LedgerNum(switchCost(other)), note: '换目标这一下没乘每回合次数与围攻' };
             }
           }
@@ -43484,7 +43525,9 @@
     const stageFor = variant => !cellPlan ? null : cellPlan.phase === 'O' ? { phase: 'O', rows: cellPlan.rows }
       : cellPlan.phase === 'F' ? { phase: 'F', rows: cellPlan.rows, O: cellPlan.O?.[variant] } : { phase: 'done', O: cellPlan.O?.[variant], F: cellPlan.F?.[variant] };
     const keepStaged = (variant, cells) => { if (staged) (cellPlan.result ||= {})[variant] = cells.O || cells.F; return cells; };
-    const { acts, bound, out, support, stop, control, keep, keepBack, answer, answerOpen, openBack, back, turn } = keepStaged('cur', r20Cells(cellUnits, sides, ids, world, context, skipped, stageFor('cur')));
+    // DEBUG：这张推演表的编号（格子记录的来源，r20NoteCtx）。
+    const noteSerial = lwcsDebug() ? ++r20TableSerialNext : 0;
+    const { acts, bound, out, support, stop, control, keep, keepBack, answer, answerOpen, openBack, back, turn } = keepStaged('cur', r20WithNoteCtx(`cur#${noteSerial}`, () => r20Cells(cellUnits, sides, ids, world, context, skipped, stageFor('cur'))));
     const against = Object.fromEntries([...new Set(sides)].map(side => [side, units.filter((unit, row) => sides[row] !== side)]));
     // The field R20_LATE_ROUNDS round ends on, when anything on it runs on a clock (a state with rounds left, a sustain,
     // a periodic change): every unit as the engine's own window view leaves it (r10WindowView: states past their time
@@ -43494,7 +43537,7 @@
     if (units.some(unit => Object.keys(unit.持续效果 || {}).length || Object.values(unit.状态效果 || {}).some(state => typeof state?.duration === 'number'))) {
       const views = cellPlan?.views?.late || units.map(unit => r20FullStrength(r10WindowView(r10DecisionTable(request), world, unit, R20_LATE_ROUNDS, unit)));
       if (cellPlan) (cellPlan.views ||= {}).late = views;
-      late = { ...keepStaged('late', r20Cells(views, sides, ids, world, null, null, stageFor('late'))), units: views };
+      late = { ...keepStaged('late', r20WithNoteCtx(`late#${noteSerial}`, () => r20Cells(views, sides, ids, world, null, null, stageFor('late')))), units: views };
     }
     // 到期（11-16 第 5 题「打让全队变强的节点」）: the late cells keep what still has rounds left R20_LATE_ROUNDS on to the
     // race's end — a support's three-round buff never ran out, so laying it again, and the support, were worth nothing. A pair
@@ -43515,7 +43558,7 @@
       if (far > R20_LATE_ROUNDS) {
         const views = cellPlan?.views?.bare || units.map(unit => r20FullStrength(r10WindowView(r10DecisionTable(request), world, unit, far, unit)));
         if (cellPlan) (cellPlan.views ||= {}).bare = views;
-        bare = { ...keepStaged('bare', r20Cells(views, sides, ids, world, null, null, stageFor('bare'))), units: views, ends };
+        bare = { ...keepStaged('bare', r20WithNoteCtx(`bare#${noteSerial}`, () => r20Cells(views, sides, ids, world, null, null, stageFor('bare')))), units: views, ends };
       }
     }
     if (staged) { cellPlan.count = count; return null; }
@@ -43579,6 +43622,7 @@
     if (table.strikes) table.strikes.sort((left, right) => left.at - right.at);
     Object.assign(table, r20Locks(world, table.units));
     Object.assign(table, r20Derive(table));
+    if (noteSerial) r20TableSerials.set(table, noteSerial);
     const core = { table, context, world, ids, sides, tableStartedAt };
     // 多线程分摊援护评估（11-22）：分工计划只要几行时，建完表的其余部分就停下，算这几行交回；拿到合并好的援护再补完收尾。
     const plan = r20AssistPlans.get(request);
@@ -44209,10 +44253,13 @@
     const memoStore = (r20CellMemo.get(result) || (r20CellMemo.set(result, new Map()), r20CellMemo.get(result)));
     const copyCells = cells => cells && ({ ...cells, units: cells.units.slice(), acts: cells.acts.slice(), turn: cells.turn.slice(),
       ...Object.fromEntries(['out', 'support', 'stop', 'control', 'keep', 'keepBack', 'answer', 'answerOpen', 'openBack', 'back'].filter(key => cells[key]).map(key => [key, cells[key].map(row => row.slice())])) });
+    // DEBUG：候选重算的格子记录来源「tag:候选#表」（推演按它读的那张去配）。
+    const noteCtx = tag => `${tag}:${candidate?.candidateId || ''}#${r20TableSerials.get(table) || 0}`;
     const memoCells = (tag, rows, build) => {
-      if (!memoStore) return build();
+      const built = lwcsDebug() ? () => r20WithNoteCtx(noteCtx(tag), build) : build;
+      if (!memoStore) return built();
       const key = `${tag}|${memoKey(rows)}`;
-      if (!memoStore.has(key)) memoStore.set(key, copyCells(build()));
+      if (!memoStore.has(key)) memoStore.set(key, copyCells(built()));
       else r20Work.cellMemoHits = (r20Work.cellMemoHits || 0) + 1;
       return copyCells(memoStore.get(key));
     };
@@ -44266,7 +44313,8 @@
     if (added.length) {
       r20Work.addedUnits += added.length;
       const context = r9v2LinearCapacityProjectionContext(after, table.contexts);
-      const all = unitsNow.concat(added), size = all.length;
+      const all = unitsNow.concat(added), size = all.length, noteBefore = r20NoteCtx;
+      if (lwcsDebug()) r20NoteCtx = noteCtx('main');
       // DEBUG：推演账本按全部单位（含这一手新加的）的编号称呼各行。
       if (trace?.ledger) trace.ledgerIds = all.map(unit => preview.unitId(unit));
       sidesNow = table.sides.concat(added.map(unit => sideOf(after, unit)));
@@ -44305,6 +44353,7 @@
         }
       }
     }
+    if (added.length && lwcsDebug()) r20NoteCtx = '';
     mark('addedMs');
     // What each unit has left before the adjustments below: what they take off its HP goes off its stamina too.
     const hpMark = remaining.slice();
@@ -44805,7 +44854,7 @@
     const pressSeed = idle && commitRow !== undefined && table.sides[commitRow] !== table.sides[actorRow] &&
       ['BASIC_ATTACK', 'RELEASE_SKILL'].includes(seedKind) && seedAnswered
       ? { row: commitRow, actor: actorRow, time: Math.max(0, Number(preview.pressTime?.(table.units[actorRow], declaredNow, table.units[commitRow], table.world)) || 0) } : null;
-    const plan = { pressSeed, denied, until, base: table, leaves, baseCount: count, changed, busy, strikes: strikes.length ? strikes : null, expired: expiredCells, cuts: cuts.length ? cuts : null, idle, strikeAt, selfRate, selfDamage, ...(selfPress > 0 ? { selfPress: { row: actorRow, time: selfPress, by: pressSourceRow } } : {}), ...(commit ? { commit } : {}), ...(trace ? { falls: [] } : {}), ...(trace?.ledger ? { ledger: trace.ledger, ledgerIds: trace.ledgerIds || null } : {}),
+    const plan = { pressSeed, denied, until, base: table, leaves, baseCount: count, changed, busy, strikes: strikes.length ? strikes : null, expired: expiredCells, cuts: cuts.length ? cuts : null, idle, strikeAt, selfRate, selfDamage, ...(selfPress > 0 ? { selfPress: { row: actorRow, time: selfPress, by: pressSourceRow } } : {}), ...(commit ? { commit } : {}), ...(trace ? { falls: [] } : {}), ...(trace?.ledger ? { ledger: trace.ledger, ledgerIds: trace.ledgerIds || null, ledgerCandidate: candidate?.candidateId || '' } : {}),
       // 每个候选各自的结局（K10，11-26 外部意见「价值函数要选 A / 选 B 之后各怎样」）：CANDIDATE_OUTCOMES 开时这一手的推演也出 report.outcomes，
       // 下面按各结局的状态（r20OutcomeStates）放进返回的 outcomes。终局价值（K2）接上之前不参与估值，默认关（多算各结局的剩余要花时间）。
       ...(root.__LWCS_TUNE__?.CANDIDATE_OUTCOMES === true ? { report: {} } : {}) };
