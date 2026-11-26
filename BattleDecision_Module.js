@@ -40336,17 +40336,29 @@
         count: r20LedgerNum(rates.countOf[row]), countFrom: root.__LWCS_TUNE__?.ACTION_COUNT !== true ? '开关关（按 1）'
           : n('turnLog') ? `先验 ${R20_COUNT_PRIOR} 次 + 记录 ${n('turnLog')} 回合` : '没有记录（按 1）' });
     }
-    // detailUntil：系数链记到推演第几回合（r20Race 每步的 u；默认 2，root.__LWCS_DEBUG__.detailRounds 可调，Infinity 全记）。
+    // detailUntil：系数链记到推演第几回合（默认不限、全记；root.__LWCS_DEBUG__.detailRounds 可调小）。用户 11-26 问「几乎没人看是指的？
+    // 你以后分析也不会用到吗？」——2 回合之后正是倒下模型（拖尾）、召唤物要查的那段，不按回合砍；体积靠下面的去重。
+    // notes：这份推演里格子组成 / 开局接法说明的字典（1 起编号，[0] 空着）；每一下的 cell / pair 只写编号（同一对每一步都一样，
+    // 整段重复存占一局账本的三成多）。
     const run = { tag: plan.ledgerTag || '主推演', weight: r20LedgerNum(plan.traceWeight ?? 1), units, steps: [],
-      detailUntil: Number(lwcsDebug()?.detailRounds ?? 2) };
+      detailUntil: Number(lwcsDebug()?.detailRounds ?? Infinity), notes: [null] };
     (plan.ledger.runs ||= []).push(run);
     return run;
   }
-  // 这一下的系数链：格子（取的哪一招）、开局这一下的接法、以及 r20Race 乘上的各系数（ids：推演表的编号）。
-  function r20LedgerStrike(view, unit, target, factors, ids, ctx = '') {
+  const r20RunNoteIndex = new WeakMap();
+  function r20RunNote(run, note) {
+    if (!note || !run) return note || null;
+    let index = r20RunNoteIndex.get(run);
+    if (!index) r20RunNoteIndex.set(run, index = new Map());
+    const text = JSON.stringify(note);
+    if (!index.has(text)) { index.set(text, run.notes.length); run.notes.push(note); }
+    return index.get(text);
+  }
+  // 这一下的系数链：格子（取的哪一招）、开局这一下的接法（在这份推演的 notes 字典里的编号）、以及 r20Race 乘上的各系数（ids：推演表的编号）。
+  function r20LedgerStrike(view, unit, target, factors, ids, ctx = '', run = null) {
     const key = value => `${ids?.[unit]}>${ids?.[target]}|${Number(value)}`;
-    return { out: r20LedgerNum(view.out?.[unit]?.[target]), cell: r20NoteFind('cell', key(view.out?.[unit]?.[target]), ctx),
-      pair: r20NoteFind('pair', key(view.keep?.[target]?.[unit]), ctx), ...(ctx ? { view: ctx } : {}), ...Object.fromEntries(Object.entries(factors).map(([k, value]) => [k, r20LedgerNum(value)])) };
+    return { out: r20LedgerNum(view.out?.[unit]?.[target]), cell: r20RunNote(run, r20NoteFind('cell', key(view.out?.[unit]?.[target]), ctx)),
+      pair: r20RunNote(run, r20NoteFind('pair', key(view.keep?.[target]?.[unit]), ctx)), ...(ctx ? { view: ctx } : {}), ...Object.fromEntries(Object.entries(factors).map(([k, value]) => [k, r20LedgerNum(value)])) };
   }
   // 一次最外层决策的账本条目（K38）：providerDepth 从 0 进到 1 时建（只建已准备好的请求），出来时收；估值里嵌套推测别人怎么应对的
   //（providerDepth > 1）只计数。决策里各处的记录——看到的局面、剪枝、逐个估值、排序与抽选、离场估值、推演表与现局推演、出招记录——都挂在这一条上。
@@ -43008,7 +43020,7 @@
         // DEBUG：这一下的系数链（strike = 格子 out × 留下 takes × 出手份额 [held·pace·press·surv·burst] × 攻防倍率 × 伤害份额 × 观察校准 × 每回合次数）。
         if (lgStep) Object.assign(lgStep.u[unit], r20LedgerStrike(cells(unit, target), unit, target, { takes: takes(cells(unit, target), target, unit), held: heldShare[unit], pace: pace[unit],
           press: pressEff[unit], surv: surv[unit], burst: burst ? burst[unit] : 1, off: offMul[unit], def: defMul[target], hitRate: hitRate[unit], observed: observedRatio(unit, target),
-          count: countOf[unit], strike }, lgIds, lgCtx(cells(unit, target), unit, target)), { target: lgId(target) });
+          count: countOf[unit], strike }, lgIds, lgCtx(cells(unit, target), unit, target), lg), { target: lgId(target) });
         // 围攻：同时挨 n 人打，挡下的份额打折（见 pressEff 处）。
         if (besiegedBy[target] > 1 && strike > 0) {
           const kept = takes(cells(unit, target), target, unit);
@@ -43049,7 +43061,7 @@
               // DEBUG：换目标这一下照乘出手份额、攻防倍率、伤害份额与观察校准，没乘每回合次数与围攻（与上面的 strike 不同）。
               if (lgStep) lgStep.u[unit] = { ...lgKeep, ...r20LedgerStrike(cells(unit, other), unit, other, { takes: takes(cells(unit, other), other, unit), held: heldShare[unit], pace: pace[unit],
                 press: pressEff[unit], surv: surv[unit], burst: burst ? burst[unit] : 1, off: offMul[unit], def: defMul[other],
-                hitRate: hitRate[unit], observed: observedRatio(unit, other), count: 1, strike: hit }, lgIds, lgCtx(cells(unit, other), unit, other)),
+                hitRate: hitRate[unit], observed: observedRatio(unit, other), count: 1, strike: hit }, lgIds, lgCtx(cells(unit, other), unit, other), lg),
                 target: lgId(other), why: '换目标（原目标交换不划算）', siege: null, switchCost: r20LedgerNum(switchCost(other)), note: '换目标这一下没乘每回合次数与围攻' };
             }
           }

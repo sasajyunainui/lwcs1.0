@@ -491,7 +491,7 @@
   const debugTile = c => {
     if ((readSet().debug || '关闭') !== '开启') return '';
     const d = debugLedger(), n = d?.ledger?.length || 0;
-    return `<section class="set-tile"><header>${c.sock('bug', 'gd')}<div><small>战斗 · DEBUG${n ? ` · ${n} 次决策` : ''}</small><strong>推演账本${c.hint('导出最近的 AI 决策账本（JSON 文件），交给开发排查；清空释放内存。')}</strong></div></header>
+    return `<section class="set-tile"><header>${c.sock('bug', 'gd')}<div><small>战斗 · DEBUG${n ? ` · ${n} 次决策` : ''}</small><strong>推演账本${c.hint('导出最近的 AI 决策账本（压缩的 JSON 文件），交给开发排查；清空释放内存。')}</strong></div></header>
       <div class="opts set-opts" style="--n:2"><button class="opt" type="button" data-debug-ledger="export"${n ? '' : ' disabled'}><i class="fa-solid fa-file-export"></i><span>导出</span></button><button class="opt" type="button" data-debug-ledger="clear"${n ? '' : ' disabled'}><i class="fa-solid fa-trash-can"></i><span>清空</span></button></div></section>`;
   };
   // 战斗代理模式存在原项目（BattleUIBridge，存储键 lwcs_battle_submit_mode），座舱只做中文显示映射
@@ -543,13 +543,16 @@
     if (k === 'debug') { applyDebug(val); window.COCKPIT.refresh(); }
   });
   // 推演账本：导出（下载 JSON：决策账本 ledger 与运行时规则记录 runtime）、清空。
-  document.addEventListener('click', e => {
+  // 导出用 gzip（用户 11-26「大可以直接压缩文件，反正最终是用脚本提取」：账本 JSON 压缩约 8 倍）；浏览器不支持 CompressionStream 时存原样 JSON。
+  document.addEventListener('click', async e => {
     const b = e.target.closest('[data-debug-ledger]'); if (!b || b.disabled) return;
     const d = debugLedger(); if (!d) return;
     if (b.dataset.debugLedger === 'export') {
       try {
-        const blob = new Blob([JSON.stringify({ exportedAt: new Date().toISOString(), ledger: d.ledger, runtime: d.runtime || [] })], { type: 'application/json' });
-        const a = document.createElement('a'); a.href = URL.createObjectURL(blob); a.download = `lwcs-debug-ledger-${Date.now()}.json`;
+        const json = JSON.stringify({ exportedAt: new Date().toISOString(), ledger: d.ledger, runtime: d.runtime || [] });
+        const gzip = typeof CompressionStream === 'function';
+        const blob = gzip ? await new Response(new Blob([json]).stream().pipeThrough(new CompressionStream('gzip'))).blob() : new Blob([json], { type: 'application/json' });
+        const a = document.createElement('a'); a.href = URL.createObjectURL(blob); a.download = `lwcs-debug-ledger-${Date.now()}.json${gzip ? '.gz' : ''}`;
         document.body.appendChild(a); a.click(); setTimeout(() => { URL.revokeObjectURL(a.href); a.remove(); }, 1000);
       } catch (err) { try { (window.MVU_Toast || window.parent?.MVU_Toast)?.show?.(`导出失败：${err?.message || err}`, 'warning'); } catch (e2) {} }
     } else { d.ledger.length = 0; d.runtime = []; d.cellNotes?.clear?.(); d.pairNotes?.clear?.(); window.COCKPIT.refresh(); }
