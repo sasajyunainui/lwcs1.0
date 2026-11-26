@@ -26363,6 +26363,8 @@ function conditionSubject(condition = {}, actor = {}, target = {}, context = {})
         ? clamp(baseProbability + windupSwing * DODGE_WINDUP_SWING - (area ? DODGE_AREA_PENALTY : 0), DODGE_FLOOR, DODGE_CAP)
         : baseProbability,
       baseProbability,
+      // 经验差那一项（DEBUG 对账：推演与掷骰的闪避率按项对比，11-27）
+      seasoned,
       windupSwing,
       areaMove: area,
       incomingKnown: !!move,

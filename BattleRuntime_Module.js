@@ -15988,6 +15988,12 @@
           preparedDefenseConsumed: !!preparedDefense,
         },
       });
+      // DEBUG（K28 闪避率对账，11-27）：掷骰的拆项按事件编号记进运行时记录（与 BattleDecision r20LedgerDodge 同口径）——精简证据会裁掉事件 meta，
+      // 对账不靠它；关着时什么都不记，事件与改前相同。
+      lwcsRuntimeNote('闪避', { eventId: event?.eventId || '', rate: probability, base: contest.baseProbability, share: contest.share, seasoned: contest.seasoned,
+        windup: contest.windupSwing, area: !!contest.areaMove, known: !!contest.incomingKnown, prepared: !!preparedDefense,
+        cls: incomingDeclaration ? previewRuntime.declarationDamageClass?.(incomingDeclaration) || '' : '', reactionAgility: contest.reactionAgility, sourceAgility: contest.sourceAgility,
+        reactionPressure: contest.reactionPressure, attackPressure: contest.attackPressure });
       // 后撤闪避（用户 11-19；原作梦红尘倒飞、墨珏振翼拉开、卢宇星闪电后退）：闪开就顺势退到后排，近身招式要重新贴近；
       // 多付一份移动体力（同主动后撤，闪避同价），这一下不接反击。闪不开照常挨打、不退。
       const retreat = declaration?.retreat === true && !preparedDefense;

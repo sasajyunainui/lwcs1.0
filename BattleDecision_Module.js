@@ -40300,6 +40300,18 @@
   const r20LedgerRow = list => Array.from(list || [], r20LedgerNum);
   const r20LedgerSkill = skill => skill && typeof skill === 'object' ? String(skill.魂技名 || skill.name || skill.id || '') : String(skill || '');
   const r20LedgerMove = move => !move ? '' : String(move.actionKind || '').toUpperCase() === 'BASIC_ATTACK' ? '普攻' : `魂技：${r20LedgerSkill(move.skill)}`;
+  // 闪避成功率的拆项（K28 闪避率对账，11-27）：与 BattleRuntime 掷骰时记在 dodge 事件 meta 里的同一口径——基础（反应压力之比 share + 经验差
+  // seasoned）、来招前摇 windup、范围、双方有效敏捷与反应压力、来招类别（远程 / 精神另乘倍率）；p 是 r20Stand 用的那个数。
+  function r20LedgerDodge(unit, attacker, incoming = null, prepared = false) {
+    const runUp = r20RunUp(unit, attacker, incoming);
+    const contest = preview.calculateReactionContest?.(unit, attacker, runUp);
+    if (!contest) return null;
+    return { p: r20LedgerNum(preview.calculateDodgeProbability(unit, attacker, prepared, runUp)), base: r20LedgerNum(contest.baseProbability),
+      share: r20LedgerNum(contest.share), seasoned: r20LedgerNum(contest.seasoned), windup: r20LedgerNum(contest.windupSwing), area: !!contest.areaMove,
+      known: !!contest.incomingKnown, reactionAgility: r20LedgerNum(contest.reactionAgility), sourceAgility: r20LedgerNum(contest.sourceAgility),
+      reactionPressure: r20LedgerNum(contest.reactionPressure), attackPressure: r20LedgerNum(contest.attackPressure),
+      cls: runUp ? preview.declarationDamageClass?.(runUp) || '' : '', prepared: !!prepared };
+  }
   // 这一步没打敌人的原因（r20Race idleWhy 的编号）。
   const R20_LEDGER_IDLE = Object.freeze(['打了', '够不着或没有能打的', '帮队友比打划算', '交换不划算又没有更好的目标', '被压住', '份额或倍率为零',
     '这一下全被挡下', '被控住', '维持控制', '维持增益或召唤', '维持破防']);
@@ -41641,7 +41653,8 @@
     // DEBUG：开局这一下按哪一招接（来招者整招最强的一招，r20RawHit）、接法与留下的份额；之后挨的还手按假定的普攻（stand）。
     if (lwcsDebug()) r20NotePair(units[other], units[row], opening.keep, { move: !raw ? '算不出整招（按格子）' : raw.move ? r20LedgerMove(raw.move) : '按格子（没有那一招）',
       theirs: raw?.damage, soak: openStand.soak, guard: openStand.guard, dodge: openStand.dodge, kind: opening.kind, keep: opening.keep, answer: opening.answer, back: opening.back,
-      weight: r20Weight(cells.out[other][row]), afterMove: '普攻（假定）', afterKind: struck.kind, afterKeep: struck.keep, afterDodge: stand.dodge });
+      weight: r20Weight(cells.out[other][row]), afterMove: '普攻（假定）', afterKind: struck.kind, afterKeep: struck.keep, afterDodge: stand.dodge,
+      dodgeWhy: r20LedgerDodge(units[row], units[other], raw?.move || null), afterDodgeWhy: r20LedgerDodge(units[row], units[other]) });
     // Development hook (absent in play): which answer a pair's opening hit meets, with the stand it was weighed on.
     root.__LWCS_DECISION_DEBUG__?.onFillPair?.({ units, row, other, stand: openStand, opening, weight: r20Weight(cells.out[other][row]), out: cells.out[other][row], struck });
     cells.keep[row][other] = opening.keep; cells.answerOpen[row][other] = opening.answer;
@@ -43344,11 +43357,11 @@
           : idle && time < idle[unit] ? '让过这一回合' : idleWhy ? R20_LEDGER_IDLE[idleWhy[unit]] || String(idleWhy[unit]) : '';
         // 系数链窗口之外的步只留常用的整列数（挨的、回复、剩余、倒下概率、拖尾欠账、没打敌人的原因）。
         if (!lgRow.u) Object.assign(lgRow, { dt: r20LedgerNum(stepTime), dealt: r20LedgerRow(dealt), mended: r20LedgerRow(mended), left: r20LedgerRow(left),
-          ...(distOn ? { fall: Array.from({ length: count }, (value, unit) => r20LedgerNum(oddsAt(unit, time + stepTime).fall)), debt: r20LedgerRow(debt) } : {}),
+          ...(distOn ? { fall: Array.from({ length: count }, (value, unit) => r20LedgerNum(oddsAt(unit, time + stepTime).fall)), debt: r20LedgerRow(debt), mu: r20LedgerRow(muIn), vr: r20LedgerRow(vrIn) } : {}),
           idle: Array.from({ length: count }, (value, unit) => why(unit)) });
         else Object.assign(lgRow, { dt: r20LedgerNum(stepTime), next: r20LedgerNum(nextChange - time), ...(flowOn ? { tailStep: r20LedgerNum(tailStep) } : {}), falls: r20LedgerRow(falls),
           dealt: r20LedgerRow(dealt), mended: r20LedgerRow(mended), hits: r20LedgerRow(hits), left: r20LedgerRow(left), held: r20LedgerRow(heldShare), pace: r20LedgerRow(pace),
-          surv: r20LedgerRow(surv), ...(distOn ? { fall: Array.from({ length: count }, (value, unit) => r20LedgerNum(oddsAt(unit, time + stepTime).fall)), debt: r20LedgerRow(debt), varIn: r20LedgerRow(varIn) } : {}),
+          surv: r20LedgerRow(surv), ...(distOn ? { fall: Array.from({ length: count }, (value, unit) => r20LedgerNum(oddsAt(unit, time + stepTime).fall)), debt: r20LedgerRow(debt), mu: r20LedgerRow(muIn), vr: r20LedgerRow(vrIn), varIn: r20LedgerRow(varIn) } : {}),
           tick: tick ? r20LedgerRow(tick) : null, tickAdd: r20LedgerRow(tickAdd), off: r20LedgerRow(offMul), def: r20LedgerRow(defMul), summonOut: r20LedgerRow(summonOut),
           press: r20LedgerRow(pressEff), ...(paceWhy ? { paceWhy: paceWhy.map(code => ({ 8: '维持控制', 9: '维持增益或召唤', 10: '维持破防' })[code] || '') } : {}),
           idle: Array.from({ length: count }, (value, unit) => why(unit)) });
