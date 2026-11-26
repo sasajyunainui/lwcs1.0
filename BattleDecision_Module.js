@@ -41644,17 +41644,59 @@
     byDefender.set(defender, value);
     return value;
   }
+  // 接法按招式份额时魂技那一份（与格子同一个 r20SkillShare）：看得见技能列表的按这一招用得起几次 ÷ R20_HORIZON 作先验（r20Cell 同算法），
+  // 看不见的（按看到过的技能）按 R20_UNSEEN_SKILL_SHARE；再按观察到的出招记录（moveLog）收缩。
+  function r20AnswerSkillShare(attacker, move) {
+    let base = R20_UNSEEN_SKILL_SHARE;
+    const entry = affordablePreparedSkills(attacker).find(item => item?.skill === move?.skill) || null;
+    if (entry) {
+      const costs = r9v2LinearCapacityCostVector(attacker, entry.startupCosts);
+      let uses = R20_HORIZON;
+      if (costs.valid) {
+        const resources = r20CapacityResources(attacker);
+        for (const key of ['sp', 'men']) if (costs[key] > 0) uses = Math.min(uses, Math.floor((Number(resources[key]) || 0) / costs[key] + 1e-9));
+      }
+      base = Math.max(1, uses) / R20_HORIZON;
+    }
+    return clamp(r20SkillShare(attacker, base), 0, 1);
+  }
   function r20FillPair(cells, units, acts, row, other) {
     if (!acts[row]) { cells.keep[row][other] = 1; cells.keepBack[row][other] = 1; cells.answer[row][other] = 0; cells.answerOpen[row][other] = 0; if (cells.openBack) cells.openBack[row][other] = 0; return; }
     const stand = r20Stand(units[row], units[other]), raw = r20RawHit(units[other], units[row]);
-    const openStand = raw ? { ...(raw.move ? r20Stand(units[row], units[other], raw.move) : stand), theirs: raw.damage,
-      incomingRanged: !!raw.move && preview.declarationDamageClass?.(raw.move) === 'RANGED' } : stand;
-    const opening = r20Meet(openStand, r20Weight(cells.out[other][row])), struck = r20Meet(stand, r20Weight(cells.back[other][row]));
-    // DEBUG：开局这一下按哪一招接（来招者整招最强的一招，r20RawHit）、接法与留下的份额；之后挨的还手按假定的普攻（stand）。
+    // 看得见的戒备姿态（11-27，用户「你自己判断吧」；只用决策时已经摆着的，还没摆的不猜）：对方摆着防御 / 闪避姿态（BattleRuntime
+    // activeDefenseStance：回合末失效、挨第一下就用掉；信念画像照抄看得见的那份），开局这一下按有戒备接（prepared），接法就是那一种——标准 1v1
+    // 420 局实际的闪避里 25% 用了戒备，推演开局都按没戒备算（tier-2 Y 域 ②）。之后挨的还手照旧。
+    const stance = units[row]?.__battleRuntime?.activeDefenseStance;
+    const stanceKind = stance && stance.consumed !== true && ['DEFEND', 'EVADE'].includes(String(stance.actionKind || stance.type || '').trim().toUpperCase())
+      ? String(stance.actionKind || stance.type).trim().toUpperCase() : '';
+    const openStand = raw ? { ...(raw.move ? r20Stand(units[row], units[other], raw.move, !!stanceKind) : stanceKind ? r20Stand(units[row], units[other], null, true) : stand), theirs: raw.damage,
+      incomingRanged: !!raw.move && preview.declarationDamageClass?.(raw.move) === 'RANGED' } : stanceKind ? r20Stand(units[row], units[other], null, true) : stand;
+    const weight = r20Weight(cells.out[other][row]), struck = r20Meet(stand, r20Weight(cells.back[other][row]));
+    let opening = r20Meet(openStand, weight, stanceKind), mix = null;
+    // 开局这一下按招式份额接（11-27；用户 11-26「默认对方每次都用最强那一招……怎么又来了？？？」，11-27「你自己判断吧」）：格子 11-24 起按 MOVE_MIX
+    // 混了普攻与魂技（r20Cell），这一下的接法却只按来招者整招最强的一招（r20RawHit）——标准 1v1 420 局「推演那一下 ÷ 实际落下」假定来招是魂技 1.30、
+    // 是普攻 0.81（tier-2 Y 域 ⑥）。最强一招是魂技时普攻也接一次：留下按两招整招伤害 × 份额加权，还手的机会、打回去的量按份额加权。之后挨的还手
+    // 仍按假定的普攻（stand）。
+    const skillMove = raw?.move && String(raw.move.actionKind || '').toUpperCase() !== 'BASIC_ATTACK' && !hasStateFlag(units[other], 'disarm') ? raw.move : null;
+    if (skillMove) {
+      const basicMove = { actionKind: 'BASIC_ATTACK', targetIds: [preview.unitId(units[row])], skill: basicAttackSkill(units[other]) };
+      const basicDamage = Number(preview.incomingMoveDamage(units[other], basicMove, units[row], r20World)) || 0;
+      const share = r20AnswerSkillShare(units[other], skillMove);
+      if (basicDamage > 0 && share < 1 - 1e-9) {
+        const onBasic = r20Meet({ ...r20Stand(units[row], units[other], basicMove, !!stanceKind), theirs: basicDamage, incomingRanged: preview.declarationDamageClass?.(basicMove) === 'RANGED' }, weight, stanceKind);
+        const onSkill = opening, ws = share * raw.damage, wb = (1 - share) * basicDamage;
+        opening = { ...onSkill, keep: (ws * onSkill.keep + wb * onBasic.keep) / (ws + wb),
+          answer: share * (Number(onSkill.answer) || 0) + (1 - share) * (Number(onBasic.answer) || 0), back: share * (Number(onSkill.back) || 0) + (1 - share) * (Number(onBasic.back) || 0) };
+        mix = { share, skillDamage: raw.damage, basicDamage, keepSkill: onSkill.keep, keepBasic: onBasic.keep, kindSkill: onSkill.kind, kindBasic: onBasic.kind };
+      }
+    }
+    // DEBUG：开局这一下按哪一招接（来招者整招最强的一招，r20RawHit；是魂技时与普攻按份额混合，mix）、接法与留下的份额；之后挨的还手按假定的普攻（stand）。
     if (lwcsDebug()) r20NotePair(units[other], units[row], opening.keep, { move: !raw ? '算不出整招（按格子）' : raw.move ? r20LedgerMove(raw.move) : '按格子（没有那一招）',
       theirs: raw?.damage, soak: openStand.soak, guard: openStand.guard, dodge: openStand.dodge, kind: opening.kind, keep: opening.keep, answer: opening.answer, back: opening.back,
-      weight: r20Weight(cells.out[other][row]), afterMove: '普攻（假定）', afterKind: struck.kind, afterKeep: struck.keep, afterDodge: stand.dodge,
-      dodgeWhy: r20LedgerDodge(units[row], units[other], raw?.move || null), afterDodgeWhy: r20LedgerDodge(units[row], units[other]) });
+      ...(stanceKind ? { stance: stanceKind } : {}), ...(mix ? { mix: { share: r20LedgerNum(mix.share), skillDamage: r20LedgerNum(mix.skillDamage), basicDamage: r20LedgerNum(mix.basicDamage), keepSkill: r20LedgerNum(mix.keepSkill),
+        keepBasic: r20LedgerNum(mix.keepBasic), kindSkill: mix.kindSkill, kindBasic: mix.kindBasic } } : {}),
+      weight, afterMove: '普攻（假定）', afterKind: struck.kind, afterKeep: struck.keep, afterDodge: stand.dodge,
+      dodgeWhy: r20LedgerDodge(units[row], units[other], raw?.move || null, !!stanceKind), afterDodgeWhy: r20LedgerDodge(units[row], units[other]) });
     // Development hook (absent in play): which answer a pair's opening hit meets, with the stand it was weighed on.
     root.__LWCS_DECISION_DEBUG__?.onFillPair?.({ units, row, other, stand: openStand, opening, weight: r20Weight(cells.out[other][row]), out: cells.out[other][row], struck });
     cells.keep[row][other] = opening.keep; cells.answerOpen[row][other] = opening.answer;
