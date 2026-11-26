@@ -3890,7 +3890,7 @@ class BattleUIComponent {
           /* 这次行动里带演算的机制事实（破防、对轰、抢先）：事实句已在结算里，这里只补演算。 */
           const 演算 = (Array.isArray(node?.mechanicFactIds) ? node.mechanicFactIds : [])
             .map(id => 机制事实.get(String(id))).filter(fact => fact?.judgement).map(渲染判定演算).join('');
-          if (!decisions.length && !(node?.reconciliation || []).length && !演算) return '';
+          if (!decisions.length && !(node?.reconciliation || []).length && !(node?.raceReconciliation || []).length && !演算) return '';
 
           const 决策块 = decisions.map(entry => {
             const trace = entry?.trace || {};
@@ -3939,11 +3939,25 @@ class BattleUIComponent {
             .map(row => `<li>${htmlEscapeText(对账种类标签[row?.kind] || row?.kind || '')}${row?.targetName ? ` · ${htmlEscapeText(row.targetName)}` : ''}：预演给出了这项效果，但结算事实里没有对应记录</li>`)
             .join('');
 
+          /* 推演对账：这一手推演预计的对实际（战斗结束后才给玩家，见 BattleReport reconcileRace）。 */
+          const 百分 = value => `${Math.round(Number(value) * 100)}%`;
+          const 推演对账 = (Array.isArray(node?.raceReconciliation) ? node.raceReconciliation : []).map(row => {
+            const 判定 = row?.status === 'CONFIRMED' ? '准' : row?.status === 'MISSED' ? '偏差大' : '待定';
+            const 名 = htmlEscapeText(row?.targetName || '');
+            const 内容 = row?.kind === 'RACE_FALL_CHANCE'
+              ? `推演到第 ${Number(row?.expected?.byRound) || 0} 回合末倒下的概率 ${百分(row?.expected?.chance)}，实际${!row?.actual ? '还没打到' : row.actual.fell ? `第 ${Number(row.actual.round) || 0} 回合倒下` : '没有倒下'}`
+              : row?.kind === 'RACE_FALL'
+              ? `推演约第 ${Number(row?.expected?.round) || 0} 回合倒下，实际${row?.actual ? `第 ${Number(row.actual.round) || 0} 回合` : '没有倒下'}`
+              : `推演两回合平均每回合挨 ${百分(row?.expected?.share)}，实际${row?.actual ? 百分(row.actual.share) : '还没打完'}`;
+            return `<li class="battle-chain-race battle-chain-race--${String(row?.status || '').toLowerCase()}"><span>${判定}</span>${名}：${内容}</li>`;
+          }).join('');
+
           return '<details class="battle-preview-trace-fold battle-chain-fold">'
             + '<summary>判定依据</summary>'
             + (演算 ? `<section class="battle-chain-decision battle-chain-judgements"><h5>判定演算</h5>${演算}</section>` : '')
             + 决策块
             + (未确认 ? `<section class="battle-chain-unconfirmed"><h5>未能确认的预测</h5><ul>${未确认}</ul></section>` : '')
+            + (推演对账 ? `<section class="battle-chain-race-recon"><h5>推演对账</h5><ul>${推演对账}</ul></section>` : '')
             + '</details>';
         }
 

@@ -3203,6 +3203,68 @@
       .filter(Boolean);
   }
 
+  /* 推演对账（用户 11-26「接上吧」）：旧引擎的预测（healthTrajectory、goalProjection）在新估值下是空的，「预测对实际」只剩这一手的即时结算。
+     新估值每次决策都留出招记录（reasonRecord，正式游玩也记），这里核对选中那手的推演：
+     ① 每人头两回合平均每回合挨的（round1[].takes2，占生命上限；没有时取 takes）对 实际这一回合与下一回合的平均（落下 + 护盾吸收 + 持续伤害跳血）；
+        差在 max(5%, 预计的一半) 以内算准，两边都几乎不挨打的不列。
+     ② 两回合内倒下的概率（round1[].pf2）对 实际到下一回合末是否已出局；推演给了确切倒下时刻的（falls[].time，从这次决策起算、
+        取整到回合）另对实际出局的回合，差一回合以内算准。
+     战斗中不透露 AI 的推导（用户 11-18）：玩家、回顾视图只在战斗结束后才有，开发视图一直有（projectNarrativeChainForVisibility）。 */
+  const RACE_LOSS_TOLERANCE = 0.05;
+  function reconcileRace(decision = {}, ledger = [], options = {}) {
+    const record = decision?.reasonRecord;
+    if (!record || record.schemaVersion !== 'r20-reason-1' || !record.chosen) return [];
+    const directory = options?.directory instanceof Map ? options.directory : new Map();
+    const hpMaxOf = unitId => Math.max(1, number(options?.hpMaxById?.get?.(text(unitId)), 1));
+    const events = Array.isArray(ledger) ? ledger.filter(Boolean) : [];
+    const round = number(decision?.round, 0), lastRound = Math.max(0, ...events.map(event => number(event?.round, 0)));
+    const lossIn = (unitId, at) => events.reduce((sum, event) => {
+      if (number(event?.round, -1) !== at || !rawEventHitsTarget(event, unitId)) return sum;
+      const meta = rawMeta(event);
+      if (rawEventKindIs(event, 'hit_result')) return sum + Math.max(0, number(event?.appliedDamage, 0)) + Math.max(0, number(meta.shieldAbsorb, 0));
+      if (rawEventKindIs(event, 'state_tick') && /生命|hp/i.test(text(meta.resource || meta.resourceKey)) && number(meta.delta, 0) < 0) return sum - number(meta.delta, 0);
+      return sum;
+    }, 0);
+    const two = value => Number(Number(value).toFixed(2));
+    const rows = [];
+    for (const row of Array.isArray(record.chosen.round1) ? record.chosen.round1 : []) {
+      const unitId = text(row?.id), expected = Number(row?.takes2 ?? row?.takes);
+      if (!unitId || !Number.isFinite(expected)) continue;
+      if (lastRound < round + 1) {
+        if (expected > 0.005) rows.push({ kind: 'RACE_ROUND_LOSS', unitId, status: 'UNCONFIRMED', expected: { share: two(expected) }, actual: null, factIds: [] });
+        continue;
+      }
+      const actual = (lossIn(unitId, round) + lossIn(unitId, round + 1)) / 2 / hpMaxOf(unitId);
+      if (!(expected > 0.005) && !(actual > 0.005)) continue;
+      rows.push({ kind: 'RACE_ROUND_LOSS', unitId, status: Math.abs(actual - expected) <= Math.max(RACE_LOSS_TOLERANCE, 0.5 * expected) ? 'CONFIRMED' : 'MISSED',
+        expected: { share: two(expected) }, actual: { share: two(actual) }, factIds: [] });
+    }
+    const fellOf = unitId => events.find(event => rawEventKindIs(event, 'state_apply') && text(event?.actionType) === 'incapacitation' && rawEventHitsTarget(event, unitId)) || null;
+    // 推演按存活概率逐步降（FALL_DIST），多半不给确切的倒下时刻（falls 为空）：核对「两回合内倒下的概率」pf2 对 实际到下一回合末是否已出局——
+    // 概率 ≥ 50% 而倒了、或 < 50% 而没倒算准；概率不到 5% 又没倒的不列。
+    for (const row of Array.isArray(record.chosen.round1) ? record.chosen.round1 : []) {
+      const unitId = text(row?.id), chance = Number(row?.pf2);
+      if (!unitId || !Number.isFinite(chance)) continue;
+      const fell = fellOf(unitId), fellBy = !!fell && number(fell.round, 0) <= round + 1;
+      if (!(chance >= 0.05) && !fellBy) continue;
+      const settled = fellBy || lastRound > round + 1 || options?.battleOver === true;
+      rows.push({ kind: 'RACE_FALL_CHANCE', unitId, status: !settled ? 'UNCONFIRMED' : (chance >= 0.5) === fellBy ? 'CONFIRMED' : 'MISSED',
+        expected: { chance: two(chance), byRound: round + 1 }, actual: settled ? { fell: fellBy, ...(fell ? { round: number(fell.round, 0) } : {}) } : null,
+        factIds: fell?.eventId ? [text(fell.eventId)] : [] });
+    }
+    for (const fall of Array.isArray(record.chosen.falls) ? record.chosen.falls : []) {
+      const unitId = text(fall?.id), time = Number(fall?.time);
+      if (!unitId || !Number.isFinite(time)) continue;
+      const predicted = round + Math.floor(Math.max(0, time));
+      const fell = fellOf(unitId);
+      const observed = fell ? number(fell.round, 0) : null;
+      rows.push({ kind: 'RACE_FALL', unitId, status: observed !== null ? (Math.abs(observed - predicted) <= 1 ? 'CONFIRMED' : 'MISSED') : options?.battleOver ? 'MISSED' : 'UNCONFIRMED',
+        expected: { round: predicted }, actual: observed !== null ? { round: observed } : null, factIds: fell?.eventId ? [text(fell.eventId)] : [] });
+    }
+    return rows.map(({ unitId, ...row }) => ({ ...row, targetId: publicEntityId(directory, unitId),
+      targetName: playerSafeText(publicEntityName(directory, unitId, unitId), directory) }));
+  }
+
   function summarizeReconciliation(reconciliation = []) {
     const rows = Array.isArray(reconciliation) ? reconciliation : [];
     const countOf = status => rows.filter(row => text(row?.status) === status).length;
@@ -3223,6 +3285,18 @@
 
   /* 从战斗初始快照建立"单位→剩余生命"索引，供对账做预演自洽性检查。
      这是决策发生前的可见生命，与预演侧裁剪所用的基线同源。 */
+  // 推演对账用：战斗开始时每人的生命上限（与 buildRemainingHpIndex 同源）。
+  function buildHpMaxIndex(draft = {}) {
+    const index = new Map();
+    snapshotUnits(draft?.initialSnapshot || {}).forEach(entry => {
+      const unit = entry?.unit || {};
+      const hpMax = Number(unit?.hp_max ?? unit?.HP上限 ?? unit?.属性?.HP上限);
+      if (!Number.isFinite(hpMax) || !(hpMax > 0)) return;
+      unique([unit?.id, unit?.name, unit?.名称, unit?.unitId]).map(text).filter(Boolean).forEach(key => { if (!index.has(key)) index.set(key, hpMax); });
+    });
+    return index;
+  }
+
   function buildRemainingHpIndex(draft = {}) {
     const index = new Map();
     snapshotUnits(draft?.initialSnapshot || {}).forEach(entry => {
@@ -4714,6 +4788,8 @@
       sourceEventsByFactId = new Map(),
       ledger = [],
       remainingHpById = new Map(),
+      hpMaxById = new Map(),
+      battleOver = false,
       decisionRefs = new Map(),
     } = input;
 
@@ -4802,6 +4878,8 @@
         text(event?.eventKind) === 'state_tick' &&
         number(event?.round, 0) >= number(exchange?.round, 0)
       );
+      // 推演对账（reconcileRace）：选中那手的推演对实际，单独一栏，不进即时结算的对账计数。
+      const raceReconciliation = primary?.decision ? reconcileRace(primary.decision, ledger, { directory, hpMaxById, battleOver }) : [];
       const reconciliation = primary?.decision
         ? reconcileDecision(primary.decision, rawEvents, {
             directory,
@@ -4837,6 +4915,7 @@
         targetGroups: Array.isArray(exchange?.targetGroups) ? exchange.targetGroups : [],
         reconciliation,
         reconciliationSummary: summarizeReconciliation(reconciliation),
+        raceReconciliation,
         factIds: [...exchangeFactIds],
       };
     }).sort((left, right) =>
@@ -6318,6 +6397,8 @@
   ) {
     return (Array.isArray(narrativeChain) ? narrativeChain : []).map(node => {
       const projected = cloneValue(node);
+      // 推演对账是 AI 的推导：战斗中只给开发视图（用户 11-18：战斗中不透露），结束后各视图都有。
+      if (visibilityMode !== 'DEVELOPER' && !battleOver) delete projected.raceReconciliation;
       const primaryActorSide = text(entityEntry(directory, node?.actorId)?.side);
       projected.decision = node?.decision
         ? projectDecisionTraceForVisibility(node.decision, visibilityMode, primaryActorSide, battleOver, text(node?.actorId))
@@ -6890,6 +6971,9 @@
       },
       reconciliation: (Array.isArray(node?.reconciliation) ? node.reconciliation : [])
         .map(publicReconciliation),
+      raceReconciliation: (Array.isArray(node?.raceReconciliation) ? node.raceReconciliation : []).map(row => ({
+        kind: text(row?.kind), targetId: text(row?.targetId), targetName: text(row?.targetName), status: text(row?.status),
+        expected: cloneValue(row?.expected || {}), actual: row?.actual ? cloneValue(row.actual) : null })),
       reconciliationSummary: {
         total: Math.max(0, number(node?.reconciliationSummary?.total, 0)),
         confirmed: Math.max(0, number(node?.reconciliationSummary?.confirmed, 0)),
@@ -7305,6 +7389,8 @@
       sourceEventsByFactId,
       ledger,
       remainingHpById: buildRemainingHpIndex(draft),
+      hpMaxById: buildHpMaxIndex(draft),
+      battleOver: draft?.terminalResult?.terminal === true,
       decisionRefs,
     });
     // 给 AI 的下一意图（11-18 用户拍板：AI 能看敌方意图）：同一套写法，读者换成 AI；玩家那份在 finalSummary.nextIntents 里。
