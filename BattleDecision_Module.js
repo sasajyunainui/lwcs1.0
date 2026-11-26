@@ -5849,7 +5849,7 @@
     // DEBUG：拦截不经决策主流程（运行时直接问），单开一条账本：不拦时与每个能拦的人拦下时的推演、增益、选了谁。
     const debug = lwcsDebug(), ledger = debug ? { kind: '拦截', round, attackerId: String(input.sourceActorId || ''), targetId: String(input.targetId || ''),
       move: r20LedgerMove(declaration), candidates: (input.candidateIds || []).map(String), options: [] } : null;
-    if (ledger) (debug.ledger ||= []).push(ledger);
+    if (ledger) { (debug.ledger ||= []).push(ledger); r20LedgerTrim(debug); }
     let ledgerLast = null;
     // 接战链 阶段二 (§2.3 用攻击拦截): a unit may also meet the move by clashing, with a move it can release within `budget`
     // (the target: reactionWindupBudget; one stepping in: interceptWindupBudget) — won or even, nothing lands; lost, the
@@ -40268,7 +40268,7 @@
     const debug = lwcsDebug();
     if (!debug || !row) return;
     const last = computed && r20CellLast && r20CellLast.unit === attacker && r20CellLast.other === defender ? r20CellLast : null;
-    (debug.cellNotes ||= new Map()).set(r20NoteKey(attacker, defender, row[col]), last ? { from: last.from, basic: r20LedgerNum(last.basic), best: r20LedgerNum(last.best),
+    r20NoteCapped(debug.cellNotes ||= new Map()).set(r20NoteKey(attacker, defender, row[col]), last ? { from: last.from, basic: r20LedgerNum(last.basic), best: r20LedgerNum(last.best),
       skill: r20LedgerSkill(last.skill), value: r20LedgerNum(last.value), share: r20LedgerNum(last.share), aim: r20LedgerNum(aim), ...(last.why ? { why: last.why } : {}) }
       : { from: computed ? '未记录' : '不出手（0）', aim: r20LedgerNum(aim) });
   }
@@ -40276,7 +40276,7 @@
   function r20NotePair(attacker, defender, keep, note) {
     const debug = lwcsDebug();
     if (!debug) return;
-    (debug.pairNotes ||= new Map()).set(r20NoteKey(attacker, defender, keep), Object.fromEntries(Object.entries(note).map(([key, value]) => [key, typeof value === 'number' ? r20LedgerNum(value) : value])));
+    r20NoteCapped(debug.pairNotes ||= new Map()).set(r20NoteKey(attacker, defender, keep), Object.fromEntries(Object.entries(note).map(([key, value]) => [key, typeof value === 'number' ? r20LedgerNum(value) : value])));
   }
   const r20LedgerTag = (plan, tag) => { if (plan?.ledger) plan.ledgerTag = tag; return plan; };
   function r20LedgerValue(plan, value) {
@@ -40344,7 +40344,20 @@
       role: String(opportunity.role || 'ACTIVE').toUpperCase(), providerId: String(providerId || ''), tune: r20LedgerPlain(root.__LWCS_TUNE__ || {}), belief,
       nested: 0, table: null, candidates: {}, notes: [], picks: [] };
     (debug.ledger ||= []).push(entry);
+    r20LedgerTrim(debug);
     return entry;
+  }
+  // 游戏里开着时的上限（座舱设 limit 200；分析工具不设，不截）。
+  function r20LedgerTrim(debug) {
+    if (Number.isFinite(debug?.limit) && debug.ledger?.length > debug.limit) debug.ledger.splice(0, debug.ledger.length - debug.limit);
+  }
+  // 格子 / 接法记录各超 R20_NOTE_CAP 条时丢掉最早的五分之一（长时间游玩不让它一直涨）。
+  const R20_NOTE_CAP = 100000;
+  function r20NoteCapped(map) {
+    if (map.size <= R20_NOTE_CAP) return map;
+    let drop = Math.floor(R20_NOTE_CAP / 5);
+    for (const key of map.keys()) { if (drop-- <= 0) break; map.delete(key); }
+    return map;
   }
   // 推演表摘要（每人的剩余、体力、身价、优先、压力、回复……与各格子矩阵），现局推演另放 base（每一方一份）。
   function r20LedgerTable(table) {
@@ -43778,7 +43791,7 @@
     const kind = String(declaration.actionKind || '').toUpperCase();
     const name = String(declaration.skill?.魂技名 || declaration.skill?.name || declaration.feintSkill?.魂技名 || '').trim();
     const mode = declaration.engagement?.mode === 'CLASH' ? '对轰' : declaration.engagement?.mode === 'PREEMPT' ? '抢先' : declaration.flank === true ? '绕后' : declaration.feintStrike ? '虚招' :
-      declaration.throwWeapon ? `掷出${declaration.throwWeapon.name ? `【${declaration.throwWeapon.name}】` : '武器'}` : declaration.recallStrike === true ? '召回顺势一击' : '';
+      declaration.throwWeapon ? `掷出${declaration.throwWeapon.name ? `【${declaration.throwWeapon.name}】` : '武器'}` : declaration.recallStrike === true ? '召回顺势一击' : declaration.hitAndRun === true ? '打完就走' : '';
     if (declaration.bait === true) return '卖破绽';
     if (declaration.humanShield) return `人盾·${world ? r20UnitLabel(world, String(declaration.humanShield.unitId || '')) : String(declaration.humanShield.unitId || '').split(':').pop()}`;
     const label = kind === 'EQUIP' && declaration.releaseSlot ? (declaration.releaseSlot === '武魂' ? '开武魂' : /^砸(?:装备)?·/.test(String(declaration.releaseSlot)) ? name || '砸控制物' : String(declaration.releaseSlot))
@@ -46718,9 +46731,7 @@
     // DEBUG：每个候选的估值与分项记进这次决策的账本（剪掉的、并行给出的、目标不合法的注明）。
     const ledgerCandidate = (candidateId, record) => {
       if (!r20LedgerCurrent || providerDepth !== 1) return;
-      // 标签补上变体（打完就走 hitAndRun 在 r20CandidateLabel 里没有字样，同名的两个候选分不开）。
-      const declaration = frozenById.get(candidateId)?.declaration || {};
-      r20LedgerCurrent.candidates[candidateId] = { label: r20CandidateLabel(frozenById.get(candidateId), request.visibleWorld) + (declaration.hitAndRun === true ? '（打完就走）' : ''), ...record };
+      r20LedgerCurrent.candidates[candidateId] = { label: r20CandidateLabel(frozenById.get(candidateId), request.visibleWorld), ...record };
     };
     const valueOf = (candidateId, onWin = null) => {
       if (pruned?.has(candidateId)) { ledgerCandidate(candidateId, { value: null, why: '剪掉（见剪枝）' }); return null; }

@@ -15668,7 +15668,10 @@
   // 不进战斗账本——战斗账本与战报不因开关而变。
   function lwcsRuntimeNote(kind, data) {
     const debug = globalThis.__LWCS_DEBUG__;
-    if (debug?.on === true) (debug.runtime ||= []).push({ kind, ...data });
+    if (debug?.on !== true) return;
+    (debug.runtime ||= []).push({ kind, ...data });
+    // 游戏里开着时的上限（座舱设 limit；分析工具不设）：规则记录留 limit × 10 条。
+    if (Number.isFinite(debug.limit) && debug.runtime.length > debug.limit * 10) debug.runtime.splice(0, debug.runtime.length - debug.limit * 10);
   }
 
   // 战后长期代价 (用户 2026-11-12): who owes what after this battle — every long-term side effect that triggered, from the

@@ -455,13 +455,14 @@
   const SET_KEY = 'lwcs-cockpit-settings';
   const readSet = () => { try { return JSON.parse(localStorage.getItem(SET_KEY) || '{}'); } catch (e) { return {}; } };
 // 每个选项：[值, 图标, 悬停说明]；设置项图标
-  const SET_ICON = { motion: 'wand-magic-sparkles', hover: 'arrow-pointer', scan: 'bullseye', battle: 'khanda', calc: 'microchip' };
+  const SET_ICON = { motion: 'wand-magic-sparkles', hover: 'arrow-pointer', scan: 'bullseye', battle: 'khanda', calc: 'microchip', debug: 'bug' };
   const SET_OPTS = {
     motion: [['标准', 'wand-magic-sparkles'], ['柔和', 'feather'], ['关闭', 'ban']],
     hover: [['快', 'bolt'], ['标准', 'arrow-pointer'], ['慢', 'hourglass-half']],
     scan: [['开启', 'bullseye'], ['关闭', 'circle']],
     battle: [['自动', 'robot', 'AI 代为出手'], ['手动', 'hand', '每回合自己选'], ['自由', 'feather-pointed', '只叙事不结算']],
     calc: [['完整', 'layer-group', '每种打法都推演到底'], ['简化', 'gauge-high', '算得快，偶尔选得不如完整']],
+    debug: [['关闭', 'circle', '不记录'], ['开启', 'bug', '记下 AI 每次决策的推演账本']],
   };
   const SET_GROUPS = [
     ['显示', 'palette', [
@@ -474,12 +475,25 @@
     ['战斗', 'khanda', [
       ['battle', '代理模式', '自动：AI 代为出手；手动：每回合自己选；自由：只叙事不结算。', ['自动', '手动', '自由'], '手动'],
       ['calc', '战斗演算', '完整：AI 把每种打法都推演到底。简化：挨打时只算这一下怎么接，同一招只比较最值得打的几个目标；人多的战斗快很多，但 AI 偶尔会选得不如完整。机器吃力时再开。', ['完整', '简化'], '完整'],
+      ['debug', 'DEBUG 记录', '开启后 AI 每次决策都记下推演账本：看到的局面、每个候选的估值、推演里每个数由哪些系数乘出来、选择经过，供排查与分析；只留最近 200 次决策，开着时战斗慢约 6%。开启后下方可导出、清空。', ['关闭', '开启'], '关闭'],
     ]],
   ];
   try { const m = JSON.parse(localStorage.getItem('lwcs-cockpit-settings') || '{}').motion; if (m) document.querySelector('.cockpit').dataset.motion = m; } catch (e) {}
   // 战斗演算档位（用户 11-21：简化做成可选项，性能不足时用）：写到战斗引擎读的全局开关上（BattleDecision r20Simple）。
   const applyCalc = val => { const on = val === '简化'; try { window.__LWCS_BATTLE_SIMPLE__ = on; } catch (e) {} try { if (window.parent && window.parent !== window) window.parent.__LWCS_BATTLE_SIMPLE__ = on; } catch (e) {} };
   try { applyCalc(JSON.parse(localStorage.getItem('lwcs-cockpit-settings') || '{}').calc || '完整'); } catch (e) {}
+  // DEBUG 记录（用户 11-26：总开关做进设置）：写到战斗引擎读的 __LWCS_DEBUG__（BattleDecision lwcsDebug），座舱与上一级窗口各一份；
+  // 只留最近 200 次决策（limit），关掉时保留已记的，便于事后导出。
+  const debugRoots = () => [window, window.parent].filter((w, i, all) => { try { return !!w && all.indexOf(w) === i && !!w.document; } catch (e) { return false; } });
+  const applyDebug = val => { for (const w of debugRoots()) { try { if (val === '开启') { w.__LWCS_DEBUG__ ||= { ledger: [], limit: 200 }; w.__LWCS_DEBUG__.on = true; } else if (w.__LWCS_DEBUG__) w.__LWCS_DEBUG__.on = false; } catch (e) {} } };
+  try { applyDebug(JSON.parse(localStorage.getItem('lwcs-cockpit-settings') || '{}').debug || '关闭'); } catch (e) {}
+  const debugLedger = () => { for (const w of debugRoots()) { try { if (w.__LWCS_DEBUG__?.ledger?.length) return w.__LWCS_DEBUG__; } catch (e) {} } return null; };
+  const debugTile = c => {
+    if ((readSet().debug || '关闭') !== '开启') return '';
+    const d = debugLedger(), n = d?.ledger?.length || 0;
+    return `<section class="set-tile"><header>${c.sock('bug', 'gd')}<div><small>战斗 · DEBUG${n ? ` · ${n} 次决策` : ''}</small><strong>推演账本${c.hint('导出最近的 AI 决策账本（JSON 文件），交给开发排查；清空释放内存。')}</strong></div></header>
+      <div class="opts set-opts" style="--n:2"><button class="opt" type="button" data-debug-ledger="export"${n ? '' : ' disabled'}><i class="fa-solid fa-file-export"></i><span>导出</span></button><button class="opt" type="button" data-debug-ledger="clear"${n ? '' : ' disabled'}><i class="fa-solid fa-trash-can"></i><span>清空</span></button></div></section>`;
+  };
   // 战斗代理模式存在原项目（BattleUIBridge，存储键 lwcs_battle_submit_mode），座舱只做中文显示映射
   const BATTLE_MODE = { 自动: 'auto', 手动: 'manual', 自由: 'free_narrative' };
   const battleBridge = () => window.COCKPIT.rt('BattleUIBridge');
@@ -497,7 +511,7 @@
       tag: 'CORE · SYSTEM', wide: 'both',
       core: `<div class="pad">
         ${c.head('sliders', '设置', 'Settings', 'gd', c.hint('设置保存在本机，只影响这台设备。'))}
-        <div class="set-tiles">${SET_GROUPS.flatMap(([g, , rows]) => rows.map(r => tile(g, r))).join('')}${plotSyncTile(c)}</div>
+        <div class="set-tiles">${SET_GROUPS.flatMap(([g, , rows]) => rows.map(r => tile(g, r))).join('')}${debugTile(c)}${plotSyncTile(c)}</div>
       </div>`,
       railL: `<div class="rail">${c.sock('sliders', 'gd')}<small>设置</small></div>`,
       // 运行环境：原型按本卡目标环境（TauriTavern）显示；移植时换成原项目 当前为TauriTavern环境_桥接()
@@ -526,6 +540,19 @@
     if (k === 'motion') document.querySelector('.cockpit').dataset.motion = val;
     if (k === 'battle') battleBridge()?.setBattleSubmitMode?.(BATTLE_MODE[val]);
     if (k === 'calc') applyCalc(val);
+    if (k === 'debug') { applyDebug(val); window.COCKPIT.refresh(); }
+  });
+  // 推演账本：导出（下载 JSON：决策账本 ledger 与运行时规则记录 runtime）、清空。
+  document.addEventListener('click', e => {
+    const b = e.target.closest('[data-debug-ledger]'); if (!b || b.disabled) return;
+    const d = debugLedger(); if (!d) return;
+    if (b.dataset.debugLedger === 'export') {
+      try {
+        const blob = new Blob([JSON.stringify({ exportedAt: new Date().toISOString(), ledger: d.ledger, runtime: d.runtime || [] })], { type: 'application/json' });
+        const a = document.createElement('a'); a.href = URL.createObjectURL(blob); a.download = `lwcs-debug-ledger-${Date.now()}.json`;
+        document.body.appendChild(a); a.click(); setTimeout(() => { URL.revokeObjectURL(a.href); a.remove(); }, 1000);
+      } catch (err) { try { (window.MVU_Toast || window.parent?.MVU_Toast)?.show?.(`导出失败：${err?.message || err}`, 'warning'); } catch (e2) {} }
+    } else { d.ledger.length = 0; d.runtime = []; d.cellNotes?.clear?.(); d.pairNotes?.clear?.(); window.COCKPIT.refresh(); }
   });
 
   // 行动按钮：捕获阶段写好确认文案与动作规格（data-act），确认后由座舱交给原项目执行——
