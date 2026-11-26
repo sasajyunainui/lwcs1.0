@@ -15638,15 +15638,18 @@
     // 位移重做: 换位拉进己方阵中的敌人，本回合援护盖不到它。
     if (previewRuntime.positionDeniesCover(target, round)) return null;
     // Development hook (absent in play): each ally of the target and the first gate it fails (援护 is rare: 11-17 第 34 题).
-    const gateHook = globalThis.__LWCS_DECISION_DEBUG__?.onInterceptGate;
-    if (typeof gateHook === 'function') for (const unit of listPrimaryCombatUnits(combatData)) {
+    // DEBUG 模式开着时同样记一份（lwcsRuntimeNote「援护门槛」）。
+    const gateHook = globalThis.__LWCS_DECISION_DEBUG__?.onInterceptGate, gateDebug = globalThis.__LWCS_DEBUG__?.on === true;
+    if (typeof gateHook === 'function' || gateDebug) for (const unit of listPrimaryCombatUnits(combatData)) {
       if (!unit || unit === target || unit.召唤键 || inferUnitSide(combatData, unit) !== side) continue;
       const opportunity = unit.__battleRuntime?.naturalOpportunity;
-      gateHook({ allyId: previewRuntime.unitId(unit), targetId: previewRuntime.unitId(target), attackerId: previewRuntime.unitId(attacker),
+      const row = { allyId: previewRuntime.unitId(unit), targetId: previewRuntime.unitId(target), attackerId: previewRuntime.unitId(attacker),
         gate: !previewRuntime.isBattleCapable(unit) || !structuredActorCanAct(unit, 'REACTION') ? 'CANNOT_ACT' : unit.蓄力技能 || previewRuntime.fusionChargeHost(combatData, unit) ? 'CHARGING'
           : previewRuntime.guardBrokenOf(unit, round) ? 'GUARD_BROKEN' : supportsFirst(unit) ? 'SUPPORT' : !interceptorFree(unit) ? 'ENGAGED'
             : previewRuntime.interceptWindupBudget(attacker, declaration, unit, target) < 0 ? 'TOO_FAST' : 'OK',
-        windup: previewRuntime.actionWindup(attacker, declaration), budget: previewRuntime.interceptWindupBudget(attacker, declaration, unit, target) });
+        windup: previewRuntime.actionWindup(attacker, declaration), budget: previewRuntime.interceptWindupBudget(attacker, declaration, unit, target) };
+      if (typeof gateHook === 'function') gateHook(row);
+      if (gateDebug) lwcsRuntimeNote('援护门槛', { round, move: String(declaration?.actionKind || ''), ...row });
     }
     const candidates = listPrimaryCombatUnits(combatData).filter(unit => unit && unit !== target && !unit.召唤键 &&
       inferUnitSide(combatData, unit) === side && previewRuntime.isBattleCapable(unit) && structuredActorCanAct(unit, 'REACTION') &&
@@ -15659,6 +15662,13 @@
       candidateIds: candidates.map(unit => previewRuntime.unitId(unit)),
     }) || '').trim();
     return chosen ? candidates.find(unit => previewRuntime.unitId(unit) === chosen) || null : null;
+  }
+
+  // DEBUG 模式（K38，与决策模块同一个总开关 root.__LWCS_DEBUG__ = { on: true }）：运行时的规则判定（援护门槛、拉回）记在 .runtime，
+  // 不进战斗账本——战斗账本与战报不因开关而变。
+  function lwcsRuntimeNote(kind, data) {
+    const debug = globalThis.__LWCS_DEBUG__;
+    if (debug?.on === true) (debug.runtime ||= []).push({ kind, ...data });
   }
 
   // 战后长期代价 (用户 2026-11-12): who owes what after this battle — every long-term side effect that triggered, from the
@@ -19594,10 +19604,13 @@
                 structuredActorCanAct(sourceActor, 'ACTIVE') && (shared.declaration?.targetIds || []).length === 1) {
                 const pull = previewRuntime.pullBackChoice(sourceActor, shared.declaration, actor, reactionDeclaration, combatData);
                 // Development hook (absent in play).
-                if (typeof globalThis.__LWCS_DECISION_DEBUG__?.onPullBack === 'function') globalThis.__LWCS_DECISION_DEBUG__.onPullBack({ round: combatData.回合, attacker: previewRuntime.unitName(sourceActor),
+                // DEBUG 模式开着时同样记一份（lwcsRuntimeNote「拉回」）。
+                const pullRow = typeof globalThis.__LWCS_DECISION_DEBUG__?.onPullBack === 'function' || globalThis.__LWCS_DEBUG__?.on === true ? { round: combatData.回合, attacker: previewRuntime.unitName(sourceActor),
                   reactor: previewRuntime.unitName(actor), pull, retargeted: node?.state?.retargeted === true, nodeId: node?.id, parentActionSequence: node.parentActionSequence, actorTurnSequence: node.actorTurnSequence,
                   move: shared.actionContext?.actionName, actionId: shared.actionContext?.actionEvent?.actionId,
-                  role: shared.actionContext?.actionEvent?.actionRole, grant: shared.actionContext?.actionEvent?.grantId || shared.actionContext?.actionEvent?.meta?.grantId });
+                  role: shared.actionContext?.actionEvent?.actionRole, grant: shared.actionContext?.actionEvent?.grantId || shared.actionContext?.actionEvent?.meta?.grantId } : null;
+                if (pullRow && typeof globalThis.__LWCS_DECISION_DEBUG__?.onPullBack === 'function') globalThis.__LWCS_DECISION_DEBUG__.onPullBack(pullRow);
+                if (pullRow) lwcsRuntimeNote('拉回', pullRow);
                 if (pull?.pull) {
                   // 迎击的一方这一下已经打出去了：照常开始、付消耗与体力，效果落空（同对轰输了的 voidEffects）——不付代价就能每次白迎，
                   // 召唤物成群时会「攻击→迎击→收招」绕满队列（回归 cp7|35|控制系|召唤系|2 一场收招 294 次）。

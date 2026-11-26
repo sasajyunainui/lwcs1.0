@@ -5846,6 +5846,11 @@
     if (!attacker || !target) return '';
     const declaration = input.declaration || {}, basic = String(declaration.actionKind || '').trim().toUpperCase() === 'BASIC_ATTACK';
     const round = Number(world.回合 || 0);
+    // DEBUG：拦截不经决策主流程（运行时直接问），单开一条账本：不拦时与每个能拦的人拦下时的推演、增益、选了谁。
+    const debug = lwcsDebug(), ledger = debug ? { kind: '拦截', round, attackerId: String(input.sourceActorId || ''), targetId: String(input.targetId || ''),
+      move: r20LedgerMove(declaration), candidates: (input.candidateIds || []).map(String), options: [] } : null;
+    if (ledger) (debug.ledger ||= []).push(ledger);
+    let ledgerLast = null;
     // 接战链 阶段二 (§2.3 用攻击拦截): a unit may also meet the move by clashing, with a move it can release within `budget`
     // (the target: reactionWindupBudget; one stepping in: interceptWindupBudget) — won or even, nothing lands; lost, the
     // difference, with no roll to hit (BattlePreview clashOutcome).
@@ -5900,13 +5905,17 @@
       remaining[row] = Math.max(0, remaining[row] - hit);
       // 拦截不占本回合行动（11-22「改成拦截规则吧」，BattleRuntime chooseStructuredInterceptor）：挡下的人只挨这一下，行动照旧。
       const idle = new Array(count).fill(0);
+      const ledgerRuns = ledger ? { runs: [] } : null;
       const plan = { denied: table.held || null, idle, until: new Array(count).fill(0), base: table, leaves: null, baseCount: count, changed: new Array(count).fill(false),
-        busy: table.busy || null, strikes: table.strikes || null };
-      return r20Race({ ...table, remaining, alive: table.alive.slice(), stamina: table.stamina.slice() }, side, plan);
+        busy: table.busy || null, strikes: table.strikes || null, ...(ledgerRuns ? { ledger: ledgerRuns, ledgerTag: stepIn ? '拦下' : '不拦' } : {}) };
+      const value = r20Race({ ...table, remaining, alive: table.alive.slice(), stamina: table.stamina.slice() }, side, plan);
+      if (ledgerRuns) { ledgerLast = ledgerRuns.runs[0] || null; if (ledgerLast) ledgerLast.value = r20LedgerNum(value); }
+      return value;
     };
     // 接战链 阶段 2c/2d: the clash window (BattlePreview clashTiming), INTERCEPT_WINDUP less for one stepping in.
     const unprotected = race(table.index.get(preview.unitId(target)), lands(target, false), false);
     if (unprotected === null) return '';
+    if (ledger) ledger.unprotected = { value: r20LedgerNum(unprotected), takes: r20LedgerNum(lands(target, false)), race: ledgerLast };
     let best = '', bestGain = INTERCEPT_RACE_MARGIN;
     for (const id of Array.isArray(input.candidateIds) ? input.candidateIds : []) {
       const unit = findUnitInWorld(world, id);
@@ -5918,8 +5927,10 @@
         root.__LWCS_DECISION_DEBUG__.onIntercept({ world, attackerId: input.sourceActorId, targetId: input.targetId, candidateId: id,
           unprotected, stepped, gain, targetTakes: lands(target, false), stepperTakes: lands(unit, true) });
       }
+      if (ledger) ledger.options.push({ id: String(id), stepped: r20LedgerNum(stepped), gain: r20LedgerNum(gain), takes: r20LedgerNum(lands(unit, true)), race: ledgerLast });
       if (gain > bestGain) { bestGain = gain; best = String(id); }
     }
+    if (ledger) Object.assign(ledger, { chosen: best, margin: INTERCEPT_RACE_MARGIN });
     return best;
   }
   const INTERCEPT_RACE_MARGIN = 0.01;
@@ -40281,7 +40292,7 @@
       const fromRate = (planKey, logKey, off) => self && rates.selfRate && Number.isFinite(plan?.[planKey]) ? '这一手（出手按 1，不出手按最近份额）'
         : !(rates.rateUnits?.[row] && row < (plan?.baseCount ?? count) && (!self || rates.selfRate)) ? '不按记录（按 1）'
         : off ? '开关关（按 1）' : n(logKey) ? `先验 ${R20_ATTACK_PRIOR} 次 + 记录 ${n(logKey)} 次` : '没有记录（按 1）';
-      units.push({ id: (facts.ids || plan?.base?.ids)?.[row] ?? `+${row}`, side: facts.sides?.[row] ?? null, actor: self,
+      units.push({ id: (plan?.ledgerIds || facts.ids || plan?.base?.ids)?.[row] ?? `+${row}`, side: facts.sides?.[row] ?? null, actor: self,
         attackRate: r20LedgerNum(rates.attackRate[row]), attackFrom: fromRate('selfRate', 'attackLog', root.__LWCS_TUNE__?.OPPONENT_RATE_OFF === true),
         hitRate: r20LedgerNum(rates.hitRate[row]), hitFrom: rates.intentRate ? fromRate('selfDamage', 'intentLog', false) : '同进攻份额（INTENT_RATE 关）',
         count: r20LedgerNum(rates.countOf[row]), countFrom: root.__LWCS_TUNE__?.ACTION_COUNT !== true ? '开关关（按 1）'
@@ -40296,6 +40307,66 @@
     const debug = lwcsDebug(), key = value => `${ids?.[unit]}>${ids?.[target]}|${Number(value)}`;
     return { out: r20LedgerNum(view.out?.[unit]?.[target]), cell: debug?.cellNotes?.get(key(view.out?.[unit]?.[target])) || null,
       pair: debug?.pairNotes?.get(key(view.keep?.[target]?.[unit])) || null, ...Object.fromEntries(Object.entries(factors).map(([k, value]) => [k, r20LedgerNum(value)])) };
+  }
+  // 一次最外层决策的账本条目（K38）：providerDepth 从 0 进到 1 时建（只建已准备好的请求），出来时收；估值里嵌套推测别人怎么应对的
+  //（providerDepth > 1）只计数。决策里各处的记录——看到的局面、剪枝、逐个估值、排序与抽选、离场估值、推演表与现局推演、出招记录——都挂在这一条上。
+  let r20LedgerCurrent = null, r20LedgerRequest = null;
+  const R20_LEDGER_SKIP = new Set(['request', 'table', 'world', 'units', 'unit', 'plan', 'candidate', 'result', 'views', 'mixTable', 'stand']);
+  function r20LedgerPlain(value, depth = 0) {
+    if (value === null || value === undefined) return null;
+    if (typeof value === 'number') return r20LedgerNum(value);
+    if (typeof value === 'string' || typeof value === 'boolean') return value;
+    if (typeof value !== 'object') return String(value);
+    if (value.状态效果 !== undefined || value.__battleRuntime !== undefined) return preview.unitId(value);
+    if (depth > 3) return '…';
+    if (value instanceof Map) return Object.fromEntries([...value].slice(0, 200).map(([key, item]) => [String(key), r20LedgerPlain(item, depth + 1)]));
+    if (value instanceof Set || Array.isArray(value)) return [...value].slice(0, 200).map(item => r20LedgerPlain(item, depth + 1));
+    return Object.fromEntries(Object.entries(value).filter(([key]) => !R20_LEDGER_SKIP.has(key)).map(([key, item]) => [key, r20LedgerPlain(item, depth + 1)]));
+  }
+  // 决策里一处的记录（剪枝、离场、蓄力应对……），只在最外层决策里记。
+  let r20PrunePhase = '估值';
+  function r20LedgerNote(kind, data) {
+    if (!r20LedgerCurrent || providerDepth !== 1) return;
+    r20LedgerCurrent.notes.push({ kind, ...(kind === '剪枝' ? { phase: r20PrunePhase } : {}), ...r20LedgerPlain(data) });
+  }
+  function r20LedgerOpen(request, providerId) {
+    const debug = lwcsDebug();
+    if (!debug || !request || typeof request !== 'object' || !isPreparedDecisionRequest(request)) return null;
+    const opportunity = request.actionOpportunity || {}, world = request.visibleWorld || {}, belief = [];
+    try {
+      for (const { unit } of preview.listUnits(world)) {
+        const share = key => { const max = Number(preview.readResourceMax(unit, key)) || 0; return max > 0 ? r20LedgerNum((Number(preview.readResource(unit, key)) || 0) / max) : null; };
+        belief.push({ id: preview.unitId(unit), hp: r20LedgerNum((Number(preview.readHp(unit)) || 0) / Math.max(1, Number(preview.readHpMax(unit)) || 1)),
+          魂力: share('魂力'), 精神力: share('精神力'), 体力: share('体力'), states: Object.keys(unit?.状态效果 || {}).slice(0, 20) });
+      }
+    } catch (error) { belief.push({ error: String(error?.message || error).slice(0, 120) }); }
+    const entry = { opportunityId: String(opportunity.opportunityId || ''), round: Number(world.回合 || 0), actorId: String(request.actorId || ''),
+      role: String(opportunity.role || 'ACTIVE').toUpperCase(), providerId: String(providerId || ''), tune: r20LedgerPlain(root.__LWCS_TUNE__ || {}), belief,
+      nested: 0, table: null, candidates: {}, notes: [], picks: [] };
+    (debug.ledger ||= []).push(entry);
+    return entry;
+  }
+  // 推演表摘要（每人的剩余、体力、身价、优先、压力、回复……与各格子矩阵），现局推演另放 base（每一方一份）。
+  function r20LedgerTable(table) {
+    const keys = ['ids', 'sides', 'remaining', 'stamina', 'alive', 'hpMax', 'worth', 'priority', 'rounds', 'pressure', 'mend', 'horizon', 'turn', 'acts'];
+    const cells = ['out', 'keep', 'keepBack', 'answer', 'answerOpen', 'back', 'openBack', 'support', 'stop'];
+    // 每一对敌对的（攻 > 守）：格子取哪一招（cellNotes）、开局这一下按哪一招接、接法、留下、闪避成功率（pairNotes）。
+    const debug = lwcsDebug(), ids = table.ids || [], pairs = {};
+    for (let at = 0; at < ids.length; at += 1) for (let to = 0; to < ids.length; to += 1) {
+      if (at === to || table.sides?.[at] === table.sides?.[to]) continue;
+      const cell = debug?.cellNotes?.get(`${ids[at]}>${ids[to]}|${Number(table.out?.[at]?.[to])}`) || null, pair = debug?.pairNotes?.get(`${ids[at]}>${ids[to]}|${Number(table.keep?.[to]?.[at])}`) || null;
+      if (cell || pair) pairs[`${ids[at]}>${ids[to]}`] = { cell, pair };
+    }
+    return { ...Object.fromEntries(keys.filter(key => table[key] !== undefined).map(key => [key, r20LedgerPlain(table[key])])),
+      cells: Object.fromEntries(cells.filter(key => Array.isArray(table[key])).map(key => [key, table[key].map(row => r20LedgerRow(row))])), pairs, base: {} };
+  }
+  // 一个候选的估值分项（r20Shadow 返回的各项，与选中时的 terms 同名）。
+  const R20_LEDGER_PARTS = ['value', 'race', 'tempo', 'granted', 'objective', 'leave', 'stock', 'info', 'regen', 'feint', 'foeDrain', 'cost', 'fusionCost', 'asset', 'restraint', 'reveal', 'idleStance', 'passBaseline'];
+  function r20LedgerParts(shadow) {
+    const parts = Object.fromEntries(R20_LEDGER_PARTS.filter(key => Number(shadow?.[key])).map(key => [key, r20LedgerNum(shadow[key])]));
+    if (shadow?.raceChances) parts.chances = r20LedgerPlain(shadow.raceChances);
+    if (shadow?.outcomes?.win) parts.win = r20LedgerPlain({ chance: shadow.outcomes.win.chance, rounds: shadow.outcomes.win.rounds });
+    return parts;
   }
   // 招式混合（MOVE_MIX，11-24 对账：按实际接法比，推演每一下落下仍多算 1.3～1.4 倍——格子按「魂力够就放最好的技能」，实际带伤害的出手
   // 普攻占 61～78%）：技能加成按观察到的魂技份额（moveLog）折算，先验 R20_ATTACK_PRIOR 次按原来的份额（用得起几次 ÷ R20_HORIZON，看到的技能按 1）。
@@ -41641,8 +41712,13 @@
   // 只看当前局面的剪枝合集（与估值处 prunes 同一组规则），预演之前用（buildOnlineLinearFeatureInputs）。
   function r20EarlyPruned(request, candidateIds) {
     const frozenById = new Map((request.frozenCandidates || []).map(candidate => [candidate.candidateId, candidate]));
-    const sets = [r20SimplePrune(request, candidateIds, frozenById), r20RolePrune(request, candidateIds, frozenById), r20NecessityPrune(request, candidateIds, frozenById),
-      r20GroupPrune(request, candidateIds, frozenById)].filter(Boolean);
+    // DEBUG：这一遍的剪枝记录标「预演前」（估值时同一组规则还会再剪一遍，标「估值」）。
+    r20PrunePhase = '预演前';
+    let sets;
+    try {
+      sets = [r20SimplePrune(request, candidateIds, frozenById), r20RolePrune(request, candidateIds, frozenById), r20NecessityPrune(request, candidateIds, frozenById),
+        r20GroupPrune(request, candidateIds, frozenById)].filter(Boolean);
+    } finally { r20PrunePhase = '估值'; }
     return sets.length ? new Set(sets.flatMap(set => [...set])) : null;
   }
   function r20RolePrune(request, candidateIds, frozenById) {
@@ -41667,6 +41743,8 @@
     // 开局随机（ROLE_OPENING）默认关（11-22 实测摊薄伤害、7v7 一局 12→18 回合；用户同意先关，等牵制配对做好再看）。
     if (root.__LWCS_TUNE__?.ROLE_OPENING === true) for (const list of groups.values()) if (list.length > 1) { const keep = list[Math.floor(Math.random() * list.length)]; for (const id of list) if (id !== keep) out.add(id); }
     root.__LWCS_DECISION_DEBUG__?.onRolePrune?.({ request, table, allowed: plan.allowed, opening: plan.opening, candidates: candidateIds.length, pruned: out.size, prunedIds: out });
+    // DEBUG：剪枝记进这次决策的账本（规则、留下的、剪掉的；DRY 开时只记不剪）。
+    if (r20LedgerCurrent) r20LedgerNote('剪枝', { rule: '分工（只打分到的目标）', allowed: plan.allowed, opening: plan.opening, candidates: candidateIds.length, pruned: out, dry: root.__LWCS_TUNE__?.ROLE_TARGETS_DRY === true });
     // 试运行（LWCS_TUNE.ROLE_TARGETS_DRY）：只算、只报，不剪——用来量「现在的选择有多少落在分工外」。
     if (root.__LWCS_TUNE__?.ROLE_TARGETS_DRY === true) return null;
     return out.size ? out : null;
@@ -41749,6 +41827,7 @@
       if (rule && !(root.__LWCS_TUNE__?.NECESSITY_OFF || []).some(word => rule.includes(word))) out.set(candidateId, rule);
     }
     root.__LWCS_DECISION_DEBUG__?.onNecessityPrune?.({ request, candidates: candidateIds.length, pruned: out });
+    if (r20LedgerCurrent) r20LedgerNote('剪枝', { rule: '必要性', candidates: candidateIds.length, pruned: out, dry: root.__LWCS_TUNE__?.NECESSITY_DRY === true });
     if (root.__LWCS_TUNE__?.NECESSITY_DRY === true || !out.size) return null;
     return new Set(out.keys());
   }
@@ -41807,6 +41886,7 @@
     }
     const own = sides[actorRow];
     root.__LWCS_DECISION_DEBUG__?.onGroupPrune?.({ request, phase: 'groups', free: !bond[actorRow].size, bond: [...bond[actorRow]].map(row => table.ids[row]) });
+    if (r20LedgerCurrent) r20LedgerNote('战团', { free: !bond[actorRow].size, bond: [...bond[actorRow]].map(row => table.ids[row]) });
     if (!bond[actorRow].size) return null;
     const endangered = row => { const net = (Number(table.pressure?.[row]) || 0) - (Number(table.mend?.[row]) || 0); return alive(row) && net > 1e-9 && table.remaining[row] / net < R20_GUARD_DANGER_ROUNDS; };
     const covered = row => { for (let other = 0; other < count; other += 1) if (other !== row && sides[other] === sides[row] && canIntercept(other)) return true; return false; };
@@ -41827,6 +41907,7 @@
       pruned.set(candidateId, '别的战团里的敌人');
     }
     root.__LWCS_DECISION_DEBUG__?.onGroupPrune?.({ request, phase: 'prune', candidates: candidateIds.length, pruned });
+    if (r20LedgerCurrent) r20LedgerNote('剪枝', { rule: '战团（别的战团里的敌人）', candidates: candidateIds.length, pruned, dry: tune.GROUPS_PRUNE_DRY === true });
     if (tune.GROUPS_PRUNE_DRY === true || !pruned.size) return null;
     return new Set(pruned.keys());
   }
@@ -41863,6 +41944,7 @@
     }
     // Development hook (absent in play): how many candidates simple mode left out of a decision.
     root.__LWCS_DECISION_DEBUG__?.onSimplePrune?.({ candidates: candidateIds.length, pruned: out.size });
+    if (r20LedgerCurrent) r20LedgerNote('剪枝', { rule: '简化演算（只估粗估前几名与必留目标）', candidates: candidateIds.length, pruned: out });
     return out.size ? out : null;
   }
   // The columns derived from the cells. `alive` weighs a unit that may be down (1 on the decision world).
@@ -42078,7 +42160,7 @@
     return { win: win.chance, lose: lose.chance, rawWin: wa * a.rawWin + wb * b.rawWin, rawLose: wa * a.rawLose + wb * b.rawLose,
       tWin: win.t, tLose: lose.t, winLeft: win.left, loseLeft: lose.left };
   }
-  function r20Race(facts, own, plan = null) {
+  function r20Race(facts, own, plan = null, baseLedger = null) {
     r20Work.races += 1;
     const { sides, remaining, alive } = facts, count = sides.length, cover = facts.cover || null;
     // 持续守护：被保护者危险与否读表里的压力与治疗（r20Derive），守护者 → 被保护者。
@@ -42260,8 +42342,9 @@
       : rateUnits?.[row] && row < (plan?.baseCount ?? count) && (row !== rateActor || selfRate) ? r20DamageShare(rateUnits[row]) : 1);
     const countOf = Array.from({ length: count }, (value, row) => rateUnits?.[row] && row < (plan?.baseCount ?? count) ? r20ActionCount(rateUnits[row]) : 1);
     // DEBUG：推演账本（plan.ledger 只在出招记录重算、DEBUG 开时有，见 r20LedgerRun）。
-    const lg = plan?.ledger ? r20LedgerRun(plan, facts, count, { attackRate, hitRate, countOf, rateUnits, rateActor, selfRate, intentRate }) : null;
-    const lgIds = facts.ids || plan?.base?.ids || null, lgId = row => lgIds?.[row] ?? `+${row}`;
+    const lg = plan?.ledger ? r20LedgerRun(plan, facts, count, { attackRate, hitRate, countOf, rateUnits, rateActor, selfRate, intentRate })
+      : baseLedger ? r20LedgerRun({ ledger: baseLedger, ledgerTag: '现局（不带候选）' }, facts, count, { attackRate, hitRate, countOf, rateUnits, rateActor, selfRate, intentRate }) : null;
+    const lgIds = plan?.ledgerIds || facts.ids || plan?.base?.ids || null, lgId = row => lgIds?.[row] ?? `+${row}`;
     const observedCache = new Map(), observedRef = plan?.base || facts;
     const observedRatio = (unit, target) => {
       // 默认关（OBSERVED_STRIKE 开）：11-23 逐目标对账（ec3|6|4 B1 元素系开武魂真身）推演两回合 218%、实际约 84%/下——比例拿单次重击（实际）
@@ -42317,8 +42400,8 @@
     const groupUnits = bond ? (facts.units || base.units || []) : null, groupRoles = bond ? r20RaceRoles(groupUnits, count) : null;
     for (let step = 0; step < 64 && time < horizon - 1e-9; step += 1) {
       r20Work.steps += 1;
-      // DEBUG：这一步的账——每人打谁、为什么、这一下的系数链；步末补挨的、回复、倒下（decided 是到上一步末已分出的）。
-      const lgStep = lg ? { t: r20LedgerNum(time), decided: r20LedgerNum(decided), left0: r20LedgerRow(left), u: new Array(count).fill(null) } : null;
+      // DEBUG：这一步的账——每人打谁、为什么、这一下的系数链；步末补挨的、回复、倒下（decided / winMass / loseMass 是到上一步末已分出的）。
+      const lgStep = lg ? { t: r20LedgerNum(time), decided: r20LedgerNum(decided), winMass: r20LedgerNum(winMassRaw), loseMass: r20LedgerNum(loseMass), left0: r20LedgerRow(left), u: new Array(count).fill(null) } : null;
       if (lgStep) lg.steps.push(lgStep);
       // D2 退场：期望已打穿剩余、存活概率低于 tailEps 的人这一步起不在场（按退场时的状态与上一步的速率外推，见 oddsAt）。
       if (flowOn) for (let unit = 0; unit < count; unit += 1) {
@@ -42681,8 +42764,12 @@
             else if (gain > best) { best = gain; pick = [option, to, crew]; }
           }
           // In its side's hits (the scale of worth).
-          if (!pick) { if (up > 0) { worth[unit] += up * ownOut; kept = true; } continue; }
+          if (!pick) { if (up > 0) { worth[unit] += up * ownOut; kept = true; if (lgStep) (lgStep.keepUp ||= []).push({ unit: lgId(unit), already: r20LedgerNum(up) }); } continue; }
           const [option, to, crew] = pick;
+          // DEBUG：这一步替谁维持哪项持续效果 / 召唤（名字、对谁、增益、占的行动份额、生效概率、各部分的攻 / 防倍率、跳血、召唤出力）。
+          if (lgStep) (lgStep.keepUp ||= []).push({ unit: lgId(unit), names: option.names, kind: option.kind, to: lgId(to), crew: crew.map(lgId), gain: r20LedgerNum(best),
+            pace: r20LedgerNum(option.pace), chance: r20LedgerNum(option.chance), parts: option.parts.map(part => ({ self: !!part.self, off: r20LedgerNum(part.off), def: r20LedgerNum(part.def),
+              tick: r20LedgerNum(part.tick), extra: r20LedgerNum(part.extra) })) });
           pace[unit] = option.pace;
           for (const row of crew) pace[row] = Math.min(1, pace[row] + option.pace);
           if (paceWhy) { paceWhy[unit] = 9; for (const row of crew) paceWhy[row] ||= 9; }
@@ -43131,7 +43218,9 @@
         Object.assign(lgStep, { dt: r20LedgerNum(stepTime), next: r20LedgerNum(nextChange - time), ...(flowOn ? { tailStep: r20LedgerNum(tailStep) } : {}), falls: r20LedgerRow(falls),
           dealt: r20LedgerRow(dealt), mended: r20LedgerRow(mended), hits: r20LedgerRow(hits), left: r20LedgerRow(left), held: r20LedgerRow(heldShare), pace: r20LedgerRow(pace),
           surv: r20LedgerRow(surv), ...(distOn ? { fall: Array.from({ length: count }, (value, unit) => r20LedgerNum(oddsAt(unit, time + stepTime).fall)), debt: r20LedgerRow(debt), varIn: r20LedgerRow(varIn) } : {}),
-          tick: tick ? r20LedgerRow(tick) : null, tickAdd: r20LedgerRow(tickAdd), idle: Array.from({ length: count }, (value, unit) => why(unit)) });
+          tick: tick ? r20LedgerRow(tick) : null, tickAdd: r20LedgerRow(tickAdd), off: r20LedgerRow(offMul), def: r20LedgerRow(defMul), summonOut: r20LedgerRow(summonOut),
+          press: r20LedgerRow(pressEff), ...(paceWhy ? { paceWhy: paceWhy.map(code => ({ 8: '维持控制', 9: '维持增益或召唤', 10: '维持破防' })[code] || '') } : {}),
+          idle: Array.from({ length: count }, (value, unit) => why(unit)) });
       }
       time += stepTime;
       // 出招记录（plan.falls，只在记录重算时给）: who falls when in the flow.
@@ -43555,7 +43644,14 @@
       // T23-B（11-18）: who can still strike this round — the units the table has pending and the actor itself (it is about to act).
       preview.battleObjectiveProgress(world, objectives, request.actorSide,
         { pendingIds: new Set(ids.filter((id, row) => table.pending[row] || id === String(request.actorId))) });
-    table.score = Object.fromEntries([...new Set(sides)].map(side => [side, r20Race(table, side)]));
+    // DEBUG：最外层决策的推演表摘要，与现局推演（不带候选，每一方一份，r20Race 第 4 个参数）。
+    const ledgerTable = r20LedgerCurrent && providerDepth === 1 && request === r20LedgerRequest && !r20LedgerCurrent.table ? (r20LedgerCurrent.table = r20LedgerTable(table)) : null;
+    table.score = Object.fromEntries([...new Set(sides)].map(side => [side, r20Race(table, side, null, ledgerTable ? (ledgerTable.base[side] = { runs: [] }) : null)]));
+    if (ledgerTable) for (const side of Object.keys(ledgerTable.base)) {
+      const run = ledgerTable.base[side].runs[0] || null;
+      if (run) run.value = r20LedgerNum(table.score[side]);
+      ledgerTable.base[side] = run;
+    }
     r20Tables.set(request, Object.freeze(table));
     r20Work.tableMs += performance.now() - tableStartedAt;
     return table;
@@ -43731,6 +43827,7 @@
     let release;
     try { release = Number(r20Shadow(request, result, candidate)?.value); } finally { r20ReleasingGuard = false; }
     root.__LWCS_DECISION_DEBUG__?.onGuardRelease?.({ request, keep, release });
+    if (r20LedgerCurrent) r20LedgerNote('解除守护', { candidateId: candidate.candidateId, keep, release });
     return Number.isFinite(keep) && Number.isFinite(release) ? { keep, release } : null;
   }
   function r20ReasonRecord(request = {}, picks = [], options = {}) {
@@ -43755,9 +43852,13 @@
     if (!rows.length) return null;
     // DEBUG：这次决策的账本条目放进 root.__LWCS_DEBUG__.ledger，带 opportunityId（与战斗账本 action_start.meta.opportunityId 相连）。
     const debug = lwcsDebug();
-    if (debug) (debug.ledger ||= []).push({ opportunityId: String(request.actionOpportunity?.opportunityId || ''), round: Number(request.visibleWorld?.回合 || 0),
-      actorId: String(request.actorId || ''), role: String(request.actionOpportunity?.role || 'ACTIVE').toUpperCase(), drawn: options.drawn === true,
-      picks: rows.map(row => ({ id: row.id, label: row.label, value: row.value, terms: row.terms, race: row.ledger?.runs || [] })) });
+    if (debug) {
+      const picks = rows.map(row => ({ id: row.id, label: row.label, value: row.value, terms: row.terms, race: row.ledger?.runs || [] }));
+      // 最外层决策的条目已在（r20LedgerOpen）就挂上去；没有时（不经 provider 的调用）单开一条。
+      if (r20LedgerCurrent && providerDepth === 1) Object.assign(r20LedgerCurrent, { picks, drawn: options.drawn === true });
+      else (debug.ledger ||= []).push({ opportunityId: String(request.actionOpportunity?.opportunityId || ''), round: Number(request.visibleWorld?.回合 || 0),
+        actorId: String(request.actorId || ''), role: String(request.actionOpportunity?.role || 'ACTIVE').toUpperCase(), drawn: options.drawn === true, picks });
+    }
     const [chosen, runner] = rows;
     const actor = findUnitInWorld(request.visibleWorld, request.actorId) || {};
     const win = Number(r20ExitOutlook(request, actor)?.win);
@@ -44188,6 +44289,8 @@
       r20Work.addedUnits += added.length;
       const context = r9v2LinearCapacityProjectionContext(after, table.contexts);
       const all = unitsNow.concat(added), size = all.length;
+      // DEBUG：推演账本按全部单位（含这一手新加的）的编号称呼各行。
+      if (trace?.ledger) trace.ledgerIds = all.map(unit => preview.unitId(unit));
       sidesNow = table.sides.concat(added.map(unit => sideOf(after, unit)));
       const grow = (matrix, fill) => matrix.map(row => row.concat(new Array(added.length).fill(fill))).concat(added.map(() => new Array(size).fill(fill)));
       out = grow(out, 0); support = grow(support, 0); stop = grow(stop, 0); control = grow(control, R20_NO_CONTROL.control); keep = grow(keep, 1); answer = grow(answer, 0); back = grow(back, 0);
@@ -44305,6 +44408,7 @@
           const best = ways.reduce((low, option) => option.loss < low.loss - 1e-12 ? option : low);
           // Development hook (absent in play): the ways a charging target weighs.
           root.__LWCS_DECISION_DEBUG__?.onChargeWays?.({ actorId: request.actorId, row, ways: ways.map(option => ({ way: option.way, loss: option.loss, share: option.meet?.share, back: option.meet?.back, kind: option.meet?.kind })), lostHere, whole, hasty });
+          if (r20LedgerCurrent) r20LedgerNote('接蓄力', { row, ways: ways.map(option => ({ way: option.way, loss: option.loss, share: option.meet?.share, back: option.meet?.back, kind: option.meet?.kind })), lostHere, whole, hasty });
           if (best.way === 'take') continue;
           meet = best.meet;
           r20DropCharge(table, strikes, busy, chargeRow, best.way === 'meet' ? 0 : hasty);
@@ -44723,7 +44827,7 @@
     const pressSeed = idle && commitRow !== undefined && table.sides[commitRow] !== table.sides[actorRow] && root.__LWCS_TUNE__?.PRESS_SEED !== false &&
       ['BASIC_ATTACK', 'RELEASE_SKILL'].includes(seedKind) && seedAnswered
       ? { row: commitRow, actor: actorRow, time: Math.max(0, Number(preview.pressTime?.(table.units[actorRow], declaredNow, table.units[commitRow], table.world)) || 0) } : null;
-    const plan = { pressSeed, denied, until, base: table, leaves, baseCount: count, changed, busy, strikes: strikes.length ? strikes : null, expired: expiredCells, cuts: cuts.length ? cuts : null, idle, strikeAt, selfRate, selfDamage, ...(selfPress > 0 ? { selfPress: { row: actorRow, time: selfPress, by: pressSourceRow } } : {}), ...(commit ? { commit } : {}), ...(trace ? { falls: [] } : {}), ...(trace?.ledger ? { ledger: trace.ledger } : {}),
+    const plan = { pressSeed, denied, until, base: table, leaves, baseCount: count, changed, busy, strikes: strikes.length ? strikes : null, expired: expiredCells, cuts: cuts.length ? cuts : null, idle, strikeAt, selfRate, selfDamage, ...(selfPress > 0 ? { selfPress: { row: actorRow, time: selfPress, by: pressSourceRow } } : {}), ...(commit ? { commit } : {}), ...(trace ? { falls: [] } : {}), ...(trace?.ledger ? { ledger: trace.ledger, ledgerIds: trace.ledgerIds || null } : {}),
       // 每个候选各自的结局（K10，11-26 外部意见「价值函数要选 A / 选 B 之后各怎样」）：CANDIDATE_OUTCOMES 开时这一手的推演也出 report.outcomes，
       // 下面按各结局的状态（r20OutcomeStates）放进返回的 outcomes。终局价值（K2）接上之前不参与估值，默认关（多算各结局的剩余要花时间）。
       ...(root.__LWCS_TUNE__?.CANDIDATE_OUTCOMES === true ? { report: {} } : {}) };
@@ -45938,6 +46042,7 @@
           r20Race(mixTable, own, { report });
           // Development hook (absent in play): each system's case of the mix — the views, the table and the race report.
           if (typeof root.__LWCS_DECISION_DEBUG__?.onSystemMix === 'function') root.__LWCS_DECISION_DEBUG__.onSystemMix({ request, k, weight, views: [...views.values()], table: mixTable, report });
+          if (r20LedgerCurrent) r20LedgerNote('按系别混合', { k, weight, outcomes: report?.outcomes || null });
           if (!report.outcomes) continue;
           covered += weight; win += weight * report.outcomes.win; rawLose += weight * report.outcomes.rawLose;
         }
@@ -46029,6 +46134,7 @@
     }
     // Development hook (absent in play): the race behind an exit's odds.
     if (typeof root.__LWCS_DECISION_DEBUG__?.onExitOutlook === 'function') root.__LWCS_DECISION_DEBUG__.onExitOutlook({ request, raced, raceWin, mineOut, foeOut, win, time });
+    if (r20LedgerCurrent) r20LedgerNote('离场推演', { raced, raceWin, mineOut, foeOut, win, time });
     // 各结局下的状态（K6；r20OutcomeStates）。终局价值（K2）接上之前不参与估值。
     const byOutcome = r20OutcomeStates(table, own, raced.outcomes, actorUnit);
     // 看不清的对手按系别分别推演的胜算（r20SystemMix），给撤离、罢手的「留下」用（r20StayOutlook）。
@@ -46104,6 +46210,7 @@
     if (exit && providerDepth === 1 && typeof root.__LWCS_DECISION_DEBUG__?.onExit === 'function') {
       root.__LWCS_DECISION_DEBUG__.onExit({ valuation, request, exit });
     }
+    if (exit && r20LedgerCurrent) r20LedgerNote('离场估值', { valuation, exit });
     return exit;
   }
 
@@ -46425,6 +46532,7 @@
       if (actionOpportunityCarrier !== undefined) bridgeInput.actionOpportunity = actionOpportunityCarrier;
       if (hasIllegalSameSideTarget) {
         root.__LWCS_DECISION_DEBUG__?.onIllegalTarget?.({ request, candidate, actorSide, sides: publicSnapshot.sides });
+        if (r20LedgerCurrent) r20LedgerNote('目标不合法', { candidateId: candidate?.candidateId, actorSide });
         bridgeInput.legalityFlags = ['ILLEGAL_TARGET'];
         illegalTargetCandidateIds.add(candidate.candidateId);
       }
@@ -46607,8 +46715,15 @@
     const prunes = [r20SimplePrune(request, candidateIds, frozenById), r20RolePrune(request, candidateIds, frozenById), r20NecessityPrune(request, candidateIds, frozenById),
       r20GroupPrune(request, candidateIds, frozenById)].filter(Boolean);
     const pruned = prunes.length > 1 ? new Set(prunes.flatMap(set => [...set])) : prunes[0] || null;
+    // DEBUG：每个候选的估值与分项记进这次决策的账本（剪掉的、并行给出的、目标不合法的注明）。
+    const ledgerCandidate = (candidateId, record) => {
+      if (!r20LedgerCurrent || providerDepth !== 1) return;
+      // 标签补上变体（打完就走 hitAndRun 在 r20CandidateLabel 里没有字样，同名的两个候选分不开）。
+      const declaration = frozenById.get(candidateId)?.declaration || {};
+      r20LedgerCurrent.candidates[candidateId] = { label: r20CandidateLabel(frozenById.get(candidateId), request.visibleWorld) + (declaration.hitAndRun === true ? '（打完就走）' : ''), ...record };
+    };
     const valueOf = (candidateId, onWin = null) => {
-      if (pruned?.has(candidateId)) return null;
+      if (pruned?.has(candidateId)) { ledgerCandidate(candidateId, { value: null, why: '剪掉（见剪枝）' }); return null; }
       const candidate = frozenById.get(candidateId);
       let shadow = null, value = null;
       if (parallelPlan?.given?.has(candidateId)) {
@@ -46626,6 +46741,8 @@
         if (shadow) shadow = { ...shadow, value, passBaseline: base };
       }
       if (shadowHook) shadowHook({ request, candidate, shadow, result: previewResultsById[candidateId], chooser: true });
+      if (r20LedgerCurrent) ledgerCandidate(candidateId, { value: r20LedgerNum(value), ...(shadow ? { parts: r20LedgerParts(shadow) }
+        : { why: parallelPlan?.given?.has(candidateId) ? '并行估值给出' : illegalTargetCandidateIds.has(candidateId) ? '目标不合法（按 0）' : '没有估值（按 0）' }) });
       return value === null || !Number.isFinite(value) ? 0 : value;
     };
     // 平手（第 5b 步，协调方定）：估值完全相同时花得少的优先——启动消耗（魂力、精神力、体力、生命）各占上限的比例之和。
@@ -47124,6 +47241,8 @@
     const ranked = Array.isArray(result?.ranked) ? result.ranked : [];
     if (!ranked.length) throw new Error('R9V2_LINEAR_NO_RANKED_ROWS');
     let providerSelectedId = diversifiedChoice(ranked, String(result?.selected?.candidateId || '').trim(), request);
+    // DEBUG：选择的经过——估值最高的、平手进攻优先与按分数权重抽取之后的、强制的、玩家锁定的、最终的。
+    const ledgerChoice = r20LedgerCurrent && providerDepth === 1 ? { best: String(result?.selected?.candidateId || '').trim(), afterDraw: providerSelectedId } : null;
     // Development hook (absent in play): __LWCS_DECISION_DEBUG__.forceChoice({ request, ranked, selectedId }) → a candidateId to take
     // instead (分叉回放 11-23：同一局面强制某一手；抽取照常先做，随机流与不强制时一致）。返回空或不在 ranked 里的 id 时照常。
     const forceChoice = root.__LWCS_DECISION_DEBUG__?.forceChoice;
@@ -47178,6 +47297,10 @@
       });
     };
     const candidateAudit = ranked.map((row, index) => auditRow(row.candidateId, index));
+    if (ledgerChoice) {
+      r20LedgerCurrent.choice = { ...ledgerChoice, forced: providerSelectedId !== ledgerChoice.afterDraw ? providerSelectedId : null, locked: !!lockedChoice, selected: selectedId };
+      r20LedgerCurrent.ranked = ranked.map(row => ({ id: String(row?.candidateId || ''), score: r20LedgerNum(row?.score), ...(row?.contextuallyDominated ? { dominatedBy: String(row.dominatedBy || '') } : {}) }));
+    }
     // Development hook (absent in play): __LWCS_DECISION_DEBUG__.onRanked sees every outermost decision's ranked rows.
     if (providerDepth === 1 && typeof root.__LWCS_DECISION_DEBUG__?.onRanked === 'function') root.__LWCS_DECISION_DEBUG__.onRanked({ request, candidateAudit });
     const selected = candidateAudit.find(row => row.candidateId === selectedId);
@@ -47482,8 +47605,12 @@
         ? new Map(preview.listUnits(world).map(({ unit }) => [preview.unitId(unit), preview.staminaScaleForUnit(unit)])) : null);
     }
     providerDepth += 1;
+    // DEBUG：最外层决策建账本条目（r20LedgerOpen），嵌套的推测只计数。
+    if (providerDepth === 1) { r20LedgerCurrent = lwcsDebug() ? r20LedgerOpen(input?.request, input?.providerId) : null; r20LedgerRequest = r20LedgerCurrent ? input.request : null; }
+    else if (r20LedgerCurrent) r20LedgerCurrent.nested += 1;
     try { return runProviderAtDepth(input); } finally {
       providerDepth -= 1;
+      if (!providerDepth) { r20LedgerCurrent = null; r20LedgerRequest = null; }
       if (!providerDepth) preview.freezeStaminaScales?.(null);
       if (!providerDepth && (searchBoundSides || comparedSearchBounds !== undefined)) searchBounds = searchBoundSides ? null : configuredSearchBounds;
     }
