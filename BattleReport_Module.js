@@ -3245,8 +3245,12 @@
       }
       const actual = lossIn(unitId) / 2 / hpMaxOf(unitId);
       if (!(expected > 0.005) && !(actual > 0.005)) continue;
+      // 计入的事件（落下、护盾吸收、跳血），开发视图可下钻。
+      const factIds = windowEvents.filter(event => rawEventHitsTarget(event, unitId) && (rawEventKindIs(event, 'hit_result')
+        ? number(event?.appliedDamage, 0) + number(rawMeta(event).shieldAbsorb, 0) > 0 : rawEventKindIs(event, 'state_tick') && number(rawMeta(event).delta, 0) < 0))
+        .map(event => text(event?.eventId)).filter(Boolean);
       rows.push({ kind: 'RACE_ROUND_LOSS', unitId, status: Math.abs(actual - expected) <= Math.max(RACE_LOSS_TOLERANCE, 0.5 * expected) ? 'CONFIRMED' : 'MISSED',
-        expected: { share: two(expected) }, actual: { share: two(actual) }, factIds: [] });
+        expected: { share: two(expected) }, actual: { share: two(actual) }, factIds });
     }
     const fellOf = unitId => events.find(event => rawEventKindIs(event, 'state_apply') && text(event?.actionType) === 'incapacitation' && rawEventHitsTarget(event, unitId)) || null;
     // 推演按存活概率逐步降（FALL_DIST），多半不给确切的倒下时刻（falls 为空）：核对「两回合内倒下的概率」pf2 对 实际到下一回合末是否已出局——
@@ -3270,7 +3274,7 @@
       rows.push({ kind: 'RACE_FALL', unitId, status: observed !== null ? (Math.abs(observed - predicted) <= 1 ? 'CONFIRMED' : 'MISSED') : options?.battleOver ? 'MISSED' : 'UNCONFIRMED',
         expected: { round: predicted }, actual: observed !== null ? { round: observed } : null, factIds: fell?.eventId ? [text(fell.eventId)] : [] });
     }
-    return rows.map(({ unitId, ...row }) => ({ ...row, targetId: publicEntityId(directory, unitId),
+    return rows.map(({ unitId, ...row }) => ({ ...row, opportunityId, targetId: publicEntityId(directory, unitId),
       targetName: playerSafeText(publicEntityName(directory, unitId, unitId), directory) }));
   }
 
@@ -6408,6 +6412,8 @@
       const projected = cloneValue(node);
       // 推演对账是 AI 的推导：战斗中只给开发视图（用户 11-18：战斗中不透露），结束后各视图都有。
       if (visibilityMode !== 'DEVELOPER' && !battleOver) delete projected.raceReconciliation;
+      // 决策编号与计入的事件编号是内部串，只给开发视图下钻。
+      else if (visibilityMode !== 'DEVELOPER' && Array.isArray(projected.raceReconciliation)) projected.raceReconciliation = projected.raceReconciliation.map(({ factIds, opportunityId, ...row }) => row);
       const primaryActorSide = text(entityEntry(directory, node?.actorId)?.side);
       projected.decision = node?.decision
         ? projectDecisionTraceForVisibility(node.decision, visibilityMode, primaryActorSide, battleOver, text(node?.actorId))
@@ -6982,7 +6988,8 @@
         .map(publicReconciliation),
       raceReconciliation: (Array.isArray(node?.raceReconciliation) ? node.raceReconciliation : []).map(row => ({
         kind: text(row?.kind), targetId: text(row?.targetId), targetName: text(row?.targetName), status: text(row?.status),
-        expected: cloneValue(row?.expected || {}), actual: row?.actual ? cloneValue(row.actual) : null })),
+        expected: cloneValue(row?.expected || {}), actual: row?.actual ? cloneValue(row.actual) : null,
+        ...(row?.opportunityId ? { opportunityId: text(row.opportunityId) } : {}), ...(Array.isArray(row?.factIds) && row.factIds.length ? { factIds: row.factIds.map(text) } : {}) })),
       reconciliationSummary: {
         total: Math.max(0, number(node?.reconciliationSummary?.total, 0)),
         confirmed: Math.max(0, number(node?.reconciliationSummary?.confirmed, 0)),

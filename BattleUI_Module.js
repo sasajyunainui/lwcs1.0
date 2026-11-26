@@ -4233,7 +4233,24 @@ class BattleUIComponent {
           /* 没有行动卡的回合（例如只有罢手回应）也要露出来。 */
           [...散落.keys()].filter(回合 => !chain.some(node => Math.max(0, Number(node?.round || 0)) === 回合)).sort((a, b) => a - b)
             .forEach(回合 => 分段.push(`<h3 class="battle-chain-round">第${回合}回合</h3>`, 回合末(回合)));
-          return `<div class="battle-preview-report battle-chain">${分段.join('')}</div>`;
+          /* 推演对账（本场）：单次观察对一个期望说服力弱，这里按场汇总——同一人同一回合被多次决策预测的只算第一次。 */
+          const 推演行 = [], 已计 = new Set();
+          chain.forEach(node => (Array.isArray(node?.raceReconciliation) ? node.raceReconciliation : []).forEach(row => {
+            const 键 = `${row?.kind}|${row?.targetId || row?.targetName}|${Math.max(0, Number(node?.round || 0))}`;
+            if (!已计.has(键)) { 已计.add(键); 推演行.push(row); }
+          }));
+          const 已定 = 推演行.filter(row => row?.status === 'CONFIRMED' || row?.status === 'MISSED');
+          const 挨打 = 已定.filter(row => row?.kind === 'RACE_ROUND_LOSS'), 倒下概率 = 已定.filter(row => row?.kind === 'RACE_FALL_CHANCE'), 倒下时刻 = 已定.filter(row => row?.kind === 'RACE_FALL');
+          const 均 = (list, pick) => list.length ? list.reduce((sum, row) => sum + (Number(pick(row)) || 0), 0) / list.length : 0;
+          const 汇总 = [
+            挨打.length ? `每回合挨打 ${挨打.length} 条：推演平均 ${Math.round(均(挨打, row => row?.expected?.share) * 100)}%，实际平均 ${Math.round(均(挨打, row => row?.actual?.share) * 100)}%，准 ${挨打.filter(row => row.status === 'CONFIRMED').length} 条` : '',
+            倒下概率.length ? `两回合内倒下的判断 ${倒下概率.length} 条，对 ${倒下概率.filter(row => row.status === 'CONFIRMED').length} 条` : '',
+            倒下时刻.length ? `确切倒下时刻 ${倒下时刻.length} 条，差一回合以内 ${倒下时刻.filter(row => row.status === 'CONFIRMED').length} 条` : '',
+          ].filter(Boolean);
+          const 推演汇总 = 汇总.length
+            ? `<details class="battle-preview-trace-fold battle-chain-fold battle-chain-race-summary"><summary>推演对账（本场）</summary><ul>${汇总.map(line => `<li>${htmlEscapeText(line)}</li>`).join('')}</ul></details>`
+            : '';
+          return `<div class="battle-preview-report battle-chain">${推演汇总}${分段.join('')}</div>`;
         }
 
         function isRenderablePlayerReportDto(reportDto = {}) {
