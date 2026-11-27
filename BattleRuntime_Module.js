@@ -16760,6 +16760,8 @@
         ...(isStructuredStateTrial && Object.hasOwn(meta, 'position') ? { position: cloneValue(meta.position) } : {}),
         ...(Object.hasOwn(meta, 'applicationId') ? { applicationId: meta.applicationId } : {}),
         ...(Object.hasOwn(meta, 'windowId') ? { windowId: meta.windowId } : {}),
+        // 打完就走走没走掉（HIT_RUN_ESCAPE）：结局、走掉 / 半走掉概率、掷出的数、敏捷比
+        ...(meta.escape && typeof meta.escape === 'object' ? { escape: cloneValue(meta.escape) } : {}),
         ...Object.fromEntries(['registrationEventId', 'deferredStateName', 'scheduledRound'].filter(key => Object.hasOwn(meta, key))
           .map(key => [key, typeof meta[key] === (key === 'scheduledRound' ? 'number' : 'string') ? meta[key] : null])),
         ...(Object.hasOwn(meta, 'deferredStateName') && Object.hasOwn(meta, 'duration') ? { duration: meta.duration } : {}),

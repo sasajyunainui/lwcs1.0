@@ -42694,6 +42694,17 @@
     // latent[u]: what u brings once it acts again — the same cells, read whether or not it acts this step (held, charging, idle).
     const latent = new Array(count);
     let time = 0;
+    // 开局就分出的胜负（RACE_START_DECIDED，K58，默认不设 = 原样）：开局已有一边全倒（剩 0：「倒下 / 站着」拆支的「倒下」那支，这一手当场打倒对方最后一人、
+    // 打完就走被追上打倒）时按时刻 0 分给赢 / 输。此前循环里只在每步末按倒下概率的增量分，开局就全倒的那份一直留在「没分出」、按分差 tanh 分——
+    // 一方全倒只算偏向赢 / 输（11-27 1v1-0344-o2：打完就走被追的「倒下」支没算输，估值 0.037 → 0.17；对方最后一人被打倒的那支同样只算偏向赢）。
+    if (winOrder && root.__LWCS_TUNE__?.RACE_START_DECIDED === true && new Set(sides).size === 2) {
+      const standingSides = new Set(sides.filter((side, unit) => left[unit] > 1e-9));
+      if (standingSides.size < 2) {
+        const won = standingSides.size === 0 ? 0.5 : standingSides.has(own) ? 1 : 0;
+        winMass += won; winMassRaw += won; loseMass += 1 - won; discountMass += 1; decided = 1;
+        ownDown = standingSides.has(own) ? 0 : 1; foeDown = standingSides.size === 1 && !standingSides.has(own) ? 0 : 1;
+      }
+    }
     // 局部战团：跨步保留的「缠着谁」（bond[u] = 敌方行的集合，双向）。
     const bond = R20_GROUPS_ON && new Set(sides).size === 2 ? Array.from({ length: count }, () => new Set()) : null;
     const groupUnits = bond ? (facts.units || base.units || []) : null, groupRoles = bond ? r20RaceRoles(groupUnits, count) : null;
@@ -45132,8 +45143,9 @@
       }
     }
     // 打完就走走不走得掉（HIT_RUN_ESCAPE，见 r20HitRunCaught）：被打的人追上来那一下按三种结局先结（BattleRuntime 同一判定）——走掉不挨、半走掉挨半下、走不掉挨一下；
-    // 这一下够得着出局线的结局记进存活（alive），其余的取存活条件下的剩余（推演开局按 剩余 × 存活）。直接从剩余里扣期望会扣到 0：
-    // 推演不把开局剩 0 的人算倒下，成了打不着的人，对方赢不了（11-27 1v1-0447-o1：打完就走估值 0.0008 → 0.106）。
+    // 这一下够得着出局线的结局记进存活（alive），剩余按这一手打的目标的写法取不分结局的期望（倒下的结局剩 0；拆「倒下 / 站着」两支时站着那支取 剩余 ÷ 存活）。
+    // 直接从剩余里扣期望会扣到 0：推演不把开局剩 0 的人算倒下，成了打不着的人，对方赢不了（11-27 1v1-0447-o1：打完就走估值 0.0008 → 0.106）；
+    // 「倒下」那支开局就一边全倒，要 RACE_START_DECIDED 才按输算（见 r20Race，11-27 1v1-0344-o2 0.037 → 0.17）。
     const hitRunCaught = actorRow !== undefined ? r20HitRunCaught(after, findUnitInWorld(after, request.actorId) || table.units[actorRow], candidate?.declaration) : null;
     if (hitRunCaught?.strike > 0 && alive[actorRow] > 0) {
       const left = remaining[actorRow];
@@ -45143,7 +45155,7 @@
         if (hit >= left - 1e-9) down += chance; else { kept += chance; keptLeft += chance * (left - hit); }
       }
       alive[actorRow] *= 1 - down;
-      remaining[actorRow] = kept > 1e-12 ? keptLeft / kept : 0;
+      remaining[actorRow] = keptLeft;
       if (trace) trace.hitRun = { fail: Number(hitRunCaught.fail.toFixed(4)), partial: Number(hitRunCaught.partial.toFixed(4)), strike: Number(hitRunCaught.strike.toFixed(4)), left: Number(left.toFixed(4)), down: Number(down.toFixed(4)) };
     } else if (hitRunCaught && trace) trace.hitRun = { fail: 0, partial: 0, strike: 0, safe: true };
     const facts = { assist: table.assist, cover, sides: sidesNow, out, support, stop, control, keep, keepBack, answer, answerOpen, openBack, back, turn, host, remaining, stamina, shieldLeft, alive, guard, revive, drain, tick, tickRounds, reflect, hpMax, horizon: table.horizon, late: lateCells,
