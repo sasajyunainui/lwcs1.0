@@ -42234,11 +42234,20 @@
     if (!Array.isArray(log) || !log.length) return prior;
     return (log.reduce((sum, value) => sum + (String(value).includes('d') ? 1 : 0), 0) + R20_ATTACK_PRIOR * prior) / (log.length + R20_ATTACK_PRIOR);
   }
-  function r20AttackRate(unit, next) {
+  // ATTACK_RATE_PRIOR（11-27 K28 第 ③ 层对照实验，默认不设 = 原样：先验均值 1）：别人进攻份额的先验均值，取值同 DAMAGE_SHARE_PRIOR（'class' 暂用同一张表）。
+  // 压制里「这一步出不出手」（PRESS_PRESENCE）、来袭威胁、份额之外去帮队友都按它——只调伤害份额时压制不动（y-1v1-009 / 010）。
+  const r20OtherRatePrior = unit => {
+    const setting = root.__LWCS_TUNE__?.ATTACK_RATE_PRIOR;
+    if (setting === undefined || setting === null) return 1;
+    if (setting === 'class') return R20_DAMAGE_SHARE_BY_CLASS[String(unit?.系别 || unit?.属性?.系别 || '').trim()] ?? 0.5;
+    return clamp(Number(setting), 0, 1);
+  };
+  function r20AttackRate(unit, next, other = next === undefined) {
     const recorded = unit?.__battleRuntime?.attackLog;
     const log = next === undefined ? recorded : [...(Array.isArray(recorded) ? recorded : []), next].slice(-6);
-    if (!Array.isArray(log) || !log.length) return 1;
-    return (log.reduce((sum, value) => sum + (Number(value) > 0 ? 1 : 0), 0) + R20_ATTACK_PRIOR) / (log.length + R20_ATTACK_PRIOR);
+    const prior = other ? r20OtherRatePrior(unit) : 1;
+    if (!Array.isArray(log) || !log.length) return prior;
+    return (log.reduce((sum, value) => sum + (Number(value) > 0 ? 1 : 0), 0) + R20_ATTACK_PRIOR * prior) / (log.length + R20_ATTACK_PRIOR);
   }
   // 每回合出手次数（11-23 评审验收表：实际每人每回合主动出手约 1.19 次——连续行动：对自己/队友的动作或控住敌人后可接着出手——
   // 推演每回合只算一次，对手次数少算约 20%）。ACTION_COUNT 开：按它最近几个回合的主动出手次数（turnLog，公开可见），先验 R20_COUNT_PRIOR
@@ -42583,7 +42592,7 @@
     // 0.25，推演当「我以后也少打」，这一击打不死，下一击要等 10 回合，打和不打终局一样，打还多挨一次反击，于是接着让，越让越低）：出手（普攻、
     // 魂技）就是从这一手起按进攻算（1）；不出手按最近份额、这一手记作没打。
     const attackRate = Array.from({ length: count }, (value, row) => row === rateActor && Number.isFinite(plan?.selfRate) ? plan.selfRate
-      : rateUnits?.[row] && row < (plan?.baseCount ?? count) ? r20AttackRate(rateUnits[row]) : 1);
+      : rateUnits?.[row] && row < (plan?.baseCount ?? count) ? r20AttackRate(rateUnits[row], undefined, row !== rateActor) : 1);
     // 按观察校准产出（11-23 对账：推演假设每人每回合用最好的一招，个人打出误差中位 63%；离线用「已观察到的出手频率 × 每次打出」降到 41%）：
     // 每下打出乘 (先验 R20_OBSERVED_PRIOR 次 × 1 + 已观察 n 次 × 实际平均 ÷ 基准格子) ÷ (先验 + n)。基准格子取候选前的表（plan.base），
     // 候选带来的增减益仍经由格子体现。dealtLog 公开可见（BattleRuntime 每次对敌出手打出的扣血＋护盾）。OBSERVED_STRIKE_OFF 关。
