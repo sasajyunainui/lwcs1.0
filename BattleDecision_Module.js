@@ -44416,8 +44416,8 @@
     // KILL_BELIEF_SPREAD（用户 11-27 选 A，K7a 第十四节；验收后默认开，false 回旧）：判这一手当场打倒带信念误差——结局伤害（封顶前 rawHpDamage）乘均值 1 的 Gamma 误差，
     // ln 误差的标准差按看清它实力的程度（画像 __strengthClarity）在 R20_KILL_SPREAD_SD 两端（没看清 / 看清）之间插；P(打倒) = P(误差 × 伤害 × 份额 ≥ 线)。
     // 结算把信念画像当确定值时，这一下略小于线就判打不倒，可真实防御低一点就倒了（标准 1v1 420 局：画像原始伤害 ln 误差标准差第 1 回合 0.62、第 4 回合起 0.26）。
-    // KILL_TRAUMA_LINE（默认关）：创伤昏迷（BattlePreview shouldTriggerTraumaUnconscious：一下 ≥ 上限五成、打完剩 < 两成，运行时同一函数）也算当场打倒，线取两者低的。
-    const killSpread = root.__LWCS_TUNE__?.KILL_BELIEF_SPREAD !== false, killTrauma = root.__LWCS_TUNE__?.KILL_TRAUMA_LINE === true;
+    // KILL_TRAUMA_LINE（11-27 验收后默认开，false 回旧；1v1 同局预测变了的对手 T1 Brier 0.184 → 0.168，3v3 持平）：创伤昏迷（BattlePreview shouldTriggerTraumaUnconscious：一下 ≥ 上限五成、打完剩 < 两成，运行时同一函数）也算当场打倒，线取两者低的。
+    const killSpread = root.__LWCS_TUNE__?.KILL_BELIEF_SPREAD !== false, killTrauma = root.__LWCS_TUNE__?.KILL_TRAUMA_LINE !== false;
     const killSd = row => { const seen = clamp(Number(table.units[row]?.__strengthClarity ?? 1), 0, 1); return R20_KILL_SPREAD_SD[0] * (1 - seen) + R20_KILL_SPREAD_SD[1] * seen; };
     const downedBy = (row, outcomes, share = 1) => {
       const hp = preview.readHp(table.units[row]);
