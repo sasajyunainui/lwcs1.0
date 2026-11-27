@@ -46425,7 +46425,9 @@
   //   这一手本身的预演（result）不重算，只把预演后的世界按同一画像换；撤离 / 罢手的胜算（r20SystemMix）也换成同一套分支。
   const R20_BRANCH_CLEAR = 0.5, R20_BRANCH_SURE = 0.75;
   let r20Branching = false, r20BranchWeight = 1, r20BranchLabel = '';
-  const r20BranchMode = () => { const mode = Number(root.__LWCS_TUNE__?.SYSTEM_BRANCH); return mode >= 2 ? Math.min(3, Math.floor(mode)) : 0; };
+  // 11-27 晚验收后默认开（两支）：照抄对照只比预测 3v3 同局 Brier T1～T5 两侧八项全好、1v1 均匀样本略好；普通对局无新增行为报警；
+  // 同一批战斗格子 ×0.64～0.71（K14 前三系混合的三张表换成两张共用缓存的分支表）、候选估值 ×1.22。LWCS_TUNE {"SYSTEM_BRANCH":false} 关回。
+  const r20BranchMode = () => { const setting = root.__LWCS_TUNE__?.SYSTEM_BRANCH; if (setting === false) return 0; const mode = setting === undefined || setting === null ? 2 : Number(setting); return mode >= 2 ? Math.min(3, Math.floor(mode)) : 0; };
   function r20BranchUnclear(unit) {
     const weights = unit?.__systemBelief;
     if (!weights || typeof weights !== 'object' || unit.__systemBranch) return false;
