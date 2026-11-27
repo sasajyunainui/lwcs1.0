@@ -42217,11 +42217,22 @@
   // 伤害份额（INTENT_RATE，11-24 对账：每次对敌出手落下推演 8~10% / 实际 4~5%，约 1.5 倍来自不带伤害的控制出手也按最好的一招算伤害）：
   // 最近几次主动行动里带伤害的份额（intentLog 含 d），先验 R20_ATTACK_PRIOR 次「带伤害」。只乘在直接伤害上（进攻份额照旧描述来袭与支援之外的份额）。
   // next：再记一手（行动者候选：带伤害 'd'，其他照它的意图）。11-24 转正默认开（对账、2×2 分叉、检验题三关）；LWCS_TUNE {"INTENT_RATE":false} 关回。
-  function r20DamageShare(unit, next) {
+  // DAMAGE_SHARE_PRIOR（11-27 K28 第 ③ 层对照实验，默认不设 = 原样：先验均值 1）：别人（不是这一手的行动者）伤害份额的先验均值——数字 = 统一的均值；
+  // 'class' = 按估值表里信念最可能的系别查 R20_DAMAGE_SHARE_BY_CLASS（y-1v1-007 实测各系对方每次主动出手打人的比例，样本内，只看上限）。没有记录时就取先验。
+  // 实测（420 局 1v1）：对方打人份额 实际 0.44 / 推演 0.68（治疗系 0.15 / 0.79、精神系 0.23 / 0.84），它打得勤，推演里行动者就被压住。
+  const R20_DAMAGE_SHARE_BY_CLASS = Object.freeze({ 防御系: 0.46, 召唤系: 0.51, 控制系: 0.60, 治疗系: 0.15, 食物系: 0.52, 敏攻系: 0.58, 精神系: 0.23, 强攻系: 0.56, 元素系: 0.69, 辅助系: 0.69 });
+  const r20OtherSharePrior = unit => {
+    const setting = root.__LWCS_TUNE__?.DAMAGE_SHARE_PRIOR;
+    if (setting === undefined || setting === null) return 1;
+    if (setting === 'class') return R20_DAMAGE_SHARE_BY_CLASS[String(unit?.系别 || unit?.属性?.系别 || '').trim()] ?? 0.5;
+    return clamp(Number(setting), 0, 1);
+  };
+  function r20DamageShare(unit, next, other = next === undefined) {
     const recorded = unit?.__battleRuntime?.intentLog;
     const log = next === undefined ? recorded : [...(Array.isArray(recorded) ? recorded : []), next].slice(-6);
-    if (!Array.isArray(log) || !log.length) return 1;
-    return (log.reduce((sum, value) => sum + (String(value).includes('d') ? 1 : 0), 0) + R20_ATTACK_PRIOR) / (log.length + R20_ATTACK_PRIOR);
+    const prior = other ? r20OtherSharePrior(unit) : 1;
+    if (!Array.isArray(log) || !log.length) return prior;
+    return (log.reduce((sum, value) => sum + (String(value).includes('d') ? 1 : 0), 0) + R20_ATTACK_PRIOR * prior) / (log.length + R20_ATTACK_PRIOR);
   }
   function r20AttackRate(unit, next) {
     const recorded = unit?.__battleRuntime?.attackLog;
@@ -42579,7 +42590,7 @@
     // 直接伤害乘的份额：INTENT_RATE 开时用伤害份额（r20DamageShare；行动者本人用 plan.selfDamage），否则进攻份额。
     const intentRate = root.__LWCS_TUNE__?.INTENT_RATE !== false;
     const hitRate = !intentRate ? attackRate : Array.from({ length: count }, (value, row) => row === rateActor && Number.isFinite(plan?.selfDamage) ? plan.selfDamage
-      : rateUnits?.[row] && row < (plan?.baseCount ?? count) ? r20DamageShare(rateUnits[row]) : 1);
+      : rateUnits?.[row] && row < (plan?.baseCount ?? count) ? r20DamageShare(rateUnits[row], undefined, row !== rateActor) : 1);
     const countOf = Array.from({ length: count }, (value, row) => rateUnits?.[row] && row < (plan?.baseCount ?? count) ? r20ActionCount(rateUnits[row]) : 1);
     // DEBUG：推演账本（plan.ledger 只在出招记录重算、DEBUG 开时有，见 r20LedgerRun）。
     const lg = plan?.ledger ? r20LedgerRun(plan, facts, count, { attackRate, hitRate, countOf, rateUnits, rateActor, intentRate })
