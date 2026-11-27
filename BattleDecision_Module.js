@@ -40300,6 +40300,13 @@
   const r20LedgerRow = list => Array.from(list || [], r20LedgerNum);
   const r20LedgerSkill = skill => skill && typeof skill === 'object' ? String(skill.魂技名 || skill.name || skill.id || '') : String(skill || '');
   const r20LedgerMove = move => !move ? '' : String(move.actionKind || '').toUpperCase() === 'BASIC_ATTACK' ? '普攻' : `魂技：${r20LedgerSkill(move.skill)}`;
+  // 一下的结果分布（r20Meet outs）记账：相同的留下份额合并、概率 < 1e-4 的丢掉，按份额从小到大。
+  function r20LedgerOuts(outs) {
+    if (!Array.isArray(outs)) return null;
+    const merged = new Map();
+    for (const [p, kept] of outs) { const key = r20LedgerNum(kept); merged.set(key, (merged.get(key) || 0) + (Number(p) || 0)); }
+    return [...merged.entries()].filter(([, p]) => p >= 1e-4).sort((a, b) => a[0] - b[0]).map(([kept, p]) => [r20LedgerNum(p), kept]);
+  }
   // 闪避成功率的拆项（K28 闪避率对账，11-27）：与 BattleRuntime 掷骰时记在 dodge 事件 meta 里的同一口径——基础（反应压力之比 share + 经验差
   // seasoned）、来招前摇 windup、范围、双方有效敏捷与反应压力、来招类别（远程 / 精神另乘倍率）；p 是 r20Stand 用的那个数。
   function r20LedgerDodge(unit, attacker, incoming = null, prepared = false) {
@@ -41447,16 +41454,21 @@
     const log = Array.isArray(unit?.__battleRuntime?.answerLog) ? unit.__battleRuntime.answerLog : [];
     return (R20_ANSWER_PRIOR * R20_ANSWER_MOVE_PRIOR + log.filter(kind => R20_ANSWER_MOVES.has(String(kind))).length) / (R20_ANSWER_PRIOR + log.length);
   }
+  // 每种接法这一下的结果分布 outs：[[概率, 留下的份额（同 keep 的单位）], …]，概率合计 1、加权等于 keep（K7a 离线验证用，11-27，外部意见：
+  // lands 不是「这一下扣血」的概率——对轰平手原招没落下却吃震伤，防御魂技的盾可以把整击吃掉）。只记录，不影响取舍。
   const r20Meet = (stand, weight, held = '', follow = null) => {
-    if (stand.blocked) return { kind: 'NONE', keep: stand.soak, share: 1, lands: 1, defends: false, answer: 0, back: 0 };
+    if (stand.blocked) return { kind: 'NONE', keep: stand.soak, share: 1, lands: 1, defends: false, answer: 0, back: 0, outs: [[1, stand.soak]] };
     const guard = preview.applyGuardWeight(stand.guard, weight);
     const options = [
-      { kind: 'DEFEND', keep: stand.soak * guard, share: guard, lands: 1, answer: preview.guardHolds(weight, guard * stand.soak) ? stand.catch : 0, back: 0, price: stand.defendPrice || 0 },
-      { kind: 'EVADE', keep: stand.soak * (1 - stand.dodge), share: 1 - stand.dodge, lands: 1 - stand.dodge, answer: stand.dodge * stand.catch, back: 0, price: stand.evadePrice || 0 },
+      { kind: 'DEFEND', keep: stand.soak * guard, share: guard, lands: 1, answer: preview.guardHolds(weight, guard * stand.soak) ? stand.catch : 0, back: 0, price: stand.defendPrice || 0,
+        outs: [[1, stand.soak * guard]] },
+      { kind: 'EVADE', keep: stand.soak * (1 - stand.dodge), share: 1 - stand.dodge, lands: 1 - stand.dodge, answer: stand.dodge * stand.catch, back: 0, price: stand.evadePrice || 0,
+        outs: [[stand.dodge, 0], [1 - stand.dodge, stand.soak]] },
     ];
     // 卸力（T31）: priced as defending; off balance the opening is caught DEFLECT_CATCH_BONUS more often.
     if (stand.deflect) options.push({ kind: 'DEFLECT', keep: stand.soak * stand.deflect.multiplier, share: stand.deflect.multiplier, lands: 1,
-      answer: stand.deflect.failed ? 0 : clamp(stand.catch + (stand.deflect.unbalance > 0 ? Number(preview.DEFLECT_CATCH_BONUS) || 0 : 0), 0, 1), back: 0, price: stand.defendPrice || 0 });
+      answer: stand.deflect.failed ? 0 : clamp(stand.catch + (stand.deflect.unbalance > 0 ? Number(preview.DEFLECT_CATCH_BONUS) || 0 : 0), 0, 1), back: 0, price: stand.defendPrice || 0,
+      outs: [[1, stand.soak * stand.deflect.multiplier]] });
     if (held) { const chosen = options.find(option => option.kind === held) || options[0]; return { ...chosen, defends: chosen.kind === 'DEFEND' }; }
     // stand.theirs：来招整招伤害（r20RawHit），对轰按它比；没有时按格子份额 × 生命上限。
     const theirs = Number(stand.theirs) > 0 ? Number(stand.theirs) : Number(weight) > 0 ? Number(weight) * stand.hpMax : 0;
@@ -41472,24 +41484,24 @@
       // 接战链 阶段 2d: thrown too late (1 − confidence) it comes to nothing and the hit lands whole, unguarded.
       const late = 1 - confidence;
       options.push({ kind: 'CLASH', keep: confidence * met.keep + late * stand.soak, share: confidence * met.share + late,
-        lands: confidence * met.lands + late, answer: confidence * met.answer, back: confidence * met.back, price, move });
+        lands: confidence * met.lands + late, answer: confidence * met.answer, back: confidence * met.back, price, move, outs: [[confidence, met.keep], [late, stand.soak]] });
     }
     // 换伤（推演—实际对账 11-23）：不挡，整招吃下，同时放一个来得及的伤害魂技打回去（应对时放魂技、不对轰）——实际应对里
     // 「放魂技」占 23～46%（敏攻吃强攻一下回第 3 魂技：推演 +0.31，对轰 −0.02），表里没有这项，就估成对轰（推演 47%、实际 9～13%），
     // 连带承受低估、反击高估。按它的把握（来不来得及）计，挨的照不应对算，没有反击。
     if (theirs > 0) for (const { strike, price, confidence = 1, move } of stand.strikes || []) {
       if (String(move?.actionKind || '').toUpperCase() !== 'RELEASE_SKILL' || !(strike > 0)) continue;
-      options.push({ kind: 'TRADE', keep: stand.soak, share: 1, lands: 1, answer: 0, back: confidence * strike / stand.attackerHpMax, price, move });
+      options.push({ kind: 'TRADE', keep: stand.soak, share: 1, lands: 1, answer: 0, back: confidence * strike / stand.attackerHpMax, price, move, outs: [[1, stand.soak]] });
     }
     // 硬吃还手（11-24）：普攻换血，只对留在面前的近身来招（r20TradeBasic）。
-    if (theirs > 0 && Number(stand.tradeBasic) > 0) options.push({ kind: 'TRADE', keep: stand.soak, share: 1, lands: 1, answer: 0, back: Number(stand.tradeBasic) / stand.attackerHpMax, price: Number(stand.tradeBasicPrice) || 0 });
+    if (theirs > 0 && Number(stand.tradeBasic) > 0) options.push({ kind: 'TRADE', keep: stand.soak, share: 1, lands: 1, answer: 0, back: Number(stand.tradeBasic) / stand.attackerHpMax, price: Number(stand.tradeBasicPrice) || 0, outs: [[1, stand.soak]] });
     for (const { stop, price } of stand.stops || []) {
-      options.push({ kind: 'PREEMPT', keep: stand.soak * (1 - stop), share: 1 - stop, lands: 1 - stop, answer: stop * stand.catch, back: 0, price });
+      options.push({ kind: 'PREEMPT', keep: stand.soak * (1 - stop), share: 1 - stop, lands: 1 - stop, answer: stop * stand.catch, back: 0, price, outs: [[stop, 0], [1 - stop, stand.soak]] });
     }
     // 防御魂技应对 (r20GuardSkill): the hit cut, then what is left of it into the shield (a hit of unknown weight: the cut only).
     for (const { cut, shield, price } of stand.guards || []) {
       const hit = Number(weight) > 0 ? Number(weight) : 0, share = hit > 0 ? Math.max(0, hit * cut - shield) / hit : cut;
-      options.push({ kind: 'GUARD_SKILL', keep: stand.soak * share, share, lands: cut > 0 ? 1 : 0, answer: 0, back: 0, price });
+      options.push({ kind: 'GUARD_SKILL', keep: stand.soak * share, share, lands: cut > 0 ? 1 : 0, answer: 0, back: 0, price, outs: [[1, stand.soak * share]] });
     }
     // 接战链 阶段 2c: what the answer costs counts against it (r20AnswerPrice, on R20's value scale).
     const scale = Number(weight) > 0 ? Number(weight) : 1, ratioHp = stand.attackerHpMax / stand.hpMax;
@@ -41527,7 +41539,7 @@
       if (!byKind[kind] || loss(option) < loss(byKind[kind]) - 1e-12) byKind[kind] = option;
     }
     if (!merge) byKind.GUARD_SKILL ||= byKind.DEFEND;
-    byKind.TAKE ||= { kind: 'TAKE', keep: stand.soak, share: 1, lands: 1, answer: 0, back: 0, price: 0 };
+    byKind.TAKE ||= { kind: 'TAKE', keep: stand.soak, share: 1, lands: 1, answer: 0, back: 0, price: 0, outs: [[1, stand.soak]] };
     // parts: [接法项, 权重, 记账用的接法名]。
     const parts = [];
     const usable = Object.entries(R20_ANSWER_KIND_PRIOR).filter(([kind]) => byKind[kind]);
@@ -41538,11 +41550,14 @@
     const total = parts.reduce((sum, [, weight]) => sum + weight, 0);
     // COUNTER_SCALE：反击概率按各接法分别打折（对轰除外）再混合。
     const mix = key => parts.reduce((sum, [option, weight]) => sum + (Number(option[key]) || 0) * (key === 'answer' && option.kind !== 'CLASH' ? counterScale : 1) * weight, 0) / total;
+    // 结果分布按同一份权重混合（同 keep）。
+    const outs = parts.flatMap(([option, weight]) => (option.outs || [[1, option.keep]]).map(([p, kept]) => [p * weight / total, kept]));
     const blended = { ...best, keep: mix('keep'), share: mix('share'), lands: mix('lands'), answer: mix('answer'), back: mix('back'), counterScaled: counterScale !== 1,
       observedMix: true, defendShare: parts.reduce((sum, [option, weight]) => sum + (option.kind === 'DEFEND' ? weight : 0), 0) / total,
       // 对账用：各接法在混合里的份额（先验那份记在公式首选上）。
-      mixKinds: parts.reduce((acc, [, weight, kind]) => { acc[kind] = (acc[kind] || 0) + weight / total; return acc; }, {}) };
-    if (stand.preempt > 0) { const left = 1 - stand.preempt; return withHabit({ ...blended, keep: blended.keep * left, share: blended.share * left, lands: blended.lands * left, defends: best.kind === 'DEFEND', ...(meetOptions ? { meetOptions } : {}) }); }
+      mixKinds: parts.reduce((acc, [, weight, kind]) => { acc[kind] = (acc[kind] || 0) + weight / total; return acc; }, {}), outs };
+    if (stand.preempt > 0) { const left = 1 - stand.preempt; return withHabit({ ...blended, keep: blended.keep * left, share: blended.share * left, lands: blended.lands * left, defends: best.kind === 'DEFEND',
+      outs: [[stand.preempt, 0], ...outs.map(([p, kept]) => [p * left, kept])], ...(meetOptions ? { meetOptions } : {}) }); }
     return withHabit({ ...blended, defends: best.kind === 'DEFEND', ...(meetOptions ? { meetOptions } : {}) });
   };
   // 接战链 阶段 2c (方案 §9.3、§10.2: 姿态的价值按"对方此时确实会来打我"的可能折算): the chance `unit` turns its action of the
@@ -41685,15 +41700,21 @@
       if (basicDamage > 0 && share < 1 - 1e-9) {
         const onBasic = r20Meet({ ...r20Stand(units[row], units[other], basicMove, !!stanceKind), theirs: basicDamage, incomingRanged: preview.declarationDamageClass?.(basicMove) === 'RANGED' }, weight, stanceKind);
         const onSkill = opening, ws = share * raw.damage, wb = (1 - share) * basicDamage;
+        // 结果分布也按招式混合（K7a 离线验证用）：相对混合后的整下伤害（ws + wb），加权正好等于混合后的 keep。
+        const outsOf = (met, chance, damage) => (met.outs || [[1, met.keep]]).map(([p, kept]) => [p * chance, kept * damage / (ws + wb)]);
         opening = { ...onSkill, keep: (ws * onSkill.keep + wb * onBasic.keep) / (ws + wb),
-          answer: share * (Number(onSkill.answer) || 0) + (1 - share) * (Number(onBasic.answer) || 0), back: share * (Number(onSkill.back) || 0) + (1 - share) * (Number(onBasic.back) || 0) };
+          answer: share * (Number(onSkill.answer) || 0) + (1 - share) * (Number(onBasic.answer) || 0), back: share * (Number(onSkill.back) || 0) + (1 - share) * (Number(onBasic.back) || 0),
+          outs: [...outsOf(onSkill, share, raw.damage), ...outsOf(onBasic, 1 - share, basicDamage)] };
         mix = { share, skillDamage: raw.damage, basicDamage, keepSkill: onSkill.keep, keepBasic: onBasic.keep, kindSkill: onSkill.kind, kindBasic: onBasic.kind };
       }
     }
     // DEBUG：开局这一下按哪一招接（来招者整招最强的一招，r20RawHit；是魂技时与普攻按份额混合，mix）、接法与留下的份额；之后挨的还手按假定的普攻（stand）。
     if (lwcsDebug()) r20NotePair(units[other], units[row], opening.keep, { move: !raw ? '算不出整招（按格子）' : raw.move ? r20LedgerMove(raw.move) : '按格子（没有那一招）',
       theirs: raw?.damage, soak: openStand.soak, guard: openStand.guard, dodge: openStand.dodge, kind: opening.kind, keep: opening.keep, answer: opening.answer, back: opening.back,
-      ...(stanceKind ? { stance: stanceKind } : {}), ...(mix ? { mix: { share: r20LedgerNum(mix.share), skillDamage: r20LedgerNum(mix.skillDamage), basicDamage: r20LedgerNum(mix.basicDamage), keepSkill: r20LedgerNum(mix.keepSkill),
+      ...(stanceKind ? { stance: stanceKind } : {}), outs: r20LedgerOuts(opening.outs), afterOuts: r20LedgerOuts(struck.outs),
+      roll: { basic: r20LedgerNum(preview.estimateHitProbability(units[other], units[row], preview.basicAttackEffect?.() || {})),
+        ...(skillMove ? { skill: r20LedgerNum(preview.estimateHitProbability(units[other], units[row], preview.collectEffects(skillMove.skill)[0] || {})) } : {}) },
+      ...(mix ? { mix: { share: r20LedgerNum(mix.share), skillDamage: r20LedgerNum(mix.skillDamage), basicDamage: r20LedgerNum(mix.basicDamage), keepSkill: r20LedgerNum(mix.keepSkill),
         keepBasic: r20LedgerNum(mix.keepBasic), kindSkill: mix.kindSkill, kindBasic: mix.kindBasic } } : {}),
       weight, afterMove: '普攻（假定）', afterKind: struck.kind, afterKeep: struck.keep, afterDodge: stand.dodge,
       dodgeWhy: r20LedgerDodge(units[row], units[other], raw?.move || null, !!stanceKind), afterDodgeWhy: r20LedgerDodge(units[row], units[other]) });
@@ -43174,7 +43195,10 @@
           const ward = partialWard[target];
           // 这一下的方差（FALL_DIST）：每回合 n 次、每次以 p 打中，打中时每下 X ÷ (n·p)、离散度 cv²：X² (1 + cv² − p) ÷ (n·p)。
           const spreadHit = distOn && strike + more > 0 ? (() => { const amount = strike + more, p = clamp(hitRate[unit] * spreadLand(unit, target), 0.02, 1), n = Math.max(1, countOf[unit]);
-            spreadOf[unit] ??= r20HitSpread(rateUnits?.[unit]); return amount * amount * Math.max(0, 1 + spreadOf[unit] - p) / (p * n); })() : 0;
+            spreadOf[unit] ??= r20HitSpread(rateUnits?.[unit]);
+            // DEBUG（K7a 离线验证）：方差模型的输入——这一下落下的概率 p（伤害份额 × 应对后落下 × 命中）、每回合几下 n、离散度 cv²、这一步每回合打出的量。
+            if (lgStep) Object.assign(lgStep.u[unit], { spreadP: r20LedgerNum(p), spreadN: r20LedgerNum(n), spreadCv2: r20LedgerNum(spreadOf[unit]), amount: r20LedgerNum(amount) });
+            return amount * amount * Math.max(0, 1 + spreadOf[unit] - p) / (p * n); })() : 0;
           if (ward >= 0 && ward !== target && sides[ward] === sides[target]) {
             // 部分掩护（用户 11-22「守护者出手了，那出手时有其他人攻击被守护者，那守护者来不及反应」）：守护者出招占着的那段时间拦不了，
             // 挡下的份额 = 1 − 它出招的前摇 ÷ 一次行动的时长（r20GuardHold，记在掩护上），其余落回被保护者（按出手者打两人的常规输出之比换算防御差别）。
