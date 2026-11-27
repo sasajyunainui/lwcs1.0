@@ -44395,6 +44395,11 @@
     // the target's answer); the outcome distributions are kept per unit for that.
     // openMeet / openLoss（这一手中不中，见下面 openHit）：每个挨这一手的人怎么接的、这一手本身扣掉的（按应对缩放之后、破防补刀与交换之前）。
     const alivePreHit = alive.slice(), hitOutcomes = new Map(), openMeet = new Map(), openLoss = new Map();
+    // KILL_BY_ANSWER（默认关，11-27 T1 拆账，K7a 第十三节）：能接招的目标按接法逐项判当场打倒，不按平均通过份额 share——BattlePreview 把结局伤害封顶在
+    // 「剩余 − 不致命下限」（打倒人的结局正好在线上），封顶结局 × 任何小于 1 的份额都到不了线，能接招的目标击杀概率恒为 0（标准 1v1 420 局：推演 0.034 / 实际 0.171）。
+    const killByAnswer = root.__LWCS_TUNE__?.KILL_BY_ANSWER === true;
+    const r20AnswerScales = meet => { const share = Number(meet?.share ?? 1), soak = share > 1e-9 && Number(meet?.keep) > 0 ? Number(meet.keep) / share : 1;
+      return (Array.isArray(meet?.outs) && meet.outs.length ? meet.outs : [[1, soak * share]]).map(([q, k]) => [Number(q) || 0, soak > 1e-9 ? (Number(k) || 0) / soak : 0]); };
     const downedBy = (row, outcomes, share = 1) => {
       const hp = preview.readHp(table.units[row]);
       return clamp(outcomes.reduce((sum, outcome) => sum + (Number(outcome.hpDamage) * share >= hp - Math.max(1, r20Floor(table.units[row])) - 1e-9 && !(Number(outcome.reviveHealing) > 0) ? Number(outcome.probability) : 0), 0), 0, 1);
@@ -44703,7 +44708,11 @@
           const lost = Math.max(0, table.remaining[row] - remaining[row]);
           remaining[row] = Math.max(0, table.remaining[row] - lost * meet.share);
           alive[row] = alivePreHit[row];
-          for (const outcomes of hitOutcomes.get(row) || []) alive[row] *= 1 - downedBy(row, outcomes, meet.share);
+          if (killByAnswer) {
+            // 按接法逐项：outs 每一项 [概率, 留下] 按 留下 ÷ 减伤 soak 缩放（闪开 0、整下打中 1），各项的当场打倒概率按概率加权
+            const scales = r20AnswerScales(meet), total = scales.reduce((sum, [q]) => sum + q, 0) || 1, lists = hitOutcomes.get(row) || [];
+            alive[row] *= 1 - scales.reduce((sum, [q, scale]) => sum + q / total * (1 - lists.reduce((left, outcomes) => left * (1 - downedBy(row, outcomes, scale)), 1)), 0);
+          } else for (const outcomes of hitOutcomes.get(row) || []) alive[row] *= 1 - downedBy(row, outcomes, meet.share);
           seen += 1;
         }
         openMeet.set(row, meet); openLoss.set(row, Math.max(0, table.remaining[row] - remaining[row]));
@@ -44762,14 +44771,24 @@
       const meet = openMeet.get(row), share = Number(meet?.share ?? 1), line = preview.readHp(table.units[row]) - Math.max(1, r20Floor(table.units[row])) - 1e-9;
       let hit = [[1, 0]];
       for (const outcomes of lists) {
-        const standing = outcomes.filter(outcome => !(Number(outcome.hpDamage) * share >= line && !(Number(outcome.reviveHealing) > 0)));
+        // KILL_BY_ANSWER：倒下的组合在下面按（结局 × 接法）成对剔除，这里不先按平均份额剔
+        const standing = killByAnswer ? outcomes : outcomes.filter(outcome => !(Number(outcome.hpDamage) * share >= line && !(Number(outcome.reviveHealing) > 0)));
         const mass = standing.reduce((sum, outcome) => sum + Number(outcome.probability), 0);
         if (!(mass > 1e-12)) { hit = null; break; }
         hit = r20MergeAtoms(hit.flatMap(([p, amount]) => standing.map(outcome => [p * Number(outcome.probability) / mass, amount + Number(outcome.hpDamage)])), 2 * R20_OPEN_ATOMS);
       }
       const outs = Array.isArray(meet?.outs) && meet.outs.length ? meet.outs : [[1, 1]], kept = outs.reduce((sum, [p, k]) => sum + p * k, 0);
       if (!hit || !(kept > 1e-12)) continue;
-      const both = hit.flatMap(([p, amount]) => outs.map(([q, k]) => [p * q, amount * k / kept])), mean = both.reduce((sum, [p, amount]) => sum + p * amount, 0);
+      let both;
+      if (killByAnswer) {
+        // 每个（结局, 接法）对：结局伤害 × 留下 ÷ 减伤 ≥ 线就是当场打倒，剔掉后按剩下的概率归一（与上面 alive 同一判法）
+        const soak = share > 1e-9 && Number(meet?.keep) > 0 ? Number(meet.keep) / share : 1;
+        const pairs = hit.flatMap(([p, amount]) => outs.map(([q, k]) => [p * q, amount, k])).filter(([w, amount, k]) => !(amount * (soak > 1e-9 ? k / soak : 0) >= line));
+        const mass = pairs.reduce((sum, [w]) => sum + w, 0);
+        if (!(mass > 1e-12)) continue;
+        both = pairs.map(([w, amount, k]) => [w / mass, amount * k / kept]);
+      } else both = hit.flatMap(([p, amount]) => outs.map(([q, k]) => [p * q, amount * k / kept]));
+      const mean = both.reduce((sum, [p, amount]) => sum + p * amount, 0);
       const loss = openLoss.has(row) ? openLoss.get(row) : Math.max(0, table.remaining[row] - remaining[row]);
       if (!(mean > 1e-12) || !(loss > 1e-9)) continue;
       const atoms = r20MergeAtoms(both.map(([p, amount]) => [p, amount / mean]), R20_OPEN_ATOMS);
