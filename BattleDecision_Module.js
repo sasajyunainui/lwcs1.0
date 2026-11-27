@@ -40388,7 +40388,7 @@
       units.push({ id: (plan?.ledgerIds || facts.ids || plan?.base?.ids)?.[row] ?? `+${row}`, side: facts.sides?.[row] ?? null, actor: self,
         attackRate: r20LedgerNum(rates.attackRate[row]), attackFrom: fromRate('selfRate', 'attackLog'),
         hitRate: r20LedgerNum(rates.hitRate[row]), hitFrom: rates.intentRate ? fromRate('selfDamage', 'intentLog') : '同进攻份额（INTENT_RATE 关）',
-        count: r20LedgerNum(rates.countOf[row]), countFrom: root.__LWCS_TUNE__?.ACTION_COUNT !== true ? '开关关（按 1）'
+        count: r20LedgerNum(rates.countOf[row]), countFrom: root.__LWCS_TUNE__?.ACTION_COUNT === false ? '开关关（按 1）'
           : n('turnLog') ? `先验 ${R20_COUNT_PRIOR} 次 + 记录 ${n('turnLog')} 回合` : '没有记录（按 1）' });
     }
     // detailUntil：系数链记到推演第几回合（默认不限、全记；root.__LWCS_DEBUG__.detailRounds 可调小）。用户 11-26 问「几乎没人看是指的？
@@ -42251,10 +42251,11 @@
   }
   // 每回合出手次数（11-23 评审验收表：实际每人每回合主动出手约 1.19 次——连续行动：对自己/队友的动作或控住敌人后可接着出手——
   // 推演每回合只算一次，对手次数少算约 20%）。ACTION_COUNT 开：按它最近几个回合的主动出手次数（turnLog，公开可见），先验 R20_COUNT_PRIOR
-  // 个回合各 1 次，限在 1～R20_COUNT_MAX；乘在直接打出上。默认关，对账验收后再定。
+  // 个回合各 1 次，限在 1～R20_COUNT_MAX；乘在直接打出上。11-27 定默认开（用户「按你推荐的来」；K28 第 ③ 层对照 y-1v1-008 对 007，420 局 1v1：
+  // 推演里行动者之后打对手 0.61 → 0.69 / 实际约 0.85，倒下 Brier 第 2 回合 0.1217 → 0.118、第 5 回合 0.158 → 0.150，两边标定不变差）；ACTION_COUNT: false 回旧。
   const R20_COUNT_PRIOR = Number(root.__LWCS_TUNE__?.COUNT_PRIOR ?? 2), R20_COUNT_MAX = 2;
   function r20ActionCount(unit) {
-    if (root.__LWCS_TUNE__?.ACTION_COUNT !== true) return 1;
+    if (root.__LWCS_TUNE__?.ACTION_COUNT === false) return 1;
     const log = unit?.__battleRuntime?.turnLog;
     if (!Array.isArray(log) || !log.length) return 1;
     const sum = log.reduce((total, value) => total + Math.max(0, Number(value) || 0), 0);
