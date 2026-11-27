@@ -2649,6 +2649,8 @@
         ...(exposed.length ? { __exposedSkills: exposed } : {}),
         // How well the deciding unit has seen it (exchanges ÷ (exchanges + prior)): the price of spending against it (R20_PROBE_PREMIUM).
         __clarity: publicUnitRole === 'SUMMON' ? 1 : clarity,
+        // How well its strength is seen (strengthClarity): the spread of the pictured panel when judging whether a hit fells it (KILL_BELIEF_SPREAD).
+        __strengthClarity: publicUnitRole === 'SUMMON' ? 1 : strengthClarity,
         // Its strength as pictured (谨慎: an enemy gauged as strong as the actor or stronger calls for more care, R20_CAUTION_SLOPE).
         __perceivedLevel: perceivedLevel,
       };
@@ -42328,6 +42330,8 @@
   }
   // 这一手中不中（OPEN_HIT_MIX）的形状最多几个结局。
   const R20_OPEN_ATOMS = 6;
+  // KILL_BELIEF_SPREAD 的信念误差（变异系数平方）：[没看清实力, 看清]，按画像 __strengthClarity 线性插（11-27 初值按 ln 误差 0.62 / 0.26 换算，e^{σ²} − 1；实测再标定）。
+  const R20_KILL_SPREAD_CV2 = Object.freeze([0.47, 0.07]);
   // 离散分布（[概率, 值]）合并到不超过 limit 个：值为 0 的单独留着；相邻的值差不到最大值 2% 的并成一个；还多就把相邻两个概率合计最小的并成一个
   // （按概率取平均，均值不变）。
   function r20MergeAtoms(list, limit) {
@@ -42611,7 +42615,7 @@
     // DEBUG：结算给的存活概率（这一手当场打倒的另一面；没拆支的人在这里按剩余 × 存活折进推演，见上面 left）——只记小于 1 的人（C4 第 4 步 T1 拆账，11-27）。
     if (lg && Array.isArray(alive)) lg.alive = alive.map((value, unit) => (Number(value) < 1 - 1e-9 ? { unit: lgId(unit), alive: r20LedgerNum(value) } : null)).filter(Boolean);
     // DEBUG：这一手当场打倒的判法拆项（候选结算处的 killNote，只在 DEBUG 开时有）
-    if (lg && Array.isArray(facts.killNote)) lg.killNote = facts.killNote.map(note => ({ unit: lgId(note.row), ...Object.fromEntries(['kill', 'killAlt', 'hp', 'line', 'top', 'capped', 'share', 'soak'].map(key => [key, r20LedgerNum(note[key])])),
+    if (lg && Array.isArray(facts.killNote)) lg.killNote = facts.killNote.map(note => ({ unit: lgId(note.row), ...Object.fromEntries(['kill', 'killAlt', 'hp', 'line', 'top', 'capped', 'share', 'soak', 'clarity', 'rawTop', 'traumaLine'].map(key => [key, r20LedgerNum(note[key])])),
       outs: note.outs.map(([q, k]) => [r20LedgerNum(q), r20LedgerNum(k)]),
       ...(note.basis ? { basis: Object.fromEntries(Object.entries(note.basis).map(([key, value]) => [key, typeof value === 'number' ? r20LedgerNum(value) : value ?? null])) } : {}) }));
     // 这一下读的那张格子表（与 r20Shadow / r20Facts 记录时的 r20NoteCtx 同名）：推演表 base 的编号 × 当前 / 到期后 / 全清 / 候选重算 / 过期。
@@ -44401,8 +44405,26 @@
     const killByAnswer = root.__LWCS_TUNE__?.KILL_BY_ANSWER !== false;
     const r20AnswerScales = meet => { const share = Number(meet?.share ?? 1), soak = share > 1e-9 && Number(meet?.keep) > 0 ? Number(meet.keep) / share : 1;
       return (Array.isArray(meet?.outs) && meet.outs.length ? meet.outs : [[1, soak * share]]).map(([q, k]) => [Number(q) || 0, soak > 1e-9 ? (Number(k) || 0) / soak : 0]); };
+    // KILL_BELIEF_SPREAD（默认关，用户 11-27 选 A，K7a 第十四节）：判这一手当场打倒带信念误差——结局伤害（封顶前 rawHpDamage）乘均值 1 的 Gamma 误差，
+    // cv² 按看清它实力的程度（画像 __strengthClarity）在 R20_KILL_SPREAD_CV2 两端（没看清 / 看清）之间插；P(打倒) = P(误差 × 伤害 × 份额 ≥ 线)。
+    // 结算把信念画像当确定值时，这一下略小于线就判打不倒，可真实防御低一点就倒了（标准 1v1 420 局：画像原始伤害 ln 误差标准差第 1 回合 0.62、第 4 回合起 0.26）。
+    // KILL_TRAUMA_LINE（默认关）：创伤昏迷（BattlePreview shouldTriggerTraumaUnconscious：一下 ≥ 上限五成、打完剩 < 两成，运行时同一函数）也算当场打倒，线取两者低的。
+    const killSpread = root.__LWCS_TUNE__?.KILL_BELIEF_SPREAD === true, killTrauma = root.__LWCS_TUNE__?.KILL_TRAUMA_LINE === true;
+    const killCv2 = row => { const seen = clamp(Number(table.units[row]?.__strengthClarity ?? 1), 0, 1); return R20_KILL_SPREAD_CV2[0] * (1 - seen) + R20_KILL_SPREAD_CV2[1] * seen; };
     const downedBy = (row, outcomes, share = 1) => {
       const hp = preview.readHp(table.units[row]);
+      if (killSpread || killTrauma) {
+        const max = Math.max(1, preview.readHpMax(table.units[row]));
+        let line = hp - Math.max(1, r20Floor(table.units[row]));
+        if (killTrauma) line = Math.min(line, Math.max(0.5 * max, hp - 0.2 * max + 1e-9));
+        const cv2 = killSpread ? killCv2(row) : 0;
+        return clamp(outcomes.reduce((sum, outcome) => {
+          if (Number(outcome.reviveHealing) > 0) return sum;
+          const damage = Number(killSpread ? outcome.rawHpDamage ?? outcome.hpDamage : outcome.hpDamage) * share;
+          const fells = !(line > 1e-9) ? 1 : !(damage > 1e-12) ? 0 : cv2 > 1e-9 ? r20FallOdds(damage, cv2 * damage * damage, line).fall : damage >= line - 1e-9 ? 1 : 0;
+          return sum + Number(outcome.probability) * fells;
+        }, 0), 0, 1);
+      }
       return clamp(outcomes.reduce((sum, outcome) => sum + (Number(outcome.hpDamage) * share >= hp - Math.max(1, r20Floor(table.units[row])) - 1e-9 && !(Number(outcome.reviveHealing) > 0) ? Number(outcome.probability) : 0), 0), 0, 1);
     };
     for (const entry of result.contributions || []) {
@@ -44807,6 +44829,9 @@
         hp: hp / max, line: line / max, top: Math.max(0, ...all.map(outcome => Number(outcome.hpDamage) || 0)) / max,
         capped: all.reduce((sum, outcome) => sum + (Number(outcome.hpDamage) >= hp - floor - 1e-6 ? Number(outcome.probability) : 0), 0) / Math.max(1, lists.length),
         share, soak, outs: outs.map(([q, k]) => [Number(q), Number(k)]),
+        // 看清它实力的程度、封顶前最大一下（KILL_BELIEF_SPREAD 标定用）、创伤昏迷线（占生命上限）
+        clarity: Number(table.units[row]?.__strengthClarity ?? 1), rawTop: Math.max(0, ...all.map(outcome => Number(outcome.rawHpDamage ?? outcome.hpDamage) || 0)) / max,
+        traumaLine: Math.max(0.5 * max, hp - 0.2 * max) / max,
         // 这一手打他的伤害口径与公式各项（BattlePreview 决策预览，DEBUG 时带 operands），对账运行时的 formulaTrace
         basis: (() => { const b = (result.contributions || []).find(entry => entry.outcomeKind === 'HP_DELTA' && table.index.get(String(entry.targetId)) === row)?.evidence?.damageBasis; if (!b) return null; const o = b.operands || {};
           return { view: b.basisView || null, attack: o.attack, defense: o.defense, rawDefense: o.rawDefense, penetration: o.penetration, actorMul: o.actorMultiplier, targetMul: o.targetMultiplier, drive: o.resourceDrive, raw: o.rawDamage, ratio: o.powerRatio, power: o.power }; })() };

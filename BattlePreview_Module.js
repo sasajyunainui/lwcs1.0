@@ -7951,8 +7951,12 @@
         ...(blockCount > 0 ? [outcome.ruleBlockConsumed] : []),
         ...(input.preserveHitOutcome ? [hitCount > 0] : []),
       ].join('|');
+      // 封顶前的生命伤害（11-27 K7a 第十四节，推演判这一手当场打倒带信念误差用；只记录，不参与结算）：打中的段数（扣掉规则格挡）× 每段 − 护盾，
+      // 不按「剩余 − 不致命下限」封顶；同一结局键合并时按概率平均。
+      const rawHpDamage = Math.max(0, perSegmentDamage * Math.max(0, hitCount - Math.min(blockCount, hitCount)) - shieldBefore);
       const current = branchByOutcome.get(key);
       if (current) {
+        current.rawHpDamage = (current.rawHpDamage * current.probability + rawHpDamage * probability) / Math.max(1e-15, current.probability + probability);
         current.probability += probability;
         current.hitCounts.push(hitCount);
         return;
@@ -7963,6 +7967,7 @@
         incoming: outcome.incoming,
         shieldAbsorb: outcome.shieldAbsorb,
         hpDamage: outcome.hpDamage,
+        rawHpDamage,
         ...(outcome.reviveHealing ? { reviveHealing: outcome.reviveHealing, ...(outcome.revival ? { revival: outcome.revival } : {}) } : {}),
         ...(outcome.reflection ? { reflection: outcome.reflection } : {}),
         ...(outcome.absorption ? { absorption: outcome.absorption } : {}),
@@ -8004,6 +8009,7 @@
         incoming: branch.incoming,
         shieldAbsorb: branch.shieldAbsorb,
         hpDamage: branch.hpDamage,
+        rawHpDamage: branch.rawHpDamage,
         ...(branch.reviveHealing ? { reviveHealing: branch.reviveHealing, ...(branch.revival ? { revival: branch.revival } : {}) } : {}),
         ...(branch.reflection ? { reflection: branch.reflection } : {}),
         ...(branch.absorption ? { absorption: branch.absorption } : {}),
