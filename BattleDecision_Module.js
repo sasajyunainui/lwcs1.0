@@ -45556,7 +45556,10 @@
     }
     const outcomes = raceOutcomes && actorRow !== undefined
       ? r20OutcomeStates(table, own, raceOutcomes, table.units[actorRow], findUnitInWorld(after, request.actorId) || table.units[actorRow]) : null;
-    return { value: race + tempo + granted + objective + leave + stock + info + regen + feint + foeDrain - cost - fusionCost - asset - restraint - reveal - idleStance, idleStance, race, tempo, granted, objective, leave, stock, info, regen, feint, foeDrain, cost, fusionCost, asset, restraint, reveal, revealWary, revealLearn, diag, counter, rebuilt: rebuilt.length, added: added.length, outside,
+    // 自身暴露的代价（SELF_EXPOSURE_RISK，见 r20SelfExposure）：站到对面面前硬打，按自身扛不扛得住与对面没看清的程度扣。
+    const selfExposure = r20SelfExposure(request, table, actorRow, candidate);
+    if (selfExposure > 0 && trace?.terms) trace.terms.push({ k: 'selfExposure', v: -selfExposure, f: '自身暴露：站到对面面前硬打（按自身扛不扛得住同等级典型强攻系一下、对面没看清的程度）' });
+    return { value: race + tempo + granted + objective + leave + stock + info + regen + feint + foeDrain - cost - fusionCost - asset - restraint - reveal - idleStance - selfExposure, idleStance, selfExposure, race, tempo, granted, objective, leave, stock, info, regen, feint, foeDrain, cost, fusionCost, asset, restraint, reveal, revealWary, revealLearn, diag, counter, rebuilt: rebuilt.length, added: added.length, outside,
       seen: seen + added.length + Number(granted !== 0) + Number(objective !== 0) + Number(leave !== 0), ...(outcomes ? { outcomes } : {}),
       ...(raceChances ? { stayWin: raceChances.win, raceChances } : {}) };
   }
@@ -46453,6 +46456,51 @@
     view.属性.系别 = view.系别;
     view.__systemBranch = true;
     return preview.inheritOverlayOrigin(view, unit);
+  }
+  // 自身暴露的代价（SELF_EXPOSURE_RISK = 系数，K56，用户 11-27「不要太重视对手画像，应该更强调自身……不是说对面不是强攻系，那我这个辅助系、
+  // 敏攻系啥的就可以大摇大摆站对面面前平 A 对面了」；用户定：只按自身数值、一直有、对面没看清时更重；默认不设 = 原样）：
+  //   站到对面面前硬打（近战的普攻 / 魂技打敌人，不是打完就走、绕后、后撤）在估值里扣
+  //   系数 × min(1, 自身吃一下的份额) × (1 + SELF_EXPOSURE_UNCLEAR × 对面没看清的程度) × 一局胜负值（R20_WIN_VALUE）。
+  //   自身吃一下的份额 = 同等级典型强攻系（典型面板与典型常规攻击，同没看清时的画像算法）打自己一下的期望伤害（自己真实的防御、敏捷）÷ 自己出局线以上剩的生命加护盾——
+  //   只看自己和等级，不看对面画像；对面没看清的程度 = 1 − 敌方各人实力看清的最小值。这是估值里的谨慎（11-25「谨慎在估值里」），推演不动。
+  const r20TypicalStrikers = new Map();
+  function r20TypicalStriker(level) {
+    const at = Math.max(1, Math.round(Number(level) || 1));
+    if (r20TypicalStrikers.has(at)) return r20TypicalStrikers.get(at);
+    let striker = null;
+    const base = typeof root.__LWCS_GET_BASE_STATS__ === 'function' ? root.__LWCS_GET_BASE_STATS__(at) : null, typical = typicalSystemStat(at, '强攻系');
+    if (base && typical && ['str', 'def', 'agi', 'vit_max', 'sp_max'].every(key => Number(base[key]) > 0)) {
+      const combatBase = Math.cbrt(base.str * base.def * base.agi), str = combatBase * typical.str, def = combatBase * typical.def, agi = combatBase * typical.agi;
+      const hp = base.vit_max * typical.hp_max, sp = base.sp_max * typical.sp_max;
+      striker = { name: '典型强攻系', 等级: at, 系别: '强攻系', str, def, agi, hp, hp_max: hp, sp, sp_max: sp, final: { str, def, agi },
+        属性: { 等级: at, 系别: '强攻系', 力量: str, 防御: def, 敏捷: agi, HP: hp, HP上限: hp, 魂力: sp, 魂力上限: sp }, routine_attack_ratio: typicalAttackRatio(at, '强攻系') };
+    }
+    r20TypicalStrikers.set(at, striker);
+    return striker;
+  }
+  const r20SelfExposureCache = new WeakMap();
+  function r20SelfExposure(request, table, actorRow, candidate) {
+    const weight = Number(root.__LWCS_TUNE__?.SELF_EXPOSURE_RISK);
+    if (!(weight > 0) || actorRow === undefined) return 0;
+    const declaration = candidate?.declaration || {}, kind = String(declaration.actionKind || '').toUpperCase();
+    if (!['BASIC_ATTACK', 'RELEASE_SKILL'].includes(kind) || declaration.hitAndRun || declaration.flank || declaration.retreat) return 0;
+    if (preview.declarationDamageClass?.(declaration) !== 'MELEE') return 0;
+    const own = table.sides[actorRow], targets = (Array.isArray(declaration.targetIds) ? declaration.targetIds : []).map(id => table.index.get(String(id)));
+    if (!targets.some(row => row !== undefined && table.sides[row] !== own)) return 0;
+    let base = r20SelfExposureCache.get(request);
+    if (base === undefined) {
+      base = 0;
+      const actor = table.units[actorRow], striker = r20TypicalStriker(unitLevel(actor));
+      const left = Number(table.remaining?.[actorRow]) * Number(table.hpMax?.[actorRow]);
+      if (striker && actor && left > 0) {
+        const effect = routineAttackEffect(striker);
+        const hit = preview.calculateBaseDamage(effect, striker, actor, null, { resourceDriveEnabled: false }) * preview.estimateHitProbability(striker, actor, effect);
+        const unclear = 1 - Math.min(1, ...table.units.map((unit, row) => (table.sides[row] !== own && preview.isBattleCapable(unit) ? clamp(Number(unit.__strengthClarity ?? 1), 0, 1) : 1)));
+        if (Number.isFinite(hit) && hit > 0) base = Math.min(1, hit / left) * (1 + Number(root.__LWCS_TUNE__?.SELF_EXPOSURE_UNCLEAR ?? 1) * unclear);
+      }
+      r20SelfExposureCache.set(request, base);
+    }
+    return weight * base * R20_WIN_VALUE;
   }
   // 换了人的世界：保留不可枚举的字段（战斗账本、运行态等），只换参战者。
   // 世界常是冻结的：复制属性描述时直接给参战者换上新值（不能复制后再赋值）。
