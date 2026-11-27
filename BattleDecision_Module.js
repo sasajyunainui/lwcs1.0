@@ -42694,10 +42694,10 @@
     // latent[u]: what u brings once it acts again — the same cells, read whether or not it acts this step (held, charging, idle).
     const latent = new Array(count);
     let time = 0;
-    // 开局就分出的胜负（RACE_START_DECIDED，K58，默认不设 = 原样）：开局已有一边全倒（剩 0：「倒下 / 站着」拆支的「倒下」那支，这一手当场打倒对方最后一人、
+    // 开局就分出的胜负（RACE_START_DECIDED，K58，11-28 起默认开；false = 原样）：开局已有一边全倒（剩 0：「倒下 / 站着」拆支的「倒下」那支，这一手当场打倒对方最后一人、
     // 打完就走被追上打倒）时按时刻 0 分给赢 / 输。此前循环里只在每步末按倒下概率的增量分，开局就全倒的那份一直留在「没分出」、按分差 tanh 分——
     // 一方全倒只算偏向赢 / 输（11-27 1v1-0344-o2：打完就走被追的「倒下」支没算输，估值 0.037 → 0.17；对方最后一人被打倒的那支同样只算偏向赢）。
-    if (winOrder && root.__LWCS_TUNE__?.RACE_START_DECIDED === true && new Set(sides).size === 2) {
+    if (winOrder && root.__LWCS_TUNE__?.RACE_START_DECIDED !== false && new Set(sides).size === 2) {
       const standingSides = new Set(sides.filter((side, unit) => left[unit] > 1e-9));
       if (standingSides.size < 2) {
         const won = standingSides.size === 0 ? 0.5 : standingSides.has(own) ? 1 : 0;
@@ -45146,7 +45146,7 @@
     // 打完就走走不走得掉（HIT_RUN_ESCAPE，见 r20HitRunCaught）：被打的人追上来那一下按三种结局先结（BattleRuntime 同一判定）——走掉不挨、半走掉挨半下、走不掉挨一下；
     // 这一下够得着出局线的结局记进存活（alive），剩余按这一手打的目标的写法取不分结局的期望（倒下的结局剩 0；拆「倒下 / 站着」两支时站着那支取 剩余 ÷ 存活）。
     // 直接从剩余里扣期望会扣到 0：推演不把开局剩 0 的人算倒下，成了打不着的人，对方赢不了（11-27 1v1-0447-o1：打完就走估值 0.0008 → 0.106）；
-    // 「倒下」那支开局就一边全倒，要 RACE_START_DECIDED 才按输算（见 r20Race，11-27 1v1-0344-o2 0.037 → 0.17）。
+    // 「倒下」那支开局就一边全倒，靠 RACE_START_DECIDED 才按输算（见 r20Race，11-27 1v1-0344-o2 0.037 → 0.17）。
     const hitRunCaught = actorRow !== undefined ? r20HitRunCaught(after, findUnitInWorld(after, request.actorId) || table.units[actorRow], candidate?.declaration) : null;
     if (hitRunCaught?.strike > 0 && alive[actorRow] > 0) {
       const left = remaining[actorRow];
@@ -46487,7 +46487,7 @@
   }
   // 自身暴露的代价（SELF_EXPOSURE_RISK = 系数，K56，用户 11-27「不要太重视对手画像，应该更强调自身……不是说对面不是强攻系，那我这个辅助系、
   // 敏攻系啥的就可以大摇大摆站对面面前平 A 对面了」；用户定：只按自身数值、一直有、对面没看清时更重；默认不设 = 原样）：
-  //   站到对面面前硬打（近战的普攻 / 魂技打敌人，不是绕后、后撤；打完就走按走不掉的概率算，HIT_RUN_ESCAPE 关着时不算）在估值里扣
+  //   站到对面面前硬打（近战的普攻 / 魂技打敌人，不是绕后、后撤；打完就走按走不掉的概率算，HIT_RUN_ESCAPE = false 时不算）在估值里扣
   //   系数 × min(1, 自身吃一下的份额) × (1 + SELF_EXPOSURE_UNCLEAR × 对面没看清的程度) × 一局胜负值（R20_WIN_VALUE）。
   //   自身吃一下的份额 = 同等级典型强攻系（典型面板与典型常规攻击，同没看清时的画像算法）打自己一下的期望伤害（自己真实的防御、敏捷）÷ 自己出局线以上剩的生命加护盾——
   //   只看自己和等级，不看对面画像；对面没看清的程度 = 1 − 敌方各人实力看清的最小值。这是估值里的谨慎（11-25「谨慎在估值里」），推演不动。
@@ -46506,12 +46506,12 @@
     r20TypicalStrikers.set(at, striker);
     return striker;
   }
-  // 打完就走走不走得掉（HIT_RUN_ESCAPE，用户 11-27「打完就走是想走就能走吗？」→ 按敏捷比判；默认不设 = 原样想走就走）：被打的那个人（第一个目标）
+  // 打完就走走不走得掉（HIT_RUN_ESCAPE，用户 11-27「打完就走是想走就能走吗？」→ 按敏捷比判；11-28 起默认开，false = 原样想走就走）：被打的那个人（第一个目标）
   // 在这一手之后（after 世界）追，撤离对追击判定（BattlePreview estimateWithdrawal，BattleRuntime 同一判定）——走不掉挨他一下普攻、留在面前，
   // 半走掉挨半下；他被硬控、在蓄力或倒下时走得掉（disengageIsSafe）。返回走不掉（fail = stay，留在面前）、半走掉的概率与他一下普攻（strike，自己生命上限的份额）；
   // 不是打完就走或开关关着返回 null。
   function r20HitRunCaught(world, actor, declaration) {
-    if (root.__LWCS_TUNE__?.HIT_RUN_ESCAPE !== true || declaration?.hitAndRun !== true || !actor || !preview.estimateWithdrawal) return null;
+    if (root.__LWCS_TUNE__?.HIT_RUN_ESCAPE === false || declaration?.hitAndRun !== true || !actor || !preview.estimateWithdrawal) return null;
     const pursuer = findUnitInWorld(world, (Array.isArray(declaration.targetIds) ? declaration.targetIds : [])[0]);
     if (!pursuer || !preview.isBattleCapable(pursuer) || preview.disengageIsSafe(world, actor, pursuer)) return { fail: 0, partial: 0, strike: 0, stay: 0 };
     const estimate = preview.estimateWithdrawal(actor, pursuer);
@@ -46519,7 +46519,7 @@
     return { fail: estimate.failureProbability, partial: estimate.partialProbability, strike: strike / Math.max(1, preview.readHpMax(actor)), stay: estimate.failureProbability };
   }
   const r20SelfExposureCache = new WeakMap();
-  // stay：打完就走时走不掉（留在面前）的概率（r20HitRunCaught；HIT_RUN_ESCAPE 关着时打完就走都走得掉，不算）。
+  // stay：打完就走时走不掉（留在面前）的概率（r20HitRunCaught；HIT_RUN_ESCAPE = false 时打完就走都走得掉，不算）。
   function r20SelfExposure(request, table, actorRow, candidate, stay = null) {
     const weight = Number(root.__LWCS_TUNE__?.SELF_EXPOSURE_RISK);
     if (!(weight > 0) || actorRow === undefined) return 0;
