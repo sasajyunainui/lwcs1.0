@@ -43203,7 +43203,10 @@
             answers ? view.back[aim][unit] * view.keepBack[unit][aim] * still : 0, answers ? view.answerOpen[aim][unit] * still : 0); };
         // 打还是帮按没乘进攻份额的比（11-23 对账：份额只是他多常出手，不该让打显得比帮小；此前 1v1 对手 23% 的出手时间在「帮自己」，
         // 敏攻 45%，实际几乎都在打）。按记录估份额的人，出手之外的份额才去帮（见下）。
-        const observed = unit !== rateActor && Array.isArray(rateUnits?.[unit]?.__battleRuntime?.attackLog) &&
+        // ACTOR_STRIKES_LIKE_OBSERVED（11-27 K28 第 ③ 层对照实验，默认不设 = 原样）：有出手记录的行动者本人也按这两条（打还是帮、交换不划算也照打）——
+        // 实测推演里行动者前两回合 9% 的时间「帮队友比打划算」、7.5%「交换不划算」不打，实际窗口里行动者出 1.63 次手、打对手 0.84 次（推演 0.61）。
+        const asObserved = unit !== rateActor || root.__LWCS_TUNE__?.ACTOR_STRIKES_LIKE_OBSERVED === true;
+        const observed = asObserved && Array.isArray(rateUnits?.[unit]?.__battleRuntime?.attackLog) &&
           rateUnits[unit].__battleRuntime.attackLog.length > 0;
         // 已观察者（有出手记录、不是行动者本人）：份额就是他实际多常出手，打不打不再拿帮来比——按份额打，其余份额去帮（见下）。
         const observedStrikes = observed;
@@ -43214,7 +43217,7 @@
           const lgKeep = lgStep ? { ...lgStep.u[unit], unfavorable: true } : null;
           // 按记录估份额的人（不是行动者本人、有出手记录）找不到更划算的目标时照样打（11-23 对账：推演里对手 42% 的出手时间「交换不划算」
           // 按兵不动，再乘记录的进攻份额，两回合有效出手 0.74 次、实际 1.46 次——份额里已经含了他不划算就不打的那部分，再扣是重复）。
-          const keep = unit !== rateActor && Array.isArray(rateUnits?.[unit]?.__battleRuntime?.attackLog) && rateUnits[unit].__battleRuntime.attackLog.length > 0
+          const keep = (unit !== rateActor || root.__LWCS_TUNE__?.ACTOR_STRIKES_LIKE_OBSERVED === true) && Array.isArray(rateUnits?.[unit]?.__battleRuntime?.attackLog) && rateUnits[unit].__battleRuntime.attackLog.length > 0
             ? { exchange, strike, target } : null;
           exchange = null;
           for (let aim = 0; aim < count; aim += 1) {
