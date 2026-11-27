@@ -42330,8 +42330,16 @@
   }
   // 这一手中不中（OPEN_HIT_MIX）的形状最多几个结局。
   const R20_OPEN_ATOMS = 6;
-  // KILL_BELIEF_SPREAD 的信念误差（变异系数平方）：[没看清实力, 看清]，按画像 __strengthClarity 线性插（11-27 初值按 ln 误差 0.62 / 0.26 换算，e^{σ²} − 1；实测再标定）。
-  const R20_KILL_SPREAD_CV2 = Object.freeze([0.47, 0.07]);
+  // KILL_BELIEF_SPREAD 的信念误差：ln(真实 ÷ 画像) 的标准差 [没看清实力, 看清]，按画像 __strengthClarity 线性插，中位 1 的对数正态。
+  // 11-27 标定（标准 1v1 420 局 y-1v1-spread-off，这一手打到对手的 583 次，运行时原始伤害 ÷ 画像原始伤害按看清程度分五档加权拟合）：
+  // 看清 0 / 0.33 / 0.5 / 0.68 / 0.86 实测 0.79 / 0.45 / 0.49 / 0.32 / 0.28，拟合 0.76 / 0.56 / 0.46 / 0.36 / 0.25。
+  const R20_KILL_SPREAD_SD = Object.freeze([0.76, 0.17]);
+  // 标准正态的上尾 P(Z ≥ z)（Abramowitz–Stegun 7.1.26，误差 < 1.5e-7）。
+  function r20NormalTail(z) {
+    const x = Math.abs(z) / Math.SQRT2, t = 1 / (1 + 0.3275911 * x);
+    const erfc = t * (0.254829592 + t * (-0.284496736 + t * (1.421413741 + t * (-1.453152027 + t * 1.061405429)))) * Math.exp(-x * x);
+    return z >= 0 ? erfc / 2 : 1 - erfc / 2;
+  }
   // 离散分布（[概率, 值]）合并到不超过 limit 个：值为 0 的单独留着；相邻的值差不到最大值 2% 的并成一个；还多就把相邻两个概率合计最小的并成一个
   // （按概率取平均，均值不变）。
   function r20MergeAtoms(list, limit) {
@@ -44405,23 +44413,23 @@
     const killByAnswer = root.__LWCS_TUNE__?.KILL_BY_ANSWER !== false;
     const r20AnswerScales = meet => { const share = Number(meet?.share ?? 1), soak = share > 1e-9 && Number(meet?.keep) > 0 ? Number(meet.keep) / share : 1;
       return (Array.isArray(meet?.outs) && meet.outs.length ? meet.outs : [[1, soak * share]]).map(([q, k]) => [Number(q) || 0, soak > 1e-9 ? (Number(k) || 0) / soak : 0]); };
-    // KILL_BELIEF_SPREAD（默认关，用户 11-27 选 A，K7a 第十四节）：判这一手当场打倒带信念误差——结局伤害（封顶前 rawHpDamage）乘均值 1 的 Gamma 误差，
-    // cv² 按看清它实力的程度（画像 __strengthClarity）在 R20_KILL_SPREAD_CV2 两端（没看清 / 看清）之间插；P(打倒) = P(误差 × 伤害 × 份额 ≥ 线)。
+    // KILL_BELIEF_SPREAD（用户 11-27 选 A，K7a 第十四节；验收后默认开，false 回旧）：判这一手当场打倒带信念误差——结局伤害（封顶前 rawHpDamage）乘均值 1 的 Gamma 误差，
+    // ln 误差的标准差按看清它实力的程度（画像 __strengthClarity）在 R20_KILL_SPREAD_SD 两端（没看清 / 看清）之间插；P(打倒) = P(误差 × 伤害 × 份额 ≥ 线)。
     // 结算把信念画像当确定值时，这一下略小于线就判打不倒，可真实防御低一点就倒了（标准 1v1 420 局：画像原始伤害 ln 误差标准差第 1 回合 0.62、第 4 回合起 0.26）。
     // KILL_TRAUMA_LINE（默认关）：创伤昏迷（BattlePreview shouldTriggerTraumaUnconscious：一下 ≥ 上限五成、打完剩 < 两成，运行时同一函数）也算当场打倒，线取两者低的。
-    const killSpread = root.__LWCS_TUNE__?.KILL_BELIEF_SPREAD === true, killTrauma = root.__LWCS_TUNE__?.KILL_TRAUMA_LINE === true;
-    const killCv2 = row => { const seen = clamp(Number(table.units[row]?.__strengthClarity ?? 1), 0, 1); return R20_KILL_SPREAD_CV2[0] * (1 - seen) + R20_KILL_SPREAD_CV2[1] * seen; };
+    const killSpread = root.__LWCS_TUNE__?.KILL_BELIEF_SPREAD !== false, killTrauma = root.__LWCS_TUNE__?.KILL_TRAUMA_LINE === true;
+    const killSd = row => { const seen = clamp(Number(table.units[row]?.__strengthClarity ?? 1), 0, 1); return R20_KILL_SPREAD_SD[0] * (1 - seen) + R20_KILL_SPREAD_SD[1] * seen; };
     const downedBy = (row, outcomes, share = 1) => {
       const hp = preview.readHp(table.units[row]);
       if (killSpread || killTrauma) {
         const max = Math.max(1, preview.readHpMax(table.units[row]));
         let line = hp - Math.max(1, r20Floor(table.units[row]));
         if (killTrauma) line = Math.min(line, Math.max(0.5 * max, hp - 0.2 * max + 1e-9));
-        const cv2 = killSpread ? killCv2(row) : 0;
+        const sd = killSpread ? killSd(row) : 0;
         return clamp(outcomes.reduce((sum, outcome) => {
           if (Number(outcome.reviveHealing) > 0) return sum;
           const damage = Number(killSpread ? outcome.rawHpDamage ?? outcome.hpDamage : outcome.hpDamage) * share;
-          const fells = !(line > 1e-9) ? 1 : !(damage > 1e-12) ? 0 : cv2 > 1e-9 ? r20FallOdds(damage, cv2 * damage * damage, line).fall : damage >= line - 1e-9 ? 1 : 0;
+          const fells = !(line > 1e-9) ? 1 : !(damage > 1e-12) ? 0 : sd > 1e-9 ? r20NormalTail(Math.log(line / damage) / sd) : damage >= line - 1e-9 ? 1 : 0;
           return sum + Number(outcome.probability) * fells;
         }, 0), 0, 1);
       }
