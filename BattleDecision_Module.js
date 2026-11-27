@@ -44395,9 +44395,9 @@
     // the target's answer); the outcome distributions are kept per unit for that.
     // openMeet / openLoss（这一手中不中，见下面 openHit）：每个挨这一手的人怎么接的、这一手本身扣掉的（按应对缩放之后、破防补刀与交换之前）。
     const alivePreHit = alive.slice(), hitOutcomes = new Map(), openMeet = new Map(), openLoss = new Map();
-    // KILL_BY_ANSWER（默认关，11-27 T1 拆账，K7a 第十三节）：能接招的目标按接法逐项判当场打倒，不按平均通过份额 share——BattlePreview 把结局伤害封顶在
+    // KILL_BY_ANSWER（11-27 T1 拆账，K7a 第十三节；用户 11-27「按你的推荐来改」默认开，false 回旧）：能接招的目标按接法逐项判当场打倒，不按平均通过份额 share——BattlePreview 把结局伤害封顶在
     // 「剩余 − 不致命下限」（打倒人的结局正好在线上），封顶结局 × 任何小于 1 的份额都到不了线，能接招的目标击杀概率恒为 0（标准 1v1 420 局：推演 0.034 / 实际 0.171）。
-    const killByAnswer = root.__LWCS_TUNE__?.KILL_BY_ANSWER === true;
+    const killByAnswer = root.__LWCS_TUNE__?.KILL_BY_ANSWER !== false;
     const r20AnswerScales = meet => { const share = Number(meet?.share ?? 1), soak = share > 1e-9 && Number(meet?.keep) > 0 ? Number(meet.keep) / share : 1;
       return (Array.isArray(meet?.outs) && meet.outs.length ? meet.outs : [[1, soak * share]]).map(([q, k]) => [Number(q) || 0, soak > 1e-9 ? (Number(k) || 0) / soak : 0]); };
     const downedBy = (row, outcomes, share = 1) => {
