@@ -42610,6 +42610,9 @@
     if (lg && openShape) lg.openHit = openShape.map((shape, unit) => shape && { unit: lgId(unit), pre: r20LedgerNum(shape.pre), atoms: shape.atoms.map(([w, rel]) => [r20LedgerNum(w), r20LedgerNum(rel)]) }).filter(Boolean);
     // DEBUG：结算给的存活概率（这一手当场打倒的另一面；没拆支的人在这里按剩余 × 存活折进推演，见上面 left）——只记小于 1 的人（C4 第 4 步 T1 拆账，11-27）。
     if (lg && Array.isArray(alive)) lg.alive = alive.map((value, unit) => (Number(value) < 1 - 1e-9 ? { unit: lgId(unit), alive: r20LedgerNum(value) } : null)).filter(Boolean);
+    // DEBUG：这一手当场打倒的判法拆项（候选结算处的 killNote，只在 DEBUG 开时有）
+    if (lg && Array.isArray(facts.killNote)) lg.killNote = facts.killNote.map(note => ({ unit: lgId(note.row), ...Object.fromEntries(['kill', 'killAlt', 'hp', 'line', 'top', 'capped', 'share', 'soak'].map(key => [key, r20LedgerNum(note[key])])),
+      outs: note.outs.map(([q, k]) => [r20LedgerNum(q), r20LedgerNum(k)]) }));
     // 这一下读的那张格子表（与 r20Shadow / r20Facts 记录时的 r20NoteCtx 同名）：推演表 base 的编号 × 当前 / 到期后 / 全清 / 候选重算 / 过期。
     const lgSerial = lg ? r20TableSerials.get(plan?.base || facts) || 0 : 0, lgCid = plan?.ledgerCandidate || '';
     const lgCtx = (view, unit, other) => {
@@ -44772,6 +44775,19 @@
       const atoms = r20MergeAtoms(both.map(([p, amount]) => [p, amount / mean]), R20_OPEN_ATOMS);
       if (atoms.length > 1) openHit[row] = { atoms, loss };
     }
+    // DEBUG（C4 第 4 步 T1 拆账，11-27）：每个挨这一手的敌人的当场打倒判法——现判法（结局伤害 × 平均通过份额 share ≥ 线）的击杀概率 kill，
+    // 按接法逐项（outs 的每一项 [概率, 留下 ÷ 减伤 soak] 各自缩放）的 killAlt；剩余生命、线、最大一下、打到上限（不致命封顶）的结局占比，均占生命上限。只记录。
+    const killNote = root.__LWCS_DEBUG__?.on === true && hitOutcomes.size && actorRow !== undefined ? [...hitOutcomes].filter(([row]) => table.sides[row] !== table.sides[actorRow]).map(([row, lists]) => {
+      const meet = openMeet.get(row), share = Number(meet?.share ?? 1), hp = preview.readHp(table.units[row]), floor = r20Floor(table.units[row]);
+      const line = hp - Math.max(1, floor) - 1e-9, max = Math.max(1, Number(hpMax[row]) || 1), soak = share > 1e-9 && Number(meet?.keep) > 0 ? Number(meet.keep) / share : 1;
+      const killAt = scale => 1 - lists.reduce((left, outcomes) => left * (1 - clamp(outcomes.reduce((sum, outcome) => sum + (Number(outcome.hpDamage) * scale >= line && !(Number(outcome.reviveHealing) > 0) ? Number(outcome.probability) : 0), 0), 0, 1)), 1);
+      const outs = Array.isArray(meet?.outs) && meet.outs.length ? meet.outs : [[1, soak * share]];
+      const all = lists.flat();
+      return { row, kill: alivePreHit[row] > 0 ? 1 - alive[row] / alivePreHit[row] : 0, killAlt: outs.reduce((sum, [q, k]) => sum + Number(q) * killAt(soak > 1e-9 ? Number(k) / soak : 0), 0),
+        hp: hp / max, line: line / max, top: Math.max(0, ...all.map(outcome => Number(outcome.hpDamage) || 0)) / max,
+        capped: all.reduce((sum, outcome) => sum + (Number(outcome.hpDamage) >= hp - floor - 1e-6 ? Number(outcome.probability) : 0), 0) / Math.max(1, lists.length),
+        share, soak, outs: outs.map(([q, k]) => [Number(q), Number(k)]) };
+    }) : null;
     // What the release keeps costing: its upkeep over the rounds still to play, as shares of the pools (W11) — only the
     // round ends what is left pays for.
     const declaration = candidate?.declaration;
@@ -45046,7 +45062,7 @@
       }
     }
     const facts = { assist: table.assist, cover, sides: sidesNow, out, support, stop, control, keep, keepBack, answer, answerOpen, openBack, back, turn, host, remaining, stamina, shieldLeft, alive, guard, revive, drain, tick, tickRounds, reflect, hpMax, horizon: table.horizon, late: lateCells,
-      ...(openHit ? { openHit } : {}), ...r20Locks(after, unitsNow, rebuilt.map(([row]) => row), table) };
+      ...(openHit ? { openHit } : {}), ...(killNote ? { killNote } : {}), ...r20Locks(after, unitsNow, rebuilt.map(([row]) => row), table) };
     const changed = new Array(count).fill(false);
     for (const [row] of rebuilt) if (!unchangedRows.has(row)) changed[row] = true;
     strikes.sort((left, right) => left.at - right.at);
