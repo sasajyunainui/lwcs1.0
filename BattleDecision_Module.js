@@ -46458,7 +46458,6 @@
     // 做完再切。推演没出各结局时（关了 WIN_ORDER / FALL_DIST，或不止两方）照旧按分差。
     const unified = raced => raced?.outcomes && root.__LWCS_TUNE__?.EXIT_ODDS_UNIFIED === true ? raced.outcomes.win : odds(raced?.margin);
     const raceWin = unified(raced);
-    const win = clamp(raceWin * (1 - mineOut) + (1 - raceWin) * foeOut * (1 - mineOut), 0, 1);
     // 走了之后队友的胜算（11-16 行为检查目录第 5 题：3v3 近均势比赛第 1 回合认输）：同一张桌面让行动者开局即离场再推演一遍
     // （plan.leaves），按同一映射给胜算。此前按场上已打出的速率粗估，开局还没打出伤害时给「胜 0 负 0」，走了算队友平局，
     // 比留下（推演胜算 25%）还好。
@@ -46474,6 +46473,11 @@
       const withoutWin = unified(alone);
       without = { win: withoutWin, lose: 1 - withoutWin, draw: 0 };
     }
+    // 团战里自己先耗光的那部分（W8 第 2 处，用户 11-27「按你的推荐来改」）：自己耗光下场，队友照样打——按走后队友的胜算（without）算，
+    // 不当本方输（此前沿用擂台单挑「自己耗光 = 输」：3v3 推演赢面过半仍离场的 27 次决策里 24 次是它把留下赢面压到两成以下）。
+    // 单挑没有队友（without 为空）同旧。TEAM_EXHAUST_WITHOUT false 回旧。
+    const teamExhaust = without && root.__LWCS_TUNE__?.TEAM_EXHAUST_WITHOUT !== false ? mineOut * without.win : 0;
+    const win = clamp(raceWin * (1 - mineOut) + (1 - raceWin) * foeOut * (1 - mineOut) + teamExhaust, 0, 1);
     // Development hook (absent in play): the race behind an exit's odds.
     if (typeof root.__LWCS_DECISION_DEBUG__?.onExitOutlook === 'function') root.__LWCS_DECISION_DEBUG__.onExitOutlook({ request, raced, raceWin, mineOut, foeOut, win, time });
     if (r20LedgerCurrent) r20LedgerNote('离场推演', { raced, raceWin, mineOut, foeOut, win, time });
@@ -46499,7 +46503,9 @@
     if (!base || !Number.isFinite(base.win) || !Number.isFinite(base.rawLose)) return outlook;
     const clear = outlook.mix ? clamp(outlook.mix.clarity, 0, 1) : 1;
     const chosen = outlook.mix ? { win: clear * base.win + (1 - clear) * outlook.mix.win, rawLose: clear * base.rawLose + (1 - clear) * outlook.mix.rawLose } : base;
-    const win = clamp(chosen.win * (1 - outlook.mineOut) + (1 - chosen.win) * outlook.foeOut * (1 - outlook.mineOut), 0, 1);
+    // 团战里自己先耗光的那部分按走后队友的胜算（同 r20ExitOutlook，TEAM_EXHAUST_WITHOUT）
+    const teamExhaust = outlook.without && root.__LWCS_TUNE__?.TEAM_EXHAUST_WITHOUT !== false ? outlook.mineOut * outlook.without.win : 0;
+    const win = clamp(chosen.win * (1 - outlook.mineOut) + (1 - chosen.win) * outlook.foeOut * (1 - outlook.mineOut) + teamExhaust, 0, 1);
     return { ...outlook, win, lose: 1 - win, stayBest: chosen.win, stayRawLose: chosen.rawLose, stayTop: stay?.top || null };
   }
   // 单场比赛只在推演必输时主动认输（11-26 用户「单场比赛劣势时：胜算 0% 才行」，口径选「推演必输」；「无非就是这场的目标到底需不需要消耗
