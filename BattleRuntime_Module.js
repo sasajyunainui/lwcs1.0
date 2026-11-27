@@ -26101,7 +26101,10 @@
       const { providerId, request, decisionInput } = call || {};
       const candidates = request?.frozenCandidates || [];
       const ready = workers.filter(slot => slot.alive && slot.ready);
-      if (!ready.length || !decisionInput || candidates.length < minCandidates) return decisionRuntime.runProvider({ providerId, request });
+      // DEBUG 模式开着时不分给 Worker、主线程整个算（K38 余项，11-27 gates/parallel-check.mjs：分给 Worker 时结果与同步逐局相同，但主线程账本每次决策
+      // 记两条——先算自己那份一条、用 given 合成一条——Worker 估值的候选没有估值分项：1 局 28 次决策 56 条、带分项的候选 54 / 560，同步 28 条、460 / 560）。
+      // Worker 里没有 DEBUG（设置面板只开主线程），所以要完整账本就只能主线程算；平时游玩不受影响。
+      if (!ready.length || !decisionInput || candidates.length < minCandidates || root.__LWCS_DEBUG__?.on === true) return decisionRuntime.runProvider({ providerId, request });
       const packed = r11PackDecisionInput(decisionInput);
       // Deal the candidates, costliest first, to whoever would finish them soonest at its measured speed; the main
       // thread starts loaded with settling every candidate.
