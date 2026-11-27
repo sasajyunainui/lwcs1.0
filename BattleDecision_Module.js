@@ -40397,7 +40397,7 @@
     // 你以后分析也不会用到吗？」——2 回合之后正是倒下模型（拖尾）、召唤物要查的那段，不按回合砍；体积靠下面的去重。
     // notes：这份推演里格子组成 / 开局接法说明的字典（1 起编号，[0] 空着）；每一下的 cell / pair 只写编号（同一对每一步都一样，
     // 整段重复存占一局账本的三成多）。
-    const run = { tag: plan.ledgerTag || '主推演', weight: r20LedgerNum(plan.traceWeight ?? 1), units, steps: [],
+    const run = { tag: plan.ledgerTag || '主推演', weight: r20LedgerNum((plan.traceWeight ?? 1) * r20BranchWeight), ...(r20BranchLabel ? { systemBranch: r20BranchLabel } : {}), units, steps: [],
       detailUntil: Number(lwcsDebug()?.detailRounds ?? Infinity), notes: [null] };
     (plan.ledger.runs ||= []).push(run);
     return run;
@@ -44238,6 +44238,11 @@
         return { value: leave, race: 0, tempo: 0, granted: 0, objective: 0, leave, stock: 0, cost: 0, fusionCost: 0, asset: 0, counter: 0, rebuilt: 0, added: 0, outside: 0, seen: 1 };
       }
     }
+    // 系别分支（SYSTEM_BRANCH，见 r20BranchesOf）：有看不清的对手时按各分支世界各估一遍再合。
+    if (!r20Branching && r20BranchMode()) {
+      const branches = r20BranchesOf(request);
+      if (branches) return r20ShadowBranched(branches, request, result, candidate, trace);
+    }
     const table = r20Facts(request);
     r20Round = Number(table.world?.回合 || 0);
     r20World = table.world; r20Intent = request.battleIntent || null;
@@ -46411,6 +46416,114 @@
     view.系别 = system;
     return preview.inheritOverlayOrigin(view, unit);
   }
+  // 系别分支（SYSTEM_BRANCH，用户 11-27 定：没看清的对手「按最可能的处理，但要预备可能出现其他系的概率」，K53 / 审查包 C5；默认不设 = 原样）：
+  // 平均画像把真实人群里一半的强攻系画弱、把辅助类画结实（人群加权下看清 0 的自己 T5 推演 0.161 / 实际 0.491，看清了的已准）。看不清的对手
+  // （实力看清 < R20_BRANCH_CLEAR 且最可能的系别 < R20_BRANCH_SURE）按两个世界各推演一遍，每个候选的估值、胜负概率按权重混合（预测如实混合，不加风险厌恶）：
+  //   世界 1 每人按自己最可能的系别画像，世界 2 每人按其余系别（去掉最可能的、重新归一）的平均画像；权重 = 各人最可能系别概率的平均
+  //   （团战里等于假定这几人要么都是主系、要么都不是——每人的边际对，相关偏高、偏保守）。设 3 = 对照：其余再分成会打伤害的（BELIEF_THREAT_SYSTEMS）与不会的两支。
+  //   画像由信念面板按（分支典型 ÷ 后验平均典型）^（1 − 实力看清）缩放（同 K14 r20SystemView 的写法，看清的那部分已往真值靠了不动，不读真值）。
+  //   这一手本身的预演（result）不重算，只把预演后的世界按同一画像换；撤离 / 罢手的胜算（r20SystemMix）也换成同一套分支。
+  const R20_BRANCH_CLEAR = 0.5, R20_BRANCH_SURE = 0.75;
+  let r20Branching = false, r20BranchWeight = 1, r20BranchLabel = '';
+  const r20BranchMode = () => { const mode = Number(root.__LWCS_TUNE__?.SYSTEM_BRANCH); return mode >= 2 ? Math.min(3, Math.floor(mode)) : 0; };
+  function r20BranchUnclear(unit) {
+    const weights = unit?.__systemBelief;
+    if (!weights || typeof weights !== 'object' || unit.__systemBranch) return false;
+    return clamp(Number(unit.__strengthClarity ?? 0), 0, 1) < R20_BRANCH_CLEAR && Math.max(0, ...Object.values(weights).map(Number)) < R20_BRANCH_SURE;
+  }
+  function r20BranchView(unit, weights) {
+    const belief = unit?.__systemBelief, level = Number(unit?.__perceivedLevel ?? unit?.等级 ?? unit?.level);
+    if (!belief || !Number.isFinite(level)) return unit;
+    const open = 1 - clamp(Number(unit.__strengthClarity ?? 0), 0, 1);
+    const blendOf = (shares, read) => { let sum = 0, mass = 0; for (const [name, share] of Object.entries(shares)) { const value = read(name); if (Number(share) > 0 && Number.isFinite(value) && value > 0) { sum += Number(share) * value; mass += Number(share); } } return mass > 0 ? sum / mass : 0; };
+    const scaleOf = read => { const mine = blendOf(weights, read), average = blendOf(belief, read); return mine > 0 && average > 0 ? (mine / average) ** open : 1; };
+    const view = { ...unit, 属性: { ...(unit.属性 || {}) } };
+    for (const [key, label, current, currentLabel] of R20_VIEW_STATS) {
+      const scale = scaleOf(name => Number(typicalSystemStat(level, name)?.[key]));
+      if (Number.isFinite(Number(unit[key]))) view[key] = Number(unit[key]) * scale;
+      if (Number.isFinite(Number(view.属性[label]))) view.属性[label] = Number(view.属性[label]) * scale;
+      if (current && Number.isFinite(Number(unit[current]))) view[current] = Number(unit[current]) * scale;
+      if (currentLabel && Number.isFinite(Number(view.属性[currentLabel]))) view.属性[currentLabel] = Number(view.属性[currentLabel]) * scale;
+    }
+    const attack = scaleOf(name => typicalAttackRatio(level, name));
+    for (const key of ['routine_attack_ratio', '__routine_full_ratio']) if (Number.isFinite(Number(unit[key]))) view[key] = Number(unit[key]) * attack;
+    view.系别 = beliefMostLikelySystem(weights);
+    view.属性.系别 = view.系别;
+    view.__systemBranch = true;
+    return preview.inheritOverlayOrigin(view, unit);
+  }
+  // 换了人的世界：保留不可枚举的字段（战斗账本、运行态等），只换参战者。
+  // 世界常是冻结的：复制属性描述时直接给参战者换上新值（不能复制后再赋值）。
+  const r20BranchWorld = (world, swap) => {
+    const descriptors = Object.getOwnPropertyDescriptors(world), teams = world?.参战者;
+    if (teams && typeof teams === 'object') descriptors.参战者 = { value: Object.fromEntries(Object.entries(teams).map(([key, list]) => [key, Array.isArray(list) ? list.map(unit => swap(unit) || unit) : list])), enumerable: true, configurable: true, writable: true };
+    return Object.create(Object.getPrototypeOf(world), descriptors);
+  };
+  const r20BranchWorlds = new WeakMap();
+  function r20BranchesOf(request) {
+    if (r20BranchWorlds.has(request)) return r20BranchWorlds.get(request);
+    let out = null;
+    const mode = r20BranchMode(), world = request?.visibleWorld, teams = world?.参战者, own = request?.actorSide;
+    if (mode && teams && typeof teams === 'object' && own) {
+      const parts = [];
+      for (const list of Object.values(teams)) for (const unit of Array.isArray(list) ? list : []) {
+        if (sideOf(world, unit) === own || !r20BranchUnclear(unit)) continue;
+        const level = Number(unit?.__perceivedLevel ?? unit?.等级 ?? unit?.level) || 1;
+        const belief = Object.fromEntries(Object.entries(unit.__systemBelief).filter(([name, share]) => Number(share) > 0 && typicalSystemStat(level, name)));
+        const total = Object.values(belief).reduce((sum, share) => sum + Number(share), 0);
+        if (!(total > 0)) continue;
+        const main = beliefMostLikelySystem(belief), pMain = belief[main] / total, rest = Object.fromEntries(Object.entries(belief).filter(([name]) => name !== main));
+        const restMass = Object.values(rest).reduce((sum, share) => sum + Number(share), 0);
+        if (!(restMass > 0)) continue;
+        const harm = Object.fromEntries(Object.entries(rest).filter(([name]) => BELIEF_THREAT_SYSTEMS.includes(name))), soft = Object.fromEntries(Object.entries(rest).filter(([name]) => !BELIEF_THREAT_SYSTEMS.includes(name)));
+        const harmMass = Object.values(harm).reduce((sum, share) => sum + Number(share), 0);
+        parts.push({ id: preview.unitId(unit), unit, main, pMain, rest, harm, soft, harmShare: harmMass / restMass });
+      }
+      if (parts.length) {
+        const mean = list => list.reduce((sum, value) => sum + value, 0) / list.length;
+        const pMain = mean(parts.map(part => part.pMain)), harmShare = mean(parts.map(part => part.harmShare));
+        const specs = mode >= 3
+          ? [{ label: '主系', weight: pMain, pick: part => ({ [part.main]: 1 }) }, { label: '其余·会打伤害', weight: (1 - pMain) * harmShare, pick: part => (Object.keys(part.harm).length ? part.harm : part.rest) },
+            { label: '其余·辅助类', weight: (1 - pMain) * (1 - harmShare), pick: part => (Object.keys(part.soft).length ? part.soft : part.rest) }]
+          : [{ label: '主系', weight: pMain, pick: part => ({ [part.main]: 1 }) }, { label: '其余', weight: 1 - pMain, pick: part => part.rest }];
+        const kept = specs.filter(spec => spec.weight > 1e-6), mass = kept.reduce((sum, spec) => sum + spec.weight, 0);
+        out = kept.map(spec => {
+          const shares = new Map(parts.map(part => [part.id, spec.pick(part)]));
+          const views = new Map(parts.map(part => [part.unit, r20BranchView(part.unit, shares.get(part.id))]));
+          return { label: `${spec.label}（${parts.map(part => `${part.id}:${beliefMostLikelySystem(shares.get(part.id))}`).join('、')}）`, weight: spec.weight / mass, shares,
+            request: { ...request, visibleWorld: r20BranchWorld(world, unit => views.get(unit)) } };
+        });
+      }
+    }
+    r20BranchWorlds.set(request, out);
+    return out;
+  }
+  // 预演后的世界按同一分支画像换（这一手打过的人在 r20Shadow 里从这里读）。
+  function r20BranchResult(result, branch) {
+    const after = result?.afterSnapshot;
+    if (!after || typeof after !== 'object') return result;
+    return { ...result, afterSnapshot: r20BranchWorld(after, unit => { const shares = branch.shares.get(preview.unitId(unit)); return shares ? r20BranchView(unit, shares) : null; }) };
+  }
+  // 每个候选在各分支世界里各估一遍，数值项与胜负概率按权重合；结局状态、对账细项取权重大的那支。DEBUG 账本里各支推演乘上分支权重、标上分支。
+  function r20ShadowBranched(branches, request, result, candidate, trace) {
+    const outs = [];
+    for (const [index, branch] of branches.entries()) {
+      const branchTrace = trace && index > 0 ? { ...trace, terms: undefined } : trace;
+      r20Branching = true; r20BranchWeight = branch.weight; r20BranchLabel = branch.label;
+      let out;
+      try { out = r20Shadow(branch.request, r20BranchResult(result, branch), candidate, branchTrace); } finally { r20Branching = false; r20BranchWeight = 1; r20BranchLabel = ''; }
+      if (!out) return null;
+      outs.push([branch.weight, out]);
+    }
+    const heavy = outs.reduce((best, entry) => (entry[0] > best[0] ? entry : best))[1], mixed = {};
+    for (const [key, value] of Object.entries(heavy)) mixed[key] = typeof value === 'number' ? outs.reduce((sum, [weight, out]) => sum + weight * (Number(out[key]) || 0), 0) : value;
+    if (outs.every(([, out]) => out.raceChances)) {
+      mixed.raceChances = Object.fromEntries(Object.keys(heavy.raceChances).map(key => [key, outs.reduce((sum, [weight, out]) => sum + weight * (Number(out.raceChances[key]) || 0), 0)]));
+      mixed.stayWin = mixed.raceChances.win;
+    }
+    mixed.systemBranches = branches.map(branch => ({ label: branch.label, weight: branch.weight }));
+    return mixed;
+  }
   // 按系别混合的胜算：看不清的每个对手取后验最大的 R20_MIX_SYSTEMS 个系别（第 k 个情形取每人的第 k 个），各推演一遍，按权重（各人第 k 个
   // 权重之积）加权；没覆盖到的权重按平均对手（原推演 base）算。返回校准后的胜率与原始输面；没有看不清的对手时 null。
   const r20SystemMixes = new WeakMap();
@@ -46418,6 +46531,27 @@
     if (r20SystemMixes.has(request)) return r20SystemMixes.get(request);
     let mix = null;
     const world = request?.visibleWorld, teams = world?.参战者;
+    // 系别分支开着时（SYSTEM_BRANCH）：撤离 / 罢手的胜算按同一套分支世界（取代下面的前三系混合）；看清程度取看不清的人里实力看清最低的。
+    if (r20BranchMode()) {
+      const branches = r20BranchesOf(request);
+      if (branches && base?.outcomes) {
+        let covered = 0, win = 0, rawLose = 0;
+        for (const branch of branches) {
+          const report = {};
+          r20Race(r20Facts(branch.request), own, { report });
+          if (r20LedgerCurrent) r20LedgerNote('系别分支胜算', { branch: branch.label, weight: branch.weight, outcomes: report?.outcomes || null });
+          if (!report.outcomes) continue;
+          covered += branch.weight; win += branch.weight * report.outcomes.win; rawLose += branch.weight * report.outcomes.rawLose;
+        }
+        if (covered > 0) {
+          const rest = Math.max(0, 1 - covered), unclear = [];
+          for (const list of Object.values(teams)) for (const unit of Array.isArray(list) ? list : []) if (sideOf(world, unit) !== own && r20BranchUnclear(unit)) unclear.push(unit);
+          mix = { win: win + rest * base.outcomes.win, rawLose: rawLose + rest * base.outcomes.rawLose, covered, clarity: Math.min(...unclear.map(unit => clamp(Number(unit.__strengthClarity ?? 0), 0, 1))) };
+        }
+      }
+      r20SystemMixes.set(request, mix);
+      return mix;
+    }
     if (teams && typeof teams === 'object' && root.__LWCS_TUNE__?.SYSTEM_MIX !== false && base?.outcomes) {
       const unclear = [];
       for (const list of Object.values(teams)) for (const unit of Array.isArray(list) ? list : []) {
