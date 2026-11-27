@@ -42223,18 +42223,26 @@
   // 'class' = 按估值表里信念最可能的系别查 R20_DAMAGE_SHARE_BY_CLASS（y-1v1-007 实测各系对方每次主动出手打人的比例，样本内，只看上限）。没有记录时就取先验。
   // 实测（420 局 1v1）：对方打人份额 实际 0.44 / 推演 0.68（治疗系 0.15 / 0.79、精神系 0.23 / 0.84），它打得勤，推演里行动者就被压住。
   const R20_DAMAGE_SHARE_BY_CLASS = Object.freeze({ 防御系: 0.46, 召唤系: 0.51, 控制系: 0.60, 治疗系: 0.15, 食物系: 0.52, 敏攻系: 0.58, 精神系: 0.23, 强攻系: 0.56, 元素系: 0.69, 辅助系: 0.69 });
+  // 'class2'（11-27 K49，C4 审查：伤害份额、进攻份额分开两张表，各按运行时记录的口径量）：标准 1v1 420 局 + 3v3 210 局（y-1v1-spread-on / y-3v3-spread）
+  // 每人最初三手——伤害份额 = 对敌带伤害 ÷ 开武魂以外的主动行动（intentLog），进攻份额 = 对敌普攻 / 魂技 ÷ 全部主动行动（attackLog，开武魂记 0）。
+  // 先验主要作用在没有记录的开局几手，所以取最初三手；样本外在 holdout 种子上验。
+  const R20_DAMAGE_SHARE_BY_CLASS_V2 = Object.freeze({ 元素系: 0.62, 召唤系: 0.51, 强攻系: 0.69, 控制系: 0.62, 敏攻系: 0.55, 治疗系: 0.44, 精神系: 0.54, 辅助系: 0.48, 防御系: 0.50, 食物系: 0.42 });
+  const R20_ATTACK_RATE_BY_CLASS_V2 = Object.freeze({ 元素系: 0.53, 召唤系: 0.41, 强攻系: 0.61, 控制系: 0.54, 敏攻系: 0.45, 治疗系: 0.36, 精神系: 0.52, 辅助系: 0.36, 防御系: 0.45, 食物系: 0.45 });
+  // SHARE_PRIOR_WEIGHT（同上，默认不设 = R20_ATTACK_PRIOR）：别人这两项份额的先验次数（审查建议 2 → 1～1.5）；行动者本人与招式混合不变。
+  const r20OtherPriorWeight = () => { const weight = Number(root.__LWCS_TUNE__?.SHARE_PRIOR_WEIGHT); return Number.isFinite(weight) && weight > 0 ? weight : R20_ATTACK_PRIOR; };
   const r20OtherSharePrior = unit => {
     const setting = root.__LWCS_TUNE__?.DAMAGE_SHARE_PRIOR;
     if (setting === undefined || setting === null) return 1;
     if (setting === 'class') return R20_DAMAGE_SHARE_BY_CLASS[String(unit?.系别 || unit?.属性?.系别 || '').trim()] ?? 0.5;
+    if (setting === 'class2') return R20_DAMAGE_SHARE_BY_CLASS_V2[String(unit?.系别 || unit?.属性?.系别 || '').trim()] ?? 0.5;
     return clamp(Number(setting), 0, 1);
   };
   function r20DamageShare(unit, next, other = next === undefined) {
     const recorded = unit?.__battleRuntime?.intentLog;
     const log = next === undefined ? recorded : [...(Array.isArray(recorded) ? recorded : []), next].slice(-6);
-    const prior = other ? r20OtherSharePrior(unit) : 1;
+    const prior = other ? r20OtherSharePrior(unit) : 1, weight = other ? r20OtherPriorWeight() : R20_ATTACK_PRIOR;
     if (!Array.isArray(log) || !log.length) return prior;
-    return (log.reduce((sum, value) => sum + (String(value).includes('d') ? 1 : 0), 0) + R20_ATTACK_PRIOR * prior) / (log.length + R20_ATTACK_PRIOR);
+    return (log.reduce((sum, value) => sum + (String(value).includes('d') ? 1 : 0), 0) + weight * prior) / (log.length + weight);
   }
   // ATTACK_RATE_PRIOR（11-27 K28 第 ③ 层对照实验，默认不设 = 原样：先验均值 1）：别人进攻份额的先验均值，取值同 DAMAGE_SHARE_PRIOR（'class' 暂用同一张表）。
   // 压制里「这一步出不出手」（PRESS_PRESENCE）、来袭威胁、份额之外去帮队友都按它——只调伤害份额时压制不动（y-1v1-009 / 010）。
@@ -42242,14 +42250,15 @@
     const setting = root.__LWCS_TUNE__?.ATTACK_RATE_PRIOR;
     if (setting === undefined || setting === null) return 1;
     if (setting === 'class') return R20_DAMAGE_SHARE_BY_CLASS[String(unit?.系别 || unit?.属性?.系别 || '').trim()] ?? 0.5;
+    if (setting === 'class2') return R20_ATTACK_RATE_BY_CLASS_V2[String(unit?.系别 || unit?.属性?.系别 || '').trim()] ?? 0.5;
     return clamp(Number(setting), 0, 1);
   };
   function r20AttackRate(unit, next, other = next === undefined) {
     const recorded = unit?.__battleRuntime?.attackLog;
     const log = next === undefined ? recorded : [...(Array.isArray(recorded) ? recorded : []), next].slice(-6);
-    const prior = other ? r20OtherRatePrior(unit) : 1;
+    const prior = other ? r20OtherRatePrior(unit) : 1, weight = other ? r20OtherPriorWeight() : R20_ATTACK_PRIOR;
     if (!Array.isArray(log) || !log.length) return prior;
-    return (log.reduce((sum, value) => sum + (Number(value) > 0 ? 1 : 0), 0) + R20_ATTACK_PRIOR * prior) / (log.length + R20_ATTACK_PRIOR);
+    return (log.reduce((sum, value) => sum + (Number(value) > 0 ? 1 : 0), 0) + weight * prior) / (log.length + weight);
   }
   // 每回合出手次数（11-23 评审验收表：实际每人每回合主动出手约 1.19 次——连续行动：对自己/队友的动作或控住敌人后可接着出手——
   // 推演每回合只算一次，对手次数少算约 20%）。ACTION_COUNT 开：按它最近几个回合的主动出手次数（turnLog，公开可见），先验 R20_COUNT_PRIOR
