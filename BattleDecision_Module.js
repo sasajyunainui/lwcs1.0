@@ -42305,6 +42305,26 @@
     }
     return clamp(1 - Math.exp(lead) * h, 0, 1);
   }
+  // 这一手中不中（OPEN_HIT_MIX）的形状最多几个结局。
+  const R20_OPEN_ATOMS = 6;
+  // 离散分布（[概率, 值]）合并到不超过 limit 个：值为 0 的单独留着；相邻的值差不到最大值 2% 的并成一个；还多就把相邻两个概率合计最小的并成一个
+  // （按概率取平均，均值不变）。
+  function r20MergeAtoms(list, limit) {
+    const sorted = list.filter(([p]) => p > 1e-12).sort((a, b) => a[1] - b[1]), top = sorted.length ? Math.abs(sorted[sorted.length - 1][1]) : 0, out = [];
+    for (const [p, value] of sorted) {
+      const last = out[out.length - 1];
+      if (last && last[1] > 1e-12 && value - last[1] <= 0.02 * top) { const weight = last[0] + p; last[1] = (last[0] * last[1] + p * value) / weight; last[0] = weight; }
+      else out.push([p, value]);
+    }
+    while (out.length > limit) {
+      const from = out[0][1] <= 1e-12 ? 1 : 0;
+      let at = from, best = Infinity;
+      for (let i = from; i + 1 < out.length; i += 1) if (out[i][0] + out[i + 1][0] < best) { best = out[i][0] + out[i + 1][0]; at = i; }
+      const [p1, v1] = out[at], [p2, v2] = out[at + 1], weight = p1 + p2;
+      out.splice(at, 2, [weight, (p1 * v1 + p2 * v2) / weight]);
+    }
+    return out;
+  }
   // 累计承受均值 mean、方差 variance，能扛的（剩余 + 回复）budget：{ fall: 倒下的概率, left: 剩下的期望 }。
   function r20FallOdds(mean, variance, budget) {
     if (!(budget > 1e-12)) return { fall: 1, left: 0 };
@@ -42403,13 +42423,28 @@
     // 推演本身的误差（FALL_MODEL_CV κ）：累计承受的均值有相对误差 κ（信念、对方选招），整段相关，方差加 (κ·均值)²。11-25 实测 κ 0 / 0.3 / 0.6 / 1.0 / 1.5，
     // 推演时间 4 的倒下 Brier 对手 0.183 / 0.183 / 0.173 / 0.163 / 0.175，1.0 时推演给 0.7～0.98 的几档与实际对齐，1.5 起偏保守 → 默认 1.0。
     const modelCv2 = Number(root.__LWCS_TUNE__?.FALL_MODEL_CV ?? 1) ** 2;
+    // 这一手中不中（OPEN_HIT_MIX，见候选结算处的 openHit）：推演前按期望扣掉的这一手 pre = min(结算前剩余 − 开局剩余, 这一手本身扣掉的)，
+    // 倒下概率与剩余的期望按这一手各结局（概率 w、相对大小 r，均值 1）加权：预算 + pre ×（1 − r）。复活后不再用（剩余已重置）。
+    // 11-27 离线（420 局 1v1，Y 域 ⑧「现 Gamma + 这一手」）：对手推演第 1 回合内倒下 0.126 → 0.145（实际 0.192），Brier 0.1006 → 0.0943，第 2 回合以后不动。
+    const openShape = distOn && facts.openHit && root.__LWCS_TUNE__?.OPEN_HIT_MIX !== false ? Array.from({ length: count }, (value, unit) => {
+      const shape = facts.openHit[unit], before = Number(plan?.base?.remaining?.[unit]);
+      const pre = shape && Number.isFinite(before) && left[unit] > 1e-9 ? Math.min(Math.max(0, before - remaining[unit]), shape.loss) : 0;
+      return pre > 1e-9 ? { pre, atoms: shape.atoms } : null;
+    }) : null;
+    const mixOdds = (unit, mean, variance, budget) => {
+      const shape = openShape?.[unit];
+      if (!shape) return r20FallOdds(mean, variance, budget);
+      let fall = 0, kept = 0;
+      for (const [weight, rel] of shape.atoms) { const odds = r20FallOdds(mean, variance, budget + shape.pre * (1 - rel)); fall += weight * odds.fall; kept += weight * odds.left; }
+      return { fall, left: kept };
+    };
     // 某人此刻（推演时间 at）倒下的概率与剩下的期望：还站着的按累计，已倒的按倒下时的状态与速率外推；体力耗尽、离场的确定倒下。
     const oddsAt = (unit, at, rate = 0, vrate = 0, net = 0, ahead = 0) => {
-      if (left[unit] > 1e-9) { const mean = muIn[unit] + rate * ahead; return r20FallOdds(mean, vrIn[unit] + vrate * ahead + modelCv2 * mean * mean, mean + left[unit] - debt[unit] - net * ahead); }
+      if (left[unit] > 1e-9) { const mean = muIn[unit] + rate * ahead; return mixOdds(unit, mean, vrIn[unit] + vrate * ahead + modelCv2 * mean * mean, mean + left[unit] - debt[unit] - net * ahead); }
       const rec = fellAt[unit];
       if (!rec) return { fall: 1, left: 0 };
       const span = at - rec.at, mean = Math.max(0, rec.mu + rec.rate * span);
-      return r20FallOdds(mean, rec.vr + rec.vrate * span + modelCv2 * mean * mean, rec.mu + rec.d + (rec.rate - rec.net) * span);
+      return mixOdds(unit, mean, rec.vr + rec.vrate * span + modelCv2 * mean * mean, rec.mu + rec.d + (rec.rate - rec.net) * span);
     };
     // 胜负的折扣（D1/D2）：每一步末两边各自全倒的概率，分出胜负的概率每增加一份，按那一刻的折扣计。
     let decided = 0, discountMass = 0;
@@ -42550,6 +42585,8 @@
     const lg = plan?.ledger ? r20LedgerRun(plan, facts, count, { attackRate, hitRate, countOf, rateUnits, rateActor, intentRate })
       : baseLedger ? r20LedgerRun({ ledger: baseLedger, ledgerTag: '现局（不带候选）' }, facts, count, { attackRate, hitRate, countOf, rateUnits, rateActor, intentRate }) : null;
     const lgIds = plan?.ledgerIds || facts.ids || plan?.base?.ids || null, lgId = row => lgIds?.[row] ?? `+${row}`;
+    // DEBUG：这一手中不中——每个挨这一手的人推演前扣掉的那一截 pre 与形状 atoms（[概率, 相对大小]），倒下概率按它加权（见 openShape）。
+    if (lg && openShape) lg.openHit = openShape.map((shape, unit) => shape && { unit: lgId(unit), pre: r20LedgerNum(shape.pre), atoms: shape.atoms.map(([w, rel]) => [r20LedgerNum(w), r20LedgerNum(rel)]) }).filter(Boolean);
     // 这一下读的那张格子表（与 r20Shadow / r20Facts 记录时的 r20NoteCtx 同名）：推演表 base 的编号 × 当前 / 到期后 / 全清 / 候选重算 / 过期。
     const lgSerial = lg ? r20TableSerials.get(plan?.base || facts) || 0 : 0, lgCid = plan?.ledgerCandidate || '';
     const lgCtx = (view, unit, other) => {
@@ -43328,7 +43365,7 @@
           const raw = left[unit] - (stepTime - shielded) * net, tail = flowOn && !(revive && revive[unit] > 0);
           left[unit] = hpFalls[unit] <= stepTime + 1e-9 && !tail ? 0 : Math.max(floored[unit] || tail ? 2e-9 : 0, raw);
           if (distOn) { debt[unit] += Math.max(0, left[unit] - raw); muIn[unit] += (stepTime - shielded) * dealt[unit]; vrIn[unit] += (stepTime - shielded) * varIn[unit]; }
-          if (!(left[unit] > 1e-9) && revive && revive[unit] > 0) { left[unit] = revive[unit]; revive[unit] = 0; if (distOn) { muIn[unit] = 0; vrIn[unit] = 0; debt[unit] = 0; } }
+          if (!(left[unit] > 1e-9) && revive && revive[unit] > 0) { left[unit] = revive[unit]; revive[unit] = 0; if (distOn) { muIn[unit] = 0; vrIn[unit] = 0; debt[unit] = 0; } if (openShape) openShape[unit] = null; }
         } else {
           if (net < -1e-9) left[unit] = Math.min(Math.max(left[unit], remaining[unit]), left[unit] - net * stepTime);
           if (distOn) { muIn[unit] += stepTime * dealt[unit]; vrIn[unit] += stepTime * varIn[unit]; }
@@ -44327,7 +44364,8 @@
     }
     // The chance a hit's outcomes bring a unit down, its damage scaled by `share` (接战链 阶段二补充: what of it gets past
     // the target's answer); the outcome distributions are kept per unit for that.
-    const alivePreHit = alive.slice(), hitOutcomes = new Map();
+    // openMeet / openLoss（这一手中不中，见下面 openHit）：每个挨这一手的人怎么接的、这一手本身扣掉的（按应对缩放之后、破防补刀与交换之前）。
+    const alivePreHit = alive.slice(), hitOutcomes = new Map(), openMeet = new Map(), openLoss = new Map();
     const downedBy = (row, outcomes, share = 1) => {
       const hp = preview.readHp(table.units[row]);
       return clamp(outcomes.reduce((sum, outcome) => sum + (Number(outcome.hpDamage) * share >= hp - Math.max(1, r20Floor(table.units[row])) - 1e-9 && !(Number(outcome.reviveHealing) > 0) ? Number(outcome.probability) : 0), 0), 0, 1);
@@ -44639,6 +44677,7 @@
           for (const outcomes of hitOutcomes.get(row) || []) alive[row] *= 1 - downedBy(row, outcomes, meet.share);
           seen += 1;
         }
+        openMeet.set(row, meet); openLoss.set(row, Math.max(0, table.remaining[row] - remaining[row]));
         // The controls the move lays come with a hit that lands; those already on it (table.held) stay as they are.
         if (meet.lands < 1 - 1e-12) { const held = table.held?.[row] || 0; denied[row] = held + Math.max(0, denied[row] - held) * meet.lands; }
         if (meet.back > 0) counter += alivePreHit[row] * meet.back;
@@ -44683,6 +44722,29 @@
       }
       remaining[actorRow] = Math.max(0, remaining[actorRow] - counter);
       struckAny = struck.size > 0;
+    }
+    // 这一手中不中（OPEN_HIT_MIX，用户 11-27「嗯，做吧」；K7a 离线验证见 project-state 方案-K7a 第七、八节）：上面把这一手按期望扣掉，只在当场打倒的概率
+    // 0.05～0.95 时由下面拆「倒下 / 站着」两支，没打倒时中不中的不确定性整个丢掉。每个挨这一手的敌人记下这一手的形状：结算的结局分布（没作用 / 命中几段，
+    // 几条贡献按独立相加；按上面当场打倒的判法剔除倒下的结局）× 应对的结果分布（r20Meet outs，按均值归一），按大小归成均值 1 的相对大小，合并到
+    // ≤ R20_OPEN_ATOMS 个；只有一个结局（必中、不接）的不记。r20Race 只用它改倒下概率与剩余的期望（期望扣血不变）。
+    const openHit = hitOutcomes.size && actorRow !== undefined && root.__LWCS_TUNE__?.OPEN_HIT_MIX !== false ? new Array(count).fill(null) : null;
+    if (openHit) for (const [row, lists] of hitOutcomes) {
+      if (table.sides[row] === table.sides[actorRow]) continue;
+      const meet = openMeet.get(row), share = Number(meet?.share ?? 1), line = preview.readHp(table.units[row]) - Math.max(1, r20Floor(table.units[row])) - 1e-9;
+      let hit = [[1, 0]];
+      for (const outcomes of lists) {
+        const standing = outcomes.filter(outcome => !(Number(outcome.hpDamage) * share >= line && !(Number(outcome.reviveHealing) > 0)));
+        const mass = standing.reduce((sum, outcome) => sum + Number(outcome.probability), 0);
+        if (!(mass > 1e-12)) { hit = null; break; }
+        hit = r20MergeAtoms(hit.flatMap(([p, amount]) => standing.map(outcome => [p * Number(outcome.probability) / mass, amount + Number(outcome.hpDamage)])), 2 * R20_OPEN_ATOMS);
+      }
+      const outs = Array.isArray(meet?.outs) && meet.outs.length ? meet.outs : [[1, 1]], kept = outs.reduce((sum, [p, k]) => sum + p * k, 0);
+      if (!hit || !(kept > 1e-12)) continue;
+      const both = hit.flatMap(([p, amount]) => outs.map(([q, k]) => [p * q, amount * k / kept])), mean = both.reduce((sum, [p, amount]) => sum + p * amount, 0);
+      const loss = openLoss.has(row) ? openLoss.get(row) : Math.max(0, table.remaining[row] - remaining[row]);
+      if (!(mean > 1e-12) || !(loss > 1e-9)) continue;
+      const atoms = r20MergeAtoms(both.map(([p, amount]) => [p, amount / mean]), R20_OPEN_ATOMS);
+      if (atoms.length > 1) openHit[row] = { atoms, loss };
     }
     // What the release keeps costing: its upkeep over the rounds still to play, as shares of the pools (W11) — only the
     // round ends what is left pays for.
@@ -44958,7 +45020,7 @@
       }
     }
     const facts = { assist: table.assist, cover, sides: sidesNow, out, support, stop, control, keep, keepBack, answer, answerOpen, openBack, back, turn, host, remaining, stamina, shieldLeft, alive, guard, revive, drain, tick, tickRounds, reflect, hpMax, horizon: table.horizon, late: lateCells,
-      ...r20Locks(after, unitsNow, rebuilt.map(([row]) => row), table) };
+      ...(openHit ? { openHit } : {}), ...r20Locks(after, unitsNow, rebuilt.map(([row]) => row), table) };
     const changed = new Array(count).fill(false);
     for (const [row] of rebuilt) if (!unchangedRows.has(row)) changed[row] = true;
     strikes.sort((left, right) => left.at - right.at);
