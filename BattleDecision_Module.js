@@ -40512,7 +40512,7 @@
       if (!shadow) continue;
       const leave = ['WITHDRAW', 'TRUCE'].includes(String(candidate.declaration?.actionKind || '').toUpperCase()) ? Number(passBase()) || 0 : 0;
       entry.picks.push({ id, label: r20CandidateLabel(candidate, request.visibleWorld), value: r20LedgerNum(Number(shadow.value) + leave), terms: trace.terms || [],
-        race: trace.ledger.runs, shadow: trace.ledger.shadow || null, family, extra: true, rank: order.indexOf(row) + 1 });
+        race: trace.ledger.runs, shadow: trace.ledger.shadow || null, ...(trace.hitRun ? { hitRun: trace.hitRun } : {}), family, extra: true, rank: order.indexOf(row) + 1 });
     }
   }
   // 这一手在推演表上改了什么：重算的行（身上新挂 / 去掉的状态、是否只重算自己那几格、这一手之后的生命）、快到期的行、新加的单位、被压住出手的。
@@ -44160,13 +44160,14 @@
       }
       rows.push({ id: pick.candidate.candidateId, label: r20CandidateLabel(pick.candidate, request.visibleWorld), value: Number(Number(shadow.value).toFixed(4)), terms: trace.terms || [],
         falls: trace.falls || [], ...(trace.branch ? { branch: trace.branch } : {}), counter: trace.counter || 0, unseen: trace.unseen, wary: trace.wary, flow0: trace.flow0 || null, round1: trace.round1 || null, charge: trace.charge || null,
+        ...(trace.hitRun ? { hitRun: trace.hitRun } : {}),
         ...(trace.ledger ? { ledger: trace.ledger } : {}) });
     }
     if (!rows.length) return null;
     // DEBUG：这次决策的账本条目放进 root.__LWCS_DEBUG__.ledger，带 opportunityId（与战斗账本 action_start.meta.opportunityId 相连）。
     const debug = lwcsDebug();
     if (debug) {
-      const picks = rows.map(row => ({ id: row.id, label: row.label, value: row.value, terms: row.terms, race: row.ledger?.runs || [], shadow: row.ledger?.shadow || null }));
+      const picks = rows.map(row => ({ id: row.id, label: row.label, value: row.value, terms: row.terms, race: row.ledger?.runs || [], shadow: row.ledger?.shadow || null, ...(row.hitRun ? { hitRun: row.hitRun } : {}) }));
       // 最外层决策的条目已在（r20LedgerOpen）就挂上去；没有时（不经 provider 的调用）单开一条。
       if (r20LedgerCurrent && providerDepth === 1) Object.assign(r20LedgerCurrent, { picks, drawn: options.drawn === true });
       else (debug.ledger ||= []).push({ opportunityId: String(request.actionOpportunity?.opportunityId || ''), round: Number(request.visibleWorld?.回合 || 0),
