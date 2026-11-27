@@ -45177,8 +45177,15 @@
       ['BASIC_ATTACK', 'RELEASE_SKILL'].includes(String(declaredNow.actionKind || '').toUpperCase()) ? { row: actorRow, to: commitRow } : null;
     // SELF_RATE_SYM（11-23 评审：3v3 自估乐观的因果对照，自他偏差 8.5 → 3.2 个百分点）：出手也按「记录 + 这一手记作打」算，和别人同一种估法；
     // 不出手照旧记作没打（保留这一手对以后份额的影响，避免连续让过的循环）。
+    // SELF_INTENT_BY_TARGET（默认关，K46，11-27 C4 外部审查二）：「出手」与运行时进攻记录同口径——普攻、魂技目标里有敌人才算（BattleRuntime
+    // recordActiveActionLogs）；只给自己、队友的魂技按不出手（记录 + 这一手记作没打）。此前一律按 1：标准 1v1 420 局 707 次主动魂技里 244 次只以自己为目标。
+    const selfIntentByTarget = root.__LWCS_TUNE__?.SELF_INTENT_BY_TARGET === true;
+    const aimsAtFoe = !selfIntentByTarget || (Array.isArray(declaredNow.targetIds) ? declaredNow.targetIds : []).some(id => {
+      const row = table.index.get(String(id));
+      return row !== undefined && row !== actorRow && table.sides[row] !== table.sides[actorRow];
+    });
     const selfRate = idle
-      ? (['BASIC_ATTACK', 'RELEASE_SKILL'].includes(String(declaredNow.actionKind || '').toUpperCase())
+      ? (['BASIC_ATTACK', 'RELEASE_SKILL'].includes(String(declaredNow.actionKind || '').toUpperCase()) && aimsAtFoe
         ? (root.__LWCS_TUNE__?.SELF_RATE_SYM === true ? r20AttackRate(table.units[actorRow], 1) : 1) : r20AttackRate(table.units[actorRow], 0)) : undefined;
     // INTENT_RATE：行动者以后的伤害份额——这一手按它的意图记一笔（带伤害 d / 打敌人不带伤害 c / 其他 w）。
     const selfDamage = selfRate !== undefined && root.__LWCS_TUNE__?.INTENT_RATE !== false
