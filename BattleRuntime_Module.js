@@ -14491,13 +14491,51 @@
         if (declaration?.hitAndRun !== true) recordEngagement(combatData, actor, unit);
       });
     }
-    // 打完就走（BattlePreview HIT_RUN_*，用户 11-24）：近身出手后同一次行动退回后排。
-    if (declaration?.hitAndRun === true && previewRuntime.declarationDamageClass?.(declaration) === 'MELEE' && previewRuntime.setUnitPosition &&
+    // 打完就走走不走得掉（HIT_RUN_ESCAPE，用户 11-27「打完就走是想走就能走吗？」→ 按敏捷比判，与撤离被追击、脱身追击同一个 estimateWithdrawal；默认不设 = 原样想走就走）：
+    // 被打的人（第一个目标）追——走掉：退回后排；半走掉：退回后排、挨他半下普攻；走不掉：留在面前、和他缠在一起、挨他一下普攻。他被硬控、在蓄力或倒下时走得掉（disengageIsSafe）。
+    let hitRunOutcome = 'SUCCESS', hitRunEscape = null;
+    if (root.__LWCS_TUNE__?.HIT_RUN_ESCAPE === true && declaration?.hitAndRun === true && previewRuntime.declarationDamageClass?.(declaration) === 'MELEE' && structuredActorPhysicallyAlive(actor)) {
+      const pursuerId = String((Array.isArray(declaration?.targetIds) ? declaration.targetIds : [])[0] || '');
+      const pursuer = pursuerId ? listCombatUnits(combatData).find(unit => String(previewRuntime.unitId(unit)) === pursuerId) : null;
+      if (pursuer && previewRuntime.isBattleCapable(pursuer) && !previewRuntime.disengageIsSafe(combatData, actor, pursuer)) {
+        const estimate = previewRuntime.estimateWithdrawal(actor, pursuer), roll = Math.random();
+        hitRunOutcome = roll < estimate.successProbability ? 'SUCCESS' : roll < estimate.successProbability + estimate.partialProbability ? 'PARTIAL' : 'FAILURE';
+        // 每次判定都进账本（走掉 / 半走掉记在退回后排那条 position_shift 的 meta.escape，走不掉记一条 hit_run_held）。
+        hitRunEscape = { withdrawalOutcome: hitRunOutcome, pursuerId: previewRuntime.unitId(pursuer), successProbability: estimate.successProbability, partialProbability: estimate.partialProbability, roll, ratio: estimate.ratio };
+        if (hitRunOutcome !== 'SUCCESS') {
+          const strike = Math.max(0, Number(previewRuntime.incomingMoveDamage(pursuer, { actionKind: 'BASIC_ATTACK', targetIds: [previewRuntime.unitId(actor)] }, actor, combatData)) || 0);
+          const beforeHp = previewRuntime.readHp(actor);
+          const afterHp = writeCombatResource(actor, 'hp', beforeHp - knockdownHeldLoss(actor, (hitRunOutcome === 'PARTIAL' ? 0.5 : 1) * strike, knockdownFloorOf(combatData, actor)));
+          const appliedDamage = Math.max(0, beforeHp - afterHp);
+          if (appliedDamage > 1e-9) facts.push(writeLedgerEvent(combatData, {
+            eventKind: 'hit_result', round: Number(combatData?.回合 || 0),
+            actorId: previewRuntime.unitId(pursuer), actorName: previewRuntime.unitName(pursuer),
+            targetId: previewRuntime.unitId(actor), targetName: previewRuntime.unitName(actor), targetIds: [previewRuntime.unitId(actor)],
+            actionName: '打完就走被追', sourceActionName: actionName, actionType: 'WITHDRAW_PURSUIT', actorControl: 'SYSTEM', actionRole: 'REACTION',
+            actionId: actionEvent.actionId, sourceActionId: actionEvent.actionId, parentNodeId: actionEvent.chainNodeId || '', sourceNodeId: actionEvent.chainNodeId || '',
+            result: 'hit', resultState: 'SUCCESS', actionStatus: 'COMPLETED', primaryOutcome: 'pursuit_damage', appliedDamage, factType: 'DAMAGE',
+            effectPrototype: '撤离追击', sourceEffectId: `${actionEvent.actionId}:hit_run:${previewRuntime.unitId(pursuer)}`, operation: 'DAMAGE',
+            meta: { source: 'structured_runtime', hitAndRun: true, withdrawalOutcome: hitRunOutcome, pursuerId: previewRuntime.unitId(pursuer),
+              successProbability: estimate.successProbability, partialProbability: estimate.partialProbability, roll,
+              before: beforeHp, after: afterHp, delta: -appliedDamage, damage: appliedDamage, appliedDamage, directHpDamage: true, sourceActionId: actionEvent.actionId },
+          }));
+        }
+        if (hitRunOutcome === 'FAILURE') {
+          recordEngagement(combatData, actor, pursuer);
+          facts.push(writeMechanicEvent(combatData, { eventKind: 'hit_run_held', actionName: '打完就走没走掉', actionRole: String(actionEvent?.actionRole || 'ACTIVE'), actorControl: String(actionEvent?.actorControl || 'AI'),
+            actorId: previewRuntime.unitId(actor), actorName: previewRuntime.unitName(actor), targetId: previewRuntime.unitId(pursuer), targetName: previewRuntime.unitName(pursuer),
+            actionId: actionEvent.actionId, sourceActionId: actionEvent.actionId, parentNodeId: actionEvent.chainNodeId || '', sourceNodeId: actionEvent.chainNodeId || '',
+            result: 'front', meta: { escape: hitRunEscape } }));
+        }
+      }
+    }
+    // 打完就走（BattlePreview HIT_RUN_*，用户 11-24）：近身出手后同一次行动退回后排（HIT_RUN_ESCAPE 开时走不掉的留在面前）。
+    if (declaration?.hitAndRun === true && hitRunOutcome !== 'FAILURE' && previewRuntime.declarationDamageClass?.(declaration) === 'MELEE' && previewRuntime.setUnitPosition &&
       structuredActorPhysicallyAlive(actor) && previewRuntime.setUnitPosition(actor, previewRuntime.POSITION_BACK)) {
       facts.push(writeMechanicEvent(combatData, { eventKind: 'position_shift', actionName: '打完就走', actionRole: String(actionEvent?.actionRole || 'ACTIVE'), actorControl: String(actionEvent?.actorControl || 'AI'),
         actorId: previewRuntime.unitId(actor), actorName: previewRuntime.unitName(actor), targetId: previewRuntime.unitId(actor), targetName: previewRuntime.unitName(actor),
         actionId: actionEvent.actionId, sourceActionId: actionEvent.actionId, parentNodeId: actionEvent.chainNodeId || '', sourceNodeId: actionEvent.chainNodeId || '',
-        result: 'back', meta: { positionType: '打完就走', position: previewRuntime.POSITION_BACK } }));
+        result: 'back', meta: { positionType: '打完就走', position: previewRuntime.POSITION_BACK, ...(hitRunEscape ? { escape: hitRunEscape } : {}) } }));
     }
     const committedEquipmentPassiveTriggers = new Set();
     equipmentPassiveTriggerRows.forEach(row => {
