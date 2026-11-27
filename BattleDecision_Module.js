@@ -42612,7 +42612,8 @@
     if (lg && Array.isArray(alive)) lg.alive = alive.map((value, unit) => (Number(value) < 1 - 1e-9 ? { unit: lgId(unit), alive: r20LedgerNum(value) } : null)).filter(Boolean);
     // DEBUG：这一手当场打倒的判法拆项（候选结算处的 killNote，只在 DEBUG 开时有）
     if (lg && Array.isArray(facts.killNote)) lg.killNote = facts.killNote.map(note => ({ unit: lgId(note.row), ...Object.fromEntries(['kill', 'killAlt', 'hp', 'line', 'top', 'capped', 'share', 'soak'].map(key => [key, r20LedgerNum(note[key])])),
-      outs: note.outs.map(([q, k]) => [r20LedgerNum(q), r20LedgerNum(k)]) }));
+      outs: note.outs.map(([q, k]) => [r20LedgerNum(q), r20LedgerNum(k)]),
+      ...(note.basis ? { basis: Object.fromEntries(Object.entries(note.basis).map(([key, value]) => [key, typeof value === 'number' ? r20LedgerNum(value) : value ?? null])) } : {}) }));
     // 这一下读的那张格子表（与 r20Shadow / r20Facts 记录时的 r20NoteCtx 同名）：推演表 base 的编号 × 当前 / 到期后 / 全清 / 候选重算 / 过期。
     const lgSerial = lg ? r20TableSerials.get(plan?.base || facts) || 0 : 0, lgCid = plan?.ledgerCandidate || '';
     const lgCtx = (view, unit, other) => {
@@ -44805,7 +44806,10 @@
       return { row, kill: alivePreHit[row] > 0 ? 1 - alive[row] / alivePreHit[row] : 0, killAlt: outs.reduce((sum, [q, k]) => sum + Number(q) * killAt(soak > 1e-9 ? Number(k) / soak : 0), 0),
         hp: hp / max, line: line / max, top: Math.max(0, ...all.map(outcome => Number(outcome.hpDamage) || 0)) / max,
         capped: all.reduce((sum, outcome) => sum + (Number(outcome.hpDamage) >= hp - floor - 1e-6 ? Number(outcome.probability) : 0), 0) / Math.max(1, lists.length),
-        share, soak, outs: outs.map(([q, k]) => [Number(q), Number(k)]) };
+        share, soak, outs: outs.map(([q, k]) => [Number(q), Number(k)]),
+        // 这一手打他的伤害口径与公式各项（BattlePreview 决策预览，DEBUG 时带 operands），对账运行时的 formulaTrace
+        basis: (() => { const b = (result.contributions || []).find(entry => entry.outcomeKind === 'HP_DELTA' && table.index.get(String(entry.targetId)) === row)?.evidence?.damageBasis; if (!b) return null; const o = b.operands || {};
+          return { view: b.basisView || null, attack: o.attack, defense: o.defense, rawDefense: o.rawDefense, penetration: o.penetration, actorMul: o.actorMultiplier, targetMul: o.targetMultiplier, drive: o.resourceDrive, raw: o.rawDamage, ratio: o.powerRatio, power: o.power }; })() };
     }) : null;
     // What the release keeps costing: its upkeep over the rounds still to play, as shares of the pools (W11) — only the
     // round ends what is left pays for.

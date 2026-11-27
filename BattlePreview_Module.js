@@ -15329,8 +15329,9 @@ function conditionSubject(condition = {}, actor = {}, target = {}, context = {})
           });
           const rawDamage = damageBasis.operands.rawDamage;
           const damageBasisEvidence = damageBasisMetadata(damageBasis, {
-            includeFormulaTrace: context?.captureDamageBasisTrace === true,
-            diagnostic: context?.captureDamageBasisTrace === true,
+            // DEBUG 开时决策预览也带公式各项（C4 第 4 步 T1 拆账，11-27：对账这一手的结算伤害与运行时；决策只按白名单取 damageBasis，不读 operands）
+            includeFormulaTrace: context?.captureDamageBasisTrace === true || root.__LWCS_DEBUG__?.on === true,
+            diagnostic: context?.captureDamageBasisTrace === true || root.__LWCS_DEBUG__?.on === true,
           });
           const nonlethalIntent = isProtectedBattle(context?.worldSnapshot, context?.battleIntent);
           const nonlethalHpFloor = nonlethalIntent
@@ -18628,8 +18629,8 @@ function conditionSubject(condition = {}, actor = {}, target = {}, context = {})
           assertDamageBasis(damageBasis, { basisView });
           const rawDamage = damageBasis.operands.rawDamage;
           const damageBasisEvidence = damageBasisMetadata(damageBasis, {
-            includeFormulaTrace: captureDamageBasisTrace === true,
-            diagnostic: captureDamageBasisTrace === true,
+            includeFormulaTrace: captureDamageBasisTrace === true || root.__LWCS_DEBUG__?.on === true,
+            diagnostic: captureDamageBasisTrace === true || root.__LWCS_DEBUG__?.on === true,
           });
           const hitProbability = estimateHitProbability(
             actor,
