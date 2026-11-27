@@ -42608,6 +42608,8 @@
     const lgIds = plan?.ledgerIds || facts.ids || plan?.base?.ids || null, lgId = row => lgIds?.[row] ?? `+${row}`;
     // DEBUG：这一手中不中——每个挨这一手的人推演前扣掉的那一截 pre 与形状 atoms（[概率, 相对大小]），倒下概率按它加权（见 openShape）。
     if (lg && openShape) lg.openHit = openShape.map((shape, unit) => shape && { unit: lgId(unit), pre: r20LedgerNum(shape.pre), atoms: shape.atoms.map(([w, rel]) => [r20LedgerNum(w), r20LedgerNum(rel)]) }).filter(Boolean);
+    // DEBUG：结算给的存活概率（这一手当场打倒的另一面；没拆支的人在这里按剩余 × 存活折进推演，见上面 left）——只记小于 1 的人（C4 第 4 步 T1 拆账，11-27）。
+    if (lg && Array.isArray(alive)) lg.alive = alive.map((value, unit) => (Number(value) < 1 - 1e-9 ? { unit: lgId(unit), alive: r20LedgerNum(value) } : null)).filter(Boolean);
     // 这一下读的那张格子表（与 r20Shadow / r20Facts 记录时的 r20NoteCtx 同名）：推演表 base 的编号 × 当前 / 到期后 / 全清 / 候选重算 / 过期。
     const lgSerial = lg ? r20TableSerials.get(plan?.base || facts) || 0 : 0, lgCid = plan?.ledgerCandidate || '';
     const lgCtx = (view, unit, other) => {
