@@ -45131,10 +45131,21 @@
         remaining[actorRow] = Math.max(0, remaining[actorRow] - (table.lockCost?.[actorRow] || 0));
       }
     }
-    // 打完就走走不走得掉（HIT_RUN_ESCAPE，见 r20HitRunCaught）：被打的人追上来的期望伤害先扣（BattleRuntime 同一判定）。
+    // 打完就走走不走得掉（HIT_RUN_ESCAPE，见 r20HitRunCaught）：被打的人追上来那一下按三种结局先结（BattleRuntime 同一判定）——走掉不挨、半走掉挨半下、走不掉挨一下；
+    // 这一下够得着出局线的结局记进存活（alive），其余的取存活条件下的剩余（推演开局按 剩余 × 存活）。直接从剩余里扣期望会扣到 0：
+    // 推演不把开局剩 0 的人算倒下，成了打不着的人，对方赢不了（11-27 1v1-0447-o1：打完就走估值 0.0008 → 0.106）。
     const hitRunCaught = actorRow !== undefined ? r20HitRunCaught(after, findUnitInWorld(after, request.actorId) || table.units[actorRow], candidate?.declaration) : null;
-    if (hitRunCaught?.share > 0) remaining[actorRow] = Math.max(0, remaining[actorRow] - hitRunCaught.share);
-    if (hitRunCaught && trace) trace.hitRun = { caught: Number(hitRunCaught.share.toFixed(4)), stay: Number(hitRunCaught.stay.toFixed(4)) };
+    if (hitRunCaught?.strike > 0 && alive[actorRow] > 0) {
+      const left = remaining[actorRow];
+      let kept = 1 - hitRunCaught.fail - hitRunCaught.partial, keptLeft = kept * left, down = 0;
+      for (const [chance, hit] of [[hitRunCaught.fail, hitRunCaught.strike], [hitRunCaught.partial, hitRunCaught.strike / 2]]) {
+        if (!(chance > 0)) continue;
+        if (hit >= left - 1e-9) down += chance; else { kept += chance; keptLeft += chance * (left - hit); }
+      }
+      alive[actorRow] *= 1 - down;
+      remaining[actorRow] = kept > 1e-12 ? keptLeft / kept : 0;
+      if (trace) trace.hitRun = { fail: Number(hitRunCaught.fail.toFixed(4)), partial: Number(hitRunCaught.partial.toFixed(4)), strike: Number(hitRunCaught.strike.toFixed(4)), left: Number(left.toFixed(4)), down: Number(down.toFixed(4)) };
+    } else if (hitRunCaught && trace) trace.hitRun = { fail: 0, partial: 0, strike: 0, safe: true };
     const facts = { assist: table.assist, cover, sides: sidesNow, out, support, stop, control, keep, keepBack, answer, answerOpen, openBack, back, turn, host, remaining, stamina, shieldLeft, alive, guard, revive, drain, tick, tickRounds, reflect, hpMax, horizon: table.horizon, late: lateCells,
       ...(openHit ? { openHit } : {}), ...(killNote ? { killNote } : {}), ...r20Locks(after, unitsNow, rebuilt.map(([row]) => row), table) };
     const changed = new Array(count).fill(false);
@@ -46484,14 +46495,15 @@
   }
   // 打完就走走不走得掉（HIT_RUN_ESCAPE，用户 11-27「打完就走是想走就能走吗？」→ 按敏捷比判；默认不设 = 原样想走就走）：被打的那个人（第一个目标）
   // 在这一手之后（after 世界）追，撤离对追击判定（BattlePreview estimateWithdrawal，BattleRuntime 同一判定）——走不掉挨他一下普攻、留在面前，
-  // 半走掉挨半下；他被硬控、在蓄力或倒下时走得掉（disengageIsSafe）。返回被追上的期望伤害（自己生命上限的份额）与走不掉的概率；不是打完就走或开关关着返回 null。
+  // 半走掉挨半下；他被硬控、在蓄力或倒下时走得掉（disengageIsSafe）。返回走不掉（fail = stay，留在面前）、半走掉的概率与他一下普攻（strike，自己生命上限的份额）；
+  // 不是打完就走或开关关着返回 null。
   function r20HitRunCaught(world, actor, declaration) {
     if (root.__LWCS_TUNE__?.HIT_RUN_ESCAPE !== true || declaration?.hitAndRun !== true || !actor || !preview.estimateWithdrawal) return null;
     const pursuer = findUnitInWorld(world, (Array.isArray(declaration.targetIds) ? declaration.targetIds : [])[0]);
-    if (!pursuer || !preview.isBattleCapable(pursuer) || preview.disengageIsSafe(world, actor, pursuer)) return { share: 0, stay: 0 };
+    if (!pursuer || !preview.isBattleCapable(pursuer) || preview.disengageIsSafe(world, actor, pursuer)) return { fail: 0, partial: 0, strike: 0, stay: 0 };
     const estimate = preview.estimateWithdrawal(actor, pursuer);
     const strike = Math.max(0, Number(preview.incomingMoveDamage(pursuer, { actionKind: 'BASIC_ATTACK', targetIds: [preview.unitId(actor)] }, actor, world)) || 0);
-    return { share: (estimate.failureProbability + 0.5 * estimate.partialProbability) * strike / Math.max(1, preview.readHpMax(actor)), stay: estimate.failureProbability };
+    return { fail: estimate.failureProbability, partial: estimate.partialProbability, strike: strike / Math.max(1, preview.readHpMax(actor)), stay: estimate.failureProbability };
   }
   const r20SelfExposureCache = new WeakMap();
   // stay：打完就走时走不掉（留在面前）的概率（r20HitRunCaught；HIT_RUN_ESCAPE 关着时打完就走都走得掉，不算）。
