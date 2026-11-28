@@ -6956,6 +6956,8 @@
   // 同级 L=1 原样；魂骨、系别带来的面板差不压缩，防御越高受伤越少（曾锚在防守方防御上，防御 +91% 的魂骨反而多挨 43%）。
   // 魂力驱动保留、上限 1.85 → 1.5（95 级后魂力每级翻倍，两级就顶格）。
   const DAMAGE_GAP_EXPONENT = 0.3, RESOURCE_DRIVE_CAP = 1.5;
+  // 伤害总系数（Z46，11-28 用户「打 10～15 回合左右，拉锯战 20～30」）：攻防公式末尾的 0.4；DAMAGE_SCALE 调参只做对照，默认不变。
+  const DAMAGE_FORMULA_SCALE = Number(root.__LWCS_TUNE__?.DAMAGE_SCALE ?? 0.4);
   // 11-24 定：攻 ≥ 防用立方、攻 < 防不变（KA；trio-001 三对 96 局：敏攻挨打约强攻 2.9 倍，防御对强攻 41%）。
   const DAMAGE_CURVE_EXP = Number(root.__LWCS_TUNE__?.DAMAGE_CURVE_EXP ?? 3), MENTAL_DAMAGE_CURVE_EXP = Number(root.__LWCS_TUNE__?.MENTAL_DAMAGE_CURVE_EXP ?? 1);
   // 攻低于防（g < 1）那一侧另用 DAMAGE_CURVE_EXP_LOW（用户 11-24「防御系太强了……对强攻系胜率应该在4成左右」：对称立方让高防御一侧也受益）。默认同 DAMAGE_CURVE_EXP。
@@ -7132,10 +7134,10 @@
             rawDefenseWithout * defenseStripWithout,
         );
         const baseWithout = damageClass === 'TRUE'
-          ? attackWithout * powerRatio * 0.4
+          ? attackWithout * powerRatio * DAMAGE_FORMULA_SCALE
           : attackWithout * powerRatio *
             (attackWithout / Math.max(1, attackWithout + defenseWithout)) *
-            0.4 * resourceDrive;
+            DAMAGE_FORMULA_SCALE * resourceDrive;
         const rawDamageWithout = Math.max(
           0,
           baseWithout * actorMultiplierWithout * limitedOutgoingWithout *
@@ -7264,7 +7266,7 @@
       // 治疗打敌 (healStrikeDamageShare): the heal's own measure, a share of the target's HP maximum, not 力量 against 防御.
       total = readHpMax(target) * healStrikeShare;
     } else if (damageClass === 'TRUE') {
-      total = attack * powerRatio * 0.4;
+      total = attack * powerRatio * DAMAGE_FORMULA_SCALE;
     } else {
       const effectiveAttack = attack * Math.pow(levelScaleRatio(attacker, target, damageClass), DAMAGE_GAP_EXPONENT - 1);
       const gap = effectiveAttack / Math.max(1, defense);
@@ -7272,7 +7274,7 @@
       // 改为 (g/(g+1))^k × 2^(k−1)——同攻防不变，防御的差别（含防御增益）放大。只作用于物理（防御）；精神伤害（精神力对精神力）另见 MENTAL_DAMAGE_CURVE_EXP。
       const curve = damageClass === 'MENTAL' ? MENTAL_DAMAGE_CURVE_EXP : gap < 1 ? DAMAGE_CURVE_EXP_LOW : DAMAGE_CURVE_EXP;
       const mitigation = curve === 1 ? gap / (gap + 1) : Math.pow(gap / (gap + 1), curve) * Math.pow(2, curve - 1);
-      total = effectiveAttack * powerRatio * mitigation * 0.4 * resourceDrive;
+      total = effectiveAttack * powerRatio * mitigation * DAMAGE_FORMULA_SCALE * resourceDrive;
     }
     const actorMultiplier = actorProfile
       ? actorProfile.outgoingDamageMultiplier
