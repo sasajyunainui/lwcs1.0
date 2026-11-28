@@ -42745,6 +42745,13 @@
         },
       };
     })();
+    // Z31 方案 A（r20NoteSpiritOpen）：基础表上记的「没藏就当已开」比值；这一手之后已开（facts.actorSpiritOpen）就不用。
+    const spiritOpen = (() => {
+      const note = r20SpiritOpens.get(plan?.base || facts) || r20SpiritOpens.get(facts) || null;
+      if (!note || facts.actorSpiritOpen || !(note.row >= 0 && note.row < count)) return null;
+      return Math.abs(note.def - 1) > 1e-9 || Math.abs(note.threat - 1) > 1e-9 ? note : null;
+    })();
+    if (lg && spiritOpen) lg.spiritOpen = { row: spiritOpen.row, def: r20LedgerNum(spiritOpen.def), threat: r20LedgerNum(spiritOpen.threat) };
     // 局部战团：跨步保留的「缠着谁」（bond[u] = 敌方行的集合，双向）。
     const bond = R20_GROUPS_ON && new Set(sides).size === 2 ? Array.from({ length: count }, () => new Set()) : null;
     const groupUnits = bond ? (facts.units || base.units || []) : null, groupRoles = bond ? r20RaceRoles(groupUnits, count) : null;
@@ -42993,6 +43000,8 @@
           if (striking(other) && reaches(other, unit)) pressed[unit] += cells(other, unit).out[other][unit] * takes(cells(other, unit), unit, other) * attackRate[other] * surv[other];
         }
       }
+      // Z31 方案 A：还藏着武魂的行动者，对手打它按已开的样子（spiritOpen.def），挑目标时它的威胁也按已开（rank 里乘 spiritOpen.threat）
+      if (spiritOpen) pressed[spiritOpen.row] *= spiritOpen.def;
       // 控制（11-16 行为检查目录第 58 题「面对控制先打控制者」：推演原先只按伤害与治疗出手，控制者只值它那点伤害）: a unit
       // with a control on an enemy keeps it up when what it keeps off (lock × the enemy's worth, a round) is more than the
       // share of its own actions it takes (lock ÷ stop of them × its own worth) — on the enemy it pays most against; held
@@ -43042,7 +43051,7 @@
           // 控制后跟上（11-16 行为检查目录第 47 题）: a unit held, charging or idle this step is turned on by what it brings once it
           // acts again (latent), not by the nothing it brings now — by that a stun on the enemy's strongest made its side turn on
           // the next one, and the stunned one woke up whole (眩晕被灌增幅的 B0 推演 −0.27，不控反而 0).
-          const rank = surv[unit] * ((striking(unit) ? worth[unit] : latent[unit]) + (host ? aimed[unit] : 0)) / Math.max(R20_ROUNDS_FLOOR, pressed[unit] > 1e-9 ? left[unit] / pressed[unit] : R20_ROUNDS_CAP);
+          const rank = surv[unit] * ((striking(unit) ? worth[unit] : latent[unit]) * (spiritOpen && unit === spiritOpen.row ? spiritOpen.threat : 1) + (host ? aimed[unit] : 0)) / Math.max(R20_ROUNDS_FLOOR, pressed[unit] > 1e-9 ? left[unit] / pressed[unit] : R20_ROUNDS_CAP);
           rankOf[unit] = rank;
           const held = focus[sides[unit]];
           if (!held || rank > held.rank) focus[sides[unit]] = { unit, rank };
@@ -43070,6 +43079,8 @@
         }
         if (lgRow) { lgRow.injOff = r20LedgerRow(injuryFold.off); lgRow.injDef = r20LedgerRow(injuryFold.def); }
       }
+      // Z31 方案 A：打它按已开（pressed 上面已乘过，这里只进 defMul，后面增益那段除掉它）
+      if (spiritOpen) defMul[spiritOpen.row] *= spiritOpen.def;
       if (assist && Object.keys(focus).length >= 2) {
         const brings = {}, takesIn = {};
         for (let unit = 0; unit < count; unit += 1) if (left[unit] > 1e-9 && striking(unit)) brings[sides[unit]] = (brings[sides[unit]] || 0) + worth[unit] * free(unit);
@@ -43132,7 +43143,7 @@
         }
         if (kept) {
           // 受伤的那份上面已乘进 worth / pressed，这里只乘增益改变的部分
-          for (let unit = 0; unit < count; unit += 1) { worth[unit] *= offMul[unit] / (injuryFold ? injuryFold.off[unit] : 1); pressed[unit] *= defMul[unit] / (injuryFold ? injuryFold.def[unit] : 1); }
+          for (let unit = 0; unit < count; unit += 1) { worth[unit] *= offMul[unit] / (injuryFold ? injuryFold.off[unit] : 1); pressed[unit] *= defMul[unit] / (injuryFold ? injuryFold.def[unit] : 1) / (spiritOpen && unit === spiritOpen.row ? spiritOpen.def : 1); }
           focus = pickFocus();
         }
       }
@@ -43841,7 +43852,7 @@
       if (plan?.core && plan.given) {
         const world = request.visibleWorld;
         r20Round = Number(world?.回合 || 0); r20World = world; r20Intent = request.battleIntent || null; r20Belief = request.beliefState || null;
-        return r20FinishFacts(plan.core, request, plan);
+        return r20NoteSpiritOpen(r20FinishFacts(plan.core, request, plan), request);
       } }
     r20Work.tables += 1;
     const tableStartedAt = performance.now();
@@ -43970,7 +43981,45 @@
       r20Work.assistMs += performance.now() - assistStartedAt;
       return null;
     }
-    return r20FinishFacts(core, request, plan);
+    return r20NoteSpiritOpen(r20FinishFacts(core, request, plan), request);
+  }
+  /* Z31 方案 A（用户 11-28 批）：行动者还藏着武魂时，现实里对手看没藏的人一律按已开算（BattlePreview spiritOpensOnAnswer），挨打也自动开——
+     推演却按没开的样子：威胁低、对手 0 步打它，成了「不倒的保底」（3v3-2505-o2 辅助 29 级：开武魂 −0.15 < 让过 0.25）。这里另建一张只放开
+     行动者的表，按对手逐个取比值：def = 对手打它（放开 ÷ 没放开），threat = 它打对手（放开 ÷ 没放开），各取平均；r20Race 把 def 乘进它的
+     defMul / pressed、threat 只乘进对手挑目标的 rank——它自己的出手开之前照旧减半。开关 SPIRIT_OPEN_FOCUS（true 开；11-29 3v3 60 局实测反效果——到最后都没开 12 → 22 人场——默认关）。 */
+  const r20SpiritOpens = new WeakMap(), r20ActorReleasedRequests = new WeakMap();
+  function r20NoteSpiritOpen(table, request) {
+    if (!table || r20SpiritOpens.has(table) || root.__LWCS_TUNE__?.SPIRIT_OPEN_FOCUS !== true) return table;
+    r20SpiritOpens.set(table, null);
+    const row = table.actorRow, unit = row >= 0 ? table.units?.[row] : null;
+    if (!unit || !preview.spiritUnreleased?.(unit) || !request?.visibleWorld) return table;
+    let released = r20ActorReleasedRequests.get(request);
+    if (!released) {
+      const world = request.visibleWorld, tick = Number(world?.当前世界tick ?? world?.当前tick ?? 0), id = preview.unitId(unit);
+      const release = entry => {
+        if (!entry || typeof entry !== 'object' || preview.unitId(entry) !== id || !preview.spiritUnreleased?.(entry)) return entry;
+        const view = preview.inheritOverlayOrigin({ ...entry, 状态效果: { ...(entry.状态效果 || {}), [preview.SPIRIT_UNRELEASED_KEY]: preview.spiritReleasedMarker(entry) } }, entry);
+        view.final = { ...(entry.final || {}), ...preview.buildNumericCombatStats(view, tick) };
+        return view;
+      };
+      const teams = Object.fromEntries(Object.entries(world.参战者 || {}).map(([key, list]) => [key, Array.isArray(list) ? list.map(release) : list]));
+      released = { ...request, visibleWorld: { ...world, 参战者: teams } };
+      r20ActorReleasedRequests.set(request, released);
+    }
+    const saved = [r20Round, r20World, r20Intent, r20Belief];
+    const open = r20Facts(released);
+    [r20Round, r20World, r20Intent, r20Belief] = saved;
+    if (!open?.out || open.actorRow !== row) return table;
+    let def = 0, defN = 0, threat = 0, threatN = 0;
+    for (let other = 0; other < table.sides.length; other += 1) {
+      if (other === row || table.sides[other] === table.sides[row]) continue;
+      const hitBefore = Number(table.out[other]?.[row]), hitAfter = Number(open.out[other]?.[row]);
+      if (hitBefore > 1e-9 && hitAfter >= 0) { def += hitAfter / hitBefore; defN += 1; }
+      const outBefore = Number(table.out[row]?.[other]), outAfter = Number(open.out[row]?.[other]);
+      if (outBefore > 1e-9 && outAfter >= 0) { threat += outAfter / outBefore; threatN += 1; }
+    }
+    r20SpiritOpens.set(table, { row, def: defN ? def / defN : 1, threat: threatN ? threat / threatN : 1 });
+    return table;
   }
   // 多线程分摊格子的接口：r20CellSlice(request, 'O', rows) 交回三遍格子这几行的第一阶段；r20CellSlice(request, 'F', rows, O) 交回第二阶段
   // （O 是合并好的第一阶段 { cur|late|bare: { 行号: {...} } }）；r20CellGive(request, O, F) 交给整份，之后照常建表（援护分摊照旧可用）。
@@ -45211,7 +45260,9 @@
       if (trace) trace.hitRun = { fail: Number(hitRunCaught.fail.toFixed(4)), partial: Number(hitRunCaught.partial.toFixed(4)), strike: Number(hitRunCaught.strike.toFixed(4)), left: Number(left.toFixed(4)), down: Number(down.toFixed(4)) };
     } else if (hitRunCaught && trace) trace.hitRun = { fail: 0, partial: 0, strike: 0, safe: true };
     const facts = { assist: table.assist, cover, sides: sidesNow, out, support, stop, control, keep, keepBack, answer, answerOpen, openBack, back, turn, host, remaining, stamina, shieldLeft, alive, guard, revive, drain, tick, tickRounds, reflect, hpMax, horizon: table.horizon, late: lateCells,
-      ...(openHit ? { openHit } : {}), ...(killNote ? { killNote } : {}), ...r20Locks(after, unitsNow, rebuilt.map(([row]) => row), table) };
+      ...(openHit ? { openHit } : {}), ...(killNote ? { killNote } : {}), ...r20Locks(after, unitsNow, rebuilt.map(([row]) => row), table),
+      // 这一手之后行动者武魂已开（开武魂这一手、或本来就开着）：r20Race 不再按「没藏就当已开」套比值（Z31 方案 A，r20SpiritOpens）
+      ...(actorRow !== undefined && !preview.spiritUnreleased?.(findUnitInWorld(after, request.actorId) || table.units[actorRow]) ? { actorSpiritOpen: true } : {}) };
     const changed = new Array(count).fill(false);
     for (const [row] of rebuilt) if (!unchangedRows.has(row)) changed[row] = true;
     strikes.sort((left, right) => left.at - right.at);
