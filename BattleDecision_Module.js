@@ -40531,7 +40531,7 @@
     };
   }
   // 一个候选的估值分项（r20Shadow 返回的各项，与选中时的 terms 同名）。
-  const R20_LEDGER_PARTS = ['value', 'race', 'tempo', 'granted', 'objective', 'leave', 'stock', 'info', 'regen', 'feint', 'foeDrain', 'cost', 'fusionCost', 'asset', 'restraint', 'reveal', 'idleStance', 'passBaseline'];
+  const R20_LEDGER_PARTS = ['value', 'race', 'tempo', 'granted', 'objective', 'leave', 'stock', 'info', 'regen', 'feint', 'foeDrain', 'cost', 'fusionCost', 'asset', 'restraint', 'reveal', 'idleStance', 'doomGuard', 'passBaseline'];
   function r20LedgerParts(shadow) {
     const parts = Object.fromEntries(R20_LEDGER_PARTS.filter(key => Number(shadow?.[key])).map(key => [key, r20LedgerNum(shadow[key])]));
     if (shadow?.raceChances) parts.chances = r20LedgerPlain(shadow.raceChances);
@@ -42209,6 +42209,8 @@
   // cells, read once they have run out), leaves[u] (rounds a unit the candidate brought stays) with baseCount (units
   // from that index on are not in the table).
   const R20_RACE_ROUNDS = 12, R20_WIN_VALUE = 1;
+  // 输定时仍护身（Z48 B，r20ShadowCore doomGuard）：输面从 R20_GUARD_DOOM_FROM 起线性加满，系数 R20_GUARD_DOOM_SHARE（实测定）。
+  const R20_GUARD_DOOM_FROM = 0.9, R20_GUARD_DOOM_SHARE = 0.1;
   const R20_RACE_WIN = Number(root.__LWCS_TUNE__?.RACE_WIN ?? 2 * R20_WIN_VALUE), R20_RACE_DISCOUNT = Number(root.__LWCS_TUNE__?.RACE_DISCOUNT ?? 0.85);
   // 蓄力中挨打转去应对的份额（r20Shadow 蓄力 holds）。起始值，实测校准。
   const R20_CHARGE_ABANDON = Number(root.__LWCS_TUNE__?.CHARGE_ABANDON ?? 0.5);
@@ -45464,6 +45466,13 @@
     if (plan.report) delete plan.report;
     mark('raceMs');
     const race = raced - Number(table.score[own] || 0);
+    // 输定时仍护身（Z48 B，用户 11-29「先按你推荐来」）：推演输面超过 R20_GUARD_DOOM_FROM 后，按超出的程度加一项「这一手前后行动者剩余的变化
+    // × DOOM_GUARD」——只看眼前这一下少掉多少，不奖励拖时间，只在估值差小于它时起作用。只在当下能退场（认输 / 撤离）时：与 DOOM_SPEND（11-25
+    // 用户选「按战斗类型分次级目标」）一致——退不了场的照旧「反正要输，拼死多打」，能退场时保留自己。11-29 z47-1v1-off-001：输定后魂技来了用普攻
+    // 硬吃的 44 次全在能退场的场合（比赛 28、切磋 10、可撤离实战 6），平均掉 17%～18.5%。DOOM_GUARD 0 = 旧。
+    const doomShare = Math.max(0, Number(root.__LWCS_TUNE__?.DOOM_GUARD ?? R20_GUARD_DOOM_SHARE));
+    const doomed = doomShare > 0 && actorRow !== undefined && raceChances && r20ExitOpen(table.world) ? clamp((Number(raceChances.lose) - R20_GUARD_DOOM_FROM) / (1 - R20_GUARD_DOOM_FROM), 0, 1) : 0;
+    const doomGuard = doomed > 0 ? R20_WIN_VALUE * doomShare * doomed * ((Number(remaining[actorRow]) || 0) - (Number(table.remaining[actorRow]) || 0)) : 0;
     for (let row = 0; row < count; row += 1) if (table.sides[row] === foe && table.pending[row]) tempo += table.worth[row] * (1 - alive[row]);
     // 试探与留手（用户 2026-11-15，原作检验题：原作开场普攻 25%、AI 7%）: what is spent against enemies not yet seen costs more —
     // ×(1 + R20_PROBE_PREMIUM × how unseen they are, belief __clarity) — so an opening probes before it commits; and in a spar
@@ -45752,7 +45761,7 @@
     // 自身暴露的代价（SELF_EXPOSURE_RISK，见 r20SelfExposure）：站到对面面前硬打，按自身扛不扛得住与对面没看清的程度扣。
     const selfExposure = r20SelfExposure(request, table, actorRow, candidate, hitRunCaught?.stay);
     if (selfExposure > 0 && trace?.terms) trace.terms.push({ k: 'selfExposure', v: -selfExposure, f: '自身暴露：站到对面面前硬打（按自身扛不扛得住同等级典型强攻系一下、对面没看清的程度）' });
-    return { value: race + tempo + granted + objective + leave + stock + info + regen + feint + foeDrain - cost - fusionCost - asset - restraint - reveal - idleStance - selfExposure, idleStance, selfExposure, race, tempo, granted, objective, leave, stock, info, regen, feint, foeDrain, cost, fusionCost, asset, restraint, reveal, revealWary, revealLearn, diag, counter, rebuilt: rebuilt.length, added: added.length, outside,
+    return { value: race + tempo + granted + objective + leave + stock + info + regen + feint + foeDrain - cost - fusionCost - asset - restraint - reveal - idleStance - selfExposure + doomGuard, idleStance, selfExposure, doomGuard, race, tempo, granted, objective, leave, stock, info, regen, feint, foeDrain, cost, fusionCost, asset, restraint, reveal, revealWary, revealLearn, diag, counter, rebuilt: rebuilt.length, added: added.length, outside,
       seen: seen + added.length + Number(granted !== 0) + Number(objective !== 0) + Number(leave !== 0), ...(outcomes ? { outcomes } : {}),
       ...(raceChances ? { stayWin: raceChances.win, raceChances } : {}) };
   }
