@@ -40534,6 +40534,9 @@
   function r20LedgerParts(shadow) {
     const parts = Object.fromEntries(R20_LEDGER_PARTS.filter(key => Number(shadow?.[key])).map(key => [key, r20LedgerNum(shadow[key])]));
     if (shadow?.raceChances) parts.chances = r20LedgerPlain(shadow.raceChances);
+    // 罢手的「留下」拆账（Z46，11-28：领先一方推演胜率 0.9+ 仍提罢手）：留下胜 / 负 / 值、先耗光、对方的留下值（只记账本）。
+    if (shadow?.truceStay) parts.truceStay = r20LedgerPlain(shadow.truceStay);
+    if (shadow?.exitStay) parts.exitStay = r20LedgerPlain(shadow.exitStay);
     if (shadow?.outcomes?.win) parts.win = r20LedgerPlain({ chance: shadow.outcomes.win.chance, rounds: shadow.outcomes.win.rounds });
     return parts;
   }
@@ -44239,7 +44242,9 @@
       if (truce) {
         const leave = R20_WIN_VALUE * truce.delta;
         if (trace) trace.terms = [{ k: 'leave', v: leave, f: '罢手：胜负值 ' + R20_WIN_VALUE + ' × 罢手增量 ' + r20Num(truce.delta) }];
-        return { value: leave, race: 0, tempo: 0, granted: 0, objective: 0, leave, stock: 0, cost: 0, fusionCost: 0, asset: 0, counter: 0, rebuilt: 0, added: 0, outside: 0, seen: 1 };
+        const truceStay = truce.stay ? { win: truce.stay.win, lose: truce.stay.lose, worth: truce.stay.worth, stayBest: truce.raced?.stayBest, stayRawLose: truce.raced?.stayRawLose,
+          mineOut: truce.raced?.mineOut, foeOut: truce.raced?.foeOut, time: truce.raced?.time, oppWin: truce.opponentStay?.win, oppLose: truce.opponentStay?.lose, oppWorth: truce.opponentStay?.worth } : null;
+        return { value: leave, race: 0, tempo: 0, granted: 0, objective: 0, leave, stock: 0, cost: 0, fusionCost: 0, asset: 0, counter: 0, rebuilt: 0, added: 0, outside: 0, seen: 1, ...(truceStay ? { truceStay } : {}) };
       }
     }
     if (exitCandidate(candidate, result)) {
@@ -44247,7 +44252,7 @@
       if (exit) {
         const leave = R20_WIN_VALUE * exit.delta;
         if (trace) trace.terms = [{ k: 'leave', v: leave, f: '离场：成功率 ' + r20Num(exit.success) + ' ×（离场 ' + r20Num(exit.left) + ' − 留下 ' + r20Num(exit.stay) + '）− 追击 ' + r20Num(exit.pursuit) + '；本方胜算 ' + r20Num(exit.win) + '，走后队友胜算 ' + r20Num(exit.withoutWin) }];
-        return { value: leave, race: 0, tempo: 0, granted: 0, objective: 0, leave, stock: 0, cost: 0, fusionCost: 0, asset: 0, counter: 0, rebuilt: 0, added: 0, outside: 0, seen: 1 };
+        return { value: leave, race: 0, tempo: 0, granted: 0, objective: 0, leave, stock: 0, cost: 0, fusionCost: 0, asset: 0, counter: 0, rebuilt: 0, added: 0, outside: 0, seen: 1, exitStay: { win: exit.win, withoutWin: exit.withoutWin, success: exit.success, left: exit.left, stay: exit.stay, pursuit: exit.pursuit, unopened: exit.unopened, fate: exit.fate } };
       }
     }
     // 系别分支（SYSTEM_BRANCH，见 r20BranchesOf）：有看不清的对手时按各分支世界各估一遍再合。
@@ -46344,7 +46349,7 @@
     const opponentStay = opponent ? preview.battleStayWorth(world, intent, opponent, null) : null;
     const agree = Number.isFinite(Number(opponentStay?.worth)) ? (Number(opponentStay.worth) <= 0 ? 1 : 0) : TRUCE_AGREE_SHARE;
     if (!(agree > 0)) return { delta: -1 };
-    return { delta: clamp(agree * (0 - stay.worth), -1, 1) };
+    return { delta: clamp(agree * (0 - stay.worth), -1, 1), stay, opponentStay, raced };
   }
   function exitCandidate(candidate = {}, result = {}) {
     if (String(candidate?.declaration?.actionKind || '').trim().toUpperCase() === 'WITHDRAW') return true;
