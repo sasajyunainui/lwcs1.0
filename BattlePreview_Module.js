@@ -4020,6 +4020,13 @@
     const loss = INJURY_LEVEL_LOSS[clamp(Math.round(Number(level || 0)), 0, 3)] || 0, shares = INJURY_PART_PANEL[part] || {};
     return Object.fromEntries(Object.entries(shares).map(([key, share]) => [key, 1 - share * loss]));
   }
+  // 每判一次的预期面板损失（推演折进以后的出力用，BattleDecision r20Race）：受伤概率 × Σ 部位权重 × 部位份额 × 轻伤损失，按面板键。
+  // 只算第一级（同部位再中的升级在推演的时间尺度上是二阶小量）。
+  function injuryLossPerCheck() {
+    const total = INJURY_PARTS.reduce((sum, part) => sum + INJURY_PART_WEIGHTS[part], 0), chance = injuryChance(), out = {};
+    for (const part of INJURY_PARTS) for (const [key, share] of Object.entries(INJURY_PART_PANEL[part])) out[key] = (out[key] || 0) + chance * INJURY_PART_WEIGHTS[part] / total * share * INJURY_LEVEL_LOSS[1];
+    return out;
+  }
   const injuryStateKey = part => `伤势:${part}`;
   const injuryLevelOf = (unit, part) => Math.max(0, Number(unit?.状态效果?.[injuryStateKey(part)]?.伤势等级 || 0));
   // 这一级在这个部位意味着什么：OUT 昏迷出局、FATAL 致命（头部、躯干三级）、否则留在场上。
@@ -27082,7 +27089,7 @@ function conditionSubject(condition = {}, actor = {}, target = {}, context = {})
     isSummonUnit,
     isSummonSkillDisabled,
     shouldTriggerTraumaUnconscious,
-    INJURY_PARTS, INJURY_LEVEL_NAMES, injuryEnabled, injuryChance, injuryCheckCount, injuryPickPart, injuryPanelRatios, injuryStateKey, injuryLevelOf, injuryConsequence,
+    INJURY_PARTS, INJURY_LEVEL_NAMES, INJURY_STEP, DAMAGE_CURVE_EXP, DAMAGE_CURVE_EXP_LOW, injuryLossPerCheck, injuryEnabled, injuryChance, injuryCheckCount, injuryPickPart, injuryPanelRatios, injuryStateKey, injuryLevelOf, injuryConsequence,
     naturalActionOrderProfile,
     compareNaturalActionOrder,
     triggerLimitAllowed,

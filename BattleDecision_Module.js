@@ -42709,6 +42709,42 @@
         ownDown = standingSides.has(own) ? 0 : 1; foeDown = standingSides.size === 1 && !standingSides.has(own) ? 0 : 1;
       }
     }
+    // 受伤折进以后的出力（Z47 第二期，INJURY 开且 INJURY_RACE 不为 false；需 FALL_DIST 的累计承受 muIn）：推演里到这一步累计预期承受 muIn（生命上限份额）
+    // ÷ INJURY_STEP 当作预期判定次数，每次的预期面板损失按 BattlePreview injuryLossPerCheck（受伤概率 × 部位权重 × 部位份额 × 轻伤 30%）。
+    // 力量损失 a 按攻防曲线折成出力倍数 (1 − a)^(1 + k ÷ (g + 1))，防御损失 d 折成挨打倍数 (1 − d)^(−k ÷ (g + 1))（伤害 = 攻 × (g/(g+1))^k × 2^(k−1)，
+    // g = 攻 ÷ 防，k 同攻防公式：g ≥ 1 取 DAMAGE_CURVE_EXP，否则 DAMAGE_CURVE_EXP_LOW）；弹性按各对手平均。已经受的伤在面板里（格子已按它算）。
+    // 敏捷（命中 / 闪避）与头部二级昏迷的风险暂不折。
+    const injuryFold = (() => {
+      if (!muIn || !preview.injuryEnabled?.() || root.__LWCS_TUNE__?.INJURY_RACE === false || !landUnits) return null;
+      const loss = preview.injuryLossPerCheck(), step = preview.INJURY_STEP;
+      const statOf = (row, key) => { const unit = landUnits[row]; return unit ? Math.max(1, Number(preview.readCombatStat(unit, key)) || 1) : 0; };
+      const curveOf = gap => (gap >= 1 ? preview.DAMAGE_CURVE_EXP : preview.DAMAGE_CURVE_EXP_LOW);
+      const offEl = new Array(count).fill(0), defEl = new Array(count).fill(0), able = new Array(count).fill(false);
+      for (let unit = 0; unit < count; unit += 1) {
+        const self = landUnits[unit];
+        if (!self || preview.isSummonUnit(self)) continue;
+        let off = 0, def = 0, foes = 0;
+        for (let other = 0; other < count; other += 1) {
+          if (other === unit || sides[other] === sides[unit] || !landUnits[other]) continue;
+          const gOut = statOf(unit, 'str') / statOf(other, 'def'), gIn = statOf(other, 'str') / statOf(unit, 'def');
+          off += 1 + curveOf(gOut) / (gOut + 1); def += curveOf(gIn) / (gIn + 1); foes += 1;
+        }
+        if (!foes) continue;
+        offEl[unit] = off / foes; defEl[unit] = def / foes; able[unit] = true;
+      }
+      const off = new Array(count).fill(1), def = new Array(count).fill(1);
+      return {
+        off, def,
+        apply() {
+          for (let unit = 0; unit < count; unit += 1) {
+            if (!able[unit]) { off[unit] = 1; def[unit] = 1; continue; }
+            const checks = Math.max(0, muIn[unit]) / step;
+            off[unit] = Math.pow(1 - Math.min(0.9, checks * (loss.str || 0)), offEl[unit]);
+            def[unit] = Math.pow(1 - Math.min(0.9, checks * (loss.def || 0)), -defEl[unit]);
+          }
+        },
+      };
+    })();
     // 局部战团：跨步保留的「缠着谁」（bond[u] = 敌方行的集合，双向）。
     const bond = R20_GROUPS_ON && new Set(sides).size === 2 ? Array.from({ length: count }, () => new Set()) : null;
     const groupUnits = bond ? (facts.units || base.units || []) : null, groupRoles = bond ? r20RaceRoles(groupUnits, count) : null;
@@ -43026,6 +43062,14 @@
       // class pairs). The changed shares carry into the strikes, the help and the periodic HP of this step; the side turns
       // again with the worth they leave.
       offMul.fill(1); defMul.fill(1); tickAdd.fill(0); summonOut.fill(0);
+      if (injuryFold) {
+        injuryFold.apply();
+        for (let unit = 0; unit < count; unit += 1) {
+          offMul[unit] = injuryFold.off[unit]; defMul[unit] = injuryFold.def[unit];
+          worth[unit] *= offMul[unit]; pressed[unit] *= defMul[unit];
+        }
+        if (lgRow) { lgRow.injOff = r20LedgerRow(injuryFold.off); lgRow.injDef = r20LedgerRow(injuryFold.def); }
+      }
       if (assist && Object.keys(focus).length >= 2) {
         const brings = {}, takesIn = {};
         for (let unit = 0; unit < count; unit += 1) if (left[unit] > 1e-9 && striking(unit)) brings[sides[unit]] = (brings[sides[unit]] || 0) + worth[unit] * free(unit);
@@ -43087,7 +43131,8 @@
           kept = true;
         }
         if (kept) {
-          for (let unit = 0; unit < count; unit += 1) { worth[unit] *= offMul[unit]; pressed[unit] *= defMul[unit]; }
+          // 受伤的那份上面已乘进 worth / pressed，这里只乘增益改变的部分
+          for (let unit = 0; unit < count; unit += 1) { worth[unit] *= offMul[unit] / (injuryFold ? injuryFold.off[unit] : 1); pressed[unit] *= defMul[unit] / (injuryFold ? injuryFold.def[unit] : 1); }
           focus = pickFocus();
         }
       }
