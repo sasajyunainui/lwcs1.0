@@ -4019,8 +4019,25 @@
     });
   }
 
-  function writeCombatResource(unit = {}, resourceKey = 'sp', value = 0) {
+  // 倒下不再站起（W12，用户 2026-11-12「打一下回来的血不能把倒下的人扶起来」补全到所有回血路径）：HP 归零过的单位
+  // （本写入记 __battleRuntime.hpFallen，或预演 setHp 置了 状态.存活 = false），只有复活机制（reviveWriter）能把 HP 写回正数；
+  // 持续恢复、伤害吸收、转移治疗等写回一律不生效，返回仍是 0。
+  // 例外：同一次出手的资源变化逐段结算是一个整体（options.settlementAction = 出手 actionId）——这一手自己的资源变化扣到 0、
+  // 同一手后面的资源变化补回来，按结算完的 HP 定死活，同预演正式资源结算（setResourceValue preserveSurvivalFlag）。
+  const isFallenUnit = unit => Boolean(unit?.__battleRuntime?.hpFallen) || unit?.状态?.存活 === false;
+  function reviveWriter(unit = {}, resourceKey = 'sp', value = 0) {
+    return writeCombatResource(unit, resourceKey, value, { revive: true });
+  }
+  function writeCombatResource(unit = {}, resourceKey = 'sp', value = 0, options = null) {
     if (!unit || typeof unit !== 'object') return 0;
+    if (resourceKey === 'hp' && Number(value) > 0 && !(previewRuntime.readHp(unit) > 0) && isFallenUnit(unit)) {
+      const fallen = unit.__battleRuntime?.hpFallen;
+      const sameSettlement = !!options?.settlementAction && fallen?.action === options.settlementAction && unit.状态?.存活 !== false;
+      if (options?.revive !== true && !sameSettlement) return previewRuntime.readHp(unit);
+      const { hpFallen, ...rest } = unit.__battleRuntime || {};
+      unit.__battleRuntime = rest;
+      if (unit.状态 && typeof unit.状态 === 'object' && unit.状态.存活 === false) unit.状态.存活 = true;
+    }
     const stats = unit.属性 && typeof unit.属性 === 'object' ? unit.属性 : unit;
     const config = {
       hp: { runtimeKeys: ['hp', 'HP'], valueKeys: ['hp', 'HP'], maxKeys: ['hp_max', 'HP上限'], statKey: 'HP', statMaxKey: 'HP上限' },
@@ -4051,6 +4068,8 @@
     if (stats && typeof stats === 'object') stats[config.statKey] = nextValue;
     if (resourceKey === 'vit') previewRuntime.refreshStaminaAdjustedFinal(unit);
     if (resourceKey === 'hp' && nextValue <= 0) clearC2FoodMaintenanceRuntime(unit);
+    if (resourceKey === 'hp' && nextValue <= 0 && hpBefore > 0) unit.__battleRuntime = { ...(unit.__battleRuntime || {}),
+      hpFallen: options?.settlementAction ? { action: options.settlementAction } : true };
     // 资源低位砍体力（用户 2026-11-10，同 BattlePreview applyLowResourceStaminaCut）：魂力、精神力各自在一场战斗里第一次
     // 从上限 10% 以上跌到 10% 以下时，当前剩余体力减半；标记 __battleRuntime.lowResourceStaminaCut 两模块共用。
     if ((resourceKey === 'sp' || resourceKey === 'men') && maxValue > 0 && fuelBefore >= maxValue * 0.1 && nextValue < maxValue * 0.1) {
@@ -6599,12 +6618,12 @@
   const findRuleSuppression = previewRuntime.findRuleSuppression;
 
   function triggerStateRevive(unit = {}, label = '目标') {
-    return previewRuntime.triggerStateRevive(unit, label, writeCombatResource);
+    return previewRuntime.triggerStateRevive(unit, label, reviveWriter);
   }
 
   function triggerRevive(unit = {}, label = '目标') {
     // Formal HP writes also synchronize mirrors; keep that ownership here.
-    return previewRuntime.triggerRevive(unit, label, writeCombatResource);
+    return previewRuntime.triggerRevive(unit, label, reviveWriter);
   }
 
   function writeStateHpTick(combatData = {}, unit = {}, label = '', source = {}, condition = {}, stateName = '', amount = 0, result = '') {
@@ -6738,6 +6757,8 @@
       }
     }
     const hotRatio = Math.max(0, Number(effects.hot_heal_ratio || 0));
+    // 已倒下（W12）：持续恢复不结算、不记账——同回合先结算的持续伤害打到 0 后，排在后面的持续恢复曾把人奶回来。
+    if (hotRatio > 0 && !(previewRuntime.readHp(unit) > 0) && isFallenUnit(unit)) return { totalDot, stopCondition: false };
     if (hotRatio > 0) {
       const maxHp = previewRuntime.readHpMax(unit);
       const hot = Math.floor(maxHp * hotRatio);
@@ -9152,6 +9173,7 @@
           : [previewRuntime.damageTransferReceiver(combatData, target, actor, entry.to)].filter(Boolean);
       receivers.forEach(receiver => {
         const share = amount / receivers.length, before = previewRuntime.readHp(receiver);
+        if (entry.kind === 'heal' && !(before > 0) && isFallenUnit(receiver)) return; // 倒下的人不被这一下的回血扶起来（W12）
         const next = entry.kind === 'heal' ? Math.min(previewRuntime.readHpMax(receiver), before + share) : Math.max(0, before - share);
         if (Math.abs(next - before) <= 1e-9) return;
         writeCombatResource(receiver, 'hp', next);
@@ -9373,7 +9395,7 @@
   function settleDamageRevival(combatData, target, damageEvent, logs = null) {
     if (!(Number(damageEvent?.meta?.before || 0) > 0) || previewRuntime.readHp(target) > 0) return [];
     const facts = [], before = previewRuntime.readHp(target);
-    const log = previewRuntime.triggerRevive(target, previewRuntime.unitName(target), writeCombatResource, revival => {
+    const log = previewRuntime.triggerRevive(target, previewRuntime.unitName(target), reviveWriter, revival => {
       const state = revival.state;
       const source = state ? findStateSource(combatData, {
         applicationId: String(state.__状态来源窗口?.[0] || state.__状态来源键 || ''),
@@ -9824,6 +9846,8 @@
       const resourceKey = resourceKeyByName[resourceName];
       const ratio = Math.max(0, Number(previewRuntime.parseSignedValue(state?.数值, 1) || 0));
       if (!resourceKey || !(ratio > 0)) return;
+      // 用户 2026-11-12，同「受到伤害」那条：出手者被这一下的反伤打倒后，造成伤害吸收不把他扶起来（W12，2v2-1221-o1）。
+      if (resourceKey === 'hp' && !(previewRuntime.readHp(actor) > 0)) return;
       const before = persistentResourceValue(actor, resourceKey);
       const requestedDelta = actualDamage * ratio;
       writeCombatResource(actor, resourceKey, before + requestedDelta);
@@ -13475,7 +13499,8 @@
             });
             // 间接生命损失的线 (type1c): an opponent's 资源变化 taking HP is held at the target's line.
             const resourceLossFloor = key === 'hp' && delta < 0 && (healTurned || hostileSource(combatData, actor, target)) ? knockdownFloorOf(combatData, target) : 0;
-            if (resourceSample.succeeded) writeCombatResource(target, key, resourceLossFloor > 0 ? before - knockdownHeldLoss(target, -delta, resourceLossFloor) : before + delta);
+            if (resourceSample.succeeded) writeCombatResource(target, key, resourceLossFloor > 0 ? before - knockdownHeldLoss(target, -delta, resourceLossFloor) : before + delta,
+              { settlementAction: String(actionEvent?.actionId || action?.actionId || '') || null });
             const lossActor = healTurned && healTurnedBy ? healTurnedBy : actor;
             if (resourceSample.succeeded && resourceLossFloor > 0) settleKnockdownExit(combatData, target, resourceLossFloor, { actorId: previewRuntime.unitId(lossActor),
               actorName: previewRuntime.unitName(lossActor), actionName: action?.actionName || '', actionId: actionEvent?.actionId || '', source: healTurned ? 'heal_inversion' : 'resource_change' });
