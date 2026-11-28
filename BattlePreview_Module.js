@@ -3650,6 +3650,10 @@
     }
     if (index.bySkill.has(skill)) return index.bySkill.get(skill);
     if (!index.entries.length) return null;
+    // 使用物品不是放融合技（W14，11-28 大样本 2v2 4 局崩）：造物没写产物名时物品按技能名命名（creationProductIdentity），融合技
+    // 「统计武魂融合技」做出的物品也叫这个名字，按名字兜底就把用物品当成再放一次一次性融合技，判 FUSION_ALREADY_USED 抛错。
+    if (String(skill?.__物品名 || '').trim() || String(skill?.承载方式 || '').trim() === '物品使用' ||
+      /^battle-created:/.test(String(skill?.id || skill?.物品ID || ''))) return null;
     const wantedName = String(skill?.name || skill?.魂技名 || skill?.技能名称 || skill?.名称 || '').trim();
     if (!wantedName) return null;
     const named = index.entries.filter(entry => entry.name === wantedName);
