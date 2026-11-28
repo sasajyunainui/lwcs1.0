@@ -1387,6 +1387,7 @@
     unit.final = buildCombatFinalStats(unit);
     return writeLedgerEvent(combatData, {
       eventKind: 'state_apply', round: Number(combatData?.回合 || 0), actorName: previewRuntime.unitName(unit), targetName: previewRuntime.unitName(unit),
+      actorId: previewRuntime.unitId(unit), targetId: previewRuntime.unitId(unit),
       actionName: '开武魂', actionType: event.actionType || 'EQUIP', actorControl: event.actorControl || 'SYSTEM', actionRole: event.actionRole || 'ACTIVE',
       actionId: event.actionId || '', sourceActionId: event.actionId || '', parentNodeId: event.chainNodeId || '', sourceNodeId: event.chainNodeId || '',
       result: 'applied', resultState: 'APPLIED', primaryOutcome: 'state_applied', duration: 1, effectPrototype: '状态施加', factType: 'STATE',
@@ -11814,6 +11815,11 @@
         targetId => listCombatUnits(combatData).find(unit => isUnitIdentityMatch(unit, targetId))), actionEvent.actionId);
       // 持续守护（用户 11-22 定、11-23 定运行时照此）：守护者再出别的招，守护不撤，只是之后按这一招的前摇拦得住的份额（guardHoldFor）；
       // 改去守护别人时撤掉原来那份。
+      // 先开武魂再出（Z31 C，BattleDecision r20Shadow）：决策推演先开更好时声明带 releaseSpirit，出手前就地开武魂（零前摇、不占行动）。
+      if (actionRole === 'ACTIVE' && declaration?.releaseSpirit === true && previewRuntime.spiritUnreleased?.(actor)) {
+        const releaseFact = releaseSpiritInPlace(combatData, actor, { actionType: 'EQUIP', actorControl, actionRole, actionId: actionEvent.actionId, chainNodeId: actionEvent.chainNodeId });
+        if (releaseFact) facts.push(releaseFact);
+      }
       if (actionRole === 'ACTIVE') {
         sweepFallenGuards(combatData);
         // 守护放手（用户 11-23 定 A）：决策推演「放手」更好时声明带 releaseGuard，这一手同时撤掉自己施加的守护。

@@ -40538,6 +40538,8 @@
     // 罢手的「留下」拆账（Z46，11-28：领先一方推演胜率 0.9+ 仍提罢手）：留下胜 / 负 / 值、先耗光、对方的留下值（只记账本）。
     if (shadow?.truceStay) parts.truceStay = r20LedgerPlain(shadow.truceStay);
     if (shadow?.exitStay) parts.exitStay = r20LedgerPlain(shadow.exitStay);
+    // 先开武魂再出这一手（Z31 C）：两样各估的值，spiritFirst = 先开更好
+    if (shadow?.spiritCheck) parts.spiritCheck = r20LedgerPlain(shadow.spiritCheck);
     if (shadow?.outcomes?.win) parts.win = r20LedgerPlain({ chance: shadow.outcomes.win.chance, rounds: shadow.outcomes.win.rounds });
     return parts;
   }
@@ -44325,7 +44327,68 @@
   // filled in only for the chosen candidate and the runner-up, after the choice (r20ReasonRecord).
   // r20Shadow 重算格子的缓存（按结算结果对象）。
   const r20CellMemo = new WeakMap();
+  /* 开武魂改成出手前自动判断（Z31 C，用户 11-29「先按你推荐来」）：开武魂零前摇、不占行动，所以行动者还藏着武魂时，每个主动候选按
+     「不开」和「先开再出这一手」各推演一次取大——先开的那次，事实表与这一手结算后的世界都换成行动者已开的样子（r20ActorReleasedRequest、
+     r20ActorReleasedResult）。选中的那手先开更好时声明带 releaseSpirit（BattleRuntime 出手前 releaseSpiritInPlace）。此前开武魂只是一个
+     候选，「开完接一手」按平均出手的流量算，总输给守护、魂技这类具体好招（11-29 3v3-2342-o1：守护 1.70 > 开武魂 1.37）。
+     近似：这一手本身的结算仍是没开时预览的（立即那一下按没开算，偏低）。单独的开武魂候选保留。开关 SPIRIT_AUTO（false = 旧）。 */
+  let r20SpiritChecking = false;
+  const r20ActorReleasedResults = new WeakMap();
+  function r20ReleaseActorInWorld(world, id) {
+    if (!world?.参战者 || typeof world.参战者 !== 'object') return world;
+    const tick = Number(world?.当前世界tick ?? world?.当前tick ?? 0);
+    let changed = false;
+    const release = entry => {
+      if (!entry || typeof entry !== 'object' || preview.unitId(entry) !== id || !preview.spiritUnreleased?.(entry)) return entry;
+      changed = true;
+      const view = preview.inheritOverlayOrigin({ ...entry, 状态效果: { ...(entry.状态效果 || {}), [preview.SPIRIT_UNRELEASED_KEY]: preview.spiritReleasedMarker(entry) } }, entry);
+      view.final = { ...(entry.final || {}), ...preview.buildNumericCombatStats(view, tick) };
+      return view;
+    };
+    const teams = Object.fromEntries(Object.entries(world.参战者).map(([key, list]) => [key, Array.isArray(list) ? list.map(release) : list]));
+    return changed ? { ...world, 参战者: teams } : world;
+  }
+  function r20ActorReleasedRequest(request) {
+    let released = r20ActorReleasedRequests.get(request);
+    if (!released) {
+      released = { ...request, visibleWorld: r20ReleaseActorInWorld(request.visibleWorld, String(request.actorId || '')) };
+      r20ActorReleasedRequests.set(request, released);
+    }
+    return released;
+  }
+  function r20ActorReleasedResult(result, request) {
+    let released = r20ActorReleasedResults.get(result);
+    if (!released) {
+      released = result?.afterSnapshot ? { ...result, afterSnapshot: r20ReleaseActorInWorld(result.afterSnapshot, String(request.actorId || '')) } : result;
+      r20ActorReleasedResults.set(result, released);
+    }
+    return released;
+  }
+  function r20SpiritFirstApplies(request, candidate) {
+    if (root.__LWCS_TUNE__?.SPIRIT_AUTO === false || !candidate) return false;
+    if (String(request?.actionOpportunity?.role || 'ACTIVE').toUpperCase() !== 'ACTIVE') return false;
+    const declaration = candidate.declaration || {}, kind = String(declaration.actionKind || '').trim().toUpperCase();
+    if (kind === 'EQUIP' && ['武魂', '生命之火'].includes(String(declaration.releaseSlot || '').trim())) return false;
+    if (['WITHDRAW', 'TRUCE'].includes(kind) || declaration.concede === true) return false;
+    const actor = findUnitInWorld(request.visibleWorld, request.actorId);
+    return !!actor && actor.__battleRuntime?.spiritHidden !== true && (preview.spiritReleaseOptions?.(actor) || []).some(option => option?.slot === '武魂');
+  }
   function r20Shadow(request, result, candidate = null, trace = null) {
+    if (r20SpiritChecking || !result || !r20SpiritFirstApplies(request, candidate)) return r20ShadowCore(request, result, candidate, trace);
+    r20SpiritChecking = true;
+    try {
+      const keep = r20ShadowCore(request, result, candidate, trace);
+      const openRequest = r20ActorReleasedRequest(request), openResult = r20ActorReleasedResult(result, request);
+      let open = r20ShadowCore(openRequest, openResult, candidate, null);
+      const keepValue = Number(keep?.value), openValue = Number(open?.value);
+      if (!(Number.isFinite(openValue) && (!Number.isFinite(keepValue) || openValue > keepValue + 1e-6))) {
+        return keep ? { ...keep, spiritCheck: { keep: r20LedgerNum(keepValue), open: r20LedgerNum(openValue), spiritFirst: false } } : keep;
+      }
+      if (trace) { for (const key of Object.keys(trace)) if (key !== 'ledger') delete trace[key]; if (trace.ledger) trace.ledger.runs = []; open = r20ShadowCore(openRequest, openResult, candidate, trace); }
+      return { ...open, spiritFirst: true, spiritCheck: { keep: r20LedgerNum(keepValue), open: r20LedgerNum(openValue), spiritFirst: true } };
+    } finally { r20SpiritChecking = false; }
+  }
+  function r20ShadowCore(request, result, candidate = null, trace = null) {
     if (!result || typeof result !== 'object') return null;
     // 认输与撤离 (方案第 4 条; 用户："决策的唯一核心是胜率"，"撤退 = 胜率严重不足"): leaving is valued as in the live valuation,
     // by BattlePreview exitValuation — the side's outlook with and without the actor, the fates losing brings, a
@@ -48107,9 +48170,13 @@
     const guardRelease = providerDepth === 1 && !lockedChoice
       ? r20GuardReleaseValue(request, (valuationPreviewResultsById || previewResultsById)?.[selectedId], frozenById.get(selectedId))
       : null;
+    // 先开武魂再出（Z31 C，r20Shadow）：同样只在最外层、非玩家锁定的 AI 决策上，选中那手按开 / 不开各估一次。
+    const spiritFirst = providerDepth === 1 && !lockedChoice && r20SpiritFirstApplies(request, frozenById.get(selectedId))
+      ? r20Shadow(request, (valuationPreviewResultsById || previewResultsById)?.[selectedId], frozenById.get(selectedId))?.spiritFirst === true : false;
+    const releaseGuardFlag = !!(guardRelease && guardRelease.release > guardRelease.keep + 1e-6);
     const selectedRecord = Object.freeze({
       ...selected,
-      ...(guardRelease && guardRelease.release > guardRelease.keep + 1e-6 ? { declaration: Object.freeze({ ...(selected.declaration || {}), releaseGuard: true }) } : {}),
+      ...(releaseGuardFlag || spiritFirst ? { declaration: Object.freeze({ ...(selected.declaration || {}), ...(releaseGuardFlag ? { releaseGuard: true } : {}), ...(spiritFirst ? { releaseSpirit: true } : {}) }) } : {}),
       ...(counterOpportunity ? { counterDeclineFallback: counterDeclineFlag } : {}),
       actionFamily: actionFamilyOf(frozenById.get(selectedId) || selected),
       selectedActionName: String(
@@ -48506,8 +48573,8 @@
     }
     const expectedFingerprint = request.candidateFingerprintMap[selectedCandidateId];
     // 守护放手（releaseGuard，r20GuardReleaseValue）是选定后附上的执行标记，不属于候选本身，不进指纹。
-    const { releaseGuard: _releaseGuard, ...fingerprintDeclaration } = selectedDeclaration;
-    if (declarationFingerprint(selectedDeclaration.releaseGuard === true ? fingerprintDeclaration : selectedDeclaration) !== expectedFingerprint) {
+    const { releaseGuard: _releaseGuard, releaseSpirit: _releaseSpirit, ...fingerprintDeclaration } = selectedDeclaration;
+    if (declarationFingerprint(selectedDeclaration.releaseGuard === true || selectedDeclaration.releaseSpirit === true ? fingerprintDeclaration : selectedDeclaration) !== expectedFingerprint) {
       throw new Error('DECLARATION_FINGERPRINT_MISMATCH');
     }
     return Object.freeze({
