@@ -1756,6 +1756,7 @@
       activeDefenseStance: source.activeDefenseStance && typeof source.activeDefenseStance === 'object'
         ? cloneValue(source.activeDefenseStance)
         : null,
+      ...(Array.isArray(source.truceHumanSides) ? { truceHumanSides: [...source.truceHumanSides] } : {}),
     };
     return result;
   }
@@ -44243,7 +44244,7 @@
         const leave = R20_WIN_VALUE * truce.delta;
         if (trace) trace.terms = [{ k: 'leave', v: leave, f: '罢手：胜负值 ' + R20_WIN_VALUE + ' × 罢手增量 ' + r20Num(truce.delta) }];
         const truceStay = truce.stay ? { win: truce.stay.win, lose: truce.stay.lose, worth: truce.stay.worth, stayBest: truce.raced?.stayBest, stayRawLose: truce.raced?.stayRawLose,
-          mineOut: truce.raced?.mineOut, foeOut: truce.raced?.foeOut, time: truce.raced?.time, oppWin: truce.opponentStay?.win, oppLose: truce.opponentStay?.lose, oppWorth: truce.opponentStay?.worth } : null;
+          mineOut: truce.raced?.mineOut, foeOut: truce.raced?.foeOut, time: truce.raced?.time, oppWin: truce.opponentStay?.win, oppLose: truce.opponentStay?.lose, oppWorth: truce.opponentStay?.worth, ...(truce.aiDeclines ? { aiDeclines: true } : {}) } : null;
         return { value: leave, race: 0, tempo: 0, granted: 0, objective: 0, leave, stock: 0, cost: 0, fusionCost: 0, asset: 0, counter: 0, rebuilt: 0, added: 0, outside: 0, seen: 1, ...(truceStay ? { truceStay } : {}) };
       }
     }
@@ -46346,6 +46347,11 @@
       const value = world?.参战者?.[side];
       return Array.isArray(value) ? value : value && typeof value === 'object' ? Object.values(value) : [];
     }).find(unit => unit && preview.isAlive(unit) && !preview.isSummonUnit(unit));
+    // 回应方是 AI 且 TRUCE_AI_ACCEPT 关（默认）时运行时一律拒绝（BattleRuntime 回合末 humanResponds）：同意按 0（Z49；统计跑局里
+    // 此前按对方会同意估，提了白丢回合）。没有运行时记录（直接调估值的测试）照旧按对方估值。
+    const responderSide = actorSide === 'team_player' ? 'team_enemy' : 'team_player';
+    const humanSides = world?.__battleRuntime?.truceHumanSides;
+    if (Array.isArray(humanSides) && !humanSides.includes(responderSide) && root.__LWCS_TUNE__?.TRUCE_AI_ACCEPT !== true) return { delta: -1, aiDeclines: true, stay, raced };
     const opponentStay = opponent ? preview.battleStayWorth(world, intent, opponent, null) : null;
     const agree = Number.isFinite(Number(opponentStay?.worth)) ? (Number(opponentStay.worth) <= 0 ? 1 : 0) : TRUCE_AGREE_SHARE;
     if (!(agree > 0)) return { delta: -1 };

@@ -17273,6 +17273,9 @@
     resetRuntimeFactJournal(combatData);
     delete runtime.firstTerminalSequence;
     runtime.decisionSeed = seed;
+    // 罢手由谁回应（Z49，与回合末 humanResponds 同一判断）：有同意框（truceInteractive）或给了 truceResponse 时我方是真人，否则双方都是 AI。
+    // 决策的罢手估值（BattleDecision r9v2LinearTruceValuation）按它判断对方会不会同意：AI 回应且 TRUCE_AI_ACCEPT 关时一律拒绝。
+    runtime.truceHumanSides = input?.truceInteractive === true || input?.truceResponse !== undefined ? ['team_player'] : [];
     const invalidRuntime = validateBattleRuntime(combatData);
     if (invalidRuntime) {
       listCombatUnits(combatData).forEach(clearC2FoodMaintenanceRuntime);
@@ -21144,7 +21147,7 @@
         // 用户 11-28 定 A：回应方是 AI（我方提议等敌方答；统计跑局里没有界面也没给 truceResponse 时，PLAYER 一方也是 AI）按 aiTruceAnswer 答。
         const pendingTruce = combatData.罢手?.状态 === '待回应' ? combatData.罢手 : null;
         const truceResponderSide = pendingTruce?.提议方 === 'team_player' ? 'team_enemy' : pendingTruce?.提议方 === 'team_enemy' ? 'team_player' : '';
-        const humanResponds = truceResponderSide === 'team_player' && (input?.truceInteractive === true || input?.truceResponse !== undefined);
+        const humanResponds = !!truceResponderSide && (ensureCombatRuntime(combatData).truceHumanSides || []).includes(truceResponderSide);
         // 开关 TRUCE_AI_ACCEPT（默认关，用户 11-28「关闭吧」）：开局胜算估计偏（Z19），AI 按它同意会把分出胜负的仗变平局；关着时 AI
         // 照旧一律拒绝，账本照记它本来会怎么答（wouldAccept）。
         if (pendingTruce && truceResponderSide && !humanResponds) {
