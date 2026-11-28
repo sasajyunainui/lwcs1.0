@@ -46333,7 +46333,18 @@
     // 「平局胜过一半输面的结局代价」否则开局就提，同意框弹得太勤）。
     const stay = preview.battleStayWorth(world, intent, actor, raced);
     if (Number(world?.回合 || 0) < TRUCE_MIN_ROUND || !(stay.win < TRUCE_MAX_WIN)) return { delta: -1 };
-    return { delta: clamp(TRUCE_AGREE_SHARE * (0 - stay.worth), -1, 1) };
+    // 对方会不会同意（用户 11-28 定 A）：同 BattleRuntime aiTruceAnswer——对方「继续打」的值（battleStayWorth，从对方那边看）
+    // 不比平局强（≤ 0）才同意。此前一律按 TRUCE_AGREE_SHARE 0.5，对方稳赢也当一半会同意，生死斗胜算 < 0.4 的一方满血就提。
+    // 看不到对方（没有能战斗的对方角色）时仍按 0.5。不会同意就是白丢一回合：−1。
+    const actorSide = sideOf(world, actor);
+    const opponent = ['team_player', 'team_enemy'].filter(side => side !== actorSide).flatMap(side => {
+      const value = world?.参战者?.[side];
+      return Array.isArray(value) ? value : value && typeof value === 'object' ? Object.values(value) : [];
+    }).find(unit => unit && preview.isAlive(unit) && !preview.isSummonUnit(unit));
+    const opponentStay = opponent ? preview.battleStayWorth(world, intent, opponent, null) : null;
+    const agree = Number.isFinite(Number(opponentStay?.worth)) ? (Number(opponentStay.worth) <= 0 ? 1 : 0) : TRUCE_AGREE_SHARE;
+    if (!(agree > 0)) return { delta: -1 };
+    return { delta: clamp(agree * (0 - stay.worth), -1, 1) };
   }
   function exitCandidate(candidate = {}, result = {}) {
     if (String(candidate?.declaration?.actionKind || '').trim().toUpperCase() === 'WITHDRAW') return true;

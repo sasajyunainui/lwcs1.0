@@ -5995,14 +5995,27 @@
 
   // 罢手回应（T26 第 2 批）：同意或拒绝，谁回应的。界面里拒绝发生在两次结算之间，下一次结算开头补记（emitPendingTruceDecline）。
   // reportRound：事件挂在哪个回合（结算开头补记的拒绝挂在本次结算的第一回合，否则战报找不到归属回合）。
-  function writeTruceResponse(combatData = {}, truce = {}, accepted = false, reportRound = null) {
+  function writeTruceResponse(combatData = {}, truce = {}, accepted = false, reportRound = null, answer = null) {
     const proposerSide = String(truce?.提议方 || '').trim();
     const responderSide = proposerSide === 'team_player' ? 'team_enemy' : proposerSide === 'team_enemy' ? 'team_player' : '';
     return writeMechanicEvent(combatData, {
       eventKind: 'truce_response', actionName: '罢手回应', result: accepted ? 'accepted' : 'declined',
       round: Number(reportRound ?? (truce?.回合 || combatData?.回合 || 0)),
-      meta: { truce: { proposer: String(truce?.提议者 || '').trim(), proposerSide, responderSide, accepted, round: Number(truce?.回合 || combatData?.回合 || 0) } },
+      meta: { truce: { proposer: String(truce?.提议者 || '').trim(), proposerSide, responderSide, accepted, round: Number(truce?.回合 || combatData?.回合 || 0),
+        ...(answer ? { answeredBy: answer.by, responder: answer.responder, stayWorth: answer.worth, stayWin: answer.win, stayLose: answer.lose,
+          ...(answer.wouldAccept !== undefined ? { wouldAccept: answer.wouldAccept } : {}) } : {}) } },
     });
+  }
+  // AI 回应罢手（用户 11-28 定 A）：回应方算「继续打」值多少（BattlePreview battleStayWorth：胜 +1、负 −1 再加输的后果，平局 0），
+  // 继续打不比平局强（≤ 0）就同意。回应方取那一边第一个还能战斗的角色（同一边共用一个战局估值）。
+  function aiTruceAnswer(combatData = {}, responderSide = '') {
+    const responder = listCombatUnits(combatData).find(unit => previewRuntime.sideOf(combatData, unit) === responderSide &&
+      !previewRuntime.isSummonUnit?.(unit) && previewRuntime.isAlive(unit));
+    if (!responder || typeof previewRuntime.battleStayWorth !== 'function') return { by: 'AI', responder: '', worth: null, accept: false };
+    const stay = previewRuntime.battleStayWorth(combatData, { mode: String(combatData?.战斗意图 || '').trim() }, responder);
+    const worth = Number(stay?.worth);
+    return { by: 'AI', responder: previewRuntime.unitName(responder), worth: Number.isFinite(worth) ? worth : null,
+      win: Number(stay?.win), lose: Number(stay?.lose), accept: Number.isFinite(worth) && worth <= 0 };
   }
   function emitPendingTruceDecline(combatData = {}, sourceRound = 0) {
     const records = combatData?.罢手记录 && typeof combatData.罢手记录 === 'object' ? combatData.罢手记录 : null;
@@ -11800,7 +11813,10 @@
         const side = previewRuntime.sideOf(combatData, actor), round = Number(combatData?.回合 || 0);
         const records = combatData.罢手记录 && typeof combatData.罢手记录 === 'object' ? combatData.罢手记录 : {};
         combatData.罢手记录 = { ...records, [side]: { ...(records[side] || {}), 次数: Number(records[side]?.次数 || 0) + 1 } };
-        combatData.罢手 = { 状态: side === 'team_player' ? '成立' : '待回应', 提议方: side, 提议者: previewRuntime.unitName(actor), 回合: round };
+        // 我方提议一律成立（用户 11-17）只给真人：界面上选定的这一手（PLAYER_LOCKED）。AI 的提议——包括统计跑局里 PLAYER 一方——
+        // 都等对方回应（用户 11-28 定 A；此前 AI 的 PLAYER 一方等于随时无条件拿平局，生死斗满血也提）。
+        const humanProposal = side === 'team_player' && String(actorControl || '').trim().toUpperCase() === 'PLAYER_LOCKED';
+        combatData.罢手 = { 状态: humanProposal ? '成立' : '待回应', 提议方: side, 提议者: previewRuntime.unitName(actor), 回合: round };
         primaryOutcome = 'truce_proposed';
         meta.truce = { ...combatData.罢手 };
       }
@@ -16787,6 +16803,8 @@
         ...(Object.hasOwn(meta, 'windowId') ? { windowId: meta.windowId } : {}),
         // 打完就走走没走掉（HIT_RUN_ESCAPE）：结局、走掉 / 半走掉概率、掷出的数、敏捷比
         ...(meta.escape && typeof meta.escape === 'object' ? { escape: cloneValue(meta.escape) } : {}),
+        // 罢手提议与回应（11-28 Z7）：提议方、回应方、谁回应（AI 时附回应方「继续打」的值与胜负概率）。
+        ...(meta.truce && typeof meta.truce === 'object' ? { truce: cloneValue(meta.truce) } : {}),
         ...Object.fromEntries(['registrationEventId', 'deferredStateName', 'scheduledRound'].filter(key => Object.hasOwn(meta, key))
           .map(key => [key, typeof meta[key] === (key === 'scheduledRound' ? 'number' : 'string') ? meta[key] : null])),
         ...(Object.hasOwn(meta, 'deferredStateName') && Object.hasOwn(meta, 'duration') ? { duration: meta.duration } : {}),
@@ -21123,6 +21141,28 @@
         // 中途罢手（用户 2026-11-17「对方提议罢手的话就弹出同意框即可」）: the enemy's proposal waits for the user's answer — with the
         // battle screen (input.truceInteractive) the run stops at this round's end for its 同意框 (respondToTruce on the answer);
         // without one (tests) it is answered by input.truceResponse ('accept'; anything else declines).
+        // 用户 11-28 定 A：回应方是 AI（我方提议等敌方答；统计跑局里没有界面也没给 truceResponse 时，PLAYER 一方也是 AI）按 aiTruceAnswer 答。
+        const pendingTruce = combatData.罢手?.状态 === '待回应' ? combatData.罢手 : null;
+        const truceResponderSide = pendingTruce?.提议方 === 'team_player' ? 'team_enemy' : pendingTruce?.提议方 === 'team_enemy' ? 'team_player' : '';
+        const humanResponds = truceResponderSide === 'team_player' && (input?.truceInteractive === true || input?.truceResponse !== undefined);
+        // 开关 TRUCE_AI_ACCEPT（默认关，用户 11-28「关闭吧」）：开局胜算估计偏（Z19），AI 按它同意会把分出胜负的仗变平局；关着时 AI
+        // 照旧一律拒绝，账本照记它本来会怎么答（wouldAccept）。
+        if (pendingTruce && truceResponderSide && !humanResponds) {
+          const truceBeforeAnswer = cloneValue(pendingTruce);
+          const judged = aiTruceAnswer(combatData, truceResponderSide);
+          const answer = root.__LWCS_TUNE__?.TRUCE_AI_ACCEPT === true ? judged : { ...judged, by: 'AI_DECLINE_DEFAULT', wouldAccept: judged.accept, accept: false };
+          respondToTruce(combatData, answer.accept);
+          writeTruceResponse(combatData, truceBeforeAnswer, answer.accept, null, answer);
+          if (!answer.accept && combatData.罢手记录?.[String(truceBeforeAnswer?.提议方 || '')]) {
+            const side = String(truceBeforeAnswer.提议方);
+            combatData.罢手记录 = { ...combatData.罢手记录, [side]: { ...combatData.罢手记录[side], 已告知回合: Number(combatData.罢手记录[side].上次被拒回合) } };
+          }
+          if (combatData.罢手?.状态 === '成立') {
+            terminal = evaluateBattleTerminal({ combatData, currentRound: combatData.回合, rounds: roundOffset, roundCompleted: true }, {});
+            addPerformanceTime('roundEndMs', roundEndStartedAt);
+            break;
+          }
+        }
         if (combatData.罢手?.状态 === '待回应') {
           if (input?.truceInteractive === true) {
             // 待回应也记一条（T26 第 2 批），战报里看得到这场停在等回应上。
