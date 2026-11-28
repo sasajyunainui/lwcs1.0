@@ -3987,6 +3987,48 @@
     });
   }
 
+  /* 受伤判定（Z47，用户 11-28 定；开关 INJURY，默认关，关着时不掷骰、不改任何行为）：
+     累计掉血每跨一个 INJURY_STEP（20%）刻度判一次；单次一下超过 INJURY_BIG_HIT（15%）再附带判一次。每次以 INJURY_CHANCE 受伤，
+     部位按 INJURY_PART_WEIGHTS 抽。同部位：一级轻伤该部位效果 −30%，二级重伤 −90%（头部二级昏迷），三级断肢（头部、躯干三级致命：
+     生死斗里死亡，其余场合昏迷出局）。部位效果 INJURY_PART_PANEL：部位占哪些面板属性的多少份额（两臂各占力量一半、两腿各占敏捷一半），
+     伤势按 份额 × 程度 扣（面板修改比例，同其他状态相加）。部位 → 属性 / 封动作的对应是暂定（待用户定），概率从低往上按实测校准。 */
+  const INJURY_STEP = 0.2, INJURY_BIG_HIT = 0.15;
+  const INJURY_PARTS = Object.freeze(['头部', '躯干', '左臂', '右臂', '左腿', '右腿']);
+  const INJURY_PART_WEIGHTS = Object.freeze({ 头部: 0.1, 躯干: 0.34, 左臂: 0.14, 右臂: 0.14, 左腿: 0.14, 右腿: 0.14 });
+  const INJURY_PART_PANEL = Object.freeze({
+    头部: Object.freeze({ men_max: 1 }), 躯干: Object.freeze({ def: 1, vit_max: 0.5 }),
+    左臂: Object.freeze({ str: 0.5 }), 右臂: Object.freeze({ str: 0.5 }), 左腿: Object.freeze({ agi: 0.5 }), 右腿: Object.freeze({ agi: 0.5 }),
+  });
+  const INJURY_LEVEL_LOSS = Object.freeze([0, 0.3, 0.9, 1]);
+  const INJURY_LEVEL_NAMES = Object.freeze(['', '轻伤', '重伤', '断肢']);
+  const injuryEnabled = () => root.__LWCS_TUNE__?.INJURY === true;
+  const injuryChance = () => clamp(Number(root.__LWCS_TUNE__?.INJURY_CHANCE ?? 0.2), 0, 1);
+  // 这一下要判几次：掉血跨过的 20% 刻度数（按生命上限的份额，从 before 到 after），加单次超 15% 的一次。
+  function injuryCheckCount(before = 0, after = 0, hpMax = 1) {
+    const max = Math.max(1, Number(hpMax || 1)), lostBefore = 1 - clamp(Number(before || 0) / max, 0, 1), lostAfter = 1 - clamp(Number(after || 0) / max, 0, 1);
+    const marks = Math.max(0, Math.floor(lostAfter / INJURY_STEP + 1e-9) - Math.floor(lostBefore / INJURY_STEP + 1e-9));
+    return marks + ((Number(before || 0) - Number(after || 0)) / max > INJURY_BIG_HIT + 1e-9 ? 1 : 0);
+  }
+  function injuryPickPart(roll = 0) {
+    const total = INJURY_PARTS.reduce((sum, part) => sum + INJURY_PART_WEIGHTS[part], 0);
+    let left = clamp(Number(roll || 0), 0, 1 - 1e-12) * total;
+    for (const part of INJURY_PARTS) { left -= INJURY_PART_WEIGHTS[part]; if (left < 0) return part; }
+    return INJURY_PARTS[INJURY_PARTS.length - 1];
+  }
+  // 某部位某级伤势的面板修改比例（1 − 份额 × 程度）。
+  function injuryPanelRatios(part = '', level = 0) {
+    const loss = INJURY_LEVEL_LOSS[clamp(Math.round(Number(level || 0)), 0, 3)] || 0, shares = INJURY_PART_PANEL[part] || {};
+    return Object.fromEntries(Object.entries(shares).map(([key, share]) => [key, 1 - share * loss]));
+  }
+  const injuryStateKey = part => `伤势:${part}`;
+  const injuryLevelOf = (unit, part) => Math.max(0, Number(unit?.状态效果?.[injuryStateKey(part)]?.伤势等级 || 0));
+  // 这一级在这个部位意味着什么：OUT 昏迷出局、FATAL 致命（头部、躯干三级）、否则留在场上。
+  function injuryConsequence(part = '', level = 0) {
+    if ((part === '头部' || part === '躯干') && level >= 3) return 'FATAL';
+    if (part === '头部' && level >= 2) return 'OUT';
+    return '';
+  }
+
   function shouldTriggerTraumaUnconscious(damage = 0, hpAfter = 0, hpMax = 1) {
     const safeMax = Math.max(1, Number(hpMax || 1));
     return Number(hpAfter || 0) > 0 && Number(damage || 0) / safeMax >= 0.5 - 1e-9 && Number(hpAfter || 0) / safeMax < 0.2 - 1e-9;
@@ -27040,6 +27082,7 @@ function conditionSubject(condition = {}, actor = {}, target = {}, context = {})
     isSummonUnit,
     isSummonSkillDisabled,
     shouldTriggerTraumaUnconscious,
+    INJURY_PARTS, INJURY_LEVEL_NAMES, injuryEnabled, injuryChance, injuryCheckCount, injuryPickPart, injuryPanelRatios, injuryStateKey, injuryLevelOf, injuryConsequence,
     naturalActionOrderProfile,
     compareNaturalActionOrder,
     triggerLimitAllowed,

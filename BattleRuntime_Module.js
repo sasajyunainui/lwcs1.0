@@ -7244,6 +7244,52 @@
     return combatData;
   }
 
+  /* 受伤判定（Z47，BattlePreview injury*；开关 INJURY 默认关，关着时不调用、不掷骰）：这一下掉血跨过的刻度数 + 单次超 15% 各判一次，
+     受伤的部位升一级，伤势记成不到期的状态 伤势:<部位>（伤势部位、伤势等级、面板修改比例），每处一条 state_apply（ruleCode INJURY）
+     账本，meta 带判定次数、掷骰、刻度前后。头部二级昏迷出局；头部、躯干三级在生死斗里死亡，其余场合昏迷出局。 */
+  function settleHitInjuries({ combatData, actor, target, before, hpAfter, actionName, actorControl, actionRole, actionEvent, sourceEffectId, facts, lethal }) {
+    const hpMax = previewRuntime.readHpMax(target);
+    const checks = previewRuntime.injuryCheckCount(before, hpAfter, hpMax);
+    const chance = previewRuntime.injuryChance();
+    for (let check = 0; check < checks; check += 1) {
+      if (String(target?.__战斗失能原因 || '').trim() || previewRuntime.readHp(target) <= 0) break;
+      const roll = Math.random();
+      if (!(roll < chance)) continue;
+      const partRoll = Math.random();
+      const part = previewRuntime.injuryPickPart(partRoll);
+      const key = previewRuntime.injuryStateKey(part);
+      const levelBefore = previewRuntime.injuryLevelOf(target, part);
+      const level = Math.min(3, levelBefore + 1);
+      const name = `${part}${previewRuntime.INJURY_LEVEL_NAMES[level]}`;
+      target.状态效果 = target.状态效果 && typeof target.状态效果 === 'object' ? target.状态效果 : {};
+      target.状态效果[key] = {
+        类型: 'neutral', 状态: key, 状态名称: name, 描述: `${previewRuntime.unitName(target)}${name}（${actionName}）`,
+        来源技能: actionName, 伤势部位: part, 伤势等级: level, 面板修改比例: previewRuntime.injuryPanelRatios(part, level),
+      };
+      target.final = buildCombatFinalStats(target);
+      const consequence = previewRuntime.injuryConsequence(part, level);
+      const fatal = consequence === 'FATAL' && lethal === true;
+      if (fatal) writeCombatResource(target, 'hp', 0);
+      else if (consequence) target.__战斗失能原因 = 'UNCONSCIOUS';
+      facts.push(writeLedgerEvent(combatData, {
+        eventKind: 'state_apply', round: Number(combatData?.回合 || 0),
+        actorId: previewRuntime.unitId(actor), actorName: previewRuntime.unitName(actor),
+        targetId: previewRuntime.unitId(target), targetName: previewRuntime.unitName(target),
+        actionName, actionType: 'injury', actorControl, actionRole, actionId: actionEvent?.actionId,
+        sourceActionId: actionEvent?.actionId, parentNodeId: actionEvent?.chainNodeId || '', sourceNodeId: actionEvent?.chainNodeId || '',
+        ruleCode: 'INJURY', result: 'applied', resultState: 'SUCCESS',
+        primaryOutcome: fatal ? 'injury_fatal' : consequence ? 'injury_unconscious' : 'injury', factType: 'STATE', sourceEffectId, operation: 'STATE_APPLY',
+        meta: {
+          source: 'structured_runtime', stateName: name, stateKey: key,
+          injury: { part, level, levelBefore, consequence: fatal ? 'DEAD' : consequence ? 'UNCONSCIOUS' : '', checks, check: check + 1, chance, roll, partRoll,
+            hpBefore: before, hpAfter, hpMax, hpRatioBefore: before / Math.max(1, hpMax), hpRatioAfter: hpAfter / Math.max(1, hpMax) },
+          ...(consequence ? { reasonText: fatal ? `${previewRuntime.unitName(target)}${name}，当场身亡` : `${previewRuntime.unitName(target)}${name}，昏迷出局` } : {}),
+          operation: 'STATE_APPLY',
+        },
+      }));
+    }
+  }
+
   function prepareBattleRuntime(combatData = {}) {
     normalizeLatestBattleRuntime(combatData);
     fillObjectiveDamageBaselines(combatData);
@@ -13463,6 +13509,10 @@
                 },
               }));
             }
+            if (previewRuntime.injuryEnabled() && damage > 0 && hpAfter > 0 && !alreadyOut && !traumaUnconscious && !nonlethalIncapacitated &&
+              !String(target?.__战斗失能原因 || '').trim() && !previewRuntime.isSummonUnit(target)) {
+              settleHitInjuries({ combatData, actor, target, before, hpAfter, actionName, actorControl, actionRole, actionEvent, sourceEffectId, facts, lethal: battleRule.lethal === true });
+            }
             settleSpecialPassiveBoundary(specialSegmentHp, facts.slice(specialSegmentFactStart), sourceEffectId, segment + 1, previewRuntime.unitId(target));
           }
           if (isPrimaryEffect) {
@@ -16805,6 +16855,8 @@
         ...(meta.escape && typeof meta.escape === 'object' ? { escape: cloneValue(meta.escape) } : {}),
         // 罢手提议与回应（11-28 Z7）：提议方、回应方、谁回应（AI 时附回应方「继续打」的值与胜负概率）。
         ...(meta.truce && typeof meta.truce === 'object' ? { truce: cloneValue(meta.truce) } : {}),
+        // 受伤判定（Z47，ruleCode INJURY）：部位、级别、后果、这一下判了几次 / 第几次、受伤概率与掷骰、血线前后。
+        ...(meta.injury && typeof meta.injury === 'object' ? { injury: cloneValue(meta.injury) } : {}),
         ...Object.fromEntries(['registrationEventId', 'deferredStateName', 'scheduledRound'].filter(key => Object.hasOwn(meta, key))
           .map(key => [key, typeof meta[key] === (key === 'scheduledRound' ? 'number' : 'string') ? meta[key] : null])),
         ...(Object.hasOwn(meta, 'deferredStateName') && Object.hasOwn(meta, 'duration') ? { duration: meta.duration } : {}),
