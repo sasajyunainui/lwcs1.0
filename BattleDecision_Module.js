@@ -46772,8 +46772,7 @@
     // 团战里自己先耗光的那部分（W8 第 2 处，用户 11-27「按你的推荐来改」）：自己耗光下场，队友照样打——按走后队友的胜算（without）算，
     // 不当本方输（此前沿用擂台单挑「自己耗光 = 输」：3v3 推演赢面过半仍离场的 27 次决策里 24 次是它把留下赢面压到两成以下）。
     // 单挑没有队友（without 为空）同旧。TEAM_EXHAUST_WITHOUT false 回旧。
-    const teamExhaust = without && root.__LWCS_TUNE__?.TEAM_EXHAUST_WITHOUT !== false ? mineOut * without.win : 0;
-    const win = clamp(raceWin * (1 - mineOut) + (1 - raceWin) * foeOut * (1 - mineOut) + teamExhaust, 0, 1);
+    const win = r20ExhaustWin(raceWin, mineOut, foeOut, without);
     // Development hook (absent in play): the race behind an exit's odds.
     if (typeof root.__LWCS_DECISION_DEBUG__?.onExitOutlook === 'function') root.__LWCS_DECISION_DEBUG__.onExitOutlook({ request, raced, raceWin, mineOut, foeOut, win, time });
     if (r20LedgerCurrent) r20LedgerNote('离场推演', { raced, raceWin, mineOut, foeOut, win, time });
@@ -46784,6 +46783,16 @@
     // 上面认输估值用的资源（drainedRes、actorRes、actorSpend）仍取魂力、精神力份额里大的那个（fuel），终局价值接上时按 byOutcome 的分开计。
     return { win, lose: 1 - win, draw: 0, drained, drainedRes, actorKept, actorRes: fuel(actorUnit), actorSpend: Math.min(fuel(actorUnit), rate(actorUnit) * time), worthRatio, time, without, byOutcome,
       raceWin, mineOut, foeOut, mix };
+  }
+  // 体力先耗光折进胜算（r20ExitOutlook、r20StayOutlook 共用）。EXHAUST_FIRST（Z46，11-28 默认开）：按谁先耗光——两边都会耗光时各一半先后，
+  // 自己先耗光才把赢的那部分变输、对手先耗光才把输的那部分变赢。此前自己耗光一律算输、对手耗光只救输的那部分（与上面注释「两边都先耗光的按
+  // 各自比例」不符）：伤害降到 0.12 的对照里，推演胜率 0.92～0.96 的领先方因 mineOut 0.65～0.87（对手 foeOut 0.39～0.91）把留下压到
+  // 0.13～0.35 而提罢手，实际对局结束时体力中位还剩 75%。团战自己耗光按走后队友的胜算（TEAM_EXHAUST_WITHOUT）。EXHAUST_FIRST false 回旧。
+  function r20ExhaustWin(raceWin, mineOut, foeOut, without) {
+    const symmetric = root.__LWCS_TUNE__?.EXHAUST_FIRST !== false;
+    const mineFirst = symmetric ? mineOut * (1 - foeOut / 2) : mineOut, foeFirst = symmetric ? foeOut * (1 - mineOut / 2) : foeOut * (1 - mineOut);
+    const teamExhaust = without && root.__LWCS_TUNE__?.TEAM_EXHAUST_WITHOUT !== false ? mineFirst * without.win : 0;
+    return clamp(raceWin * (1 - mineFirst) + (1 - raceWin) * foeFirst + teamExhaust, 0, 1);
   }
   // 撤离、罢手的「留下」（K13，11-26 用户选「留下取最好的留下候选」；K16 检查点 C0 两份外部意见：在候选里取胜率最大有赢家诅咒）：胜算取 AI
   // 实际会选的那手——估值最高的留下候选（不是撤离、罢手、应对时认输）推演的胜率（r20Chances）；自己还没开武魂时，开武魂这一手的候选推演
@@ -46800,8 +46809,7 @@
     const clear = outlook.mix ? clamp(outlook.mix.clarity, 0, 1) : 1;
     const chosen = outlook.mix ? { win: clear * base.win + (1 - clear) * outlook.mix.win, rawLose: clear * base.rawLose + (1 - clear) * outlook.mix.rawLose } : base;
     // 团战里自己先耗光的那部分按走后队友的胜算（同 r20ExitOutlook，TEAM_EXHAUST_WITHOUT）
-    const teamExhaust = outlook.without && root.__LWCS_TUNE__?.TEAM_EXHAUST_WITHOUT !== false ? outlook.mineOut * outlook.without.win : 0;
-    const win = clamp(chosen.win * (1 - outlook.mineOut) + (1 - chosen.win) * outlook.foeOut * (1 - outlook.mineOut) + teamExhaust, 0, 1);
+    const win = r20ExhaustWin(chosen.win, outlook.mineOut, outlook.foeOut, outlook.without);
     return { ...outlook, win, lose: 1 - win, stayBest: chosen.win, stayRawLose: chosen.rawLose, stayTop: stay?.top || null };
   }
   // 单场比赛只在推演必输时主动认输（11-26 用户「单场比赛劣势时：胜算 0% 才行」，口径选「推演必输」；「无非就是这场的目标到底需不需要消耗
