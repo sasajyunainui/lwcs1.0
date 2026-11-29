@@ -15878,8 +15878,8 @@
       targetId: previewRuntime.unitId(joiner), targetName: previewRuntime.unitName(joiner), targetSide: inferUnitSide(combatData, joiner), targetIds: [previewRuntime.unitId(joiner)],
       actionName: '合力对轰震伤', actionType: String(incomingDeclaration?.actionKind || ''), actorControl: 'SYSTEM', actionRole: 'REACTION',
       actionId: String(parentActionEvent?.actionId || ''), sourceActionId: String(parentActionEvent?.actionId || ''), parentNodeId: String(parentActionEvent?.chainNodeId || ''),
-      result: 'hit', resultState: 'SUCCESS', ruleCode: 'ENGAGEMENT_JOINT_SHOCK', appliedDamage: loss, rawDamage: raw,
-      meta: { source: 'structured_runtime', engagementEventId, shockFactor: factor, shieldAbsorbed: Number(absorbed?.absorbed || 0), before, after, delta: after - before },
+      result: 'hit', resultState: 'SUCCESS', ruleCode: 'ENGAGEMENT_JOINT_SHOCK', appliedDamage: loss,
+      meta: { source: 'structured_runtime', engagementEventId, jointShock: { factor, raw, shieldAbsorbed: Number(absorbed?.absorbed || 0), floor }, before, after, delta: after - before },
     });
     if (event) facts.push(event);
     if (previewRuntime.injuryEnabled?.() && loss > 0 && after > 0 && !String(joiner?.__战斗失能原因 || '').trim()) {
@@ -16993,6 +16993,7 @@
         ...(meta.injury && typeof meta.injury === 'object' ? { injury: cloneValue(meta.injury) } : {}),
         ...(meta.joint && typeof meta.joint === 'object' ? { joint: cloneValue(meta.joint) } : {}),
         ...(meta.jointWith ? { jointWith: String(meta.jointWith) } : {}),
+        ...(meta.jointShock && typeof meta.jointShock === 'object' ? { jointShock: cloneValue(meta.jointShock) } : {}),
         ...Object.fromEntries(['registrationEventId', 'deferredStateName', 'scheduledRound'].filter(key => Object.hasOwn(meta, key))
           .map(key => [key, typeof meta[key] === (key === 'scheduledRound' ? 'number' : 'string') ? meta[key] : null])),
         ...(Object.hasOwn(meta, 'deferredStateName') && Object.hasOwn(meta, 'duration') ? { duration: meta.duration } : {}),

@@ -5981,36 +5981,65 @@
   }
   const INTERCEPT_RACE_MARGIN = 0.01;
 
+  // 合力对轰里一个队友来得及出的伤害招（普攻、对敌伤害魂技），按拦截的时限（clashTiming intercept）。
+  function jointClashOptions(unit, attacker, move) {
+    const list = [], attackerId = preview.unitId(attacker);
+    const tryMove = (declaration, skill) => {
+      if (skill && !directImmediateSkillEffects(skill).some(effect => effect?.原型 === '伤害结算')) return;
+      if (!preview.clashTiming(attacker, move, unit, declaration, { intercept: true }).inTime) return;
+      list.push(declaration);
+    };
+    if (!hasStateFlag(unit, 'disarm')) tryMove({ actorId: preview.unitId(unit), actionKind: 'BASIC_ATTACK', targetIds: [attackerId], skill: basicAttackSkill(unit) }, null);
+    if (!hasStateFlag(unit, 'silence') && !preview.isSummonSkillDisabled(unit)) for (const entry of r20Usable(unit, affordablePreparedSkills(unit))) {
+      if (entry.fusionMetadata || !['HOSTILE_SINGLE', 'ANY_SINGLE', 'HOSTILE_GROUP'].includes(targetProfile(entry.skill))) continue;
+      tryMove({ actorId: preview.unitId(unit), actionKind: 'RELEASE_SKILL', targetIds: [attackerId], skill: entry.skill }, entry.skill);
+    }
+    return list;
+  }
+  // 目标估「用对轰接」时预见队友合力（11-29 冒烟：原先按「人人出最大一招」猜，运行时队友按推演挑、多体来招也不问合力，目标白对轰输了 45 次）：
+  // 门槛同运行时 chooseStructuredClashJoiners（来招单体且打的是目标；同阵营、非召唤、能应对、没被压满、不蓄力、不是融合蓄力宿主、没破防、
+  // 没被攻击者以外的人缠住、来得及、有来得及出的伤害招），谁加入照运行时用 chooseClashJoiners 挑（传进外层的推演事实表 table，
+  // 不另建——r20Facts 会改写模块里的推演全局量）。没人计入时 null。JOINT_CLASH false 关。
+  function jointClashGuess(world, attacker, target, move, answer, table = null) {
+    if (root.__LWCS_TUNE__?.JOINT_CLASH === false || typeof preview.jointClashOutcome !== 'function' || !move || !answer) return null;
+    const aimed = (Array.isArray(move.targetIds) ? move.targetIds : []).map(id => String(id || '').trim()).filter(Boolean);
+    const targetId = preview.unitId(target), attackerId = preview.unitId(attacker);
+    if (aimed.length !== 1 || preview.unitId(findUnitInWorld(world, aimed[0]) || {}) !== targetId) return null;
+    const side = sideOf(world, target), round = Number(world?.回合 || 0);
+    const free = unit => (preview.lockedOpponentsOf ? preview.lockedOpponentsOf(world, unit) : []).every(other => other === attacker);
+    const ids = [];
+    for (const { unit } of aliveEntries(world)) {
+      const unitId = preview.unitId(unit);
+      if (!unit || unitId === targetId || unitId === attackerId || preview.isSummonUnit(unit) || sideOf(world, unit) !== side || !preview.isBattleCapable(unit) ||
+        hasActionCancellation(unit) || hasStateFlag(unit, 'cannot_react') || preview.isPressedOut?.(unit) || unit.蓄力技能 || preview.fusionChargeHost?.(world, unit) ||
+        preview.guardBrokenOf(unit, round) || !free(unit) || !(Number(preview.interceptWindupBudget?.(attacker, move, unit, target)) >= 0)) continue;
+      if (jointClashOptions(unit, attacker, move).length) ids.push(unitId);
+    }
+    if (!ids.length) return null;
+    const picked = chooseClashJoiners({ worldSnapshot: world, sourceActorId: attackerId, targetId, declaration: move,
+      reactorDeclaration: answer, candidateIds: ids, table, guess: true });
+    const picks = picked.map(entry => ({ unit: findUnitInWorld(world, entry.unitId), declaration: entry.declaration })).filter(entry => entry.unit);
+    if (!picks.length) return null;
+    const joint = preview.jointClashOutcome(target, answer, picks, attacker, move, world);
+    return joint && joint.joiners.some(row => row.counted) ? { joint, picks } : null;
+  }
   // 多人合力对轰（Z46-合力，用户 11-29 拍板）：目标用 reactorDeclaration 对轰单体来招时，`candidateIds`（运行时按门槛筛过）里哪些人同时出招、出哪一招。
   // 逐个加：每人试它来得及的伤害招（普攻、对敌伤害魂技），按 BattlePreview jointClashOutcome 结算后各人掉的（原目标的余威 / 震伤、加入者的震伤）
   // 与攻击者挨的放进推演（同援护 chooseInterceptor 的 r20Race 比较），减去加入者这一招的代价（r20AnswerPrice）；比现有组合好过 INTERCEPT_RACE_MARGIN
-  // 才加——加进去档位不变、白付消耗的自然不选。近似：加入者留下的攻击破绽没进估值。返回 [{ unitId, declaration }]（按加入先后）。
+  // 才加——加进去档位不变、白付消耗的自然不选；加入者留下的攻击破绽按本回合还没出手的敌人折进它的剩余。返回 [{ unitId, declaration }]（按加入先后）。
   function chooseClashJoiners(input = {}) {
     const world = input.worldSnapshot || {}, attacker = findUnitInWorld(world, input.sourceActorId), target = findUnitInWorld(world, input.targetId);
     const move = preview.incomingMove(input.declaration) ? input.declaration : null, answer = input.reactorDeclaration || null;
     if (!attacker || !target || !move || !answer || typeof preview.jointClashOutcome !== 'function') return [];
     const round = Number(world.回合 || 0), attackerId = preview.unitId(attacker);
-    const debug = lwcsDebug(), ledger = debug ? { kind: '合力对轰', round, attackerId: String(input.sourceActorId || ''), targetId: String(input.targetId || ''),
+    const debug = lwcsDebug(), ledger = debug ? { kind: input.guess ? '合力预见' : '合力对轰', round, attackerId: String(input.sourceActorId || ''), targetId: String(input.targetId || ''),
       move: r20LedgerMove(move), answer: r20LedgerMove(answer), candidates: (input.candidateIds || []).map(String), options: [] } : null;
     if (ledger) { (debug.ledger ||= []).push(ledger); r20LedgerTrim(debug); }
     const side = sideOf(world, target);
-    const table = r20Facts({ visibleWorld: world, actorId: preview.unitId(target), actorSide: side,
+    const table = input.table || r20Facts({ visibleWorld: world, actorId: preview.unitId(target), actorSide: side,
       battleIntent: { mode: world.战斗意图, objectives: world.胜负条件 || {} }, actionOpportunity: { role: 'REACTION' } });
     const count = table.units.length, hpMax = unit => Math.max(1, preview.readHpMax(unit));
-    const optionsOf = unit => {
-      const list = [];
-      const tryMove = (declaration, skill) => {
-        if (skill && !directImmediateSkillEffects(skill).some(effect => effect?.原型 === '伤害结算')) return;
-        if (!preview.clashTiming(attacker, move, unit, declaration, { intercept: true }).inTime) return;
-        list.push(declaration);
-      };
-      if (!hasStateFlag(unit, 'disarm')) tryMove({ actorId: preview.unitId(unit), actionKind: 'BASIC_ATTACK', targetIds: [attackerId], skill: basicAttackSkill(unit) }, null);
-      if (!hasStateFlag(unit, 'silence') && !preview.isSummonSkillDisabled(unit)) for (const entry of r20Usable(unit, affordablePreparedSkills(unit))) {
-        if (entry.fusionMetadata || !['HOSTILE_SINGLE', 'ANY_SINGLE', 'HOSTILE_GROUP'].includes(targetProfile(entry.skill))) continue;
-        tryMove({ actorId: preview.unitId(unit), actionKind: 'RELEASE_SKILL', targetIds: [attackerId], skill: entry.skill }, entry.skill);
-      }
-      return list;
-    };
+    const optionsOf = unit => jointClashOptions(unit, attacker, move);
     const value = picked => {
       const joint = preview.jointClashOutcome(target, answer, picked, attacker, move, world);
       if (!joint) return null;
@@ -6025,6 +6054,17 @@
         hit(entry.unit, row.shockIn * (Number(preview.incomingMoveDamage(attacker, move, entry.unit, world)) || 0));
         dealt += row.outScale * row.mine;
         price += Number(r20AnswerPrice(entry.unit, attacker, entry.declaration).price) || 0;
+        // 加入者留下的攻击破绽（用户 11-29「加入的人留攻击破绽」）：本回合还没出手的敌人（攻击者除外）打它时它少挡的那份，按对方分火
+        //（己方站着的人数）摊——同 r20Follow 里对轰的破绽、主动攻击的破绽（r20ShadowCore）。
+        const joinRow = rowOf(entry.unit), attackerRow = rowOf(attacker);
+        if (joinRow !== undefined) {
+          const standing = table.sides.reduce((sum, rowSide, other) => sum + Number(rowSide === table.sides[joinRow] && table.alive[other] > 0 && table.remaining[other] > 0), 0);
+          for (let other = 0; other < count; other += 1) {
+            if (other === attackerRow || table.sides[other] === table.sides[joinRow] || !table.pending?.[other] || !table.acts?.[other] || !(table.alive[other] > 0) || !(table.out[other][joinRow] > 0)) continue;
+            remaining[joinRow] = Math.max(0, remaining[joinRow] - table.alive[other] * table.out[other][joinRow] *
+              Math.max(0, r20OpenKeep(table, joinRow, other, entry.declaration) - table.keep[joinRow][other]) / Math.max(1, standing));
+          }
+        }
       }
       hit(attacker, dealt);
       const plan = { denied: table.held || null, idle: new Array(count).fill(0), until: new Array(count).fill(0), base: table, leaves: null, baseCount: count,
@@ -41381,6 +41421,34 @@
     r20ConsiderCache.set(skill, parts);
     return parts;
   }
+  // 合力对轰（Z46-合力）进推演：目标的队友能同时出招打 attacker 的——门槛同 jointClashGuess（推演的来招不分单体群体，按单体），
+  // 每人取来得及的伤害招里出力最大的一招，出力按晚到打折（clashTiming late）；从大到小。r20Meet 按计入门槛（JOINT_CLASH_MIN_SHARE × 来招）
+  // 与人数上限（jointClashSlots）加成合力对轰一项。依据（11-29 joint-3v3-003 账本）：队友有来得及的招时 18 次里 16 次真的加入。
+  // 近似：加入者的消耗、震伤、破绽不算在目标这一格里。LWCS_TUNE.JOINT_RACE false 关（JOINT_CLASH false 也关）。
+  function r20JointAllies(unit, attacker, move) {
+    const tune = root.__LWCS_TUNE__ || {};
+    if (tune.JOINT_CLASH === false || tune.JOINT_RACE === false || !r20World || !move || typeof preview.jointClashOutcome !== 'function') return [];
+    const world = r20World, side = sideOf(world, unit), round = Number(world?.回合 || 0), unitId = preview.unitId(unit), attackerId = preview.unitId(attacker);
+    if (!side) return [];
+    const allies = [];
+    for (const { unit: ally } of aliveEntries(world)) {
+      const allyId = preview.unitId(ally);
+      if (!ally || allyId === unitId || allyId === attackerId || preview.isSummonUnit(ally) || sideOf(world, ally) !== side || !preview.isBattleCapable(ally) ||
+        hasActionCancellation(ally) || hasStateFlag(ally, 'cannot_react') || preview.isPressedOut?.(ally) || ally.蓄力技能 || preview.fusionChargeHost?.(world, ally) ||
+        preview.guardBrokenOf(ally, round) || !(Number(preview.interceptWindupBudget?.(attacker, move, ally, unit)) >= 0)) continue;
+      if (preview.lockedOpponentsOf && !preview.lockedOpponentsOf(world, ally).every(other => preview.unitId(other) === attackerId)) continue;
+      let best = 0;
+      for (const declaration of jointClashOptions(ally, attacker, move)) {
+        const whole = Number(preview.incomingMoveDamage(ally, declaration, attacker, world)) || 0;
+        if (!(whole > best)) continue;
+        // 晚到打折同 BattlePreview jointClashOutcome（上限 CLASH_LATE_LIMIT，默认 0.2）。
+        const late = clamp(Number(preview.clashTiming(attacker, move, ally, declaration, { intercept: true }).late) || 0, 0, Number(root.__LWCS_TUNE__?.CLASH_LATE_LIMIT ?? 0.2));
+        best = Math.max(best, whole * (1 - late));
+      }
+      if (best > 0) allies.push(best);
+    }
+    return allies.sort((left, right) => right - left);
+  }
   function r20Engage(unit, attacker, incoming = null) {
     // 两档距离（T25）: an attacker not engaged with the unit runs up first (BattlePreview advanceWindupFor) — the move it is met as
     // carries the travel, and every answer window below widens with it. Read on where the two stand now; cached per travel.
@@ -41455,7 +41523,7 @@
         if (guard) guards.push({ ...guard, price: r20AnswerPrice(unit, attacker, { actionKind: 'RELEASE_SKILL', targetIds: [preview.unitId(unit)], skill: entry.skill, ...seen }).price });
       }
     }
-    const engage = { strikes, stops, guards, travel };
+    const engage = { strikes, stops, guards, travel, jointAllies: r20JointAllies(unit, attacker, move), jointSlots: preview.jointClashSlots ? preview.jointClashSlots(r20World || {}, attacker) : 0 };
     if (!incoming) {
       if (!byAttacker) r20Engages.set(unit, byAttacker = new Map());
       if (!byAttacker.has(attacker)) byAttacker.set(attacker, new Map());
@@ -41569,6 +41637,19 @@
       const late = 1 - confidence;
       options.push({ kind: 'CLASH', keep: confidence * met.keep + late * stand.soak, share: confidence * met.share + late,
         lands: confidence * met.lands + late, answer: confidence * met.answer, back: confidence * met.back, price, move, outs: [[confidence, met.keep], [late, stand.soak]] });
+      // 合力对轰（r20JointAllies）：队友出力 ≥ 来招 JOINT_CLASH_MIN_SHARE 的计入（人数上限 jointSlots），合计比 CLASH_WIN；
+      // 赢：攻击者挨 合计 − 来招；平手：目标吃 震伤 ÷ 人数、攻击者挨 震伤 × 合计；输：目标吃差额。
+      if (!stand.jointAllies?.length || !(stand.jointSlots > 0)) continue;
+      const floor = (Number(preview.JOINT_CLASH_MIN_SHARE) || 0.15) * theirs;
+      let total = strike, n = 1;
+      for (const allyStrike of stand.jointAllies) { if (n - 1 >= stand.jointSlots) break; if (allyStrike < floor) continue; total += allyStrike; n += 1; }
+      if (n === 1) continue;
+      const jointRatio = total / theirs;
+      const joint = jointRatio >= win ? { keep: 0, share: 0, lands: 0, answer: stand.catch, back: (total - theirs) / stand.attackerHpMax }
+        : jointRatio > 1 / win ? { keep: stand.soak * shock / n, share: shock / n, lands: 0, answer: stand.catch, back: shock * total / stand.attackerHpMax }
+          : { keep: stand.soak * (1 - jointRatio), share: 1 - jointRatio, lands: 1, answer: 0, back: 0 };
+      options.push({ kind: 'CLASH', joint: n, keep: confidence * joint.keep + late * stand.soak, share: confidence * joint.share + late,
+        lands: confidence * joint.lands + late, answer: confidence * joint.answer, back: confidence * joint.back, price, move, outs: [[confidence, joint.keep], [late, stand.soak]] });
     }
     // 换伤（推演—实际对账 11-23）：不挡，整招吃下，同时放一个来得及的伤害魂技打回去（应对时放魂技、不对轰）——实际应对里
     // 「放魂技」占 23～46%（敏攻吃强攻一下回第 3 魂技：推演 +0.31，对轰 −0.02），表里没有这项，就估成对轰（推演 47%、实际 9～13%），
@@ -45181,6 +45262,21 @@
         remaining[sourceRow] = Math.max(0, table.remaining[sourceRow] - clashConfidence * lost);
         alive[sourceRow] = 1 - clashConfidence * (1 - alive[sourceRow]);
       }
+      // 合力对轰（Z46-合力）：预见队友同时出招（jointClashGuess）——目标挨的按合力的余威 / 震伤（下面 taken 用 jointIn），攻击者多挨合力差出的那份、
+      // 加入者各吃自己的震伤，都按这一下来得及的把握（clashConfidence）。
+      const jointGuess = clash && !attackerPulls && request.actionOpportunity?.intercept !== true ? jointClashGuess(table.world, source, table.units[actorRow], move, declaration, table) : null;
+      const jointIn = jointGuess ? jointGuess.joint.reactor.inScale : null;
+      if (jointGuess && sourceRow !== undefined) {
+        const joint = jointGuess.joint, attackerMax = Math.max(1, preview.readHpMax(source));
+        let extra = (joint.reactor.outScale - clash.outScale) * joint.reactor.mine;
+        for (const row of joint.joiners) {
+          if (!row.counted) continue;
+          extra += row.outScale * row.mine;
+          const entry = jointGuess.picks.find(item => preview.unitId(item.unit) === row.unitId), joinRow = entry ? table.index.get(row.unitId) : undefined;
+          if (joinRow !== undefined && row.shockIn > 0) remaining[joinRow] = Math.max(0, remaining[joinRow] - clashConfidence * row.shockIn * (Number(preview.incomingMoveDamage(source, move, entry.unit, table.world)) || 0) / Math.max(1, preview.readHpMax(entry.unit)));
+        }
+        if (extra > 0) remaining[sourceRow] = Math.max(0, remaining[sourceRow] - clashConfidence * extra / attackerMax);
+      }
       // 接战链 阶段二补充: a state that stops this move's kind holds it too (封技 a skill, 缴械 a basic attack), and only if the
       // control is in first — the confidence the timing the actor sees gives it (preemptTiming; §8.4 "看走眼就该白挨"). A
       // move whose attacker is down comes to nothing whoever was first.
@@ -45222,7 +45318,7 @@
       // 应对时认输：近身一击收得住就什么也落不下（BattlePreview concedeHoldsBack）；有裁判的比赛里裁判赶得到也落不下（refereeCatchesConcede）。
       const pulled = declaration?.concede === true && move && (preview.concedeHoldsBack?.(source, move, table.units[actorRow]) ||
         preview.refereeCatchesConcede?.(table.world, source, move));
-      const taken = pulled || attackerPulls ? 0 : clash ? clashConfidence * clash.theirs * clash.inScale / maximum * r20Soak(actorNext) + (1 - clashConfidence) * hit : hit * share;
+      const taken = pulled || attackerPulls ? 0 : clash ? clashConfidence * clash.theirs * (jointIn ?? clash.inScale) / maximum * r20Soak(actorNext) + (1 - clashConfidence) * hit : hit * share;
       diag.taken = taken; diag.hit = hit; diag.share = share;
       const hpLeft = Math.max(0, preview.readHp(actorNext) - r20Floor(actorNext)) / maximum + shield - taken;
       remaining[actorRow] = Math.max(0, hpLeft);
