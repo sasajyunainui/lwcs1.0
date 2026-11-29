@@ -97,7 +97,7 @@
     // 记录伤势：部位点选常见部位（「其他」才出输入框），程度三档分段；受伤部位在 MVU 里是自由键，所以保留自定义
     const woundForm = c.state.ui.woundForm ? `<div class="wound-form" data-deg="轻">
         <div class="wf-row"><span class="wf-l">部位</span><div class="wf-chips">${[...WOUND_PARTS, '其他'].map(p => `<button type="button" class="dz-chip" data-wf-part="${p}" aria-pressed="false">${p}</button>`).join('')}</div><input data-wf="part" placeholder="部位名称" hidden></div>
-        <div class="wf-row"><span class="wf-l">程度</span><div class="wf-seg" role="group">${['轻', '中', '重'].map(d => `<button type="button" class="${d === '轻' ? 'on' : ''} d${d}" data-wf-deg="${d}" aria-pressed="${d === '轻'}">${d}</button>`).join('')}</div><input data-wf="desc" placeholder="描述"></div>
+        <div class="wf-row"><span class="wf-l">程度</span><div class="wf-seg" role="group">${['轻', '中', '重', '断肢'].map(d => `<button type="button" class="${d === '轻' ? 'on' : ''} d${d}" data-wf-deg="${d}" aria-pressed="${d === '轻'}">${d}</button>`).join('')}</div><input data-wf="desc" placeholder="描述"></div>
         <div class="wf-row end"><button class="key-s" type="button" data-wound-cancel>取消</button><button class="key-s on" type="button" data-wound-save>保存</button></div>
       </div>` : '';
     const fact = (icon, label, value, dim, title = '') => `<div class="fact ${dim ? 'dim' : ''}" ${title ? `title="${c.esc(title)}"` : ''}><i class="fa-solid fa-${icon}"></i><span>${label}</span><b>${c.esc(value)}</b></div>`;
@@ -123,7 +123,7 @@
         ${soulRows(c)}
         ${wounds.length
           ? `<div class="sec wound-sec"><div class="strip" style="color:#a3301f;background:linear-gradient(90deg,rgba(230,60,40,.16),transparent 70%);box-shadow:inset 2px 0 0 #d6452a"><i class="fa-solid fa-kit-medical"></i><span>伤势 ${wounds.length} 处</span><button class="key-s" type="button" style="margin-left:auto" data-wound-add><i class="fa-solid fa-plus"></i> 记录</button></div>
-             <div class="list">${wounds.map(([part, w]) => `<div class="row" style="cursor:default"><span class="chip">${c.ed(w.程度 || '轻', c.P('状态', '受伤部位', part, '程度'), { kind: 'enum', options: ['轻', '中', '重'] })}</span><div><strong>${c.ed(part, c.P('状态', '受伤部位', part), { renameKey: true })}</strong><small>${c.ed(w.描述 || '未描述', c.P('状态', '受伤部位', part, '描述'), { raw: w.描述 || '' })}</small></div><button class="key-s danger" type="button" data-del-path="${c.esc(JSON.stringify(c.P('状态', '受伤部位', part)))}"><i class="fa-solid fa-trash"></i></button></div>`).join('')}</div>${woundForm}</div>`
+             <div class="list">${wounds.map(([part, w]) => `<div class="row" style="cursor:default"><span class="chip">${c.ed(w.程度 || '轻', c.P('状态', '受伤部位', part, '程度'), { kind: 'enum', options: ['轻', '中', '重', '断肢'] })}</span><div><strong>${c.ed(part, c.P('状态', '受伤部位', part), { renameKey: true })}</strong><small>${c.ed(w.描述 || '未描述', c.P('状态', '受伤部位', part, '描述'), { raw: w.描述 || '' })}</small></div><button class="key-s danger" type="button" data-del-path="${c.esc(JSON.stringify(c.P('状态', '受伤部位', part)))}"><i class="fa-solid fa-trash"></i></button></div>`).join('')}</div>${woundForm}</div>`
           : `<div class="strip wound-sec"><i class="fa-solid fa-shield-heart"></i><span>身体无伤 · 气息平稳</span><button class="key-s" type="button" style="margin-left:auto" data-wound-add><i class="fa-solid fa-plus"></i> 记录伤势</button></div>${woundForm}`}
       </div>`,
       left: `<div class="pad">

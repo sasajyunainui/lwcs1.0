@@ -27617,6 +27617,8 @@ ${播报文本}
         .filter(([, condition]) => !condition.__换下槽位 && !(condition.__equipmentState === true && condition.__equipmentActionId))
         // 斗铠 / 机甲 未释放（S80-A）只在战斗里：每回合开始补上，不进存档。
         .filter(([, condition]) => !condition.__装备未释放)
+        // 伤势战后写进 状态.受伤部位（战后伤势落盘值_桥接），不留在状态效果里；同一场分几次写回时照留。
+        .filter(([, condition]) => !(battleOver && condition.伤势部位 && Number(condition.伤势等级) > 0))
         // 开武魂只在这一场里（用户 11-26「不带，下一场重新开」）：战斗打完（进行中 false）写回时不留「武魂已释放 / 未释放」标记，下一场（含擂台下一子场）
         // 开战时由回合开始重新补「武魂未释放」。同一场分几次写回时照留（还在打）。此前标记持续 100 万回合随存档走，之后每场开局武魂都是开着的。
         .filter(([, condition]) => !(battleOver && (condition.__武魂已释放 === true || condition.__武魂未释放 === true)))
@@ -27633,6 +27635,13 @@ ${播报文本}
       path,
       value: cloneJsonValue(value, value),
     });
+  }
+
+  // 战后伤势（受伤第 5、7 条，用户 2026-11-30）：战斗打完按场上伤势写回 受伤部位（切磋不留新伤）。没有变化或受伤判定关着返回 undefined，照原字段写。
+  function 战后伤势落盘值_桥接(participant = {}, finalSnapshot = {}) {
+    const preview = window.__LWCS_BATTLE_PREVIEW__;
+    if (finalSnapshot?.进行中 !== false || !preview || typeof preview.archivedInjuriesAfter !== 'function' || preview.injuryEnabled?.() !== true) return undefined;
+    try { return preview.archivedInjuriesAfter(participant, finalSnapshot) || undefined; } catch (error) { return undefined; }
   }
 
   // 写回存档的生命、体力、魂力、精神力用本体视角（11-18 用户拍板选项 C；魂力、精神力同日并入）：上限加成还挂着时按 基础上限 ÷ 有效上限 折算（BattlePreview persistedResourceValue），
@@ -27727,7 +27736,7 @@ ${播报文本}
           patchOps,
           currentRoot,
           ['char', charKey, '状态', key],
-          statusSource[key],
+          (key === '受伤部位' ? 战后伤势落盘值_桥接(participant, finalSnapshot) : undefined) ?? statusSource[key],
         );
       });
       战斗提交角色字段.forEach(key => {
@@ -33437,6 +33446,12 @@ ${播报文本}
         ? charData.属性.状态效果
         : {};
       const 状态名 = toText(value.状态, '').trim();
+      if (/^伤势·/.test(状态名)) {
+        const 治好 = window.__LWCS_BATTLE_PREVIEW__?.cureArchivedInjuries?.(charData?.状态?.受伤部位, value) || [];
+        if (!治好.length) return false;
+        logs.push(`治伤:${治好.map(([部位, 前, 后]) => `${部位}${前}→${后 || '痊愈'}`).join('、')}`);
+        return true;
+      }
       const 数量文本 = toText(value.数量, '1').trim();
       const 删除上限 = 数量文本 === '全部' ? Number.POSITIVE_INFINITY : Math.max(1, Math.floor(toNumber(数量文本, 1)));
       const 候选 = Object.keys(statusMap).filter(名称 => {

@@ -748,7 +748,7 @@ const CharacterSchema = z
             z.string(),
             z
               .object({
-                程度: z.enum(['轻', '中', '重']).prefault('轻'),
+                程度: z.enum(['轻', '中', '重', '断肢']).prefault('轻'),
                 描述: z.string().prefault(''),
               })
               .prefault({}),

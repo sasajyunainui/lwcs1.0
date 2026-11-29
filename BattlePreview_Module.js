@@ -4095,6 +4095,61 @@
   function injuryCurePrice(unit, effect = {}) {
     return injuryCureParts(unit, effect).reduce((sum, [, level]) => sum + INJURY_AFTER_PRICE[level] - INJURY_AFTER_PRICE[level - 1], 0);
   }
+  /* 战后带进存档（受伤第 5、7 条，用户 2026-11-30）：MVU 状态.受伤部位.<部位>.程度 轻 / 中 / 重 / 断肢。进战斗按程度带入（轻、中 = 轻伤，重 = 重伤，
+     断肢 = 断肢；头部、躯干最高按重伤），战斗打完按场上伤势写回；切磋不留新伤（只认治好的）。存档的部位是自由文本，injuryPartsOf 归到六个部位。 */
+  const INJURY_ARCHIVE_LEVEL = Object.freeze({ 轻: 1, 中: 1, 重: 2, 断肢: 3 });
+  const INJURY_ARCHIVE_NAME = Object.freeze(['', '轻', '重', '断肢']);
+  function injuryPartsOf(text = '') {
+    const name = String(text || '').trim();
+    const limb = /臂|手|肩|腕|肘|掌|指|胳膊/.test(name) ? '臂' : /腿|脚|膝|足|踝|胯/.test(name) ? '腿' : '';
+    if (limb) return /双|两/.test(name) ? [`左${limb}`, `右${limb}`] : [`${/左/.test(name) ? '左' : '右'}${limb}`];
+    if (/头|脸|面|眼|耳|颅|颈|脖|额/.test(name)) return ['头部'];
+    return /躯干|胸|腹|背|腰|肋|脏|身/.test(name) ? ['躯干'] : [];
+  }
+  function archivedInjuryLevels(unit = {}) {
+    const archive = unit?.状态?.受伤部位, levels = {};
+    if (!archive || typeof archive !== 'object') return levels;
+    for (const [key, entry] of Object.entries(archive)) for (const part of injuryPartsOf(key)) {
+      const level = Math.min(part === '头部' || part === '躯干' ? 2 : 3, INJURY_ARCHIVE_LEVEL[String(entry?.程度 || '轻').trim()] || 0);
+      levels[part] = Math.max(levels[part] || 0, level);
+    }
+    return levels;
+  }
+  // 进战斗带入的伤势状态：[[键, 状态]]。
+  function archivedInjuryStates(unit = {}) {
+    return Object.entries(archivedInjuryLevels(unit)).filter(([part, level]) => level > 0 && !unit?.状态效果?.[injuryStateKey(part)]).map(([part, level]) => [injuryStateKey(part), {
+      类型: 'neutral', 状态: injuryStateKey(part), 状态名称: `${part}${INJURY_LEVEL_NAMES[level]}`, 描述: `${unitName(unit)}${part}${INJURY_LEVEL_NAMES[level]}（旧伤）`,
+      来源技能: '旧伤', 伤势部位: part, 伤势等级: level, 面板修改比例: injuryPanelRatios(part, level) }]);
+  }
+  // 战斗打完写回的 受伤部位（整个对象；没有变化返回 null）。
+  function archivedInjuriesAfter(unit = {}, combatData = {}) {
+    const before = archivedInjuryLevels(unit), spar = battleRules(combatData).spar === true;
+    const archive = { ...(unit?.状态?.受伤部位 && typeof unit.状态.受伤部位 === 'object' ? unit.状态.受伤部位 : {}) };
+    let changed = false;
+    for (const part of INJURY_PARTS) {
+      const was = before[part] || 0, now = spar ? Math.min(was, injuryLevelOf(unit, part)) : injuryLevelOf(unit, part);
+      if (now === was) continue;
+      changed = true;
+      const keys = Object.keys(archive).filter(key => injuryPartsOf(key).includes(part));
+      if (now > was) archive[keys[0] || part] = { 程度: INJURY_ARCHIVE_NAME[now], 描述: String(unit?.状态效果?.[injuryStateKey(part)]?.描述 || '').trim() };
+      else keys.forEach(key => {
+        if (now <= 0) delete archive[key];
+        else archive[key] = { ...archive[key], 程度: INJURY_ARCHIVE_NAME[Math.min(now, INJURY_ARCHIVE_LEVEL[archive[key]?.程度] || now)] };
+      });
+    }
+    return changed ? archive : null;
+  }
+  // 战斗外的伤势治疗（同一效果字段），直接改存档的 受伤部位：返回改过的 [部位键, 前, 后]。
+  function cureArchivedInjuries(archive = {}, effect = {}) {
+    const top = injuryCureLevel(effect?.状态), limit = String(effect?.数量 ?? '').trim() === '全部' ? Infinity : Math.max(1, Math.floor(Number(effect?.数量) || 1));
+    if (!top || !archive || typeof archive !== 'object') return [];
+    return Object.entries(archive).map(([key, entry]) => [key, INJURY_ARCHIVE_LEVEL[String(entry?.程度 || '轻').trim()] || 1]).filter(([, level]) => level <= top)
+      .sort((a, b) => b[1] - a[1]).slice(0, limit).map(([key, level]) => {
+        const was = archive[key].程度 || '轻';
+        if (level <= 1) delete archive[key]; else archive[key] = { ...archive[key], 程度: INJURY_ARCHIVE_NAME[level - 1] };
+        return [key, was, level <= 1 ? '' : INJURY_ARCHIVE_NAME[level - 1]];
+      });
+  }
   // 这一级在这个部位意味着什么：OUT 昏迷出局、MATCH_OUT 比赛重伤强制下场、FATAL 致命（头部、躯干三级），否则留在场上。
   // 场合（用户 11-30）：头部、躯干三级只有切磋分（昏迷出局），其他场合都致命；比赛里任何部位重伤就强制下场，轮不到第三次。
   function injuryConsequence(part = '', level = 0, rules = null) {
@@ -27466,7 +27521,7 @@ function conditionSubject(condition = {}, actor = {}, target = {}, context = {})
     isSummonUnit,
     isSummonSkillDisabled,
     shouldTriggerTraumaUnconscious,
-    INJURY_PARTS, INJURY_LEVEL_NAMES, INJURY_STEP, DAMAGE_CURVE_EXP, DAMAGE_CURVE_EXP_LOW, injuryLossPerCheck, injuryOutPerCheck, injuryAfterPerCheck, injuryEnabled, injuryChance, injuryCheckCount, injuryPickPart, injuryPartShares, injuryPanelRatios, injuryStateKey, injuryLevelOf, injuryConsequence, INJURY_HEAL_ORDER, injuryCureLevel, injuryCureParts, injuryCurePrice, isInjuryState,
+    INJURY_PARTS, INJURY_LEVEL_NAMES, INJURY_STEP, DAMAGE_CURVE_EXP, DAMAGE_CURVE_EXP_LOW, injuryLossPerCheck, injuryOutPerCheck, injuryAfterPerCheck, injuryEnabled, injuryChance, injuryCheckCount, injuryPickPart, injuryPartShares, injuryPanelRatios, injuryStateKey, injuryLevelOf, injuryConsequence, INJURY_HEAL_ORDER, injuryCureLevel, injuryCureParts, injuryCurePrice, isInjuryState, archivedInjuryStates, archivedInjuriesAfter, cureArchivedInjuries,
     naturalActionOrderProfile,
     compareNaturalActionOrder,
     triggerLimitAllowed,

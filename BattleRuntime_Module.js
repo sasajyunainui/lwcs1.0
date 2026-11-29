@@ -1378,6 +1378,21 @@
     });
   }
 
+  // 旧伤带入（受伤第 5 条）：第 1 回合按存档 受伤部位 挂上伤势；续打的局状态落盘只留面板倍率，按级别补回面板修改比例。
+  function carryArchivedInjuries(combatData = {}) {
+    if (!previewRuntime.injuryEnabled?.()) return;
+    listCombatUnits(combatData).forEach(unit => {
+      if (previewRuntime.isSummonUnit(unit)) return;
+      const additions = Number(combatData.回合) === 1 ? previewRuntime.archivedInjuryStates(unit) : [];
+      const stale = Object.entries(unit.状态效果 || {}).filter(([, state]) => previewRuntime.isInjuryState(state) && !state.面板修改比例);
+      if (!additions.length && !stale.length) return;
+      unit.状态效果 = unit.状态效果 && typeof unit.状态效果 === 'object' ? unit.状态效果 : {};
+      additions.forEach(([key, state]) => { unit.状态效果[key] = state; });
+      stale.forEach(([key, state]) => { unit.状态效果[key] = { ...state, 面板修改比例: previewRuntime.injuryPanelRatios(state.伤势部位, state.伤势等级) }; });
+      unit.final = buildCombatFinalStats(unit);
+    });
+  }
+
   // 开武魂（信息模型 0a）: 「武魂已释放」 put in the 「武魂未释放」 key (BattlePreview spiritReleasedMarker), the panel back at once,
   // and a ledger fact (its look, 表象名称, is what everyone sees). `event` carries the action's identity when it is one.
   function releaseSpiritInPlace(combatData = {}, unit = {}, event = {}) {
@@ -18016,6 +18031,7 @@
         });
         logs.push(...beginBattleRound(combatData, combatData.回合).filter(Boolean));
         ensureArmourUnreleased(combatData);
+        carryArchivedInjuries(combatData);
         ensureSkillFusionMirrors(combatData);
         if (Number(combatData.回合) === 1) applyBattleInitiative(combatData);
         syncBattlePositions(combatData);

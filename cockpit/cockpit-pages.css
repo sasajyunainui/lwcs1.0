@@ -349,6 +349,7 @@ div.spirit-link:hover .spirit-card,div.spirit-link.on .spirit-card{box-shadow:in
 .wf-seg button.on.d轻{color:#fff;background:linear-gradient(180deg,#f2b84b,#c98612)}
 .wf-seg button.on.d中{color:#fff;background:linear-gradient(180deg,#f0844b,#c9501a)}
 .wf-seg button.on.d重{color:#fff;background:linear-gradient(180deg,#e9584a,#a3301f)}
+.wf-seg button.on.d断肢{color:#fff;background:linear-gradient(180deg,#8c2a3a,#4a0f1c)}
 .wf-seg button:focus-visible{outline:2px solid var(--blue);outline-offset:1px}
 
 /* 入口：首页摘要可点进对应页面——悬停时出现箭头与提亮，键盘可聚焦 */
