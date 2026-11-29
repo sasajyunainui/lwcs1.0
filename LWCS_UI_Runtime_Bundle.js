@@ -1,6 +1,6 @@
 /* 此文件由 Build_Runtime_Bundles.cjs 生成，禁止直接编辑。 */
 ;
-/* sources-sha256: LWCS_Location_Path.js:d483d4dfbbe0ae338fc379acba9fb7b6a2cdeedb16573650dd58930ab08dd205|LWCS_Message_Semantics.js:e5f1994102ba6f4952bcb26b7738625c71017973f2394702fc741fcb512c074a|LWCS_Host_Compatibility.js:79f8a996a913b1ebd6f50fdbd3e11653e67142c69ddfda4e46f8ac55b7e8a608|LWCS_TT_AutoUpdate_Debug.js:eac053d8254946452ab7dd84782ebd3ef6051da9fdd2cbcff5318e5d22f8847e|LWCS_Database_Adapter.js:bd356163d184e6a6190653498cdc4e7f869cc218300cda0b611dfd26ec3c572a|mvu_logic_bridge.js:050c79131a361b519802d023093b95e7d90935faa58a174470c38ac54e487254|cockpit/designer-model.js:1cf7a8456ea9524e9babfd8b24a719eca4038fd0852da03c911dd468fd318b6d|cockpit/locations.js:643eb8e5b8825c411b5467585e53e126be2f27cd4bf7ce247fe292a085a1ccf7|cockpit/cockpit.js:3918de44bc55238469a281fd0110d658159a97e0dc087f0e5f13c614b414d141|cockpit/pages-role.js:59ebb99cff626fa76874c94afa4541fe718b11b1788457e7c123423ee674cf08|cockpit/designer-sim.js:17f7d4c4048c846074f0ef7c06050b2addd43616466175bd38c370bc00c8dde4|cockpit/designer-ui.js:3186f2fe7ee869fba3ae8c23982d2557a0128152974a1f2763b82690b6be954b|cockpit/pages-ability.js:fa929c9ad3b50a48a4ea988b7c155166e8fa555c996aabea8563bb270bbe8647|cockpit/pages-supplies.js:4a0c021d1c0b4e4038dafb49ce66259c6d7230e0ba28cadbb23f833d01b7dfd5|cockpit/pages-map.js:a3cc0f336be9a112c227b6240933b32f12b4dd56fb316bf811fd18adca2d1ea8|cockpit/pages-world.js:14f0089a4d639c1aa625e70295bd5fba84299910f5f7cfe26747547d47adac82|cockpit/pages-terminal.js:8aabecf5ea039b0619e36c13bbb6f2b7b2053e8d730c69cf90b8ff1f6adb6af1|TradeUI_Module.js:c0421946e544aa53bc6035e4787ae28e391fa0281d47dd971eb0fb8a879ede74|ProfessionUI_Module.js:ba25aa1b65bb9da7020e3730ee57b7ecb92d06cdad338293cb5cb43ccb541afa|CompetitionPrivilegeUI_Module.js:8f21922d81f3b5b5de09a7e109ed8ad2978495b3910d5a2fb57274736174eca2|BattlePreview_Module.js:1085dc8c49ad8342385c873131b93633e18c80bd488f15fae442f76ae6283971|BehaviorDecisionPipeline_Module.js:c5bf45e392869a6ab1e0f7c46d9b3277f1517f3e7f090e7fdd8f58a360cb47f7|BattleDecision_Module.js:f30af15127ab270ac72da52bc6bd816d36d01d2e27bfef3e670334626bec2cbf|BattleRuntime_Module.js:ff3e6849a1f18f7d4ed6e686067f4ec72b1ea8afeddeac4f09a540a96ef4568c|BattleReport_Module.js:ff4d6e5f8e3d875ab373053946ea1fbd1307cb9793efe5f0ca5d76140372bda7|BattleUI_Module.js:7163b9b44dabb2ecce52e4330a07ac73c263db1c4d3b6b686d774f11943dde7e|Database_Module.js:8d26f2b0aa9d71f29415d5e2b75dce414eeadb9918d10e36db49d54d6829f60f */
+/* sources-sha256: LWCS_Location_Path.js:d483d4dfbbe0ae338fc379acba9fb7b6a2cdeedb16573650dd58930ab08dd205|LWCS_Message_Semantics.js:e5f1994102ba6f4952bcb26b7738625c71017973f2394702fc741fcb512c074a|LWCS_Host_Compatibility.js:79f8a996a913b1ebd6f50fdbd3e11653e67142c69ddfda4e46f8ac55b7e8a608|LWCS_TT_AutoUpdate_Debug.js:eac053d8254946452ab7dd84782ebd3ef6051da9fdd2cbcff5318e5d22f8847e|LWCS_Database_Adapter.js:bd356163d184e6a6190653498cdc4e7f869cc218300cda0b611dfd26ec3c572a|mvu_logic_bridge.js:050c79131a361b519802d023093b95e7d90935faa58a174470c38ac54e487254|cockpit/designer-model.js:1cf7a8456ea9524e9babfd8b24a719eca4038fd0852da03c911dd468fd318b6d|cockpit/locations.js:643eb8e5b8825c411b5467585e53e126be2f27cd4bf7ce247fe292a085a1ccf7|cockpit/cockpit.js:3918de44bc55238469a281fd0110d658159a97e0dc087f0e5f13c614b414d141|cockpit/pages-role.js:59ebb99cff626fa76874c94afa4541fe718b11b1788457e7c123423ee674cf08|cockpit/designer-sim.js:17f7d4c4048c846074f0ef7c06050b2addd43616466175bd38c370bc00c8dde4|cockpit/designer-ui.js:3186f2fe7ee869fba3ae8c23982d2557a0128152974a1f2763b82690b6be954b|cockpit/pages-ability.js:fa929c9ad3b50a48a4ea988b7c155166e8fa555c996aabea8563bb270bbe8647|cockpit/pages-supplies.js:4a0c021d1c0b4e4038dafb49ce66259c6d7230e0ba28cadbb23f833d01b7dfd5|cockpit/pages-map.js:a3cc0f336be9a112c227b6240933b32f12b4dd56fb316bf811fd18adca2d1ea8|cockpit/pages-world.js:14f0089a4d639c1aa625e70295bd5fba84299910f5f7cfe26747547d47adac82|cockpit/pages-terminal.js:8aabecf5ea039b0619e36c13bbb6f2b7b2053e8d730c69cf90b8ff1f6adb6af1|TradeUI_Module.js:c0421946e544aa53bc6035e4787ae28e391fa0281d47dd971eb0fb8a879ede74|ProfessionUI_Module.js:ba25aa1b65bb9da7020e3730ee57b7ecb92d06cdad338293cb5cb43ccb541afa|CompetitionPrivilegeUI_Module.js:8f21922d81f3b5b5de09a7e109ed8ad2978495b3910d5a2fb57274736174eca2|BattlePreview_Module.js:ac31a0848463f3f1bb75d17c3ac2f92b039ad6417840cd087f18bbd508968d5e|BehaviorDecisionPipeline_Module.js:c5bf45e392869a6ab1e0f7c46d9b3277f1517f3e7f090e7fdd8f58a360cb47f7|BattleDecision_Module.js:8219d057b8e61ea3166ebe707cd8fc2a03fd4c030fade2aec028b4bf357a79cd|BattleRuntime_Module.js:04239ba125411888870fc5b3b9a97ec0237563d9fab944920c6b879628ea67ee|BattleReport_Module.js:6e5d62ff827dcebb2fa9942f8ae3a71258268ba86474ffa26d6142c789066415|BattleUI_Module.js:41958cb7ae1c6c79bd8b78ec83a90a82c4519940c36b41b7741fddbd2cae4a61|Database_Module.js:8d26f2b0aa9d71f29415d5e2b75dce414eeadb9918d10e36db49d54d6829f60f */
 ;
 /* source: LWCS_Location_Path.js */
 /* LWCS 地点路径：存档地点树的共用解析（交易模块、桥接、座舱共用） */
@@ -63457,6 +63457,8 @@ window.mountProfessionUI = function(containerElement, snapshot, options = {}) {
 
   // A decision may hold every unit's stamina panel scale at its decision-world value (BattleDecision runProvider with
   // searchBounds.frozenStaminaPanel): id → scale; a unit not listed (a summon created in the look-ahead) reads its own.
+  // 伤害总系数（见伤害公式 calculateDamage 处注释）与它相对 0.4 的比例：按「一下占多少血」设的轻重线跟着等比走（防御轻重、压制、积蓄打断）。
+  const DAMAGE_FORMULA_SCALE = Number(root.__LWCS_TUNE__?.DAMAGE_SCALE ?? 0.4), DAMAGE_HIT_SCALE = DAMAGE_FORMULA_SCALE / 0.4;
   let frozenStaminaScales = null;
   const STAMINA_DECAY_LINE = 0.3;
   function freezeStaminaScales(scales = null) {
@@ -63967,7 +63969,8 @@ window.mountProfessionUI = function(containerElement, snapshot, options = {}) {
   // 压制按威胁（用户 11-24「不可能不管对方能造成什么伤害，只要打过来我就只能匆忙应对吧？如果对方甚至都不破防呢？」，选「按威胁打折 + 硬吃不占」）：
   // 这一下不接会掉的生命份额（incomingHitShare，按双方眼下的攻防）÷ PRESS_THREAT_BASE，封顶 1——破不了防、几乎不掉血的一下几乎不占时间。
   // 不带伤害的来招（控制、减益）按 1。起始值，按原著压制份额与先手胜率实测校准。
-  const PRESS_THREAT_BASE = Number(root.__LWCS_TUNE__?.PRESS_THREAT_BASE ?? 0.1);
+  // 跟着伤害总系数等比（DAMAGE_HIT_SCALE，11-30）：线是系数 0.4 时定的。
+  const PRESS_THREAT_BASE = Number(root.__LWCS_TUNE__?.PRESS_THREAT_BASE ?? 0.1 * DAMAGE_HIT_SCALE);
   // 硬吃（不接、或硬吃还手）按威胁的这一份占时间（BattleRuntime 接招处）。
   const PRESS_TAKE_SHARE = Number(root.__LWCS_TUNE__?.PRESS_TAKE_SHARE ?? 0.5);
   function pressThreat(attacker = {}, declaration = {}, reactor = {}, worldSnapshot = null) {
@@ -68630,7 +68633,6 @@ window.mountProfessionUI = function(containerElement, snapshot, options = {}) {
   // 魂力驱动保留、上限 1.85 → 1.5（95 级后魂力每级翻倍，两级就顶格）。
   const DAMAGE_GAP_EXPONENT = 0.3, RESOURCE_DRIVE_CAP = 1.5;
   // 伤害总系数（Z46，11-28 用户「打 10～15 回合左右，拉锯战 20～30」）：攻防公式末尾的 0.4；DAMAGE_SCALE 调参只做对照，默认不变。
-  const DAMAGE_FORMULA_SCALE = Number(root.__LWCS_TUNE__?.DAMAGE_SCALE ?? 0.4);
   // 11-24 定：攻 ≥ 防用立方、攻 < 防不变（KA；trio-001 三对 96 局：敏攻挨打约强攻 2.9 倍，防御对强攻 41%）。
   const DAMAGE_CURVE_EXP = Number(root.__LWCS_TUNE__?.DAMAGE_CURVE_EXP ?? 3), MENTAL_DAMAGE_CURVE_EXP = Number(root.__LWCS_TUNE__?.MENTAL_DAMAGE_CURVE_EXP ?? 1);
   // 攻低于防（g < 1）那一侧另用 DAMAGE_CURVE_EXP_LOW（用户 11-24「防御系太强了……对强攻系胜率应该在4成左右」：对称立方让高防御一侧也受益）。默认同 DAMAGE_CURVE_EXP。
@@ -71519,6 +71521,24 @@ function conditionSubject(condition = {}, actor = {}, target = {}, context = {})
       描述: '武魂尚未释放：力量、防御、敏捷减半，不能使用武魂魂技、武魂真身、融合技与自创魂技', 面板修改比例: { str: 0.5, def: 0.5, agi: 0.5 }, 面板固定修正: {},
       __武魂未释放: true }]];
   }
+  // 力竭（用户 11-29 定 B：魂力用光，武魂附体撑不住、防御明显变弱）：已开武魂的人魂力不够付一次普攻 / 防御（basicSoulCost）就力竭——
+  // 防御 ×0.5、敏捷 ×0.8、力量 ×0.8，防御不吃轻击优惠（applyGuardWeight）；魂力回到 SOUL_EXHAUST_EXIT 倍才解除（自然恢复每回合 0.5%，
+  // 不设这条会一回合一跳）。每回合开始由 BattleRuntime settleSoulExhaustion 挂 / 摘（__auto__ 键，驱散、落盘都不碰）。LWCS_TUNE SOUL_EXHAUST false 关。
+  const SOUL_EXHAUST_KEY = '__auto__:力竭', SOUL_EXHAUST_EXIT = 2, SOUL_EXHAUST_PANEL = Object.freeze({ str: 0.8, def: 0.5, agi: 0.8 });
+  const soulExhaustEnabled = () => root.__LWCS_TUNE__?.SOUL_EXHAUST !== false;
+  const soulExhausted = unit => !!unit?.状态效果?.[SOUL_EXHAUST_KEY];
+  // 这一刻该不该力竭（当前已力竭的按解除线，没力竭的按进入线）。
+  function soulExhaustionDue(unit = {}) {
+    if (!soulExhaustEnabled() || !hasMartialSpirit(unit) || spiritUnreleased(unit)) return false;
+    const max = readResourceMax(unit, '魂力');
+    if (!(max > 0)) return false;
+    const line = Math.min(basicSoulCost(unit, 'DEFEND') * (soulExhausted(unit) ? SOUL_EXHAUST_EXIT : 1), max);
+    return readResource(unit, '魂力') < line - 1e-9;
+  }
+  function soulExhaustState() {
+    return { 状态: '力竭', 状态名称: '力竭', 类型: 'neutral', duration: ARMOUR_LASTING_ROUNDS, 持续回合: ARMOUR_LASTING_ROUNDS,
+      描述: '魂力耗尽，武魂附体撑不住：防御减半，力量、敏捷降两成，防御时轻招也挡不干净；魂力回上来解除', 面板修改比例: { ...SOUL_EXHAUST_PANEL }, 面板固定修正: {} };
+  }
   // The release the unit may declare now (BattleDecision): its 武魂 still unreleased.
   function spiritReleaseOptions(unit = {}) {
     if (!spiritUnreleased(unit)) return [];
@@ -71735,7 +71755,7 @@ function conditionSubject(condition = {}, actor = {}, target = {}, context = {})
      每个自己的主动窗口开始时（BattleRuntime）：先扣维持，再按 C' 增长；E > C' 即失控——不能放出、中断，每窗口 ×1.3，满 1.5 C 或失控 2 窗口自爆。 */
   const ELEMENT_ACCUM_KEY = '__auto__:元素积蓄', ELEMENT_ACCUM_STATE = '元素积蓄', ELEMENT_ACCUM_END_STATE = '元素积蓄散去';
   const ELEMENT_ACCUM_OVERFLOW_GROWTH = 1.3, ELEMENT_ACCUM_BURST_RATIO = 1.5, ELEMENT_ACCUM_BURST_WINDOWS = 2;
-  const ELEMENT_ACCUM_INTERRUPT_KEEP = 0.5, ELEMENT_ACCUM_INTERRUPT_HIT = 0.3;
+  const ELEMENT_ACCUM_INTERRUPT_KEEP = 0.5, ELEMENT_ACCUM_INTERRUPT_HIT = 0.3 * DAMAGE_HIT_SCALE;
   const isElementAccumState = name => String(name || '').trim() === ELEMENT_ACCUM_END_STATE || String(name || '').trim().startsWith(ELEMENT_ACCUM_STATE + '·');
   const isElementAccumEffect = effect => String(effect?.原型 || '').trim() === '状态施加' && isElementAccumState(effect?.状态);
   const elementAccumElements = effect => String(effect?.状态 || '').trim().startsWith(ELEMENT_ACCUM_STATE + '·')
@@ -88141,8 +88161,11 @@ function conditionSubject(condition = {}, actor = {}, target = {}, context = {})
   // GUARD_LIGHT_SHARE, rising linearly to 1 at GUARD_EVEN_SHARE and to GUARD_HEAVY at GUARD_HEAVY_SHARE, flat after;
   // GUARD_TYPICAL when the hit is not known (table valuations). What gets through never exceeds GUARD_CAP.
   const GUARD_DEFENSE_MID = 0.12, GUARD_DEFENSE_SLOPE = 1.0, GUARD_DEFENSE_CAP = 0.3;
-  const GUARD_LIGHT = 0.4, GUARD_HEAVY = 1.2, GUARD_TYPICAL = 0.7, GUARD_LIGHT_SHARE = 0.05, GUARD_EVEN_SHARE = 0.2,
-    GUARD_HEAVY_SHARE = 0.35, GUARD_CAP = 0.95;
+  // 轻重线跟着伤害总系数走（用户 11-30「防御就按你推荐来吧」）：线是系数 0.4 时定的，系数改了同一招占血等比变，线也等比（0.15 时
+  // 0.019 / 0.075 / 0.13），轻重的相对划分不变。此前 0.15 下 93% 的普攻都算最轻，防御几乎白挡。GUARD_SHARE_SCALE 给数覆盖（1 = 不缩）。
+  const GUARD_SHARE_SCALE = Number(root.__LWCS_TUNE__?.GUARD_SHARE_SCALE ?? DAMAGE_HIT_SCALE);
+  const GUARD_LIGHT = 0.4, GUARD_HEAVY = 1.2, GUARD_TYPICAL = 0.7, GUARD_LIGHT_SHARE = 0.05 * GUARD_SHARE_SCALE, GUARD_EVEN_SHARE = 0.2 * GUARD_SHARE_SCALE,
+    GUARD_HEAVY_SHARE = 0.35 * GUARD_SHARE_SCALE, GUARD_CAP = 0.95;
   const COUNTER_GUARD_HELD = 0.15, COUNTER_BASE = 0.5, COUNTER_WINDUP_SWING = 0.3, COUNTER_FLOOR = 0.1, COUNTER_CAP = 0.9;
   const COUNTER_STAMINA_FACTOR = 1.5, COUNTER_STAMINA_STEP = 0.5, COUNTER_FADE = 0.7, COUNTER_STANCE_BONUS = 0.25;
 
@@ -88397,8 +88420,10 @@ function conditionSubject(condition = {}, actor = {}, target = {}, context = {})
     if (weight <= GUARD_HEAVY_SHARE) return 1 + (GUARD_HEAVY - 1) * (weight - GUARD_EVEN_SHARE) / (GUARD_HEAVY_SHARE - GUARD_EVEN_SHARE);
     return GUARD_HEAVY;
   }
-  function applyGuardWeight(baseMultiplier = 1, hitShare = null) {
-    return Math.min(GUARD_CAP, Math.max(0, Number(baseMultiplier) || 0) * guardWeightFactor(hitShare));
+  // reactor：力竭的人没有轻击优惠（系数至少 1）。
+  function applyGuardWeight(baseMultiplier = 1, hitShare = null, reactor = null) {
+    const factor = guardWeightFactor(hitShare);
+    return Math.min(GUARD_CAP, Math.max(0, Number(baseMultiplier) || 0) * (reactor && soulExhausted(reactor) ? Math.max(1, factor) : factor));
   }
   // `incoming`: the hit's weight (a number, its share of the defender's HP maximum), or the move coming (its weight is
   // read off it: incomingHitShare on `worldSnapshot`), or nothing (GUARD_TYPICAL).
@@ -88412,7 +88437,7 @@ function conditionSubject(condition = {}, actor = {}, target = {}, context = {})
     }
     const hitShare = typeof incoming === 'number' ? incoming
       : incomingMove(incoming) ? incomingHitShare(sourceActor, incoming, reactor, worldSnapshot) : null;
-    return applyGuardWeight(calculateGuardBaseMultiplier(reactor, sourceActor, prepared), hitShare);
+    return applyGuardWeight(calculateGuardBaseMultiplier(reactor, sourceActor, prepared), hitShare, reactor);
   }
   /* 卸力（T31，用户 11-18；新机制方案 三）：顺着来招拨开，格挡、闪避、对轰之外的一种应对（DEFEND 带 deflect）。
      偏开的份额 = DEFLECT_SHARE_AT_PAR × 自己力量 ÷ 这一招的力（近身取对方力量，远程取对方魂力按基础表折成力量），至多 DEFLECT_CAP；
@@ -89303,6 +89328,13 @@ function conditionSubject(condition = {}, actor = {}, target = {}, context = {})
     exposedSkills,
     recordExposure,
     SPIRIT_UNRELEASED_KEY,
+    SOUL_EXHAUST_KEY,
+    SOUL_EXHAUST_PANEL,
+    soulExhaustEnabled,
+    soulExhausted,
+    hasMartialSpirit,
+    soulExhaustionDue,
+    soulExhaustState,
     armourReleaseState,
     armourStateAtDurability,
     armourDurabilityMax,
@@ -99328,22 +99360,22 @@ function conditionSubject(condition = {}, actor = {}, target = {}, context = {})
   // 取同等级、同系别典型角色的均值（游戏自己的生成器，tools/battle-analytics/typical-attack-calibration.mjs，生成规则或伤害
   // 公式变了就重跑；看不出系别用「全部」，召唤物按普攻）；己方单位按自己的魂技同口径计（knownRoutineAttackRatio），
   // 两边在同一尺度上。9 级以下没有魂环。
-  // 11-29 重跑（系别系数重拟合、元素调动开着之后；tools/battle-analytics/typical-attack-calibration.mjs，每格 24 个，LWCS_SPIRIT_TENDENCY=0，结果 lwcs-runs/calib-113，含精神攻击折算）。
+  // 11-29 重跑（系别系数重拟合、元素调动开着之后；tools/battle-analytics/typical-attack-calibration.mjs，每格 24 个，LWCS_SPIRIT_TENDENCY=0，结果 lwcs-runs/calib-119，含精神攻击折算）。
   const TYPICAL_ATTACK_RATIO_BY_LEVEL = Object.freeze([
     [9, {全部: 1}],
     [10, {全部: 1.12, 强攻系: 1, 敏攻系: 1, 防御系: 1, 控制系: 1, 元素系: 2.18, 精神系: 1, 辅助系: 1, 治疗系: 1, 召唤系: 1, 食物系: 1}],
-    [20, {全部: 1.44, 强攻系: 1.65, 敏攻系: 1.71, 防御系: 1, 控制系: 1, 元素系: 3.2, 精神系: 1.32, 辅助系: 1, 治疗系: 1, 召唤系: 1.49, 食物系: 1}],
-    [30, {全部: 2.07, 强攻系: 2.23, 敏攻系: 3.06, 防御系: 1.47, 控制系: 1.41, 元素系: 2.87, 精神系: 2.05, 辅助系: 1.78, 治疗系: 2.09, 召唤系: 1.9, 食物系: 1.83}],
-    [40, {全部: 2.27, 强攻系: 2.26, 敏攻系: 4.05, 防御系: 1.45, 控制系: 1.93, 元素系: 3.58, 精神系: 1.8, 辅助系: 1.93, 治疗系: 2.32, 召唤系: 1.63, 食物系: 1.75}],
-    [50, {全部: 2.37, 强攻系: 2.8, 敏攻系: 3.64, 防御系: 1.77, 控制系: 1.86, 元素系: 3.6, 精神系: 2.31, 辅助系: 1.89, 治疗系: 2.42, 召唤系: 1.71, 食物系: 1.73}],
-    [60, {全部: 2.5, 强攻系: 2.82, 敏攻系: 3.96, 防御系: 2.01, 控制系: 2.63, 元素系: 4.64, 精神系: 2.52, 辅助系: 1.68, 治疗系: 2.34, 召唤系: 1.18, 食物系: 1.24}],
-    [70, {全部: 3.03, 强攻系: 2.94, 敏攻系: 5.6, 防御系: 2.08, 控制系: 2.45, 元素系: 5.04, 精神系: 3.44, 辅助系: 2.19, 治疗系: 3.03, 召唤系: 2.05, 食物系: 1.49}],
-    [80, {全部: 2.81, 强攻系: 3.26, 敏攻系: 5.07, 防御系: 2.15, 控制系: 2.06, 元素系: 4.88, 精神系: 3.48, 辅助系: 1.37, 治疗系: 2.51, 召唤系: 1.93, 食物系: 1.42}],
-    [90, {全部: 3.03, 强攻系: 3.64, 敏攻系: 5.01, 防御系: 2.55, 控制系: 2.13, 元素系: 5.01, 精神系: 3.66, 辅助系: 1.84, 治疗系: 2.98, 召唤系: 1.9, 食物系: 1.63}],
-    [95, {全部: 2.88, 强攻系: 3.49, 敏攻系: 5.16, 防御系: 2.58, 控制系: 3.01, 元素系: 4.52, 精神系: 3.06, 辅助系: 2.1, 治疗系: 2.23, 召唤系: 1.29, 食物系: 1.37}],
-    [98, {全部: 3.14, 强攻系: 3.74, 敏攻系: 5.3, 防御系: 2.3, 控制系: 2.59, 元素系: 6.49, 精神系: 3.96, 辅助系: 1.87, 治疗系: 2.62, 召唤系: 1.23, 食物系: 1.3}],
-    [100, {全部: 4.85, 强攻系: 5.41, 敏攻系: 8.07, 防御系: 3.65, 控制系: 4.94, 元素系: 9.89, 精神系: 4.99, 辅助系: 2.14, 治疗系: 4.99, 召唤系: 2.25, 食物系: 2.14}],
-    [110, {全部: 4.61, 强攻系: 6.27, 敏攻系: 7.86, 防御系: 3.2, 控制系: 3.6, 元素系: 9.04, 精神系: 6.32, 辅助系: 1.5, 治疗系: 5.11, 召唤系: 2.09, 食物系: 1.16}],
+    [20, {全部: 1.54, 强攻系: 1.65, 敏攻系: 2.77, 防御系: 1, 控制系: 1, 元素系: 3.2, 精神系: 1.32, 辅助系: 1, 治疗系: 1, 召唤系: 1.49, 食物系: 1}],
+    [30, {全部: 2.16, 强攻系: 2.23, 敏攻系: 4.03, 防御系: 1.47, 控制系: 1.41, 元素系: 2.87, 精神系: 2.05, 辅助系: 1.78, 治疗系: 2.09, 召唤系: 1.9, 食物系: 1.83}],
+    [40, {全部: 2.3, 强攻系: 2.26, 敏攻系: 4.35, 防御系: 1.45, 控制系: 1.93, 元素系: 3.58, 精神系: 1.8, 辅助系: 1.93, 治疗系: 2.32, 召唤系: 1.63, 食物系: 1.75}],
+    [50, {全部: 2.57, 强攻系: 2.8, 敏攻系: 5.65, 防御系: 1.77, 控制系: 1.86, 元素系: 3.6, 精神系: 2.31, 辅助系: 1.89, 治疗系: 2.42, 召唤系: 1.71, 食物系: 1.73}],
+    [60, {全部: 2.71, 强攻系: 2.82, 敏攻系: 6.02, 防御系: 2.01, 控制系: 2.63, 元素系: 4.64, 精神系: 2.52, 辅助系: 1.68, 治疗系: 2.34, 召唤系: 1.18, 食物系: 1.24}],
+    [70, {全部: 3.13, 强攻系: 2.94, 敏攻系: 6.62, 防御系: 2.08, 控制系: 2.45, 元素系: 5.04, 精神系: 3.44, 辅助系: 2.19, 治疗系: 3.03, 召唤系: 2.05, 食物系: 1.49}],
+    [80, {全部: 2.99, 强攻系: 3.26, 敏攻系: 6.84, 防御系: 2.15, 控制系: 2.06, 元素系: 4.88, 精神系: 3.48, 辅助系: 1.37, 治疗系: 2.51, 召唤系: 1.93, 食物系: 1.42}],
+    [90, {全部: 3.26, 强攻系: 3.64, 敏攻系: 7.27, 防御系: 2.55, 控制系: 2.13, 元素系: 5.01, 精神系: 3.66, 辅助系: 1.84, 治疗系: 2.98, 召唤系: 1.9, 食物系: 1.63}],
+    [95, {全部: 3.09, 强攻系: 3.49, 敏攻系: 7.23, 防御系: 2.58, 控制系: 3.01, 元素系: 4.52, 精神系: 3.06, 辅助系: 2.1, 治疗系: 2.23, 召唤系: 1.29, 食物系: 1.37}],
+    [98, {全部: 3.38, 强攻系: 3.74, 敏攻系: 7.72, 防御系: 2.3, 控制系: 2.59, 元素系: 6.49, 精神系: 3.96, 辅助系: 1.87, 治疗系: 2.62, 召唤系: 1.23, 食物系: 1.3}],
+    [100, {全部: 5.01, 强攻系: 5.41, 敏攻系: 9.71, 防御系: 3.65, 控制系: 4.94, 元素系: 9.89, 精神系: 4.99, 辅助系: 2.14, 治疗系: 4.99, 召唤系: 2.25, 食物系: 2.14}],
+    [110, {全部: 4.91, 强攻系: 6.27, 敏攻系: 10.78, 防御系: 3.2, 控制系: 3.6, 元素系: 9.04, 精神系: 6.32, 辅助系: 1.5, 治疗系: 5.11, 召唤系: 2.09, 食物系: 1.16}],
   ]);
   const TYPICAL_ATTACK_SYSTEMS = Object.freeze(['强攻', '敏攻', '防御', '控制', '元素', '精神', '辅助', '治疗', '召唤', '食物']);
 
@@ -138914,6 +138946,8 @@ function conditionSubject(condition = {}, actor = {}, target = {}, context = {})
     preempt: prepared ? 0 : clamp(Number(unit?.routine_preempt_share) || 0, 0, 1),
     soak: r20Soak(unit),
     guard: preview.calculateGuardBaseMultiplier(unit, attacker, prepared),
+    // 力竭（BattlePreview soulExhausted）：防御没有轻击优惠。
+    ...(preview.soulExhausted?.(unit) ? { exhausted: true, unit } : {}),
     // 卸力（T31）: what a deflection leaves of the hit (the move known, or the assumed basic attack), and the catch off balance.
     deflect: prepared || !preview.deflectOutcome ? null : preview.deflectOutcome(unit, attacker, incoming || R20_ASSUMED_MOVE),
     dodge: preview.calculateDodgeProbability(unit, attacker, prepared, runUp),
@@ -139221,7 +139255,7 @@ function conditionSubject(condition = {}, actor = {}, target = {}, context = {})
   // lands 不是「这一下扣血」的概率——对轰平手原招没落下却吃震伤，防御魂技的盾可以把整击吃掉）。只记录，不影响取舍。
   const r20Meet = (stand, weight, held = '', follow = null) => {
     if (stand.blocked) return { kind: 'NONE', keep: stand.soak, share: 1, lands: 1, defends: false, answer: 0, back: 0, outs: [[1, stand.soak]] };
-    const guard = preview.applyGuardWeight(stand.guard, weight);
+    const guard = preview.applyGuardWeight(stand.guard, weight, stand.exhausted ? stand.unit : null);
     const options = [
       { kind: 'DEFEND', keep: stand.soak * guard, share: guard, lands: 1, answer: preview.guardHolds(weight, guard * stand.soak) ? stand.catch : 0, back: 0, price: stand.defendPrice || 0,
         outs: [[1, stand.soak * guard]] },
@@ -140566,6 +140600,49 @@ function conditionSubject(condition = {}, actor = {}, target = {}, context = {})
         },
       };
     })();
+    // 力竭折进以后的出力与挨打（SOUL_EXHAUST 默认开；方案 力竭实施方案-20261129.md）：推演不走资源，按每人这场魂力按比例衰减的速率
+    // λ = (ln(1 ÷ 份额) + 先验 0.5) ÷ (已打回合 + 2) 估这一手之后还能撑几回合 T = ln(份额 ÷ 线) ÷ λ，推演到 t 的力竭权重 w = 1 ÷ (1 + (T ÷ t)²)。
+    //（越没魂力花得越慢：base114 的 400 局 1v1 上线性外推把力竭估高约一倍，Brier 0.186，按比例衰减 0.12；lwcs-runs/dryfit.py。）
+    // 出力、挨打倍数直接代攻防曲线 c(g) = (g ÷ (g + 1))^k × 2^(k − 1)：出力 0.8 × c(0.8g) ÷ c(g)、挨打 c(2g) ÷ c(g)（不用 injuryFold 的弹性近似：
+    // 防御减半步子大，均势时近似 2.83、精确 2.37），各对手取平均，按 w 线性加权。已力竭的格子已是弱的，
+    // 不再折；没开武魂的（按开了算的推演里会开）照算。解除、闪避、轻击优惠不折。
+    const soulFold = (() => {
+      if (!preview.soulExhaustEnabled?.() || !landUnits || root.__LWCS_TUNE__?.SOUL_EXHAUST_RACE === false) return null;
+      const panel = preview.SOUL_EXHAUST_PANEL, elapsed = Math.max(0, Number((plan?.base || facts).world?.回合 || 1) - 1) + 0.5;
+      const statOf = (row, key) => Math.max(1, Number(preview.readCombatStat(landUnits[row], key)) || 1);
+      const curve = gap => { const k = gap >= 1 ? preview.DAMAGE_CURVE_EXP : preview.DAMAGE_CURVE_EXP_LOW; return Math.pow(gap / (gap + 1), k) * Math.pow(2, k - 1); };
+      const offAt = new Array(count).fill(1), defAt = new Array(count).fill(1), dryAt = new Array(count).fill(Infinity);
+      let any = false;
+      for (let unit = 0; unit < count; unit += 1) {
+        const self = landUnits[unit];
+        if (!self || preview.isSummonUnit(self) || preview.soulExhausted(self) || !preview.hasMartialSpirit(self)) continue;
+        const max = preview.readResourceMax(self, '魂力');
+        if (!(max > 0)) continue;
+        const line = preview.basicSoulCost(self, 'DEFEND') / max, start = clamp(preview.readResource(self, '魂力') / max, 0, 1);
+        const now = plan?.soulNow && typeof plan.soulNow[unit] === 'number' ? clamp(plan.soulNow[unit] / max, 0, 1) : start;
+        const rate = (Math.log(1 / Math.max(0.01, start)) + 0.5) / (elapsed + 2);
+        dryAt[unit] = now <= line ? 0 : Math.log(now / line) / rate;
+        let off = 0, def = 0, foes = 0;
+        for (let other = 0; other < count; other += 1) {
+          if (other === unit || sides[other] === sides[unit] || !landUnits[other]) continue;
+          const gOut = statOf(unit, 'str') / statOf(other, 'def'), gIn = statOf(other, 'str') / statOf(unit, 'def');
+          off += panel.str * curve(panel.str * gOut) / curve(gOut); def += curve(gIn / panel.def) / curve(gIn); foes += 1;
+        }
+        if (!foes || !Number.isFinite(dryAt[unit])) continue;
+        offAt[unit] = off / foes; defAt[unit] = def / foes; any = true;
+      }
+      if (!any) return null;
+      const off = new Array(count).fill(1), def = new Array(count).fill(1);
+      return { off, def, dryAt, apply(at) {
+        for (let unit = 0; unit < count; unit += 1) {
+          const dry = dryAt[unit], weight = !Number.isFinite(dry) ? 0 : dry <= 1e-9 ? 1 : at <= 1e-9 ? 0 : 1 / (1 + (dry / at) ** 2);
+          off[unit] = 1 + weight * (offAt[unit] - 1); def[unit] = 1 + weight * (defAt[unit] - 1);
+        }
+      } };
+    })();
+    if (lg && soulFold) lg.soulDry = r20LedgerRow(soulFold.dryAt.map(value => Number.isFinite(value) ? value : -1));
+    // 受伤与力竭合在一起的倍数（增益那段重乘时除掉它）。
+    const wearOff = new Array(count).fill(1), wearDef = new Array(count).fill(1);
     // Z31 方案 A（r20NoteSpiritOpen）：基础表上记的「没藏就当已开」比值；这一手之后已开（facts.actorSpiritOpen）就不用。
     const spiritOpen = (() => {
       const note = r20SpiritOpens.get(plan?.base || facts) || r20SpiritOpens.get(facts) || null;
@@ -140892,13 +140969,17 @@ function conditionSubject(condition = {}, actor = {}, target = {}, context = {})
       // class pairs). The changed shares carry into the strikes, the help and the periodic HP of this step; the side turns
       // again with the worth they leave.
       offMul.fill(1); defMul.fill(1); tickAdd.fill(0); summonOut.fill(0); keptFree.fill(false);
-      if (injuryFold) {
-        injuryFold.apply();
+      if (injuryFold || soulFold) {
+        injuryFold?.apply();
+        soulFold?.apply(time);
         for (let unit = 0; unit < count; unit += 1) {
-          offMul[unit] = injuryFold.off[unit]; defMul[unit] = injuryFold.def[unit];
+          wearOff[unit] = (injuryFold ? injuryFold.off[unit] : 1) * (soulFold ? soulFold.off[unit] : 1);
+          wearDef[unit] = (injuryFold ? injuryFold.def[unit] : 1) * (soulFold ? soulFold.def[unit] : 1);
+          offMul[unit] = wearOff[unit]; defMul[unit] = wearDef[unit];
           worth[unit] *= offMul[unit]; pressed[unit] *= defMul[unit];
         }
-        if (lgRow) { lgRow.injOff = r20LedgerRow(injuryFold.off); lgRow.injDef = r20LedgerRow(injuryFold.def); if (injuryFold.now.some(v => v > 0)) lgRow.injNow = r20LedgerRow(injuryFold.now); }
+        if (lgRow && soulFold) { lgRow.dryOff = r20LedgerRow(soulFold.off); lgRow.dryDef = r20LedgerRow(soulFold.def); }
+        if (lgRow && injuryFold) { lgRow.injOff = r20LedgerRow(injuryFold.off); lgRow.injDef = r20LedgerRow(injuryFold.def); if (injuryFold.now.some(v => v > 0)) lgRow.injNow = r20LedgerRow(injuryFold.now); }
       }
       // Z31 方案 A：打它按已开（pressed 上面已乘过，这里只进 defMul，后面增益那段除掉它）
       if (spiritOpen) defMul[spiritOpen.row] *= spiritOpen.def;
@@ -140967,7 +141048,7 @@ function conditionSubject(condition = {}, actor = {}, target = {}, context = {})
         }
         if (kept) {
           // 受伤的那份上面已乘进 worth / pressed，这里只乘增益改变的部分
-          for (let unit = 0; unit < count; unit += 1) { worth[unit] *= offMul[unit] / (injuryFold ? injuryFold.off[unit] : 1); pressed[unit] *= defMul[unit] / (injuryFold ? injuryFold.def[unit] : 1) / (spiritOpen && unit === spiritOpen.row ? spiritOpen.def : 1); }
+          for (let unit = 0; unit < count; unit += 1) { worth[unit] *= offMul[unit] / wearOff[unit]; pressed[unit] *= defMul[unit] / wearDef[unit] / (spiritOpen && unit === spiritOpen.row ? spiritOpen.def : 1); }
           focus = pickFocus();
         }
       }
@@ -141628,8 +141709,8 @@ function conditionSubject(condition = {}, actor = {}, target = {}, context = {})
       for (let other = 0; other < count; other += 1) {
         if (sides[other] === sides[host]) continue;
         const guard = preview.calculateGuardBaseMultiplier(units[index], units[other], false);
-        keep[host][other] = Math.min(keep[host][other], preview.applyGuardWeight(guard, r20Weight(out[other][host])));
-        keepBack[host][other] = Math.min(keepBack[host][other], preview.applyGuardWeight(guard, r20Weight(back[other][host])));
+        keep[host][other] = Math.min(keep[host][other], preview.applyGuardWeight(guard, r20Weight(out[other][host]), units[index]));
+        keepBack[host][other] = Math.min(keepBack[host][other], preview.applyGuardWeight(guard, r20Weight(back[other][host]), units[index]));
       }
     }
     return { acts, bound, out, support, stop, control, keep, keepBack, answer, answerOpen, openBack, back, turn };
@@ -142284,6 +142365,8 @@ function conditionSubject(condition = {}, actor = {}, target = {}, context = {})
       }
     }
     const spentBy = { 魂力: 0, 精神力: 0 };
+    // 力竭折进推演（r20Race soulFold）：这一手之后各行剩的魂力。
+    const soulNow = new Array(table.units.length).fill(null);
     // 对账用（不进估值）: what the sheet read of an answer and of a stance, for checking against what the runtime settles.
     const diag = {};
     let r20FreshRest = null;
@@ -142297,6 +142380,7 @@ function conditionSubject(condition = {}, actor = {}, target = {}, context = {})
       const prior = table.units[row], next = findUnitInWorld(after, id);
       if (!next || !preview.isBattleCapable(next)) { remaining[row] = 0; alive[row] = 0; seen += 1; continue; }
       if (next === prior) continue;
+      soulNow[row] = preview.readResource(next, '魂力');
       remaining[row] = r20Left(next, table.sides[row] === request.actorSide, table.against[table.sides[row]]);
       if (typeof stamina[row] === 'number') { const now = r20Stamina(next); if (now !== null) stamina[row] = now; }
       shieldLeft[row] = r20Shield(next, table.against[table.sides[row]]) / Math.max(1, preview.readHpMax(next));
@@ -143304,7 +143388,7 @@ function conditionSubject(condition = {}, actor = {}, target = {}, context = {})
       ? { row: commitRow, actor: actorRow, time: Math.max(0, Number(preview.pressTime?.(table.units[actorRow], declaredNow, table.units[commitRow], table.world)) || 0) } : null;
     // DEBUG：这一手在推演表上改了什么（r20LedgerShadow），随推演账一起记。
     if (trace?.ledger) trace.ledger.shadow = r20LedgerShadow(table, rebuilt, expiring, added, hushed);
-    const plan = { pressSeed, denied, until, base: table, leaves, baseCount: count, changed, busy, strikes: strikes.length ? strikes : null, expired: expiredCells, cuts: cuts.length ? cuts : null, idle, strikeAt, selfRate, selfDamage, ...(selfPress > 0 ? { selfPress: { row: actorRow, time: selfPress, by: pressSourceRow } } : {}), ...(commit ? { commit } : {}), ...(trace ? { falls: [] } : {}), ...(trace?.ledger ? { ledger: trace.ledger, ledgerIds: trace.ledgerIds || null, ledgerCandidate: candidate?.candidateId || '' } : {}),
+    const plan = { pressSeed, soulNow, denied, until, base: table, leaves, baseCount: count, changed, busy, strikes: strikes.length ? strikes : null, expired: expiredCells, cuts: cuts.length ? cuts : null, idle, strikeAt, selfRate, selfDamage, ...(selfPress > 0 ? { selfPress: { row: actorRow, time: selfPress, by: pressSourceRow } } : {}), ...(commit ? { commit } : {}), ...(trace ? { falls: [] } : {}), ...(trace?.ledger ? { ledger: trace.ledger, ledgerIds: trace.ledgerIds || null, ledgerCandidate: candidate?.candidateId || '' } : {}),
       // 每个候选各自的结局（K10，11-26 外部意见「价值函数要选 A / 选 B 之后各怎样」）：CANDIDATE_OUTCOMES 开时这一手的推演也出 report.outcomes，
       // 下面按各结局的状态（r20OutcomeStates）放进返回的 outcomes。终局价值（K2）接上之前不参与估值，默认关（多算各结局的剩余要花时间）。
       ...(root.__LWCS_TUNE__?.CANDIDATE_OUTCOMES === true ? { report: {} } : {}) };
@@ -155880,6 +155964,30 @@ function conditionSubject(condition = {}, actor = {}, target = {}, context = {})
     });
   }
 
+  // 力竭（BattlePreview soulExhaustionDue）：每回合开始判一次，进入 / 解除各写一条账本（ruleCode SOUL_EXHAUSTED / SOUL_EXHAUST_LIFTED）。
+  function settleSoulExhaustion(combatData = {}) {
+    if (!previewRuntime.soulExhaustEnabled?.()) return [];
+    const key = previewRuntime.SOUL_EXHAUST_KEY;
+    return listPrimaryCombatUnits(combatData).filter(unit => previewRuntime.isBattleCapable(unit)).flatMap(unit => {
+      const was = previewRuntime.soulExhausted(unit), due = previewRuntime.soulExhaustionDue(unit);
+      if (was === due) return [];
+      unit.状态效果 = unit.状态效果 && typeof unit.状态效果 === 'object' ? unit.状态效果 : {};
+      if (due) unit.状态效果[key] = previewRuntime.soulExhaustState();
+      else delete unit.状态效果[key];
+      unit.final = buildCombatFinalStats(unit);
+      const name = previewRuntime.unitName(unit);
+      return [writeLedgerEvent(combatData, {
+        eventKind: due ? 'state_apply' : 'state_remove', round: Number(combatData?.回合 || 0),
+        actorId: previewRuntime.unitId(unit), actorName: name, targetId: previewRuntime.unitId(unit), targetName: name,
+        actionName: '力竭', actionType: 'soul_exhaust', actorControl: 'SYSTEM', actionRole: 'STATE_TICK',
+        ruleCode: due ? 'SOUL_EXHAUSTED' : 'SOUL_EXHAUST_LIFTED', result: 'applied', resultState: 'SUCCESS',
+        primaryOutcome: due ? 'soul_exhausted' : 'soul_exhaust_lifted', factType: 'STATE', operation: due ? 'STATE_APPLY' : 'STATE_REMOVE',
+        meta: { source: 'structured_runtime', stateName: '力竭', stateKey: key, soul: persistentResourceValue(unit, 'sp'), basicSoulCost: previewRuntime.basicSoulCost(unit, 'DEFEND'),
+          reasonText: due ? `${name}魂力耗尽，武魂附体撑不住，力竭了` : `${name}魂力回上来，武魂重新稳住`, operation: due ? 'STATE_APPLY' : 'STATE_REMOVE' },
+      })];
+    });
+  }
+
   // R07 / R17: the stamina an action costs (previewRuntime.actionStaminaCost), drained to 0 at most — running out of
   // stamina weakens the unit through staminaScaleForUnit but never forbids an action. Written as a PAY resource fact plus
   // an action_cost event with source ACTION_STAMINA, so the ledger and analytics see it like any other cost.
@@ -163112,7 +163220,7 @@ function conditionSubject(condition = {}, actor = {}, target = {}, context = {})
         primaryOutcome: deflect?.failed ? 'deflect_failed' : deflect ? 'deflected' : 'guarded',
         ruleCode: deflect?.failed ? 'REACTION_FAILED' : 'REACTION_SUCCEEDED',
         meta: { ...reactionMeta, damageMultiplier, guardBaseMultiplier: guardBase, hitShare,
-          guardWeightFactor: previewRuntime.guardWeightFactor(hitShare), preparedDefenseConsumed: !!preparedDefense,
+          guardWeightFactor: previewRuntime.soulExhausted(reactor) ? Math.max(1, previewRuntime.guardWeightFactor(hitShare)) : previewRuntime.guardWeightFactor(hitShare), preparedDefenseConsumed: !!preparedDefense,
           // 卖破绽（T32）: the stance was a bait — the strike back is sure (openStructuredCounterWindow).
           // 看穿的来者面对的只是普通架势：反击照普通架势判，不必开、不加重（baitConsumed 只给没看穿的）。
           ...(baitTaken ? { baitConsumed: true, baitTaken: true } : {}),
@@ -164665,6 +164773,7 @@ function conditionSubject(condition = {}, actor = {}, target = {}, context = {})
         syncBattlePositions(combatData);
         invalidateRouteUnitHashes(combatData);
         settleStaminaExhaustion(combatData);
+        settleSoulExhaustion(combatData);
         const queueTrace = runtime.actionQueueTrace;
         const naturalEntries = buildActionQueue(combatData);
         performanceTrace('queue-built', {
@@ -175359,6 +175468,8 @@ function conditionSubject(condition = {}, actor = {}, target = {}, context = {})
     if (event?.ruleCode === 'MECHANISM_GRANT_EXPIRED') {
       return runtime.describeGrantedStateExpiry(event, target || actor, action || namedState || '授予效果').summary;
     }
+    // 力竭（BattleRuntime settleSoulExhaustion）：进入、解除各一句。
+    if (['SOUL_EXHAUSTED', 'SOUL_EXHAUST_LIFTED'].includes(text(event?.ruleCode)) && text(meta?.reasonText)) return playerSafeText(meta.reasonText, directory);
     // 认输与撤离: leaving the battle reads as its own sentence.
     if (kind === 'state_apply' && meta?.leftBattle === true && text(meta?.reasonText)) return playerSafeText(meta.reasonText, directory);
     if (kind === 'state_apply' || kind === 'state_replace') {
@@ -178152,6 +178263,7 @@ function conditionSubject(condition = {}, actor = {}, target = {}, context = {})
     if (rawEvent?.ruleCode === 'MECHANISM_GRANT_EXPIRED') {
       return runtime.describeGrantedStateExpiry(rawEvent, target || actor, action || '授予效果').summary;
     }
+    if (['SOUL_EXHAUSTED', 'SOUL_EXHAUST_LIFTED'].includes(text(rawEvent?.ruleCode)) && text(meta?.reasonText)) return text(meta.reasonText);
     if (kind === 'state_apply' && meta?.leftBattle === true && text(meta?.reasonText)) return text(meta.reasonText);
     if (kind === 'state_apply' || kind === 'state_replace') {
       const outcome = resultLabel(rawEvent);
@@ -184439,7 +184551,7 @@ class BattleUIComponent {
           // （11-29 V8 阶段 5 查出）。装备状态不重复列（上面装备标签已列）；系统状态（__auto__: 键）只给元素积蓄与冥想。描述走悬停。
           const 原始状态 = unit.状态效果 || {};
           const 状态效果 = (Array.isArray(原始状态) ? 原始状态.map((entry, index) => [String(entry?.name || index), entry]) : Object.entries(原始状态))
-            .filter(([key, condition]) => !condition?.__equipmentState && (!/^__auto__:/.test(key) || /^__auto__:(元素积蓄|冥想)$/.test(key)))
+            .filter(([key, condition]) => !condition?.__equipmentState && (!/^__auto__:/.test(key) || /^__auto__:(元素积蓄|冥想|力竭)$/.test(key)))
             .map(([key, condition]) => [String(condition?.状态名称 || condition?.状态 || condition?.name || key).replace(/^__auto__:/, '').trim(), condition])
             .filter(([name]) => name)
             .slice(0, 8);

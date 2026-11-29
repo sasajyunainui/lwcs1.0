@@ -1,6 +1,6 @@
 /* 此文件由 Build_Runtime_Bundles.cjs 生成，禁止直接编辑。 */
 ;
-/* sources-sha256: LWCS_Location_Path.js:d483d4dfbbe0ae338fc379acba9fb7b6a2cdeedb16573650dd58930ab08dd205|LWCS_TT_AutoUpdate_Debug.js:eac053d8254946452ab7dd84782ebd3ef6051da9fdd2cbcff5318e5d22f8847e|LibraryData_Runtime.js:192c1279f5d061a84bf963c44af15429e78cc443fe8dc1fa7a3b8f3455aa8327|EraDataRegistry.js:74d280273114bcbb92a05015205f71fd35407f122a8fd4c03d36262bd7b3cc85|EraCurrencyRegistry.js:0f525f04cde0a09165467dfb60a6235d3c6533c0d19cb19042ecec23b0bc29d6|TimelineRuntime.js:bd39c241a145f01e315010128d4924f32f4aacf72dd3f7eec83bce8cd770c7c8|EraRuntime_Integration.js:afa433280c1eb9d514a0efd9d4cd570ea48dae7d6e03bc83f2c43360723ecca2|EraCultivation_Runtime.js:5bd9512ab59721fe7b2ce4f84c6af4f3c52375514db8bab552886b4a207bc129|IntelEvents.js:d208d9f02be49b17373093bc02609b36739ce9556e8cc0763f6e7c55cafe61e6|MVU_Skill_Runtime.js:280ec8e12349d6c08b511fb5085e6bf550a183369393ca1c10eac641a2e682ee|MVU_Schema_Runtime.js:4e60282bc555f86cdb7d5e58db8c3d1065fa3658d690792eeb62254b34ac44a7|MVU_Competition_Runtime.js:19b01728fafb9359d7e6dc713d3dca2d96a29474fef1b66531b78ce7507376fc|MVU_Runtime_View.js:64b0f4181ee0edafab1dcba813b4cddec2a5258549e33b9c9b8680f520957382 */
+/* sources-sha256: LWCS_Location_Path.js:d483d4dfbbe0ae338fc379acba9fb7b6a2cdeedb16573650dd58930ab08dd205|LWCS_TT_AutoUpdate_Debug.js:eac053d8254946452ab7dd84782ebd3ef6051da9fdd2cbcff5318e5d22f8847e|LibraryData_Runtime.js:192c1279f5d061a84bf963c44af15429e78cc443fe8dc1fa7a3b8f3455aa8327|EraDataRegistry.js:74d280273114bcbb92a05015205f71fd35407f122a8fd4c03d36262bd7b3cc85|EraCurrencyRegistry.js:0f525f04cde0a09165467dfb60a6235d3c6533c0d19cb19042ecec23b0bc29d6|TimelineRuntime.js:bd39c241a145f01e315010128d4924f32f4aacf72dd3f7eec83bce8cd770c7c8|EraRuntime_Integration.js:afa433280c1eb9d514a0efd9d4cd570ea48dae7d6e03bc83f2c43360723ecca2|EraCultivation_Runtime.js:5bd9512ab59721fe7b2ce4f84c6af4f3c52375514db8bab552886b4a207bc129|IntelEvents.js:d208d9f02be49b17373093bc02609b36739ce9556e8cc0763f6e7c55cafe61e6|MVU_Skill_Runtime.js:d55f649f34085d28747d5376efb2529f801a54defaac4686968ed32c9219a1a8|MVU_Schema_Runtime.js:4e60282bc555f86cdb7d5e58db8c3d1065fa3658d690792eeb62254b34ac44a7|MVU_Competition_Runtime.js:19b01728fafb9359d7e6dc713d3dca2d96a29474fef1b66531b78ce7507376fc|MVU_Runtime_View.js:64b0f4181ee0edafab1dcba813b4cddec2a5258549e33b9c9b8680f520957382 */
 ;
 /* source: LWCS_Location_Path.js */
 /* LWCS 地点路径：存档地点树的共用解析（交易模块、桥接、座舱共用） */
@@ -14047,7 +14047,12 @@ function 读取技能低于有意义下限的百分比效果_V1(技能 = {}) {
 function rollExtraMechanics(main, grade, ringIndex, preferredSecondary = [], type = '强攻系', context = {}) {
   const 排除原型 = new Set(Array.isArray(context?.排除子原型) ? context.排除子原型.map(项 => String(项 || '').trim()).filter(Boolean) : []);
   const 主机制目标侧 = 读取技能机制目标侧_V1(context?.主机制原型, context?.主机制大类);
-  const 理论候选池 = buildSecondaryWeightedPool(main, type, preferredSecondary, context?.主机制原型);
+  // 代表魂技必带的副机制（系别代表强制副机制_V1）：不受副机制池与概率限制，仍过品质门、预算与五环占用。
+  const 强制副机制 = String(context?.强制副机制 || '').trim();
+  const 基础候选池 = buildSecondaryWeightedPool(main, type, preferredSecondary, context?.主机制原型);
+  const 理论候选池 = 强制副机制 && !基础候选池.some(item => item.value === 强制副机制)
+    ? [...基础候选池, { value: 强制副机制, weight: 1, 来源标签: ['代表强制'] }]
+    : 基础候选池;
   const 全局品质合法候选池 = 理论候选池.filter(item => 技能机制满足品质门槛_V1(item?.value, {
     ...(context || {}),
     type,
@@ -14107,7 +14112,7 @@ function rollExtraMechanics(main, grade, ringIndex, preferredSecondary = [], typ
   const 副机制上限 = Number.isFinite(Number(context?.副机制上限)) ? Math.max(0, Math.floor(Number(context.副机制上限))) : Infinity;
   const 目标数量 = Math.min(副机制上限, 强制融合技副机制_V1
     ? (双副机制骰 !== null && 双副机制骰 < doubleChance ? 2 : 1)
-    : 副机制骰 < secondaryChance ? (双副机制骰 < doubleChance ? 2 : 1) : 0);
+    : 副机制骰 < secondaryChance ? (双副机制骰 < doubleChance ? 2 : 1) : 强制副机制 ? 1 : 0);
   记录技能生成事件_V1(context, {
     类型: '副机制机会',
     主机制大类: main,
@@ -14193,7 +14198,9 @@ function rollExtraMechanics(main, grade, ringIndex, preferredSecondary = [], typ
     });
     const 最终整数候选权重 = normalizeWeightedTableTotal(可选);
     const 抽样骰 = Math.floor(Math.random() * 100) + 1;
-    const 选中机制 = String(rollWeightedBucket(最终整数候选权重, 抽样骰) || '').trim();
+    const 选中机制 = 序号 === 0 && 强制副机制 && 可选.some(item => String(item?.value || '').trim() === 强制副机制)
+      ? 强制副机制
+      : String(rollWeightedBucket(最终整数候选权重, 抽样骰) || '').trim();
     if (!选中机制) break;
     const 选中条目 = 可选.find(item => String(item?.value || '').trim() === 选中机制);
     secondary.push(选中机制);
@@ -14301,7 +14308,7 @@ function 登记角色主效果状态_V1(context = {}, 主效果 = null) {
 // 第 1 与最后一个魂技（满 9 环即第 9 魂技）必为代表；其余组在组内最后一个魂技时若前面没有代表就补一个。
 var 系别代表主机制大类_V1 = {
   强攻系: ['伤害类'],
-  敏攻系: ['增益类'], // 用户：「敏攻就是攻速同提」：强制抽取增益类里的多属性增益（力量+敏捷）；识别见 技能是敏攻攻速增益_V1，单纯伤害技不算
+  敏攻系: ['伤害类'], // 用户 2026-11-30：代表 = 伤害魂技＋敏捷：强制抽直接 / 多段伤害并带速度提升副机制；识别见 技能是敏攻伤害敏捷_V1
   // 精神系、元素系的代表看形态不看定位（用户 2026-11-14：「精神系可以走控制，可以走强攻，可以走辅助……元素也一样」）。
   元素系: [], // 生成的元素系魂技一律带武魂元素（附带属性），每个都体现形态，不强制抽取
   控制系: ['控制类'],
@@ -14316,7 +14323,9 @@ var 系别代表主机制大类_V1 = {
 
 // 子原型级限定：召唤系只有「召唤」算代表（分身、复制、反制等特殊规则不算）。
 // 治疗系（用户：「治疗系的代表魂技只算回血！可以是回血+其他，但必须要有回血」）：强制抽取只用 生命恢复 / 持续恢复（持续恢复恢复的是生命）。
-var 系别代表限定子原型_V1 = { 敏攻系: { 增益类: ['多属性增益'] }, 召唤系: { 特殊规则类: ['召唤'] }, 治疗系: { 回复类: ['生命恢复', '持续恢复'] } };
+// 强制抽代表时必带的副机制（主机制仍按上面的大类与子原型抽）。
+var 系别代表强制副机制_V1 = { 敏攻系: '速度提升' };
+var 系别代表限定子原型_V1 = { 敏攻系: { 伤害类: ['直接伤害', '多段伤害'] }, 召唤系: { 特殊规则类: ['召唤'] }, 治疗系: { 回复类: ['生命恢复', '持续恢复'] } };
 
 // 治疗系代表判定：技能效果里含回血（生命的资源变化为正，或持续恢复状态）；魂力/体力/精神恢复、净化/解控单独出现不算。
 function 技能含生命恢复_V1(效果数组 = []) {
@@ -14333,31 +14342,23 @@ function 技能含生命恢复_V1(效果数组 = []) {
   return 有回血;
 }
 
-// 敏攻代表之二（用户：「敏攻的代表类型是攻击+速度，通常都是同时提升的」）：同一技能的增益效果里既有速度（敏捷上升、前摇缩短）
-// 又有攻击（力量上升、造成伤害增幅）。
-function 技能是敏攻攻速增益_V1(效果数组 = []) {
-  let 有攻击 = false;
-  let 有速度 = false;
+// 敏攻系代表（用户 2026-11-30「敏攻代表定义错了，应该是伤害魂技+敏捷」；11-14 的「攻击+速度，通常都是同时提升的」先前误解成力量＋敏捷增益、
+// 单纯增益技占掉第 1、6、9 环，敏攻伤害魂技因此很少）：同一个魂技里既打伤害，又提升自身敏捷。
+function 技能是敏攻伤害敏捷_V1(效果数组 = []) {
+  let 有伤害 = false;
+  let 有敏捷 = false;
   const 为正 = 值 => (typeof 值 === 'number' ? 值 > 0 : String(值 ?? '').trim().startsWith('+'));
-  const 为负 = 值 => (typeof 值 === 'number' ? 值 < 0 : String(值 ?? '').trim().startsWith('-'));
   const 访问 = 节点 => {
     if (!节点 || typeof 节点 !== 'object') return;
     if (Array.isArray(节点)) { 节点.forEach(访问); return; }
     const 原型 = String(节点.原型 || '').trim();
-    if (原型 === '属性修正' && 为正(节点.数值)) {
-      const 属性 = (Array.isArray(节点.属性) ? 节点.属性 : [节点.属性]).map(项 => String(项 || '').trim());
-      if (属性.includes('力量')) 有攻击 = true;
-      if (属性.includes('敏捷')) 有速度 = true;
-    }
-    if (原型 === '结算修正') {
-      const 结算 = String(节点.结算 || '').trim();
-      if (结算 === '造成伤害' && 为正(节点.数值)) 有攻击 = true;
-      if (结算 === '前摇' && 为负(节点.数值)) 有速度 = true;
-    }
+    if (原型 === '伤害结算') 有伤害 = true;
+    if (原型 === '属性修正' && 为正(节点.数值) &&
+      (Array.isArray(节点.属性) ? 节点.属性 : [节点.属性]).map(项 => String(项 || '').trim()).some(项 => 项.includes('敏捷'))) 有敏捷 = true;
     Object.values(节点).forEach(访问);
   };
   访问(效果数组);
-  return 有攻击 && 有速度;
+  return 有伤害 && 有敏捷;
 }
 
 // 精神系代表：打精神伤害，或有效果以精神力上限驱动（增益、恢复等任何方向都算）。
@@ -14376,7 +14377,7 @@ function 技能体现精神形态_V1(效果数组 = []) {
 function 魂技是系别代表_V1(type = '', 主机制大类 = '', 主机制原型 = '', 效果数组 = []) {
   const 系别 = String(type || '').trim();
   if (系别 === '治疗系') return 技能含生命恢复_V1(效果数组);
-  if (系别 === '敏攻系') return 技能是敏攻攻速增益_V1(效果数组);
+  if (系别 === '敏攻系') return 技能是敏攻伤害敏捷_V1(效果数组);
   if (系别 === '食物系' || 系别 === '元素系') return true;
   if (系别 === '精神系' && 技能体现精神形态_V1(效果数组)) return true;
   const 限定 = 系别代表限定子原型_V1[系别]?.[主机制大类];
@@ -14699,6 +14700,7 @@ function rollSkillBlueprint(type, grade, ringIndex, preferredSecondary = [], opt
       预算门禁优先: true,
       sourceName,
       主机制原型: subModel,
+      强制副机制: 代表魂技要求 ? 系别代表强制副机制_V1[String(type || '').trim()] || '' : '',
       排除子原型: [...本轮排除子原型],
       主机制COST: 主机制最低COST,
       主机制最高COST: Number(主机制范围?.补强可达COST ?? 主机制范围?.最高常规COST ?? 主机制最低COST),
