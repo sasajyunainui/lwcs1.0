@@ -45668,8 +45668,11 @@
     // × DOOM_GUARD」——只看眼前这一下少掉多少，不奖励拖时间，只在估值差小于它时起作用。只在当下能退场（认输 / 撤离）时：与 DOOM_SPEND（11-25
     // 用户选「按战斗类型分次级目标」）一致——退不了场的照旧「反正要输，拼死多打」，能退场时保留自己。11-29 z47-1v1-off-001：输定后魂技来了用普攻
     // 硬吃的 44 次全在能退场的场合（比赛 28、切磋 10、可撤离实战 6），平均掉 17%～18.5%。DOOM_GUARD 0 = 旧。
+    // 离场候选（应对时认输、撤离、罢手）不计（Z48-1）：推演里它离场后剩余归零，按「前后剩余的变化」会被当成掉光扣分
+    // （1v1-0067-o2 认输被扣 −0.049）；它保不保得住自己由离场估值本身算。
+    const leaving = declaration?.concede === true || ['WITHDRAW', 'TRUCE'].includes(actionKind);
     const doomShare = Math.max(0, Number(root.__LWCS_TUNE__?.DOOM_GUARD ?? R20_GUARD_DOOM_SHARE));
-    const doomed = doomShare > 0 && actorRow !== undefined && raceChances && r20ExitOpen(table.world) ? clamp((Number(raceChances.lose) - R20_GUARD_DOOM_FROM) / (1 - R20_GUARD_DOOM_FROM), 0, 1) : 0;
+    const doomed = doomShare > 0 && !leaving && actorRow !== undefined && raceChances && r20ExitOpen(table.world) ? clamp((Number(raceChances.lose) - R20_GUARD_DOOM_FROM) / (1 - R20_GUARD_DOOM_FROM), 0, 1) : 0;
     const doomGuard = doomed > 0 ? R20_WIN_VALUE * doomShare * doomed * ((Number(remaining[actorRow]) || 0) - (Number(table.remaining[actorRow]) || 0)) : 0;
     for (let row = 0; row < count; row += 1) if (table.sides[row] === foe && table.pending[row]) tempo += table.worth[row] * (1 - alive[row]);
     // 试探与留手（用户 2026-11-15，原作检验题：原作开场普攻 25%、AI 7%）: what is spent against enemies not yet seen costs more —
