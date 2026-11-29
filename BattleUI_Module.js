@@ -2955,6 +2955,8 @@ class BattleUIComponent {
               .join('；');
             添加描述('效果', 效果摘要);
           }
+          // 精神损耗（W10）：精神力驱动的对敌招附带的伤害，技能原文里没有写。
+          添加描述('精神损耗', window.__LWCS_BATTLE_PREVIEW__?.mentalWearText?.(技能) || '');
           if (!描述行.length) 添加描述('动作', 动作.reason || 动作.action_type || 动作.category || '无额外效果说明');
           return 描述行;
         }

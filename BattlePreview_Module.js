@@ -11496,33 +11496,47 @@ function conditionSubject(condition = {}, actor = {}, target = {}, context = {})
   function skillCarriesMentalWear(skill = {}) {
     return mentalWearSources(skill, Array.isArray(skill?._效果数组) ? skill._效果数组.filter(effect => effect && typeof effect === 'object') : []).length > 0;
   }
-  function withMentalWear(actor = {}, declaration = {}, effects = [], world = null, knownTargets = null) {
-    const skill = declaration?.skill;
-    if (!MENTAL_WEAR || !skill || !Array.isArray(effects) || !effects.length) return effects;
+  // 这一招的精神损耗：命中那下按谁（main，null = 本身有对敌伤害，不追加）、持续那份按谁（lasting）与各自威力；结算、预演、技能卡同用。
+  function mentalWearPlan(skill = {}, effects = []) {
     const sources = mentalWearSources(skill, effects);
-    if (!sources.length || effects.some(effect => effect?.来源 === MENTAL_WEAR_STATE)) return effects;
+    if (!sources.length) return null;
     const size = effect => {
       const value = Math.abs(parseSignedValue(effect?.数值, 1));
       return value > 0 && (/%/.test(String(effect?.数值 ?? '')) || value <= 1) ? Math.min(0.5, value) : 0.1;
     };
     const largest = list => list.reduce((best, effect) => (!best || size(effect) > size(best) ? effect : best), null);
+    const main = effects.some(effect => String(effect?.原型 || '').trim() === '伤害结算' && !effectTargetsAllies(effect)) ? null : largest(sources);
+    const lasting = largest(sources.filter(effect => ['状态施加', '判定修正', '属性修正', '结算修正', '资源锁定'].includes(String(effect?.原型 || '').trim()) &&
+      Number(effect?.持续回合) >= 1 && !/中毒|流血|灼烧|冻伤|持续创伤/.test(String(effect?.状态 || ''))));
+    return { main, power: main ? Math.round(clamp(MENTAL_WEAR_POWER * size(main), 5, 50) * 100) / 100 : 0,
+      lasting, dot: lasting ? MENTAL_WEAR_DOT * size(lasting) : 0, burn: lasting ? MENTAL_WEAR_BURN * size(lasting) : 0 };
+  }
+  // 技能卡上的一行（BattleUI）。
+  function mentalWearText(skill = {}) {
+    const plan = mentalWearPlan(skill, Array.isArray(skill?._效果数组) ? skill._效果数组.filter(effect => effect && typeof effect === 'object') : []);
+    if (!plan || !plan.main && !plan.lasting) return '';
+    const number = value => String(Math.round(value * 10) / 10);
+    return [plan.main ? `命中附带威力 ${number(plan.power)} 的精神攻击` : '',
+      plan.lasting ? `${Number(plan.lasting.持续回合)} 回合内每回合受威力 ${number(plan.dot)} 的精神伤害、损失 ${number(plan.burn * 100)}% 精神力上限` : ''].filter(Boolean).join('；');
+  }
+  function withMentalWear(actor = {}, declaration = {}, effects = [], world = null, knownTargets = null) {
+    const skill = declaration?.skill;
+    if (!MENTAL_WEAR || !skill || !Array.isArray(effects) || !effects.length || effects.some(effect => effect?.来源 === MENTAL_WEAR_STATE)) return effects;
+    const plan = mentalWearPlan(skill, effects);
+    if (!plan) return effects;
+    const { main, lasting } = plan;
     const carry = effect => ({ 目标: effect.目标 ?? '单体', ...(effect.目标数量 !== undefined ? { 目标数量: effect.目标数量 } : {}), 驱动属性: '精神力上限', 影响方向: effect.影响方向 ?? '目标',
       ...(effect.对应等级 !== undefined ? { 对应等级: effect.对应等级 } : {}), 抗性类型: '精神抗性', 生效方式: '独立生效', 来源: MENTAL_WEAR_STATE });
     const added = [];
-    if (!effects.some(effect => String(effect?.原型 || '').trim() === '伤害结算' && !effectTargetsAllies(effect))) {
-      const main = largest(sources);
-      added.push({ 原型: '伤害结算', ...carry(main), 伤害类型: '精神攻击', 威力倍率: Math.round(clamp(MENTAL_WEAR_POWER * size(main), 5, 50) * 100) / 100, 结算标签: '标准伤害' });
-    }
-    const lasting = largest(sources.filter(effect => ['状态施加', '判定修正', '属性修正', '结算修正', '资源锁定'].includes(String(effect?.原型 || '').trim()) &&
-      Number(effect?.持续回合) >= 1 && !/中毒|流血|灼烧|冻伤|持续创伤/.test(String(effect?.状态 || ''))));
+    if (main) added.push({ 原型: '伤害结算', ...carry(main), 伤害类型: '精神攻击', 威力倍率: plan.power, 结算标签: '标准伤害' });
     if (lasting) {
-      const value = size(lasting), strike = { 原型: '伤害结算', 目标: lasting.目标 ?? '单体', 伤害类型: '精神攻击', 威力倍率: MENTAL_WEAR_DOT * value,
+      const strike = { 原型: '伤害结算', 目标: lasting.目标 ?? '单体', 伤害类型: '精神攻击', 威力倍率: plan.dot,
         ...(lasting.对应等级 !== undefined ? { 对应等级: lasting.对应等级 } : {}) };
       const targets = knownTargets || (Array.isArray(declaration?.targetIds) ? declaration.targetIds : []).map(id => findUnit(world || {}, String(id))).filter(unit => unit && unit !== actor);
       const shares = Object.fromEntries(targets.map(unit => [unitId(unit), Math.round(clamp(calculateBaseDamage(strike, actor, unit, null,
         { resourceDriveEnabled: true, targetCount: Math.max(1, targets.length) }) / Math.max(1, readHpMax(unit)), 0, 0.5) * 1e6) / 1e6]));
       const values = Object.values(shares), mean = values.length ? values.reduce((sum, share) => sum + share, 0) / values.length : 0;
-      if (mean > 0) added.push({ 原型: '状态施加', ...carry(lasting), 状态: MENTAL_WEAR_STATE, 数值: `-${Math.round(mean * 1e6) / 1e4}%`, 副数值: `-${Math.round(MENTAL_WEAR_BURN * value * 1e4) / 100}%`,
+      if (mean > 0) added.push({ 原型: '状态施加', ...carry(lasting), 状态: MENTAL_WEAR_STATE, 数值: `-${Math.round(mean * 1e6) / 1e4}%`, 副数值: `-${Math.round(plan.burn * 1e4) / 100}%`,
         持续回合: lasting.持续回合, ...(lasting.触发概率 !== undefined ? { 触发概率: lasting.触发概率 } : {}), __按目标: shares });
     }
     return added.length ? [...effects, ...added] : effects;
@@ -27473,6 +27487,7 @@ function conditionSubject(condition = {}, actor = {}, target = {}, context = {})
     withStrengthKnockback,
     withMentalWear,
     skillCarriesMentalWear,
+    mentalWearText,
     concedeHoldsBack,
     pullBackChoice,
     validateEffect,
