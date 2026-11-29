@@ -1,6 +1,6 @@
 /* 此文件由 Build_Runtime_Bundles.cjs 生成，禁止直接编辑。 */
 ;
-/* sources-sha256: LWCS_Location_Path.js:d483d4dfbbe0ae338fc379acba9fb7b6a2cdeedb16573650dd58930ab08dd205|LWCS_TT_AutoUpdate_Debug.js:eac053d8254946452ab7dd84782ebd3ef6051da9fdd2cbcff5318e5d22f8847e|LibraryData_Runtime.js:192c1279f5d061a84bf963c44af15429e78cc443fe8dc1fa7a3b8f3455aa8327|EraDataRegistry.js:74d280273114bcbb92a05015205f71fd35407f122a8fd4c03d36262bd7b3cc85|EraCurrencyRegistry.js:0f525f04cde0a09165467dfb60a6235d3c6533c0d19cb19042ecec23b0bc29d6|TimelineRuntime.js:bd39c241a145f01e315010128d4924f32f4aacf72dd3f7eec83bce8cd770c7c8|EraRuntime_Integration.js:afa433280c1eb9d514a0efd9d4cd570ea48dae7d6e03bc83f2c43360723ecca2|EraCultivation_Runtime.js:5bd9512ab59721fe7b2ce4f84c6af4f3c52375514db8bab552886b4a207bc129|IntelEvents.js:d208d9f02be49b17373093bc02609b36739ce9556e8cc0763f6e7c55cafe61e6|MVU_Skill_Runtime.js:99eb9de8fbc895826918f382acc9187a3d7cf29a159a2342237ce2776f718395|MVU_Schema_Runtime.js:4e60282bc555f86cdb7d5e58db8c3d1065fa3658d690792eeb62254b34ac44a7|MVU_Competition_Runtime.js:19b01728fafb9359d7e6dc713d3dca2d96a29474fef1b66531b78ce7507376fc|MVU_Runtime_View.js:64b0f4181ee0edafab1dcba813b4cddec2a5258549e33b9c9b8680f520957382 */
+/* sources-sha256: LWCS_Location_Path.js:d483d4dfbbe0ae338fc379acba9fb7b6a2cdeedb16573650dd58930ab08dd205|LWCS_TT_AutoUpdate_Debug.js:eac053d8254946452ab7dd84782ebd3ef6051da9fdd2cbcff5318e5d22f8847e|LibraryData_Runtime.js:192c1279f5d061a84bf963c44af15429e78cc443fe8dc1fa7a3b8f3455aa8327|EraDataRegistry.js:74d280273114bcbb92a05015205f71fd35407f122a8fd4c03d36262bd7b3cc85|EraCurrencyRegistry.js:0f525f04cde0a09165467dfb60a6235d3c6533c0d19cb19042ecec23b0bc29d6|TimelineRuntime.js:bd39c241a145f01e315010128d4924f32f4aacf72dd3f7eec83bce8cd770c7c8|EraRuntime_Integration.js:afa433280c1eb9d514a0efd9d4cd570ea48dae7d6e03bc83f2c43360723ecca2|EraCultivation_Runtime.js:5bd9512ab59721fe7b2ce4f84c6af4f3c52375514db8bab552886b4a207bc129|IntelEvents.js:d208d9f02be49b17373093bc02609b36739ce9556e8cc0763f6e7c55cafe61e6|MVU_Skill_Runtime.js:280ec8e12349d6c08b511fb5085e6bf550a183369393ca1c10eac641a2e682ee|MVU_Schema_Runtime.js:4e60282bc555f86cdb7d5e58db8c3d1065fa3658d690792eeb62254b34ac44a7|MVU_Competition_Runtime.js:19b01728fafb9359d7e6dc713d3dca2d96a29474fef1b66531b78ce7507376fc|MVU_Runtime_View.js:64b0f4181ee0edafab1dcba813b4cddec2a5258549e33b9c9b8680f520957382 */
 ;
 /* source: LWCS_Location_Path.js */
 /* LWCS 地点路径：存档地点树的共用解析（交易模块、桥接、座舱共用） */
@@ -4815,20 +4815,23 @@ function 补齐角色魂骨槽位_V1(char = {}) {
 }
 
 var TypeMultipliers = {
-  强攻系: { sp_max: 1.0, men_max: 1.0, str: 1.0, def: 1.0, agi: 1.0, vit_max: 1.0 },
-  防御系: { sp_max: 1.0, men_max: 1.0, str: 0.9, def: 1.5, agi: 0.7, vit_max: 1.0 },
+  // 体力（生命上限、体力上限、魂环承载年限同用这一项）各系一律 1.0（用户 2026-11-29「不应该是和魂力一样都是1.0吗」「跟着变」；此前 0.7～0.9，旧提交 65ba32b，没有记录的理由）。
+  // 力量 / 防御 / 敏捷按目标反推（用户 2026-11-29：挨强攻一下普攻掉血 / 打强攻一下普攻，强攻 = 1：防御 0.8/0.75（力量不低于 0.9，用户同日「应该和强攻一样，最少也要0.9」）、控制 1.2/0.6、敏攻 1.8/0.6、元素 1.8/0.6（元素调动做了再定）、
+  // 精神与召唤 1.8/0.4、辅助食物治疗 1.8/0.3；魂技以魂力为主、各系接近强攻）。tools/battle-analytics/attr-fit.mjs（游戏生成器 45/75/95 级各 6 人，均衡倾向，用户 11-29 选 A：特色由系数保证，武魂倾向额外叠加）；此前的值与 11-24 的防御下调见 git。
+  强攻系: { sp_max: 1.0, men_max: 1.0, str: 1.03, def: 1.0, agi: 0.9, vit_max: 1.0 },
+  防御系: { sp_max: 1.0, men_max: 1.0, str: 0.9, def: 1.48, agi: 0.6, vit_max: 1.0 },
   // 防御下调（用户 2026-11-24「防御强攻控制以外的防御都调低吧」「召唤也不动」「不如把基础系数调低，不动训练系数」）：敏攻 0.7 → 0.4、
   // 元素 0.6 → 0.35、精神 0.6 → 0.32、辅助 / 食物 / 治疗 0.45 → 0.22——训练加成各系相同、高等级占防御一半左右，按 55～75 级取值。此前敏攻系挨强攻系一下只比强攻系自己多掉三到四成生命（防御是强攻系的 74%），贴身压制不怕被换血。
-  敏攻系: { sp_max: 1.0, men_max: 1.0, str: 0.8, def: 0.4, agi: 1.6, vit_max: 0.8 },
-  控制系: { sp_max: 1.0, men_max: 1.2, str: 0.9, def: 0.8, agi: 1.1, vit_max: 0.9 },
+  敏攻系: { sp_max: 1.0, men_max: 1.0, str: 0.37, def: 0.61, agi: 1.8, vit_max: 1.0 },
+  控制系: { sp_max: 1.0, men_max: 1.2, str: 0.6, def: 0.87, agi: 1, vit_max: 1.0 },
   // 辅助、食物、治疗系 敏捷 0.8 → 0.6、防御 0.6 → 0.45（用户 2026-11-14「辅助系，食物系，治疗系的敏捷和防御需要调低才行」）：
   // 训练加成按基础属性算、不乘系别倍率，原先 75 级时这三系最终敏捷仍有强攻系的 87%、防御 71%；现在约 70%、59%（按平均天赋）。
-  辅助系: { sp_max: 1.0, men_max: 1.2, str: 0.7, def: 0.22, agi: 0.6, vit_max: 0.7 },
-  食物系: { sp_max: 1.0, men_max: 1.2, str: 0.7, def: 0.22, agi: 0.6, vit_max: 0.7 },
-  治疗系: { sp_max: 1.0, men_max: 1.2, str: 0.7, def: 0.22, agi: 0.6, vit_max: 0.7 },
-  精神系: { sp_max: 1.0, men_max: 1.7, str: 0.7, def: 0.32, agi: 0.8, vit_max: 0.7 },
-  元素系: { sp_max: 1.0, men_max: 1.5, str: 0.8, def: 0.35, agi: 0.8, vit_max: 0.7 },
-  召唤系: { sp_max: 1.0, men_max: 1.35, str: 0.8, def: 0.8, agi: 0.8, vit_max: 0.8 },
+  辅助系: { sp_max: 1.0, men_max: 1.2, str: 0.37, def: 0.61, agi: 0.6, vit_max: 1.0 },
+  食物系: { sp_max: 1.0, men_max: 1.2, str: 0.37, def: 0.61, agi: 0.6, vit_max: 1.0 },
+  治疗系: { sp_max: 1.0, men_max: 1.2, str: 0.37, def: 0.61, agi: 0.6, vit_max: 1.0 },
+  精神系: { sp_max: 1.0, men_max: 1.7, str: 0.43, def: 0.61, agi: 0.8, vit_max: 1.0 },
+  元素系: { sp_max: 1.0, men_max: 1.5, str: 0.63, def: 0.61, agi: 0.9, vit_max: 1.0 },
+  召唤系: { sp_max: 1.0, men_max: 1.35, str: 0.43, def: 0.61, agi: 0.8, vit_max: 1.0 },
 };
 
 globalThis.__LWCS_SKILL_TYPE_REGISTRY__ = Object.freeze(Object.keys(TypeMultipliers));
@@ -27970,8 +27973,90 @@ var 银龙王血脉技能_V1 = {
   },
 };
 
+/* 银龙王 / 龙神血脉（V8 阶段 4，元素体系方案-讨论稿-20261125.md 第五节、第十二节 7；用户 11-26 定稿 C / E / F）：元素调动接管「每种元素一个魂技」，
+   15 个固定元素技能删掉，只留血脉自己的东西——
+   被动：元素共主（元素调动精神力 −30%、前摇 −20%、掌控上限 × 1.5，在 BattleDecision elementMoveSkillView 里按血脉算）与万象元素亲和
+   （受到元素类攻击减伤，30 级 20% → 100 级 40%，只此一条写成数据）；银龙神识 40 级解锁，每回合开始回精神力 3%（起始值）。
+   主动：30 级 银龙裂空闪（空间瞬移、低前摇）、70 级 元素剥夺（封技 + 元素技效果 −60%）、120 级 宇宙溯源（保留）。
+   与元素调动同一个开关（LWCS_TUNE ELEMENT_MOVES）：关着仍写旧的固定技能。 */
+var 银龙王血脉元素调动技能_V1 = {
+  '银龙裂空闪': {
+    魂技名: '银龙裂空闪',
+    画面描述: '银色龙影撕开一线空间，身形从原处消失、在数丈外重现。',
+    效果描述: '30级后可用：空间瞬移，大幅提高本回合闪避。',
+    消耗: '魂力:5% | 精神力:4%',
+    前摇: 2,
+    附带属性: ['空间'],
+    使用条件: { 最低等级: 30 },
+    _效果数组: [
+      { 原型: '位移执行', 目标: '自身', 生效方式: '独立生效', 位移类型: '瞬移', 位移对象: '自身', 距离: 12 },
+      { 原型: '判定修正', 目标: '自身', 生效方式: '独立生效', 判定: '闪避', 数值: '+25%', 持续回合: 1 },
+    ],
+  },
+  '元素剥夺': {
+    魂技名: '元素剥夺',
+    画面描述: '银龙王权柄压下，对方体内的元素被强行抽离、调动不得。',
+    效果描述: '70级后可用：封住一个敌人的魂技两回合，其元素类技能效果 −60%。',
+    消耗: '魂力:12% | 精神力:12%',
+    前摇: 10,
+    附带属性: [...银龙王初始可调用元素_V1],
+    使用条件: { 最低等级: 70 },
+    _效果数组: [
+      { 原型: '状态施加', 目标: '单体', 生效方式: '独立生效', 状态: '封技', 持续回合: 2, 驱动属性: '精神力上限', 影响方向: '效果强度' },
+      { 原型: '结算修正', 目标: '单体', 生效方式: '独立生效', 结算: '技能效果', 数值: '-60%', 限定元素: '元素类', 持续回合: 2 },
+    ],
+  },
+  '宇宙溯源': 银龙王血脉技能_V1['宇宙溯源'],
+};
+// 血脉技能的百分比消耗在战斗里不合法（source-percent-forbidden，旧的 15 个固定技能因此从来用不了）：同步时按本级标准属性换成绝对值——
+// 魂力按本级基础魂力上限、精神力按本级基础精神力上限（__LWCS_GET_BASE_STATS__）；取不到标准属性时原样留着。
+function 银龙王血脉技能绝对消耗_V1(技能 = null, 等级 = 1) {
+  const 基础 = typeof globalThis.__LWCS_GET_BASE_STATS__ === 'function' ? globalThis.__LWCS_GET_BASE_STATS__(Math.max(1, Number(等级) || 1)) : null;
+  if (!技能 || !基础 || typeof 技能.消耗 !== 'string') return 技能;
+  const 上限 = { 魂力: Number(基础.sp_max) || 0, 精神力: Number(基础.men_max) || 0, 体力: Number(基础.vit_max) || 0 };
+  const 消耗 = {};
+  for (const 段 of 技能.消耗.split('|')) {
+    const 匹配 = /^\s*(魂力|精神力|体力)\s*:\s*([\d.]+)%\s*$/.exec(段);
+    if (!匹配 || !(上限[匹配[1]] > 0)) return 技能;
+    消耗[匹配[1]] = Math.max(1, Math.round(上限[匹配[1]] * Number(匹配[2]) / 100));
+  }
+  return { ...技能, 消耗 };
+}
+// 被动（写进 血脉.被动；万象元素亲和的数值按等级在同步时算）。
+function 银龙王血脉元素调动被动_V1(等级 = 1) {
+  const 亲和 = Math.round(Math.max(20, Math.min(40, 20 + (Number(等级) - 30) * 20 / 70)));
+  const 被动 = {
+    '银龙王·元素共主(被动)': {
+      魂技名: '银龙王·元素共主(被动)',
+      画面描述: '诸元素在银龙王面前俯首，调动时如臂使指。',
+      效果描述: `元素调动的精神力 −30%、前摇 −20%，积蓄的掌控上限 ×1.5；万象元素亲和：受到元素类攻击伤害 −${亲和}%（30 级 20%，100 级 40%）。`,
+      承载方式: '被动',
+      消耗: {},
+      前摇: 0,
+      _效果数组: [
+        { 原型: '结算修正', 目标: '自身', 生效方式: '独立生效', 结算: '受到伤害', 数值: `-${亲和}%`, 限定元素: '元素类', 持续回合: 99, 触发方式: '战斗开始', 触发限制: { 周期: '每战', 次数: 1 } },
+      ],
+    },
+  };
+  if (Number(等级) >= 40) 被动['银龙王·银龙神识(被动)'] = {
+    魂技名: '银龙王·银龙神识(被动)',
+    画面描述: '银龙神识铺开，精神之海与元素潮汐同频。',
+    效果描述: '40级后：每回合开始回复精神力 3%。',
+    承载方式: '被动',
+    消耗: {},
+    前摇: 0,
+    _效果数组: [
+      { 原型: '资源变化', 目标: '自身', 生效方式: '独立生效', 资源: '精神力', 数值: '+3%', 触发方式: '回合开始', 触发限制: { 周期: '每回合', 次数: 1 } },
+    ],
+  };
+  return 被动;
+}
+
 Object.values(银龙王血脉技能_V1).forEach(skill => {
   if (skill && Array.isArray(skill._效果数组)) 收口技能执行结构_V1(skill, { 目标: '单体' });
+});
+Object.values(银龙王血脉元素调动技能_V1).forEach(skill => {
+  if (skill && Array.isArray(skill._效果数组) && skill !== 银龙王血脉技能_V1['宇宙溯源']) 收口技能执行结构_V1(skill, { 目标: '单体' });
 });
 
 // 原型按作用分两类（用户 2026-11-09 确认）：
@@ -29790,11 +29875,27 @@ function 取血脉技能写入模板_V1(模板技能 = null, 龙神 = false) {
   return { ...模板技能, _效果数组: 缩放技能效果数组_V1(模板技能._效果数组, 2) };
 }
 
-function 同步银龙王血脉技能模板_V1(血脉 = null, 魂环技能名集合 = null) {
+function 同步银龙王血脉技能模板_V1(血脉 = null, 魂环技能名集合 = null, 等级 = 1) {
   if (!血脉 || typeof 血脉 !== 'object' || Array.isArray(血脉)) return;
   const 构成 = 读取龙王血脉构成_V1(血脉.血脉);
   if (!构成.银) return;
   if (!血脉.技能 || typeof 血脉.技能 !== 'object' || Array.isArray(血脉.技能)) 血脉.技能 = {};
+  // 元素调动（V8 阶段 4）开着：删掉旧的固定元素技能，写新模板与被动（见 银龙王血脉元素调动技能_V1）。
+  if (globalThis.__LWCS_TUNE__?.ELEMENT_MOVES !== false) {
+    if (!血脉.被动 || typeof 血脉.被动 !== 'object' || Array.isArray(血脉.被动)) 血脉.被动 = {};
+    Object.keys(银龙王血脉技能_V1).forEach(技能名 => { if (!银龙王血脉元素调动技能_V1[技能名]) delete 血脉.技能[技能名]; });
+    // 战斗里不看 使用条件（BattleDecision / Preview 都没读 最低等级），到级才写进去；没到级的删掉（降级、读旧档）。
+    Object.entries(银龙王血脉元素调动技能_V1).forEach(([技能名, 模板技能]) => {
+      if (Number(模板技能?.使用条件?.最低等级 || 0) > (Number(等级) || 1)) { delete 血脉.技能[技能名]; return; }
+      写入内置血脉技能模板_V1(血脉.技能, 技能名, 银龙王血脉技能绝对消耗_V1(取血脉技能写入模板_V1(模板技能, 构成.龙神), 等级));
+    });
+    const 被动 = 银龙王血脉元素调动被动_V1(等级);
+    Object.values(被动).forEach(skill => 收口技能执行结构_V1(skill, { 目标: '自身' }));
+    ['银龙王·元素共主(被动)', '银龙王·银龙神识(被动)'].forEach(名称 => { if (!被动[名称]) delete 血脉.被动[名称]; });
+    Object.entries(被动).forEach(([名称, 模板技能]) => 写入内置血脉技能模板_V1(血脉.被动, 名称, 模板技能));
+    清理银龙王血脉字段_V1(血脉);
+    return;
+  }
   const 魂环名 = [...(魂环技能名集合 || [])];
   Object.entries(银龙王血脉技能_V1).forEach(([技能名, 模板技能]) => {
     // 元素调用类模板：魂环魂技里已有该元素的元素掌控技能时不再重复写入
@@ -29862,7 +29963,7 @@ function 同步内置血脉技能模板_V1(charData = null) {
   if (!charData || typeof charData !== 'object' || !charData.血脉之力 || typeof charData.血脉之力 !== 'object') return;
   const 魂环技能名集合 = 读取角色魂环魂技名集合_V1(charData);
   同步金龙王血脉技能模板_V1(charData.血脉之力, 魂环技能名集合);
-  同步银龙王血脉技能模板_V1(charData.血脉之力, 魂环技能名集合);
+  同步银龙王血脉技能模板_V1(charData.血脉之力, 魂环技能名集合, Number(charData?.属性?.等级 ?? charData?.等级) || 1);
 }
 
 var LIFE_FIRE_STATE_CACHE = Object.create(null);
