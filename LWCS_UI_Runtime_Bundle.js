@@ -1,6 +1,6 @@
 /* 此文件由 Build_Runtime_Bundles.cjs 生成，禁止直接编辑。 */
 ;
-/* sources-sha256: LWCS_Location_Path.js:d483d4dfbbe0ae338fc379acba9fb7b6a2cdeedb16573650dd58930ab08dd205|LWCS_Message_Semantics.js:e5f1994102ba6f4952bcb26b7738625c71017973f2394702fc741fcb512c074a|LWCS_Host_Compatibility.js:79f8a996a913b1ebd6f50fdbd3e11653e67142c69ddfda4e46f8ac55b7e8a608|LWCS_TT_AutoUpdate_Debug.js:eac053d8254946452ab7dd84782ebd3ef6051da9fdd2cbcff5318e5d22f8847e|LWCS_Database_Adapter.js:bd356163d184e6a6190653498cdc4e7f869cc218300cda0b611dfd26ec3c572a|mvu_logic_bridge.js:050c79131a361b519802d023093b95e7d90935faa58a174470c38ac54e487254|cockpit/designer-model.js:1cf7a8456ea9524e9babfd8b24a719eca4038fd0852da03c911dd468fd318b6d|cockpit/locations.js:643eb8e5b8825c411b5467585e53e126be2f27cd4bf7ce247fe292a085a1ccf7|cockpit/cockpit.js:3918de44bc55238469a281fd0110d658159a97e0dc087f0e5f13c614b414d141|cockpit/pages-role.js:59ebb99cff626fa76874c94afa4541fe718b11b1788457e7c123423ee674cf08|cockpit/designer-sim.js:17f7d4c4048c846074f0ef7c06050b2addd43616466175bd38c370bc00c8dde4|cockpit/designer-ui.js:3186f2fe7ee869fba3ae8c23982d2557a0128152974a1f2763b82690b6be954b|cockpit/pages-ability.js:fa929c9ad3b50a48a4ea988b7c155166e8fa555c996aabea8563bb270bbe8647|cockpit/pages-supplies.js:4a0c021d1c0b4e4038dafb49ce66259c6d7230e0ba28cadbb23f833d01b7dfd5|cockpit/pages-map.js:a3cc0f336be9a112c227b6240933b32f12b4dd56fb316bf811fd18adca2d1ea8|cockpit/pages-world.js:14f0089a4d639c1aa625e70295bd5fba84299910f5f7cfe26747547d47adac82|cockpit/pages-terminal.js:8aabecf5ea039b0619e36c13bbb6f2b7b2053e8d730c69cf90b8ff1f6adb6af1|TradeUI_Module.js:c0421946e544aa53bc6035e4787ae28e391fa0281d47dd971eb0fb8a879ede74|ProfessionUI_Module.js:ba25aa1b65bb9da7020e3730ee57b7ecb92d06cdad338293cb5cb43ccb541afa|CompetitionPrivilegeUI_Module.js:8f21922d81f3b5b5de09a7e109ed8ad2978495b3910d5a2fb57274736174eca2|BattlePreview_Module.js:3ea050daa02db584881c931b27ba03e27cbc7d422c9609a19c1d474178d4720f|BehaviorDecisionPipeline_Module.js:c5bf45e392869a6ab1e0f7c46d9b3277f1517f3e7f090e7fdd8f58a360cb47f7|BattleDecision_Module.js:f30af15127ab270ac72da52bc6bd816d36d01d2e27bfef3e670334626bec2cbf|BattleRuntime_Module.js:ff3e6849a1f18f7d4ed6e686067f4ec72b1ea8afeddeac4f09a540a96ef4568c|BattleReport_Module.js:ff4d6e5f8e3d875ab373053946ea1fbd1307cb9793efe5f0ca5d76140372bda7|BattleUI_Module.js:9ceabea09a7fa8797a35b7241d20803272fc9e3a5831158250887679eec5d901|Database_Module.js:8d26f2b0aa9d71f29415d5e2b75dce414eeadb9918d10e36db49d54d6829f60f */
+/* sources-sha256: LWCS_Location_Path.js:d483d4dfbbe0ae338fc379acba9fb7b6a2cdeedb16573650dd58930ab08dd205|LWCS_Message_Semantics.js:e5f1994102ba6f4952bcb26b7738625c71017973f2394702fc741fcb512c074a|LWCS_Host_Compatibility.js:79f8a996a913b1ebd6f50fdbd3e11653e67142c69ddfda4e46f8ac55b7e8a608|LWCS_TT_AutoUpdate_Debug.js:eac053d8254946452ab7dd84782ebd3ef6051da9fdd2cbcff5318e5d22f8847e|LWCS_Database_Adapter.js:bd356163d184e6a6190653498cdc4e7f869cc218300cda0b611dfd26ec3c572a|mvu_logic_bridge.js:050c79131a361b519802d023093b95e7d90935faa58a174470c38ac54e487254|cockpit/designer-model.js:1cf7a8456ea9524e9babfd8b24a719eca4038fd0852da03c911dd468fd318b6d|cockpit/locations.js:643eb8e5b8825c411b5467585e53e126be2f27cd4bf7ce247fe292a085a1ccf7|cockpit/cockpit.js:3918de44bc55238469a281fd0110d658159a97e0dc087f0e5f13c614b414d141|cockpit/pages-role.js:59ebb99cff626fa76874c94afa4541fe718b11b1788457e7c123423ee674cf08|cockpit/designer-sim.js:17f7d4c4048c846074f0ef7c06050b2addd43616466175bd38c370bc00c8dde4|cockpit/designer-ui.js:3186f2fe7ee869fba3ae8c23982d2557a0128152974a1f2763b82690b6be954b|cockpit/pages-ability.js:fa929c9ad3b50a48a4ea988b7c155166e8fa555c996aabea8563bb270bbe8647|cockpit/pages-supplies.js:4a0c021d1c0b4e4038dafb49ce66259c6d7230e0ba28cadbb23f833d01b7dfd5|cockpit/pages-map.js:a3cc0f336be9a112c227b6240933b32f12b4dd56fb316bf811fd18adca2d1ea8|cockpit/pages-world.js:14f0089a4d639c1aa625e70295bd5fba84299910f5f7cfe26747547d47adac82|cockpit/pages-terminal.js:8aabecf5ea039b0619e36c13bbb6f2b7b2053e8d730c69cf90b8ff1f6adb6af1|TradeUI_Module.js:c0421946e544aa53bc6035e4787ae28e391fa0281d47dd971eb0fb8a879ede74|ProfessionUI_Module.js:ba25aa1b65bb9da7020e3730ee57b7ecb92d06cdad338293cb5cb43ccb541afa|CompetitionPrivilegeUI_Module.js:8f21922d81f3b5b5de09a7e109ed8ad2978495b3910d5a2fb57274736174eca2|BattlePreview_Module.js:1085dc8c49ad8342385c873131b93633e18c80bd488f15fae442f76ae6283971|BehaviorDecisionPipeline_Module.js:c5bf45e392869a6ab1e0f7c46d9b3277f1517f3e7f090e7fdd8f58a360cb47f7|BattleDecision_Module.js:f30af15127ab270ac72da52bc6bd816d36d01d2e27bfef3e670334626bec2cbf|BattleRuntime_Module.js:ff3e6849a1f18f7d4ed6e686067f4ec72b1ea8afeddeac4f09a540a96ef4568c|BattleReport_Module.js:ff4d6e5f8e3d875ab373053946ea1fbd1307cb9793efe5f0ca5d76140372bda7|BattleUI_Module.js:7163b9b44dabb2ecce52e4330a07ac73c263db1c4d3b6b686d774f11943dde7e|Database_Module.js:8d26f2b0aa9d71f29415d5e2b75dce414eeadb9918d10e36db49d54d6829f60f */
 ;
 /* source: LWCS_Location_Path.js */
 /* LWCS 地点路径：存档地点树的共用解析（交易模块、桥接、座舱共用） */
@@ -73031,33 +73031,47 @@ function conditionSubject(condition = {}, actor = {}, target = {}, context = {})
   function skillCarriesMentalWear(skill = {}) {
     return mentalWearSources(skill, Array.isArray(skill?._效果数组) ? skill._效果数组.filter(effect => effect && typeof effect === 'object') : []).length > 0;
   }
-  function withMentalWear(actor = {}, declaration = {}, effects = [], world = null, knownTargets = null) {
-    const skill = declaration?.skill;
-    if (!MENTAL_WEAR || !skill || !Array.isArray(effects) || !effects.length) return effects;
+  // 这一招的精神损耗：命中那下按谁（main，null = 本身有对敌伤害，不追加）、持续那份按谁（lasting）与各自威力；结算、预演、技能卡同用。
+  function mentalWearPlan(skill = {}, effects = []) {
     const sources = mentalWearSources(skill, effects);
-    if (!sources.length || effects.some(effect => effect?.来源 === MENTAL_WEAR_STATE)) return effects;
+    if (!sources.length) return null;
     const size = effect => {
       const value = Math.abs(parseSignedValue(effect?.数值, 1));
       return value > 0 && (/%/.test(String(effect?.数值 ?? '')) || value <= 1) ? Math.min(0.5, value) : 0.1;
     };
     const largest = list => list.reduce((best, effect) => (!best || size(effect) > size(best) ? effect : best), null);
+    const main = effects.some(effect => String(effect?.原型 || '').trim() === '伤害结算' && !effectTargetsAllies(effect)) ? null : largest(sources);
+    const lasting = largest(sources.filter(effect => ['状态施加', '判定修正', '属性修正', '结算修正', '资源锁定'].includes(String(effect?.原型 || '').trim()) &&
+      Number(effect?.持续回合) >= 1 && !/中毒|流血|灼烧|冻伤|持续创伤/.test(String(effect?.状态 || ''))));
+    return { main, power: main ? Math.round(clamp(MENTAL_WEAR_POWER * size(main), 5, 50) * 100) / 100 : 0,
+      lasting, dot: lasting ? MENTAL_WEAR_DOT * size(lasting) : 0, burn: lasting ? MENTAL_WEAR_BURN * size(lasting) : 0 };
+  }
+  // 技能卡上的一行（BattleUI）。
+  function mentalWearText(skill = {}) {
+    const plan = mentalWearPlan(skill, Array.isArray(skill?._效果数组) ? skill._效果数组.filter(effect => effect && typeof effect === 'object') : []);
+    if (!plan || !plan.main && !plan.lasting) return '';
+    const number = value => String(Math.round(value * 10) / 10);
+    return [plan.main ? `命中附带威力 ${number(plan.power)} 的精神攻击` : '',
+      plan.lasting ? `${Number(plan.lasting.持续回合)} 回合内每回合受威力 ${number(plan.dot)} 的精神伤害、损失 ${number(plan.burn * 100)}% 精神力上限` : ''].filter(Boolean).join('；');
+  }
+  function withMentalWear(actor = {}, declaration = {}, effects = [], world = null, knownTargets = null) {
+    const skill = declaration?.skill;
+    if (!MENTAL_WEAR || !skill || !Array.isArray(effects) || !effects.length || effects.some(effect => effect?.来源 === MENTAL_WEAR_STATE)) return effects;
+    const plan = mentalWearPlan(skill, effects);
+    if (!plan) return effects;
+    const { main, lasting } = plan;
     const carry = effect => ({ 目标: effect.目标 ?? '单体', ...(effect.目标数量 !== undefined ? { 目标数量: effect.目标数量 } : {}), 驱动属性: '精神力上限', 影响方向: effect.影响方向 ?? '目标',
       ...(effect.对应等级 !== undefined ? { 对应等级: effect.对应等级 } : {}), 抗性类型: '精神抗性', 生效方式: '独立生效', 来源: MENTAL_WEAR_STATE });
     const added = [];
-    if (!effects.some(effect => String(effect?.原型 || '').trim() === '伤害结算' && !effectTargetsAllies(effect))) {
-      const main = largest(sources);
-      added.push({ 原型: '伤害结算', ...carry(main), 伤害类型: '精神攻击', 威力倍率: Math.round(clamp(MENTAL_WEAR_POWER * size(main), 5, 50) * 100) / 100, 结算标签: '标准伤害' });
-    }
-    const lasting = largest(sources.filter(effect => ['状态施加', '判定修正', '属性修正', '结算修正', '资源锁定'].includes(String(effect?.原型 || '').trim()) &&
-      Number(effect?.持续回合) >= 1 && !/中毒|流血|灼烧|冻伤|持续创伤/.test(String(effect?.状态 || ''))));
+    if (main) added.push({ 原型: '伤害结算', ...carry(main), 伤害类型: '精神攻击', 威力倍率: plan.power, 结算标签: '标准伤害' });
     if (lasting) {
-      const value = size(lasting), strike = { 原型: '伤害结算', 目标: lasting.目标 ?? '单体', 伤害类型: '精神攻击', 威力倍率: MENTAL_WEAR_DOT * value,
+      const strike = { 原型: '伤害结算', 目标: lasting.目标 ?? '单体', 伤害类型: '精神攻击', 威力倍率: plan.dot,
         ...(lasting.对应等级 !== undefined ? { 对应等级: lasting.对应等级 } : {}) };
       const targets = knownTargets || (Array.isArray(declaration?.targetIds) ? declaration.targetIds : []).map(id => findUnit(world || {}, String(id))).filter(unit => unit && unit !== actor);
       const shares = Object.fromEntries(targets.map(unit => [unitId(unit), Math.round(clamp(calculateBaseDamage(strike, actor, unit, null,
         { resourceDriveEnabled: true, targetCount: Math.max(1, targets.length) }) / Math.max(1, readHpMax(unit)), 0, 0.5) * 1e6) / 1e6]));
       const values = Object.values(shares), mean = values.length ? values.reduce((sum, share) => sum + share, 0) / values.length : 0;
-      if (mean > 0) added.push({ 原型: '状态施加', ...carry(lasting), 状态: MENTAL_WEAR_STATE, 数值: `-${Math.round(mean * 1e6) / 1e4}%`, 副数值: `-${Math.round(MENTAL_WEAR_BURN * value * 1e4) / 100}%`,
+      if (mean > 0) added.push({ 原型: '状态施加', ...carry(lasting), 状态: MENTAL_WEAR_STATE, 数值: `-${Math.round(mean * 1e6) / 1e4}%`, 副数值: `-${Math.round(plan.burn * 1e4) / 100}%`,
         持续回合: lasting.持续回合, ...(lasting.触发概率 !== undefined ? { 触发概率: lasting.触发概率 } : {}), __按目标: shares });
     }
     return added.length ? [...effects, ...added] : effects;
@@ -89008,6 +89022,7 @@ function conditionSubject(condition = {}, actor = {}, target = {}, context = {})
     withStrengthKnockback,
     withMentalWear,
     skillCarriesMentalWear,
+    mentalWearText,
     concedeHoldsBack,
     pullBackChoice,
     validateEffect,
@@ -184938,6 +184953,8 @@ class BattleUIComponent {
               .join('；');
             添加描述('效果', 效果摘要);
           }
+          // 精神损耗（W10）：精神力驱动的对敌招附带的伤害，技能原文里没有写。
+          添加描述('精神损耗', window.__LWCS_BATTLE_PREVIEW__?.mentalWearText?.(技能) || '');
           if (!描述行.length) 添加描述('动作', 动作.reason || 动作.action_type || 动作.category || '无额外效果说明');
           return 描述行;
         }
