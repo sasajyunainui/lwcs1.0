@@ -1972,7 +1972,7 @@
   // 取同等级、同系别典型角色的均值（游戏自己的生成器，tools/battle-analytics/typical-attack-calibration.mjs，生成规则或伤害
   // 公式变了就重跑；看不出系别用「全部」，召唤物按普攻）；己方单位按自己的魂技同口径计（knownRoutineAttackRatio），
   // 两边在同一尺度上。9 级以下没有魂环。
-  // 11-29 重跑（系别系数重拟合、元素调动开着之后；tools/battle-analytics/typical-attack-calibration.mjs，每格 24 个，LWCS_SPIRIT_TENDENCY=0，结果 lwcs-runs/calib-119，含精神攻击折算）。
+  // 11-29 重跑（系别系数重拟合、元素调动开着之后；tools/battle-analytics/typical-attack-calibration.mjs，每格 24 个，LWCS_SPIRIT_TENDENCY=0，结果 lwcs-runs/calib-125，含精神攻击折算）。
   const TYPICAL_ATTACK_RATIO_BY_LEVEL = Object.freeze([
     [9, {全部: 1}],
     [10, {全部: 1.12, 强攻系: 1, 敏攻系: 1, 防御系: 1, 控制系: 1, 元素系: 2.18, 精神系: 1, 辅助系: 1, 治疗系: 1, 召唤系: 1, 食物系: 1}],
@@ -1986,8 +1986,8 @@
     [90, {全部: 3.26, 强攻系: 3.64, 敏攻系: 7.27, 防御系: 2.55, 控制系: 2.13, 元素系: 5.01, 精神系: 3.66, 辅助系: 1.84, 治疗系: 2.98, 召唤系: 1.9, 食物系: 1.63}],
     [95, {全部: 3.09, 强攻系: 3.49, 敏攻系: 7.23, 防御系: 2.58, 控制系: 3.01, 元素系: 4.52, 精神系: 3.06, 辅助系: 2.1, 治疗系: 2.23, 召唤系: 1.29, 食物系: 1.37}],
     [98, {全部: 3.38, 强攻系: 3.74, 敏攻系: 7.72, 防御系: 2.3, 控制系: 2.59, 元素系: 6.49, 精神系: 3.96, 辅助系: 1.87, 治疗系: 2.62, 召唤系: 1.23, 食物系: 1.3}],
-    [100, {全部: 5.01, 强攻系: 5.41, 敏攻系: 9.71, 防御系: 3.65, 控制系: 4.94, 元素系: 9.89, 精神系: 4.99, 辅助系: 2.14, 治疗系: 4.99, 召唤系: 2.25, 食物系: 2.14}],
-    [110, {全部: 4.91, 强攻系: 6.27, 敏攻系: 10.78, 防御系: 3.2, 控制系: 3.6, 元素系: 9.04, 精神系: 6.32, 辅助系: 1.5, 治疗系: 5.11, 召唤系: 2.09, 食物系: 1.16}],
+    [100, {全部: 3.64, 强攻系: 3.92, 敏攻系: 6.79, 防御系: 2.79, 控制系: 3.18, 元素系: 6.07, 精神系: 3.82, 辅助系: 1.69, 治疗系: 4.68, 召唤系: 1.8, 食物系: 1.69}],
+    [110, {全部: 3.7, 强攻系: 4.6, 敏攻系: 7.66, 防御系: 2.52, 控制系: 2.5, 元素系: 5.71, 精神系: 5.03, 辅助系: 1.37, 治疗系: 4.79, 召唤系: 1.72, 食物系: 1.11}],
   ]);
   const TYPICAL_ATTACK_SYSTEMS = Object.freeze(['强攻', '敏攻', '防御', '控制', '元素', '精神', '辅助', '治疗', '召唤', '食物']);
 
@@ -45969,11 +45969,17 @@
       const chainBudget = Number(preview.CONTINUOUS_ACTION_BUDGET) || 40;
       const spiritRelease = chainKind === 'EQUIP' && ['武魂', '生命之火'].includes(String(chainDecl.releaseSlot || '').trim());
       const chainWindup = chainActor ? Math.max(0, Number(preview.actionWindup(chainActor, chainDecl, { travel: false })) || 0) : chainBudget;
-      const chainUsed = chainBudget - Math.min(chainBudget, Math.max(0, Number(request.actionOpportunity?.turnBudget ?? chainBudget))) + chainWindup;
+      // K45（11-30）：接续机会本回合前面几手的前摇也算（它的 turnBudget 是满额，剩多少在 immediateBudget；1v1 200 局 197 次在接续机会里放自用魂技，
+      // 实际没有一次再接着动）；抢拍、追击给的机会不再接着动（运行时 chainLink）；剩下的时间连一记普攻都放不下也接不上。RACE_CHAIN_FIT false 回旧。
+      const chainOpp = request.actionOpportunity || {}, chainFit = root.__LWCS_TUNE__?.RACE_CHAIN_FIT !== false, chainCont = chainFit && chainOpp.continuationGrant === true;
+      const chainLinked = !chainCont || /^continuous:/.test(String(chainOpp.grantId || ''));
+      const chainBefore = chainCont ? Math.max(0, chainBudget - Math.max(0, Number(chainOpp.immediateBudget ?? chainBudget))) : 0;
+      const chainUsed = chainBudget - Math.min(chainBudget, Math.max(0, Number(chainOpp.turnBudget ?? chainBudget))) + chainBefore + chainWindup;
+      const chainRoom = !chainFit || !chainActor || (Number(preview.basicAttackWindup?.(chainActor)) || 10) < chainBudget - chainUsed;
       const chainTargets = (Array.isArray(chainDecl.targetIds) ? chainDecl.targetIds : []).map(id => table.index.get(String(id)));
       const enemyAnswers = chainTargets.some(row => row !== undefined && table.sides[row] !== table.sides[actorRow] && table.units[row] &&
         !hasStateFlag(table.units[row], 'cannot_react') && !hasStateFlag(table.units[row], 'skip_turn'));
-      if ((['BASIC_ATTACK', 'RELEASE_SKILL', 'USE_ITEM'].includes(chainKind) && chainWindup > 0 || spiritRelease) && !enemyAnswers && chainUsed < chainBudget) {
+      if ((['BASIC_ATTACK', 'RELEASE_SKILL', 'USE_ITEM'].includes(chainKind) && chainWindup > 0 || spiritRelease) && !enemyAnswers && chainLinked && chainRoom && chainUsed < chainBudget) {
         idle[actorRow] = clamp(chainUsed / chainBudget, 0, 1);
         if (strikeAt) strikeAt[actorRow] = idle[actorRow];
       }
