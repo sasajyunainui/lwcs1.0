@@ -2075,9 +2075,9 @@
   const GUARD_BREAK_RATIO = 2, GUARD_BREAK_DEFENDED_RATIO = 2.5;
   // 破防按落下的比例（用户 11-29「前提是被直接打中，或者说经过削减后，伤害的削减百分比 × 力量依然＞防御 2 倍」）：options.landedShare 给了就按
   // 力量 × 落下比例 > 防御 × GUARD_BREAK_RATIO（防御动作的 2.5 不再用，防御的减伤已在落下比例里）；没给（打之前的预估、只硬接、胜负条件接近度）照旧。
-  // 落下比例 = 扣掉应对减伤 / 减伤状态 / 护盾后落到身上的 ÷ 整招（不受剩余血量截断）。GUARD_BREAK_LANDED true 开，默认关。
-  const GUARD_BREAK_LANDED = root.__LWCS_TUNE__?.GUARD_BREAK_LANDED === true;
-  // 破防事件（统计用，11-29）：GUARD_BREAK_TRACE true 时破防写一条 runtime_trace；GUARD_BREAK_LANDED 开时也写。
+  // 落下比例 = 扣掉应对减伤 / 减伤状态 / 护盾后落到身上的 ÷ 整招（不受剩余血量截断）。默认开（用户 11-29「做」），GUARD_BREAK_LANDED false 关回旧线。
+  const GUARD_BREAK_LANDED = root.__LWCS_TUNE__?.GUARD_BREAK_LANDED !== false;
+  // 破防事件（统计用，11-29）：破防写一条 runtime_trace（GUARD_BREAK_LANDED 开时写；关时 GUARD_BREAK_TRACE true 也写）。
   const GUARD_BREAK_TRACE = GUARD_BREAK_LANDED || root.__LWCS_TUNE__?.GUARD_BREAK_TRACE === true;
   // 削弱防御（用户 11-17「霍雨浩当时是连用三招，其实是类似于削弱对方防御能力的」）: what of the target's defence a 防御剥夺 / 精神抗性剥夺
   // takes away does not stand against the break either (its panel cuts — 虚弱 — are in its stat already), nor what the attacker's
@@ -6948,6 +6948,17 @@
   //   应对  远程来招：闪避 × RANGED_DODGE_MULT（被动闪避与主动闪避）、反应窗口 × RANGED_REACTION_WINDOW_MULT、反击空当 × RANGED_COUNTER_MULT.
   //   消耗  每次攻击的体力：近身 ×1.5，远程 ×0.5（ACTION_STAMINA_RATES 的 ATTACK / ATTACK_RANGED），远程另付 RANGED_MENTAL_RATE × 本级标准精神力上限.
   // Until 11-15 the two were one formula, one dodge, one window, one price.
+  // 近身攻击的攻（用户 11-29「伤害公式应该要保持通用」「将敏捷也引入伤害公式」）：力量 × (1 − MELEE_AGILITY_SHARE) ＋ 敏捷折算（敏捷 × 本级标准力量 ÷ 本级标准敏捷）
+  // × MELEE_AGILITY_SHARE，各系同一公式；破防、硬接、卸力仍看力量。真实伤害的攻（同日「真实伤害改成按魂力」）：魂力折算（同远程的魂力那一份，不含力量）。
+  // LWCS_TUNE：MELEE_AGILITY_SHARE 0 = 旧（只看力量），TRUE_DAMAGE_BY_SOUL false = 旧（看力量）。
+  const MELEE_AGILITY_SHARE = clamp(Number(root.__LWCS_TUNE__?.MELEE_AGILITY_SHARE ?? 0.25), 0, 1), TRUE_DAMAGE_BY_SOUL = root.__LWCS_TUNE__?.TRUE_DAMAGE_BY_SOUL !== false;
+  function meleeAttackStat(actor = {}, strength = 0, agility = 0) {
+    if (!(MELEE_AGILITY_SHARE > 0) || !(agility > 0)) return strength;
+    const level = unitLevelOf(actor);
+    const base = typeof root.__LWCS_GET_BASE_STATS__ === 'function' ? root.__LWCS_GET_BASE_STATS__(level) : null;
+    const scale = Number(base?.str) > 0 && Number(base?.agi) > 0 ? Number(base.str) / Number(base.agi) : 0;
+    return scale > 0 ? (1 - MELEE_AGILITY_SHARE) * strength + MELEE_AGILITY_SHARE * agility * scale : strength;
+  }
   const RANGED_STRENGTH_SHARE = 0.3, RANGED_DODGE_MULT = 1.15, RANGED_REACTION_WINDOW_MULT = 1.2, RANGED_COUNTER_MULT = 0.5;
   const RANGED_MENTAL_RATE = 0.01;
   // 精神攻击（用户 2026-11-15「精神伤害也很难被反击，同时命中很高，但是对方也用精神对轰的话，输方受到的伤害会加倍」）, starting
@@ -6996,12 +7007,12 @@
     return !!declaration && declarationDamageClass(declaration) === 'RANGED';
   }
   // 魂力 put on the 力量 scale of the unit's level (the level table's 力量 ÷ 魂力上限).
-  function rangedAttackStat(actor = {}, strength = 0, soulMax = 0) {
+  function rangedAttackStat(actor = {}, strength = 0, soulMax = 0, share = RANGED_STRENGTH_SHARE) {
     const level = unitLevelOf(actor);
     const base = typeof root.__LWCS_GET_BASE_STATS__ === 'function' ? root.__LWCS_GET_BASE_STATS__(level) : null;
     const scale = Number(base?.str) > 0 && Number(base?.sp_max) > 0 ? Number(base.str) / Number(base.sp_max) : 0;
     if (!(scale > 0) || !(soulMax > 0)) return strength;
-    return RANGED_STRENGTH_SHARE * strength + (1 - RANGED_STRENGTH_SHARE) * soulMax * scale;
+    return share * strength + (1 - share) * soulMax * scale;
   }
   // The 精神力 a ranged strike costs besides its stamina (the level table's 精神力上限 × RANGED_MENTAL_RATE).
   function rangedActionMentalCost(actor = {}) {
@@ -7304,10 +7315,14 @@
       : Number.isFinite(Number(actorProfile?.stats?.[attackKey]))
         ? Number(actorProfile.stats[attackKey])
         : readCombatStat(actor, attackKey);
-    const attack = damageClass === 'RANGED'
-      ? rangedAttackStat(attacker, panelAttack, itemBase ? Number(itemBase.sp_max) || 0
-        : Number.isFinite(Number(actorProfile?.resourceMax?.魂力)) ? Number(actorProfile.resourceMax.魂力) : readResourceMax(actor, '魂力'))
-      : panelAttack;
+    const soulMaxOfAttack = itemBase ? Number(itemBase.sp_max) || 0
+      : Number.isFinite(Number(actorProfile?.resourceMax?.魂力)) ? Number(actorProfile.resourceMax.魂力) : readResourceMax(actor, '魂力');
+    const agilityOfAttack = itemBase ? Number(itemBase.agi) || 0
+      : Number.isFinite(Number(actorProfile?.stats?.agi)) ? Number(actorProfile.stats.agi) : readCombatStat(actor, 'agi');
+    const attack = damageClass === 'RANGED' ? rangedAttackStat(attacker, panelAttack, soulMaxOfAttack)
+      : damageClass === 'TRUE' && TRUE_DAMAGE_BY_SOUL ? rangedAttackStat(attacker, panelAttack, soulMaxOfAttack, 0)
+        : damageClass === 'MELEE' ? meleeAttackStat(attacker, panelAttack, agilityOfAttack)
+          : panelAttack;
     const rawDefense = Math.max(
       1,
       Number.isFinite(Number(targetProfile?.stats?.[defenseKey]))
