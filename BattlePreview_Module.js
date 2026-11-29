@@ -6943,7 +6943,7 @@
   }
   // 近身与远程（用户 2026-11-15「近身的反应，闪避率，反击都应该和远程区别开。近身伤害靠力量+魂力，远程应该主要靠魂力」「远程会
   // 增加精神力消耗，近身会增加体力消耗」「先这样吧，起码把框架做起来，后面再调整平衡」）. Starting values:
-  //   伤害  远程的攻 = RANGED_STRENGTH_SHARE × 力量 + (1 − it) × 魂力折算（魂力上限 × 本级标准力量 ÷ 本级标准魂力上限）; 近身照旧力量;
+  //   伤害  远程的攻 = RANGED_STRENGTH_SHARE × 力量 + (1 − it) × 魂力折算（11-29 起占比 0，折算另乘 SOUL_ATTACK_LEVEL_RATIO）（魂力上限 × 本级标准力量 ÷ 本级标准魂力上限）; 近身照旧力量;
   //         两者都乘魂力驱动、都对防御。
   //   应对  远程来招：闪避 × RANGED_DODGE_MULT（被动闪避与主动闪避）、反应窗口 × RANGED_REACTION_WINDOW_MULT、反击空当 × RANGED_COUNTER_MULT.
   //   消耗  每次攻击的体力：近身 ×1.5，远程 ×0.5（ACTION_STAMINA_RATES 的 ATTACK / ATTACK_RANGED），远程另付 RANGED_MENTAL_RATE × 本级标准精神力上限.
@@ -6955,14 +6955,30 @@
   // 近身魂技的攻（用户 11-29「嗯，可以改」；11-15「近身伤害靠力量+魂力」）：MELEE_SKILL_PHYSICAL_SHARE × 近身攻击 ＋ 其余 × 魂力折算，各系同一公式；普攻只看近身攻击。
   // LWCS_TUNE MELEE_SKILL_PHYSICAL_SHARE 1 = 旧（魂技同普攻）。
   const MELEE_SKILL_PHYSICAL_SHARE = clamp(Number(root.__LWCS_TUNE__?.MELEE_SKILL_PHYSICAL_SHARE ?? 0.3), 0, 1);
-  function meleeAttackStat(actor = {}, strength = 0, agility = 0) {
-    if (!(MELEE_AGILITY_SHARE > 0) || !(agility > 0)) return strength;
+  // 近身魂技里近身那一份的敏捷占比（用户 11-29「敏攻是近身……伤害不够说明敏捷系数不够」「你自己测一下，数字合理就行」）：比普攻的 MELEE_AGILITY_SHARE 高，
+  // 敏攻的普攻保持原样、魂技跟上强攻；各系同一公式。LWCS_TUNE MELEE_SKILL_AGILITY_SHARE 0.25 = 旧（同普攻）。
+  const MELEE_SKILL_AGILITY_SHARE = clamp(Number(root.__LWCS_TUNE__?.MELEE_SKILL_AGILITY_SHARE ?? 0.5), 0, 1);
+  function meleeAttackStat(actor = {}, strength = 0, agility = 0, agilityShare = MELEE_AGILITY_SHARE) {
+    if (!(agilityShare > 0) || !(agility > 0)) return strength;
     const level = unitLevelOf(actor);
     const base = typeof root.__LWCS_GET_BASE_STATS__ === 'function' ? root.__LWCS_GET_BASE_STATS__(level) : null;
     const scale = Number(base?.str) > 0 && Number(base?.agi) > 0 ? Number(base.str) / Number(base.agi) : 0;
-    return scale > 0 ? (1 - MELEE_AGILITY_SHARE) * strength + MELEE_AGILITY_SHARE * agility * scale : strength;
+    return scale > 0 ? (1 - agilityShare) * strength + agilityShare * agility * scale : strength;
   }
-  const RANGED_STRENGTH_SHARE = 0.3, RANGED_DODGE_MULT = 1.15, RANGED_REACTION_WINDOW_MULT = 1.2, RANGED_COUNTER_MULT = 0.5;
+  // 远程的攻只看魂力（用户 11-29「远程不看力量吗」；11-15「远程应该主要靠魂力」，旧值 0.3）。LWCS_TUNE RANGED_STRENGTH_SHARE 0.3 = 旧。
+  // 魂力折算的基准：本级标准力量 ÷ 本级标准魂力，再乘本级「典型强攻近身攻击 ÷ 魂力折算」（SOUL_ATTACK_LEVEL_RATIO）。等级把魂力涨得远快于力量，
+  // 除以本级标准后这份成长被抹掉，而力量另有训练和魂骨（45 级 1.1 倍、95 级 1.5 倍），魂力那份越到高级越弱；乘回来后各级魂力与近身同步。
+  // 道具（对应等级）和召唤物没有训练成长，不乘。LWCS_TUNE SOUL_ATTACK_LEVEL false 关。测量：lwcs-runs/soulk.mjs（强攻、均衡倾向 10 人的中位；100 级以上不稳，取 1.2）。
+  const SOUL_ATTACK_LEVEL = root.__LWCS_TUNE__?.SOUL_ATTACK_LEVEL !== false;
+  const SOUL_ATTACK_LEVEL_RATIO = Object.freeze([[10, 1], [20, 1.03], [30, 1.06], [40, 1.09], [50, 1.12], [60, 1.18], [70, 1.24], [80, 1.32], [90, 1.42], [95, 1.53], [99, 1.6], [100, 1.2]]);
+  function soulAttackLevelRatio(level = 1) {
+    const rows = SOUL_ATTACK_LEVEL_RATIO, index = rows.findIndex(([at]) => at >= level);
+    if (index < 0) return rows[rows.length - 1][1];
+    if (index === 0) return rows[0][1];
+    const [lowLevel, low] = rows[index - 1], [highLevel, high] = rows[index];
+    return low + (high - low) * (level - lowLevel) / (highLevel - lowLevel);
+  }
+  const RANGED_STRENGTH_SHARE = clamp(Number(root.__LWCS_TUNE__?.RANGED_STRENGTH_SHARE ?? 0), 0, 1), RANGED_DODGE_MULT = 1.15, RANGED_REACTION_WINDOW_MULT = 1.2, RANGED_COUNTER_MULT = 0.5;
   const RANGED_MENTAL_RATE = 0.01;
   // 精神攻击（用户 2026-11-15「精神伤害也很难被反击，同时命中很高，但是对方也用精神对轰的话，输方受到的伤害会加倍」）, starting
   // values: its miss chance — passive and active dodge — × MENTAL_DODGE_MULT; the opening to strike back after it × MENTAL_COUNTER_MULT;
@@ -7010,12 +7026,12 @@
     return !!declaration && declarationDamageClass(declaration) === 'RANGED';
   }
   // 魂力 put on the 力量 scale of the unit's level (the level table's 力量 ÷ 魂力上限).
-  function rangedAttackStat(actor = {}, strength = 0, soulMax = 0, share = RANGED_STRENGTH_SHARE) {
+  function rangedAttackStat(actor = {}, strength = 0, soulMax = 0, share = RANGED_STRENGTH_SHARE, grown = true) {
     const level = unitLevelOf(actor);
     const base = typeof root.__LWCS_GET_BASE_STATS__ === 'function' ? root.__LWCS_GET_BASE_STATS__(level) : null;
     const scale = Number(base?.str) > 0 && Number(base?.sp_max) > 0 ? Number(base.str) / Number(base.sp_max) : 0;
     if (!(scale > 0) || !(soulMax > 0)) return strength;
-    return share * strength + (1 - share) * soulMax * scale;
+    return share * strength + (1 - share) * soulMax * scale * (grown && SOUL_ATTACK_LEVEL && !isSummonUnit(actor) ? soulAttackLevelRatio(level) : 1);
   }
   // The 精神力 a ranged strike costs besides its stamina (the level table's 精神力上限 × RANGED_MENTAL_RATE).
   function rangedActionMentalCost(actor = {}) {
@@ -7324,10 +7340,10 @@
       : Number.isFinite(Number(actorProfile?.resourceMax?.魂力)) ? Number(actorProfile.resourceMax.魂力) : readResourceMax(actor, '魂力');
     const agilityOfAttack = itemBase ? Number(itemBase.agi) || 0
       : Number.isFinite(Number(actorProfile?.stats?.agi)) ? Number(actorProfile.stats.agi) : readCombatStat(actor, 'agi');
-    const attack = damageClass === 'RANGED' ? rangedAttackStat(attacker, panelAttack, soulMaxOfAttack)
-      : damageClass === 'TRUE' && TRUE_DAMAGE_BY_SOUL ? rangedAttackStat(attacker, panelAttack, soulMaxOfAttack, 0)
+    const attack = damageClass === 'RANGED' ? rangedAttackStat(attacker, panelAttack, soulMaxOfAttack, RANGED_STRENGTH_SHARE, !itemBase)
+      : damageClass === 'TRUE' && TRUE_DAMAGE_BY_SOUL ? rangedAttackStat(attacker, panelAttack, soulMaxOfAttack, 0, !itemBase)
         : damageClass === 'MELEE' ? (basicStrike || MELEE_SKILL_PHYSICAL_SHARE >= 1 ? meleeAttackStat(attacker, panelAttack, agilityOfAttack)
-          : rangedAttackStat(attacker, meleeAttackStat(attacker, panelAttack, agilityOfAttack), soulMaxOfAttack, MELEE_SKILL_PHYSICAL_SHARE))
+          : rangedAttackStat(attacker, meleeAttackStat(attacker, panelAttack, agilityOfAttack, MELEE_SKILL_AGILITY_SHARE), soulMaxOfAttack, MELEE_SKILL_PHYSICAL_SHARE, !itemBase))
           : panelAttack;
     const rawDefense = Math.max(
       1,
