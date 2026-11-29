@@ -10171,6 +10171,89 @@ function conditionSubject(condition = {}, actor = {}, target = {}, context = {})
       战斗效果: { ...effects, sp_gain_ratio: Number(effects.sp_gain_ratio || 0) / 2, men_gain_ratio: Number(effects.men_gain_ratio || 0) / 2, cannot_react: false } } };
     return true;
   }
+  /* 元素积蓄（V8 阶段 2；元素体系方案-讨论稿-20261125.md 第十八节「阶段 2 积蓄 实施方案」）：开启后挂在施法者身上，施法者照常行动。
+     开启效果的状态名带组成元素（「元素积蓄·金·木」；技能结构校验不认效果上的自定义字段）；掌控上限 C、每窗口增长、每点积蓄的维持精神力在开启时
+     由 BattleDecision elementAccumParams 按单位现算。预演、结算、估值共用这里。有效掌控 C' = C × 当前精神力 ÷ 上限（积蓄占用 E ÷ C 的精神力份额，多余精神力 ≤ 0 ⇔ E ≥ C'）。
+     每个自己的主动窗口开始时（BattleRuntime）：先扣维持，再按 C' 增长；E > C' 即失控——不能放出、中断，每窗口 ×1.3，满 1.5 C 或失控 2 窗口自爆。 */
+  const ELEMENT_ACCUM_KEY = '__auto__:元素积蓄', ELEMENT_ACCUM_STATE = '元素积蓄', ELEMENT_ACCUM_END_STATE = '元素积蓄散去';
+  const ELEMENT_ACCUM_OVERFLOW_GROWTH = 1.3, ELEMENT_ACCUM_BURST_RATIO = 1.5, ELEMENT_ACCUM_BURST_WINDOWS = 2;
+  const ELEMENT_ACCUM_INTERRUPT_KEEP = 0.5, ELEMENT_ACCUM_INTERRUPT_HIT = 0.3;
+  const isElementAccumState = name => String(name || '').trim() === ELEMENT_ACCUM_END_STATE || String(name || '').trim().startsWith(ELEMENT_ACCUM_STATE + '·');
+  const isElementAccumEffect = effect => String(effect?.原型 || '').trim() === '状态施加' && isElementAccumState(effect?.状态);
+  const elementAccumElements = effect => String(effect?.状态 || '').trim().startsWith(ELEMENT_ACCUM_STATE + '·')
+    ? String(effect.状态).trim().slice(ELEMENT_ACCUM_STATE.length + 1).split('·').filter(Boolean) : [];
+  function elementAccumOf(unit = {}) {
+    const accum = unit?.状态效果?.[ELEMENT_ACCUM_KEY]?.__积蓄;
+    return accum && typeof accum === 'object' ? accum : null;
+  }
+  function elementAccumControl(unit = {}, accum = elementAccumOf(unit), mental = readResource(unit, '精神力')) {
+    if (!accum) return 0;
+    return Math.max(0, Number(accum.C) || 0) * clamp(Number(mental) / Math.max(1, readResourceMax(unit, '精神力')), 0, 1);
+  }
+  function elementAccumStateEntry(accum = {}) {
+    const E = Math.round(Number(accum.E) || 0), C = Math.round(Number(accum.C) || 0), names = (accum.元素 || []).join('、');
+    return { 状态: ELEMENT_ACCUM_STATE, 状态名称: ELEMENT_ACCUM_STATE, 类型: 'buff', duration: 99, 持续回合: 99,
+      描述: accum.失控窗口 > 0 ? `元素积蓄失控（${names}）：积蓄 ${E}，超过掌控，就要自爆` : `元素积蓄（${names}）：积蓄 ${E} / 掌控 ${C}`,
+      面板修改比例: {}, 面板固定修正: {}, 战斗效果: {}, __积蓄: accum };
+  }
+  // 开启（in place）；已在积蓄时 false。
+  // elements 可以是开启效果（读状态名里的元素）或元素数组；参数按单位现算（BattleDecision elementAccumParams）。
+  function beginElementAccum(unit = {}, elements = [], sourceActionId = '', round = 0) {
+    const list = Array.isArray(elements) ? elements : elementAccumElements(elements);
+    if (elementAccumOf(unit) || !list.length) return false;
+    const params = root.__LWCS_BATTLE_DECISION__?.elementAccumParams?.(unit, list);
+    if (!params) return false;
+    const accum = { 元素: [...params.元素], C: Math.max(1, Number(params.C) || 1), 增长: Math.max(0, Number(params.增长) || 0),
+      维持: Math.max(0, Number(params.维持) || 0), E: Math.max(0, Number(params.增长) || 0), 失控窗口: 0, 开启回合: Number(round) || 0,
+      sourceActionId: String(sourceActionId || '') };
+    unit.状态效果 = { ...(unit.状态效果 || {}), [ELEMENT_ACCUM_KEY]: elementAccumStateEntry(accum) };
+    return true;
+  }
+  // 放出、中断或自爆后撤掉；返回撤掉的积蓄。
+  function endElementAccum(unit = {}) {
+    const accum = elementAccumOf(unit);
+    if (!accum) return null;
+    const { [ELEMENT_ACCUM_KEY]: gone, ...rest } = unit.状态效果;
+    unit.状态效果 = rest;
+    return accum;
+  }
+  function setElementAccum(unit = {}, accum = {}) {
+    unit.状态效果 = { ...(unit.状态效果 || {}), [ELEMENT_ACCUM_KEY]: elementAccumStateEntry(accum) };
+  }
+  // 下一个窗口开始时会怎样（不改 unit）：维持扣多少精神力、积蓄变成多少、是否刚失控、是否自爆。
+  function elementAccumNext(unit = {}, accum = elementAccumOf(unit)) {
+    if (!accum) return null;
+    const E = Math.max(0, Number(accum.E) || 0), C = Math.max(1, Number(accum.C) || 1), mental = readResource(unit, '精神力');
+    const upkeep = Math.min(mental, Math.max(0, Number(accum.维持) || 0) * E), control = elementAccumControl(unit, accum, mental - upkeep);
+    if (accum.失控窗口 > 0) {
+      const grown = E * ELEMENT_ACCUM_OVERFLOW_GROWTH, windows = accum.失控窗口 + 1;
+      return { upkeep, control, E: grown, 失控窗口: windows, overflowStarted: false, burst: grown >= ELEMENT_ACCUM_BURST_RATIO * C || windows >= ELEMENT_ACCUM_BURST_WINDOWS };
+    }
+    if (E > control) return { upkeep, control, E, 失控窗口: 1, overflowStarted: true, burst: E >= ELEMENT_ACCUM_BURST_RATIO * C };
+    return { upkeep, control, E: Math.min(E + Math.max(0, Number(accum.增长) || 0), Math.max(E, control)), 失控窗口: 0, overflowStarted: false, burst: false };
+  }
+  // 被打断（硬控落下、一下掉超过三成生命上限）：积蓄散掉一半。返回 { before, after } 或 null。
+  function interruptElementAccum(unit = {}) {
+    const accum = elementAccumOf(unit);
+    if (!accum) return null;
+    const before = Number(accum.E) || 0, after = before * ELEMENT_ACCUM_INTERRUPT_KEEP;
+    setElementAccum(unit, { ...accum, E: after });
+    return { before, after };
+  }
+  // 自爆范围：E ÷ C 小于 1.25 只到与之交手的人，小于 1.5 加同排（双方），再大全场；施法者自己总在内。
+  function elementAccumBurstUnits(world = {}, unit = {}, accum = elementAccumOf(unit)) {
+    if (!accum) return [];
+    const ratio = (Number(accum.E) || 0) / Math.max(1, Number(accum.C) || 1);
+    const others = listUnits(world).map(entry => entry.unit).filter(other => other && unitId(other) !== unitId(unit) && isBattleCapable(other) && !hasLeftBattle(other));
+    const engaged = new Set(lockedOpponentsOf(world, unit).map(other => String(unitId(other))));
+    const row = unitPosition(unit);
+    return [unit, ...others.filter(other => ratio >= 1.5 || engaged.has(String(unitId(other))) || (ratio >= 1.25 && unitPosition(other) === row))];
+  }
+  // 放出 / 自爆的伤害效果（威力 = 积蓄量，元素远程，附带属性是组成元素）。
+  function elementAccumDamageEffect(accum = {}, scope = '单体') {
+    return { 原型: '伤害结算', 目标: scope, 威力倍率: Number((Number(accum.E) || 0).toFixed(1)), 伤害类型: '远程攻击', 生效方式: '独立生效',
+      结算标签: '标准伤害', 抗性类型: '元素抗性', 附带属性: [...(accum.元素 || [])] };
+  }
   // Lights it on `unit` in place: the state, the panel and the pools; false when it is already burning.
   function igniteLifeFire(unit = {}, currentTick = 0) {
     if (lifeFireLit(unit)) return false;
@@ -10546,7 +10629,7 @@ function conditionSubject(condition = {}, actor = {}, target = {}, context = {})
         // 释放斗铠 / 机甲的内部结算（S80-A armourReleaseEffect）：不在技能表里，设计台与生成都用不到。
         // 开武魂（spiritReleaseOptions）同样是内部状态「武魂已释放」。
         const internal = prototype === '结算修正' && field === '结算' && normalized === '装备吸收' && !!effect?.__装备释放 ||
-          prototype === '状态施加' && field === '状态' && ['武魂已释放', '生命之火', '冥想', '前压', '后撤', CONTROL_STRIKE_STATE, GEAR_STRIKE_STATE, RECALL_STATE].includes(normalized);
+          prototype === '状态施加' && field === '状态' && ['武魂已释放', '生命之火', '冥想', '前压', '后撤', CONTROL_STRIKE_STATE, GEAR_STRIKE_STATE, RECALL_STATE].includes(normalized) || isElementAccumState(normalized);
         if (normalized && !internal && !(accepted ? accepted.has(normalized) : fieldDefinition.选项.includes(normalized))) {
           throw new Error(`battle_preview_unknown_enum:${prototype}:${field}:${normalized}`);
         }
@@ -12980,6 +13063,8 @@ function conditionSubject(condition = {}, actor = {}, target = {}, context = {})
     if (isLifeFireEffect(effect)) return igniteLifeFire(unit, 0);
     // 冥想 (beginMeditation): its own key and recovery.
     if (isMeditationEffect(effect)) return beginMeditation(unit);
+    // 元素积蓄（beginElementAccum / endElementAccum）：开启挂上，放出、中断撤掉。
+    if (isElementAccumEffect(effect)) return String(effect.状态).trim() !== ELEMENT_ACCUM_END_STATE ? beginElementAccum(unit, effect, sourceActionId) : !!endElementAccum(unit);
     if (isSpiritReleaseEffect(effect)) {
       if (!spiritUnreleased(unit)) return false;
       unit.状态效果 = { ...(unit.状态效果 || {}), [SPIRIT_UNRELEASED_KEY]: spiritReleasedMarker(unit) };
@@ -27565,6 +27650,8 @@ function conditionSubject(condition = {}, actor = {}, target = {}, context = {})
     meditating,
     beginMeditation, meditationSupplyAmount, dropMeditationSupply, drainSoulToolGear, soulToolGearLeft,
     interruptMeditation,
+    ELEMENT_ACCUM_KEY, ELEMENT_ACCUM_STATE, ELEMENT_ACCUM_END_STATE, ELEMENT_ACCUM_INTERRUPT_HIT, isElementAccumEffect, isElementAccumState, elementAccumOf, elementAccumControl, beginElementAccum,
+    endElementAccum, setElementAccum, elementAccumNext, interruptElementAccum, elementAccumBurstUnits, elementAccumDamageEffect,
     naturalRecoveryRatios,
     spiritReleasedMarker,
     lifeFireOptions,

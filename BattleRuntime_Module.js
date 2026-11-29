@@ -6044,6 +6044,18 @@
     return null;
   }
 
+  // 元素积蓄（BattlePreview interruptElementAccum）：一下掉超过三成生命上限（护盾吸收的不算）就散掉一半。
+  function breakElementAccumOnHit(combatData = {}, payload = {}) {
+    if (String(payload?.eventKind || '').trim() !== 'hit_result' || !previewRuntime.elementAccumOf) return null;
+    const targetId = String(payload.targetId || '').trim();
+    const target = targetId ? listCombatUnits(combatData).find(unit => isUnitIdentityMatch(unit, targetId)) : null;
+    if (!target || !previewRuntime.elementAccumOf(target)) return null;
+    const damage = Number(payload?.appliedDamage ?? payload?.meta?.appliedDamage) || 0;
+    if (!(damage > previewRuntime.ELEMENT_ACCUM_INTERRUPT_HIT * previewRuntime.readHpMax(target))) return null;
+    const cut = previewRuntime.interruptElementAccum(target);
+    return cut ? { unit: target, ...cut, damage } : null;
+  }
+
   // 主动出手的命中加到出手者 dealtLog 的最后一格（见 attackLog 处）。
   function tallyDealt(combatData = {}, payload = {}) {
     if (String(payload?.eventKind || '').trim() !== 'hit_result' || String(payload?.actionRole || '').toUpperCase() !== 'ACTIVE') return;
@@ -6061,6 +6073,7 @@
     const rootData = combatLedgerRoot(combatData);
     const attackProgress = tallyAttack(rootData, payload);
     const meditationBroken = breakMeditationOnHit(rootData, payload);
+    const accumBroken = breakElementAccumOnHit(rootData, payload);
     tallyDealt(rootData, payload);
     const ledger = ensureLedger(rootData);
     const runtimeState = ensureCombatRuntime(rootData);
@@ -6458,6 +6471,12 @@
         actorId: attackProgress.attackerId, actorName: attackProgress.attackerName, targetId: attackProgress.targetId, targetName: attackProgress.targetName,
         result: attackProgress.required > 0 && attackProgress.count >= attackProgress.required ? 'reached' : 'counted',
         meta: { progress: { ...attackProgress, triggeringEventId: String(event?.eventId || '').trim() } } });
+    }
+    if (accumBroken) {
+      writeMechanicEvent(rootData, { eventKind: 'element_accum', actionName: '元素积蓄', round,
+        actorId: previewRuntime.unitId(accumBroken.unit), actorName: previewRuntime.unitName(accumBroken.unit), targetId: previewRuntime.unitId(accumBroken.unit), targetName: previewRuntime.unitName(accumBroken.unit),
+        result: 'interrupted', meta: { elementAccum: { phase: 'interrupt', reason: 'HEAVY_HIT', before: accumBroken.before, after: accumBroken.after, damage: accumBroken.damage,
+          byActorId: String(event?.actorId || '').trim(), triggeringEventId: String(event?.eventId || '').trim() } } });
     }
     if (meditationBroken) {
       writeMechanicEvent(rootData, { eventKind: 'meditation_interrupted', actionName: '冥想', round,
@@ -14169,6 +14188,22 @@
           }));
           return;
         }
+        // 元素积蓄（BattlePreview beginElementAccum / endElementAccum）：开启挂上，放出、中断撤掉。
+        if (previewRuntime.isElementAccumEffect?.(effect)) {
+          const opening = stateName !== previewRuntime.ELEMENT_ACCUM_END_STATE, before = previewRuntime.elementAccumOf(target);
+          const done = opening ? previewRuntime.beginElementAccum(target, effect, actionEvent.actionId, Number(combatData?.回合 || 0)) : !!previewRuntime.endElementAccum(target);
+          const after = previewRuntime.elementAccumOf(target);
+          facts.push(writeLedgerEvent(combatData, {
+            eventKind: 'state_apply', round: Number(combatData?.回合 || 0), actorName: previewRuntime.unitName(actor), targetName: previewRuntime.unitName(target),
+            actionName, actionType: actionKind, actorControl, actionRole, actionId: actionEvent.actionId, sourceActionId: actionEvent.actionId,
+            parentNodeId: actionEvent.chainNodeId || '', sourceNodeId: actionEvent.chainNodeId || '',
+            result: done ? 'applied' : 'no_effect', resultState: done ? 'APPLIED' : 'NO_EFFECT', primaryOutcome: done ? 'state_applied' : 'no_effect', duration: 1,
+            effectPrototype: prototype, factType: 'STATE', sourceEffectId, operation: 'STATE_APPLY',
+            meta: { source: 'structured_runtime', effectIndex, stateName, resolutionReason: done ? (opening ? 'ELEMENT_ACCUM_BEGUN' : 'ELEMENT_ACCUM_ENDED') : 'ELEMENT_ACCUM_NO_CHANGE',
+              operation: 'STATE_APPLY', elementAccum: { phase: opening ? 'begin' : 'end', before: before ? cloneValue(before) : null, after: after ? cloneValue(after) : null } },
+          }));
+          return;
+        }
         // 冥想: its own key and recovery (BattlePreview beginMeditation).
         if (stateName === '冥想' && previewRuntime.beginMeditation) {
           const sat = previewRuntime.beginMeditation(target);
@@ -15259,6 +15294,42 @@
     });
   }
 
+  // 元素积蓄的一个窗口：扣维持精神力，增长或失控；失控到头自爆——范围内每人（含自己与队友）吃威力 E 的元素远程一下（同一伤害公式，护盾先吸），
+  // 直接扣生命，记 element_accum（每窗口）与 state_tick（每个挨到的人）。
+  function settleElementAccumWindow(combatData = {}, actor = {}) {
+    const accum = previewRuntime.elementAccumOf(actor), next = accum ? previewRuntime.elementAccumNext(actor, accum) : null;
+    if (!next) return null;
+    const round = Number(combatData?.回合 || 0), menBefore = Number(previewRuntime.readResource(actor, '精神力')) || 0;
+    if (next.upkeep > 0) writeCombatResource(actor, 'men', Math.max(0, menBefore - next.upkeep));
+    const grown = { ...accum, E: next.E, 失控窗口: next.失控窗口 };
+    const base = { actorId: previewRuntime.unitId(actor), actorName: previewRuntime.unitName(actor), targetId: previewRuntime.unitId(actor), targetName: previewRuntime.unitName(actor) };
+    const meta = { before: Number(accum.E) || 0, after: next.E, C: Number(accum.C) || 0, control: next.control, upkeep: next.upkeep, menBefore, 失控窗口: next.失控窗口 };
+    if (!next.burst) {
+      previewRuntime.setElementAccum(actor, grown);
+      writeMechanicEvent(combatData, { eventKind: 'element_accum', actionName: '元素积蓄', round, ...base, result: next.失控窗口 > 0 ? 'overflow' : 'grow',
+        meta: { elementAccum: { phase: next.overflowStarted ? 'overflow' : next.失控窗口 > 0 ? 'overflow_grow' : 'grow', ...meta } } });
+      return grown;
+    }
+    const victims = previewRuntime.elementAccumBurstUnits(combatData, actor, grown);
+    previewRuntime.endElementAccum(actor);
+    const effect = { ...previewRuntime.elementAccumDamageEffect(grown, '单体'), 所属技能: { 附带属性: [...(grown.元素 || [])] } };
+    const hits = victims.map(victim => {
+      const raw = Math.max(0, Math.round(Number(previewRuntime.buildDamageBasis(effect, actor, victim, null, { basisView: 'RUNTIME_ACTUAL', snapshotRevision: 'accum-burst',
+        resourceDriveEnabled: true, targetCount: 1, actionDamageMultiplier: 1, reactionDamageMultiplier: 1 })?.operands?.rawDamage) || 0));
+      const shield = absorbRuntimeShield(victim, raw, effect, actor), hpBefore = previewRuntime.readHp(victim);
+      const dealt = Math.min(hpBefore, Math.max(0, Number(shield.remainingDamage) || 0));
+      if (dealt > 0) setUnitHp(victim, hpBefore - dealt);
+      if (dealt > 0) writeStateHpTick(combatData, victim, previewRuntime.unitName(victim), { sourceActorId: base.actorId, sourceActorName: base.actorName,
+        sourceActionName: '元素积蓄自爆', sourceActionId: String(accum.sourceActionId || ''), sourceRound: round }, {}, '元素积蓄自爆', dealt, '伤害');
+      if (previewRuntime.readHp(victim) <= 0) triggerRevive(victim, previewRuntime.unitName(victim) || '目标');
+      if (victim.召唤键) syncSummonMirror(victim);
+      return { id: previewRuntime.unitId(victim), raw, absorbed: Number(shield.absorbed) || 0, dealt };
+    });
+    writeMechanicEvent(combatData, { eventKind: 'element_accum', actionName: '元素积蓄自爆', round, ...base, result: 'burst',
+      meta: { elementAccum: { phase: 'burst', ...meta, hits } } });
+    return null;
+  }
+
   function interruptStoredChargeByControl({
     combatData = {},
     sourceActor = {},
@@ -15268,6 +15339,14 @@
     stateName = '',
     force = false,
   } = {}) {
+    // 元素积蓄：同一判定的硬控落下，积蓄散掉一半（BattlePreview interruptElementAccum）；不影响下面的蓄力。
+    if (previewRuntime.elementAccumOf?.(target) && (force === true || structuredControlPreventsOpportunity(target?.状态效果?.[stateName] || {}, actionRole))) {
+      const cut = previewRuntime.interruptElementAccum(target);
+      if (cut) writeMechanicEvent(combatData, { eventKind: 'element_accum', actionName: '元素积蓄', round: Number(combatData?.回合 || 0),
+        actorId: previewRuntime.unitId(target), actorName: previewRuntime.unitName(target), targetId: previewRuntime.unitId(target), targetName: previewRuntime.unitName(target),
+        result: 'interrupted', meta: { elementAccum: { phase: 'interrupt', reason: 'CONTROL', stateName, before: cut.before, after: cut.after,
+          byActorId: String(previewRuntime.unitId(sourceActor) || ''), triggeringEventId: String(actionEvent?.actionId || actionEvent?.eventId || '') } } });
+    }
     // 位移重做: 击退 / 换位拉敌方打断蓄力（force，状态 战斗效果.interrupt_charge）——不要求状态本身是控制。
     if (
       !target?.蓄力技能 ||
@@ -17022,6 +17101,8 @@
         ...(meta.jointWith ? { jointWith: String(meta.jointWith) } : {}),
         ...(meta.jointScreen && typeof meta.jointScreen === 'object' ? { jointScreen: cloneValue(meta.jointScreen) } : {}),
         ...(meta.jointShock && typeof meta.jointShock === 'object' ? { jointShock: cloneValue(meta.jointShock) } : {}),
+        // 元素积蓄（V8 阶段 2）：阶段、积蓄量前后、掌控、维持、自爆挨到的人。
+        ...(meta.elementAccum && typeof meta.elementAccum === 'object' ? { elementAccum: cloneValue(meta.elementAccum) } : {}),
         ...Object.fromEntries(['registrationEventId', 'deferredStateName', 'scheduledRound'].filter(key => Object.hasOwn(meta, key))
           .map(key => [key, typeof meta[key] === (key === 'scheduledRound' ? 'number' : 'string') ? meta[key] : null])),
         ...(Object.hasOwn(meta, 'deferredStateName') && Object.hasOwn(meta, 'duration') ? { duration: meta.duration } : {}),
@@ -19689,6 +19770,11 @@
             if (node.nodeKind === 'ACTIVE' && actor?.__battleRuntime?.pressure) { const { pressure, ...rest } = actor.__battleRuntime; actor.__battleRuntime = rest; }
             queue.recordTrace('CANCELLED', node, { reason: incapacityReason || 'UNAVAILABLE' });
             continue;
+          }
+          // 元素积蓄的窗口（BattlePreview elementAccumNext）：自己的主动机会开始时扣维持、增长或失控，失控到头就自爆（settleElementAccumWindow）。
+          if (node.nodeKind === 'ACTIVE' && node.actionRole === 'ACTIVE' && previewRuntime.elementAccumOf?.(actor)) {
+            settleElementAccumWindow(combatData, actor);
+            if (!previewRuntime.isBattleCapable(actor)) { queue.recordTrace('CANCELLED', node, { reason: 'ELEMENT_ACCUM_BURST' }); continue; }
           }
           // 冥想撑到了下次行动（用户 11-23）：没被打断就在这时回魂力、精神力（精神力至多回到上限的 MENTAL_NATURAL_CEILING），状态撤掉。
           if (node.nodeKind === 'ACTIVE' && node.actionRole === 'ACTIVE' && actor?.状态效果?.[previewRuntime.MEDITATION_KEY]?.__冥想) {

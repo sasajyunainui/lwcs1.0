@@ -5015,6 +5015,20 @@
   const ELEMENT_MOVES = root.__LWCS_TUNE__?.ELEMENT_MOVES === true;
   const ELEMENT_MOVE_POWER = 53, ELEMENT_CONTROL_SHARE = 0.05, ELEMENT_CONFLICTS = Object.freeze([['水', '火'], ['冰', '火'], ['光', '暗']]);
   const ELEMENT_MOVE_CACHE_MAX = 4000;
+  const ELEMENT_ACCUM_SOUL_SHARE = 0.3, ELEMENT_ACCUM_OPEN_MAX = 3, ELEMENT_ACCUM_CAP = 6;
+  // 积蓄进缓存键：积蓄量取整、失控窗口；没在积蓄为 '-'。
+  function elementAccumKey(unit = {}) {
+    const accum = preview.elementAccumOf?.(unit);
+    return accum ? `${Math.round(Number(accum.E) || 0)}:${Number(accum.失控窗口) || 0}` : '-';
+  }
+  const elementAccumOpens = new WeakMap();
+  // 积蓄的开启动作卡（不在积蓄中才有）：{ slot, name, windup, description, effect, resourceCosts }。
+  function elementAccumOpenOptions(unit = {}) {
+    if (!ELEMENT_MOVES || preview.elementAccumOf(unit)) return [];
+    const view = elementMoveSkillView(unit);
+    return view ? elementAccumOpens.get(view) || [] : [];
+  }
+  const isElementAccumSkill = skill => !!skill && typeof skill === 'object' && ['开启', '放出', '中断'].includes(String(skill.元素积蓄 || ''));
   const elementMoveCache = new Map();
   // 每种元素加在伤害招上的特性（约 3 COST，多元素按 1 / n 稀释）。
   // 打在别人身上的效果按精神力驱动（校验要求目标驱动效果写驱动属性与影响方向）。
@@ -5037,13 +5051,26 @@
     if (!unit || typeof unit !== 'object' || preview.isSummonUnit(unit)) return false;
     return /元素/.test(String(unit?.系别 || unit?.第1武魂?.系别 || '')) || /银龙王|龙神/.test(String(unit?.血脉之力?.血脉 || ''));
   }
+  // 开启积蓄时的参数（BattlePreview beginElementAccum 调）：C = 6 × 53 × r × 亲和，r = 精神力上限 ÷ 本级典型元素系精神力（夹 0.36～4）；
+  // 每窗口增长 = 弹的威力 53 × m；维持 = 本级典型精神力 1% / 每 53 积蓄。
+  function elementAccumParams(unit = {}, elements = []) {
+    if (!elementMoveUser(unit) || !elements.length) return null;
+    const level = Number(preview.readEffectiveUnitLevel(unit)) || 1, menMax = Math.max(1, Number(preview.readResourceMax(unit, '精神力')) || 1);
+    const base = typeof root.__LWCS_GET_BASE_STATS__ === 'function' ? root.__LWCS_GET_BASE_STATS__(level) : null;
+    const typicalMen = Math.max(1, (Number(base?.men_max) || menMax) * (Number(typicalSystemStat(level, '元素系')?.men_max) || 1));
+    const focus = clamp(Math.sqrt(menMax / typicalMen), 0.6, 2), ratio = clamp(menMax / typicalMen, 0.36, 4), affinity = 1;
+    return { 元素: [...elements], C: Number((ELEMENT_ACCUM_CAP * ELEMENT_MOVE_POWER * ratio * affinity).toFixed(1)),
+      增长: Number((ELEMENT_MOVE_POWER * focus * affinity).toFixed(1)), 维持: Number((typicalMen * 0.01 / ELEMENT_MOVE_POWER).toFixed(5)) };
+  }
   function elementMoveSkillView(unit = {}) {
     if (!ELEMENT_MOVES || !elementMoveUser(unit)) return null;
     const elements = [...new Set(preview.readCallableElements(unit))].filter(Boolean);
     if (!elements.length) return null;
     const level = Number(preview.readEffectiveUnitLevel(unit)) || 1, menMax = Math.max(1, Number(preview.readResourceMax(unit, '精神力')) || 1);
     const soul = Math.max(1, Math.round(preview.basicSoulCost(unit, 'BASIC_ATTACK')));
-    const cacheKey = [elements.join('|'), level, Math.round(menMax), soul].join('#');
+    // 元素积蓄（阶段 2，BattlePreview elementAccumOf）：积蓄中给 放出 / 中断、其他调动魂力 × ELEMENT_ACCUM_SOUL_SHARE；没积蓄时给 开启。
+    const accum = preview.elementAccumOf(unit);
+    const cacheKey = [elements.join('|'), level, Math.round(menMax), soul, elementAccumKey(unit)].join('#');
     const cached = elementMoveCache.get(cacheKey);
     if (cached) return cached;
     const base = typeof root.__LWCS_GET_BASE_STATS__ === 'function' ? root.__LWCS_GET_BASE_STATS__(level) : null;
@@ -5056,7 +5083,8 @@
     const pairs = elements.slice(0, 5).flatMap((a, i) => elements.slice(i + 1, 5).map(b => [a, b]));
     const special = list => ['水火', '风火', '光暗', '光木', '火木', '土水', '土火', '土风'].some(pair => list.includes(pair[0]) && list.includes(pair[1]));
     const combos = [...singles, ...pairs.sort((x, y) => Number(special(y)) - Number(special(x))).slice(0, 3), ...(elements.length >= 3 ? [elements] : [])].filter(controllable);
-    const cost = n => ({ 魂力: String(soul), 精神力: String(Math.max(1, Math.round((Number(base?.men_max) || 100) * 0.01 * (1 + 0.45 * (n - 1))))) });
+    const moveSoul = accum ? Math.max(1, Math.round(soul * ELEMENT_ACCUM_SOUL_SHARE)) : soul;
+    const cost = n => ({ 魂力: String(moveSoul), 精神力: String(Math.max(1, Math.round((Number(base?.men_max) || 100) * 0.01 * (1 + 0.45 * (n - 1))))) });
     const windup = list => Math.max(1, Math.round(10 * (1 + 0.25 * (list.length - 1)) * windupScale * (list.includes('风') || list.includes('空间') ? 0.85 : 1)));
     const skill = (form, list, effects, extra = {}) => [`元素调动·${form}·${list.join('')}`, { 魂技名: `元素调动·${form}·${list.join('')}`, 来源类别: '元素调动', 承载方式: '直接生效', 附带属性: [...list],
       消耗: cost(list.length), 前摇: windup(list), 效果描述: `调动${list.join('、')}元素：${form}。`, _效果数组: effects, ...extra }];
@@ -5073,7 +5101,26 @@
     if (mover) out.push(skill('移', [mover], [{ 原型: '判定修正', 目标: '自身', 持续回合: 1, 判定: '闪避', 数值: '+12%', 生效方式: '独立生效' }]));
     const nurture = elements.find(name => ELEMENT_NURTURE.has(name));
     if (nurture) out.push(skill('滋养', [nurture], [{ 原型: '资源变化', 目标: '单体', 持续回合: 1, 资源: '生命', 数值: '+6%', 生效方式: '独立生效', ...ELEMENT_DRIVE }]));
+    // 积蓄：开启是动作卡（elementAccumOpenOptions，同冥想走 EQUIP；技能结构校验不认内部状态，而生成前校验读的是 collectSkills），
+    // 每个可掌控的组合至多 ELEMENT_ACCUM_OPEN_MAX 个，魂力 = 第一魂技标准消耗 = 2 × 普攻魂力消耗，精神力同弹；参数见 elementAccumParams。
+    // 放出（单体带各元素特性 / 群体）与中断只在积蓄中出现（生成时没有），前摇是弹的一半；失控中两者都不给。
+    const endAccum = { 原型: '状态施加', 目标: '自身', 状态: preview.ELEMENT_ACCUM_END_STATE, 持续回合: 1, 触发方式: '立即触发', 生效方式: '独立生效' };
+    const opens = accum ? [] : combos.slice(0, ELEMENT_ACCUM_OPEN_MAX).map(list => ({ slot: `积蓄·${list.join('')}`, name: `元素调动·积蓄·${list.join('')}`, windup: windup(list),
+      description: `开始积蓄${list.join('、')}元素：之后照常行动，积蓄每个窗口增长、扣精神力维持，超过掌控就失控自爆。`,
+      effect: { 原型: '状态施加', 目标: '自身', 状态: [preview.ELEMENT_ACCUM_STATE, ...list].join('·'), 持续回合: 1, 触发方式: '立即触发', 生效方式: '独立生效' },
+      resourceCosts: { 魂力: Math.max(1, 2 * soul), 精神力: Number(cost(list.length).精神力) } }));
+    if (accum && !(accum.失控窗口 > 0)) {
+      const list = accum.元素 || [], quick = Math.max(1, Math.round(windup(list) / 2)), name = list.join('');
+      const hit = scope => ({ ...preview.elementAccumDamageEffect(accum, scope) });
+      out.push([`元素调动·放出·单体·${name}`, { 魂技名: `元素调动·放出·单体·${name}`, 来源类别: '元素调动', 承载方式: '直接生效', 附带属性: [...list], 消耗: {}, 前摇: quick,
+        效果描述: `放出积蓄的${list.join('、')}元素（${Math.round(accum.E)}），打一个人。`, _效果数组: [hit('单体'), ...traits(list), endAccum], 元素积蓄: '放出' }]);
+      out.push([`元素调动·放出·群体·${name}`, { 魂技名: `元素调动·放出·群体·${name}`, 来源类别: '元素调动', 承载方式: '直接生效', 附带属性: [...list], 消耗: {}, 前摇: quick,
+        效果描述: `放出积蓄的${list.join('、')}元素（${Math.round(accum.E)}），打一片。`, _效果数组: [hit('群体'), endAccum], 元素积蓄: '放出' }]);
+      out.push([`元素调动·中断·${name}`, { 魂技名: `元素调动·中断·${name}`, 来源类别: '元素调动', 承载方式: '直接生效', 附带属性: [...list], 消耗: {}, 前摇: quick,
+        效果描述: '主动散掉积蓄，什么也不发生。', _效果数组: [endAccum], 元素积蓄: '中断' }]);
+    }
     const view = Object.freeze(Object.fromEntries(out));
+    if (opens.length) elementAccumOpens.set(view, Object.freeze(opens));
     if (elementMoveCache.size >= ELEMENT_MOVE_CACHE_MAX) elementMoveCache.clear();
     elementMoveCache.set(cacheKey, view);
     return view;
@@ -5085,7 +5132,7 @@
     const sealed = preview.sealedEquipmentSlots(unit);
     // 换装 (BattlePreview battleEquipment): what was put on in the battle carries its skills, what it replaced does not.
     const equipment = preview.battleEquipment(unit);
-    const sealKey = [...sealed].join('|') + '#' + soulToolAmmoKey(equipment || unit?.装备);
+    const sealKey = [...sealed].join('|') + '#' + soulToolAmmoKey(equipment || unit?.装备) + (ELEMENT_MOVES ? '#' + elementAccumKey(unit) : '');
     const cachedEntry = unitSkillCache.get(unit);
     const cachedUnitSkills = cachedEntry && cachedEntry.sealKey === sealKey && cachedEntry.equipment === equipment ? cachedEntry.skills : null;
     if (cachedUnitSkills) {
@@ -8073,6 +8120,14 @@
         equipmentSignature: `release:${option.slot}`,
       });
     });
+    // 元素积蓄的开启（elementAccumOpenOptions）：同冥想的动作卡，消耗写在 resourceCosts（预演与结算都按它扣）。
+    elementAccumOpenOptions(actor).forEach(option => {
+      const id = `${actorId}:release:${option.slot}`;
+      candidates.push({ candidateId: id, equipmentSignature: `release:${option.slot}`,
+        declaration: { actionId: id, actorId, actionKind: 'EQUIP', targetIds: [actorId], releaseSlot: option.slot, equipmentSignature: `release:${option.slot}`,
+          resourceCosts: { ...option.resourceCosts },
+          skill: { name: option.name, 魂技名: option.name, 前摇: option.windup, 消耗: '无', 效果描述: option.description, 来源类别: '元素调动', 元素积蓄: '开启', _效果数组: [option.effect] } } });
+    });
     // 砸控制物（T29, BattlePreview controlStrikeOptions）: 砸 a control on itself or an ally, the same path.
     candidates.push(...controlStrikeCandidates(actor, worldSnapshot, actorId));
     candidates.push(...gearStrikeCandidates(actor, worldSnapshot, actorId));
@@ -9616,6 +9671,7 @@
       preview.readCombatStat(unit, 'def'),
       preview.readCombatStat(unit, 'agi'),
       preview.readCombatStat(unit, 'men'),
+      elementAccumKey(unit),
       preview.staminaScaleForUnit(unit),
       actionQualityMultiplier(unit),
       cancellationProbabilityAtOpportunity(unit, 1),
@@ -39196,6 +39252,8 @@
     if (searchBounds?.noEffectPrefilter === false) return null;
     const kind = String(declaration?.actionKind || '').trim().toUpperCase();
     if (!['RELEASE_SKILL', 'USE_ITEM'].includes(kind) || !declaration.skill) return null;
+    // 元素积蓄的开启 / 中断只动自己：价值在推演排着的那一下（r20AccumRowStrikes），不按无效果剪。
+    if (isElementAccumSkill(declaration.skill)) return null;
     const world = request.visibleWorld, actor = findUnitInWorld(world, request.actorId);
     if (!actor) return null;
     if (result) {
@@ -40747,6 +40805,61 @@
     if (!Array.isArray(log) || !log.length) return base;
     return (log.reduce((sum, value) => sum + (Number(value) > 0 ? 1 : 0), 0) + R20_ATTACK_PRIOR * base) / (log.length + R20_ATTACK_PRIOR);
   }
+  function r20AccumStrikes(table, units, sides, acts, context, world) {
+    for (let row = 0; row < units.length; row += 1) {
+      if (!acts[row] || !preview.elementAccumOf(units[row])) continue;
+      const laid = r20AccumRowStrikes(row, units[row], units, sides, context, world, table.index);
+      if (laid.length) (table.strikes ||= []).push(...laid);
+    }
+  }
+  function r20AccumRowStrikes(row, unit, units, sides, context, world, index) {
+    const out = [], accum = preview.elementAccumOf(unit), next = accum ? preview.elementAccumNext(unit, accum) : null;
+    if (!next) return out;
+    {
+      let at = 1, grown = { ...accum, E: next.E, 失控窗口: next.失控窗口 };
+      // 下一窗口就失控的：失控中不能放出、中断，照失控的走法（每窗口 ×1.3、满 1.5 C 或 2 窗口）推到自爆那一窗口，按自爆排。
+      if (next.失控窗口 > 0 && !next.burst) {
+        const C = Math.max(1, Number(accum.C) || 1);
+        while (at < 4) {
+          at += 1;
+          grown = { ...grown, E: grown.E * 1.3, 失控窗口: grown.失控窗口 + 1 };
+          if (grown.E >= 1.5 * C || grown.失控窗口 >= 2) { next.burst = true; break; }
+        }
+      }
+      const skillOf = scope => ({ 魂技名: '元素调动·积蓄推演', 来源类别: '元素调动', 承载方式: '直接生效', 附带属性: [...(accum.元素 || [])], 消耗: {}, 前摇: 1,
+        _效果数组: [preview.elementAccumDamageEffect(grown, scope)] });
+      if (next.失控窗口 > 0) {
+        if (!next.burst) return out;
+        for (const victim of preview.elementAccumBurstUnits(world, unit, grown)) {
+          const to = index.get(String(preview.unitId(victim)));
+          if (to === undefined) continue;
+          const lands = r20AccumRawShare(unit, units[to], grown);
+          if (lands > 0) out.push({ from: row, to, at, delta: -lands, ...(to === row ? { self: true } : {}), accum: 'burst' });
+        }
+        return out;
+      }
+      const hit = skillOf('单体');
+      let best = null;
+      for (let to = 0; to < units.length; to += 1) {
+        if (sides[to] === sides[row] || !preview.isBattleCapable(units[to])) continue;
+        const lands = cachedBaseActionValue(unit, units[to], 'RELEASE_SKILL', hit, context, world) / 100;
+        if (lands > 0 && (!best || lands > best.lands)) best = { to, lands };
+      }
+      // 目标能接下多少，同蓄力一击（r20Meet 按这一下的分量）。
+      if (best) {
+        const keep = r20Meet(r20Stand(units[best.to], unit, { actionKind: 'RELEASE_SKILL', skill: hit, targetIds: [String(preview.unitId(units[best.to]))] }), r20Weight(best.lands)).keep;
+        out.push({ from: row, to: best.to, at, delta: -best.lands * keep, accum: 'release' });
+      }
+    }
+    return out;
+  }
+  // 自爆打在 victim 身上的份额（施法者自己吃全额，敌我不分，躲不开）：同一伤害公式。
+  function r20AccumRawShare(unit, victim, accum) {
+    const effect = { ...preview.elementAccumDamageEffect(accum, '单体'), 所属技能: { 附带属性: [...(accum.元素 || [])] } };
+    const raw = Number(preview.buildDamageBasis?.(effect, unit, victim, null, { basisView: 'RUNTIME_ACTUAL', snapshotRevision: 'accum', resourceDriveEnabled: true,
+      targetCount: 1, actionDamageMultiplier: 1, reactionDamageMultiplier: 1 })?.operands?.rawDamage) || 0;
+    return clamp(raw / Math.max(1, preview.readHpMax(victim)), 0, 1);
+  }
   function r20Cell(unit, other, friendly, self, context, world, skipped) {
     r20Work.cells += 1;
     // A hidden unit (隐匿/隐身/潜行) cannot be aimed at by a single-target action of an enemy that does not see through it.
@@ -40760,7 +40873,8 @@
       if (note) r20CellLast = { unit, other, from: cellFrom, basic: basic / 100, best: best / 100, ...note, why: '沉默或召唤被禁，只算普攻' };
       return best / 100;
     }
-    const all = affordablePreparedSkills(unit), own = r20Usable(unit, all);
+    // 元素积蓄的开启 / 放出 / 中断是一次性的，价值走 table.strikes（r20AccumStrikes），不进每回合的格子。
+    const prepared = affordablePreparedSkills(unit), all = prepared.some(isElementAccumSkill) ? prepared.filter(skill => !isElementAccumSkill(skill)) : prepared, own = r20Usable(unit, all);
     // An enemy as believed lists no skills: the ones it has shown count as it used them (their cost is not known).
     if (!all.length) for (const skill of r20Shown(unit)) {
       if (!skillHasBaseActionValue(skill)) continue;
@@ -44290,6 +44404,9 @@
       }, 0);
       if (backlash > 0) (table.strikes ||= []).push({ from: row, to: row, at: turns, delta: -Math.min(1, backlash), self: true });
     }
+    // 元素积蓄（阶段 2）：施法者照常行动（不 busy）；没失控的按下一个自己的窗口放出排一下——威力取下一窗口的积蓄量，打落下最多的敌人；
+    // 失控要自爆的按自爆排：范围内每人（含自己、队友）吃威力 E 的一下。被打断的风险不折进来（登记）。
+    if (ELEMENT_MOVES) r20AccumStrikes(table, units, sides, acts, context, world);
     if (table.strikes) table.strikes.sort((left, right) => left.at - right.at);
     Object.assign(table, r20Locks(world, table.units));
     Object.assign(table, r20Derive(table));
@@ -44757,6 +44874,20 @@
     const rebuilt = [], hushed = {}, expiring = [], cuts = [];
     let added = [];
     let spent = 0, outside = 0, seen = 0, regenGain = 0, foeSpent = 0;
+    // 元素积蓄（阶段 2）：这一手放出或中断了积蓄，排着的那一下撤掉（放出的这一下在候选自己的结算里）；这一手开启了积蓄，按开启后的世界排一下。
+    if (ELEMENT_MOVES && actorRow !== undefined) {
+      const was = preview.elementAccumOf(table.units[actorRow]), nowUnit = findUnitInWorld(after, request.actorId), now = nowUnit ? preview.elementAccumOf(nowUnit) : null;
+      if (was && !now) {
+        for (const strike of strikes) if (strike.from === actorRow && strike.accum) strike.delta = 0;
+        seen += 1;
+      } else if (now && (!was || preview.readResource(nowUnit, '精神力') !== preview.readResource(table.units[actorRow], '精神力'))) {
+        // 积蓄中做别的花了精神力（有效掌控跟着降，可能下一窗口就失控）：按出手后的精神力重排这一下。
+        if (was) for (const strike of strikes) if (strike.from === actorRow && strike.accum) strike.delta = 0;
+        const units = table.units.map((unit, row) => row === actorRow ? nowUnit : unit);
+        const laid = r20AccumRowStrikes(actorRow, nowUnit, units, table.sides, r9v2LinearCapacityProjectionContext(after, table.contexts), after, table.index);
+        if (laid.length) { strikes.push(...laid); strikes.sort((left, right) => left.at - right.at); seen += 1; }
+      }
+    }
     const spentBy = { 魂力: 0, 精神力: 0 };
     // 对账用（不进估值）: what the sheet read of an answer and of a stance, for checking against what the runtime settles.
     const diag = {};
@@ -48985,6 +49116,7 @@
     formalProviderState,
     actionKinds,
     collectSkills,
+    elementAccumParams,
     affordablePreparedSkills,
     knownRoutineAttackRatio,
     skillObservationClass,
