@@ -43212,8 +43212,9 @@
         },
       };
     })();
-    // 力竭折进以后的出力与挨打（SOUL_EXHAUST 默认开；方案 力竭实施方案-20261129.md）：推演不走资源，按每人这场花魂力的速率（同 r20OutcomeStates：
-    // 已花份额 + 先验 ÷ 已打回合 + 2，不花魂力的没先验）估这一手之后还能撑几回合 T，推演到 t 的力竭权重 w = 1 ÷ (1 + (T ÷ t)²)。
+    // 力竭折进以后的出力与挨打（SOUL_EXHAUST 默认开；方案 力竭实施方案-20261129.md）：推演不走资源，按每人这场魂力按比例衰减的速率
+    // λ = (ln(1 ÷ 份额) + 先验 0.5) ÷ (已打回合 + 2) 估这一手之后还能撑几回合 T = ln(份额 ÷ 线) ÷ λ，推演到 t 的力竭权重 w = 1 ÷ (1 + (T ÷ t)²)。
+    //（越没魂力花得越慢：base114 的 400 局 1v1 上线性外推把力竭估高约一倍，Brier 0.186，按比例衰减 0.12；lwcs-runs/dryfit.py。）
     // 出力、挨打倍数直接代攻防曲线 c(g) = (g ÷ (g + 1))^k × 2^(k − 1)：出力 0.8 × c(0.8g) ÷ c(g)、挨打 c(2g) ÷ c(g)（不用 injuryFold 的弹性近似：
     // 防御减半步子大，均势时近似 2.83、精确 2.37），各对手取平均，按 w 线性加权。已力竭的格子已是弱的，
     // 不再折；没开武魂的（按开了算的推演里会开）照算。解除、闪避、轻击优惠不折。
@@ -43231,8 +43232,8 @@
         if (!(max > 0)) continue;
         const line = preview.basicSoulCost(self, 'DEFEND') / max, start = clamp(preview.readResource(self, '魂力') / max, 0, 1);
         const now = plan?.soulNow && typeof plan.soulNow[unit] === 'number' ? clamp(plan.soulNow[unit] / max, 0, 1) : start;
-        const rate = ((1 - start) + (r20UsesResource(self, '魂力') ? 2 * R20_EXIT_SPEND_PRIOR : 0)) / (elapsed + 2);
-        dryAt[unit] = now <= line ? 0 : rate > 1e-9 ? (now - line) / rate : Infinity;
+        const rate = (Math.log(1 / Math.max(0.01, start)) + 0.5) / (elapsed + 2);
+        dryAt[unit] = now <= line ? 0 : Math.log(now / line) / rate;
         let off = 0, def = 0, foes = 0;
         for (let other = 0; other < count; other += 1) {
           if (other === unit || sides[other] === sides[unit] || !landUnits[other]) continue;
