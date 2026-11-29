@@ -2416,7 +2416,10 @@
     const projectUnit = (sourceUnit, publicSide = '') => {
       // 熟人知根知底（用户 2026-11-15「原本就很熟悉的两人，或者近期对战过的，就没必要试探了」）: an enemy the actor has fought or
       // is close to is pictured as it is — its skills and panel — like the actor's own side.
-      if (alreadyPublic === true || sideOf(worldSnapshot, sourceUnit) === actorSide || sideIntimate(worldSnapshot, sourceActor, sourceUnit)) {
+      // 预演里刚放出来的召唤物带预演编号，信念表没有它（Z41：召唤协同援护在预演节点里问决策，报 battle_decision_belief_strength_range_missing）：
+      // 它本来就是按所见世界推出来的，照预演里的样子取。
+      const unpictured = preview.isSummonUnit(sourceUnit) && !beliefState?.units?.[preview.unitId(sourceUnit)];
+      if (alreadyPublic === true || unpictured || sideOf(worldSnapshot, sourceUnit) === actorSide || sideIntimate(worldSnapshot, sourceActor, sourceUnit)) {
         const unit = preview.inheritProjectedStateSourceWindows(cloneValue(sourceUnit), sourceUnit, worldSnapshot);
         // 佯装蓄力 of an enemy known well: still a feint it may or may not have seen through (BattlePreview feintShown).
         if (sideOf(worldSnapshot, sourceUnit) !== actorSide && preview.isFeint(unit.蓄力技能)) {
