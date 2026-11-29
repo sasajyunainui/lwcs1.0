@@ -1,6 +1,6 @@
 /* 此文件由 Build_Runtime_Bundles.cjs 生成，禁止直接编辑。 */
 ;
-/* sources-sha256: LWCS_Location_Path.js:d483d4dfbbe0ae338fc379acba9fb7b6a2cdeedb16573650dd58930ab08dd205|TradeUI_Module.js:c0421946e544aa53bc6035e4787ae28e391fa0281d47dd971eb0fb8a879ede74|ProfessionUI_Module.js:ba25aa1b65bb9da7020e3730ee57b7ecb92d06cdad338293cb5cb43ccb541afa|CompetitionPrivilegeUI_Module.js:8f21922d81f3b5b5de09a7e109ed8ad2978495b3910d5a2fb57274736174eca2|BattlePreview_Module.js:5e04ad2ed4f78ab858306a92e2ee10e979b723ce2c9c3aaa58a9198ec6cef652|BehaviorDecisionPipeline_Module.js:c5bf45e392869a6ab1e0f7c46d9b3277f1517f3e7f090e7fdd8f58a360cb47f7|BattleDecision_Module.js:d46bff2ed8d7d0db50cd53849370b9775ef531925bcfa2f7b66c0827f7e6eb8a|BattleRuntime_Module.js:fb973eefeba934e12419173614a54da16a6bb0138149267456a1549c52187c20|BattleReport_Module.js:ff4d6e5f8e3d875ab373053946ea1fbd1307cb9793efe5f0ca5d76140372bda7|BattleUI_Module.js:9ceabea09a7fa8797a35b7241d20803272fc9e3a5831158250887679eec5d901 */
+/* sources-sha256: LWCS_Location_Path.js:d483d4dfbbe0ae338fc379acba9fb7b6a2cdeedb16573650dd58930ab08dd205|TradeUI_Module.js:c0421946e544aa53bc6035e4787ae28e391fa0281d47dd971eb0fb8a879ede74|ProfessionUI_Module.js:ba25aa1b65bb9da7020e3730ee57b7ecb92d06cdad338293cb5cb43ccb541afa|CompetitionPrivilegeUI_Module.js:8f21922d81f3b5b5de09a7e109ed8ad2978495b3910d5a2fb57274736174eca2|BattlePreview_Module.js:3ea050daa02db584881c931b27ba03e27cbc7d422c9609a19c1d474178d4720f|BehaviorDecisionPipeline_Module.js:c5bf45e392869a6ab1e0f7c46d9b3277f1517f3e7f090e7fdd8f58a360cb47f7|BattleDecision_Module.js:f30af15127ab270ac72da52bc6bd816d36d01d2e27bfef3e670334626bec2cbf|BattleRuntime_Module.js:ff3e6849a1f18f7d4ed6e686067f4ec72b1ea8afeddeac4f09a540a96ef4568c|BattleReport_Module.js:ff4d6e5f8e3d875ab373053946ea1fbd1307cb9793efe5f0ca5d76140372bda7|BattleUI_Module.js:9ceabea09a7fa8797a35b7241d20803272fc9e3a5831158250887679eec5d901 */
 ;
 /* source: LWCS_Location_Path.js */
 /* LWCS 地点路径：存档地点树的共用解析（交易模块、桥接、座舱共用） */
@@ -13767,6 +13767,28 @@ window.mountProfessionUI = function(containerElement, snapshot, options = {}) {
     if (!(scale > 0) || !(soulMax > 0)) return strength;
     return share * strength + (1 - share) * soulMax * scale * (grown && SOUL_ATTACK_LEVEL && !isSummonUnit(actor) ? soulAttackLevelRatio(level) : 1);
   }
+  // 精神攻击的攻（W10，用户 11-29「嗯，一起做吧，数字你自己根据公式再调」）：精神力和力量不同量级（精神系精神力 ÷ 强攻力量 45 级 0.6、75 级 0.3、95 级 1.0、99 级 0.4），
+  // 直接当攻击量，精神系魂技打强攻是强攻近身魂技的 0.08～1.55 倍。攻击量 = MENTAL_ATTACK_SCALE × 本级标准力量 × 成长比（SOUL_ATTACK_LEVEL_RATIO）×
+  // 自己精神力 ÷ 本级典型精神系精神力（= 标准 × TYPICAL_MENTAL_RATIO，抄自 BattleDecision TYPICAL_SYSTEM_STAT 精神系 men_max 列，那张表重校准时一起换）；
+  // 攻防比、资源驱动仍是精神力对精神力，不看防御；跨级压缩改用力量标准比。带对应等级的物品按该级典型精神系算。测量 tools/battle-analytics/attr-measure.mjs --mental 1。
+  // LWCS_TUNE MENTAL_ATTACK_SCALE 0 = 旧。
+  const MENTAL_ATTACK_SCALE = Math.max(0, Number(root.__LWCS_TUNE__?.MENTAL_ATTACK_SCALE ?? 0.75));
+  const TYPICAL_MENTAL_RATIO = Object.freeze([[5, 1.688], [10, 1.667], [20, 1.7], [30, 1.997], [40, 2.185], [50, 2.325], [60, 2.327], [70, 2.537], [80, 3.269], [90, 4.37], [95, 7.773], [99, 10.234], [105, 10.461]]);
+  function typicalMentalRatio(level = 1) {
+    const rows = TYPICAL_MENTAL_RATIO, index = rows.findIndex(([at]) => at >= level);
+    if (index <= 0) return rows[index < 0 ? rows.length - 1 : 0][1];
+    const [lowLevel, low] = rows[index - 1], [highLevel, high] = rows[index];
+    return low + (high - low) * (level - lowLevel) / (highLevel - lowLevel);
+  }
+  // 精神力 → 攻击量的倍数（与自己的精神力高低无关）。
+  function mentalAttackScale(attacker = {}, target = {}, grown = true) {
+    const level = unitLevelOf(attacker);
+    const base = typeof root.__LWCS_GET_BASE_STATS__ === 'function' ? root.__LWCS_GET_BASE_STATS__(level) : null;
+    if (!(MENTAL_ATTACK_SCALE > 0) || !(Number(base?.str) > 0) || !(Number(base?.men_max) > 0)) return 1;
+    const gap = Math.pow(levelScaleRatio(attacker, target, 'MELEE') / levelScaleRatio(attacker, target, 'MENTAL'), DAMAGE_GAP_EXPONENT - 1);
+    return MENTAL_ATTACK_SCALE * Number(base.str) * (grown && SOUL_ATTACK_LEVEL && !isSummonUnit(attacker) ? soulAttackLevelRatio(level) : 1) /
+      (Number(base.men_max) * typicalMentalRatio(level)) * gap;
+  }
   // The 精神力 a ranged strike costs besides its stamina (the level table's 精神力上限 × RANGED_MENTAL_RATE).
   function rangedActionMentalCost(actor = {}) {
     const level = unitLevelOf(actor);
@@ -14063,8 +14085,9 @@ window.mountProfessionUI = function(containerElement, snapshot, options = {}) {
     const itemLevel = Number(effect?.对应等级) > 0 && typeof root.__LWCS_GET_BASE_STATS__ === 'function' ? Number(effect.对应等级) : 0;
     const itemBase = itemLevel > 0 ? root.__LWCS_GET_BASE_STATS__(itemLevel) : null;
     const attacker = itemBase ? { 属性: { 等级: itemLevel } } : actor;
+    const itemMental = itemBase && damageClass === 'MENTAL' ? (Number(itemBase.men_max) || 0) * (MENTAL_ATTACK_SCALE > 0 ? typicalMentalRatio(itemLevel) : 1) : 0;
     const panelAttack = itemBase
-      ? Number(itemBase[damageClass === 'MENTAL' ? 'men_max' : 'str']) || 0
+      ? (damageClass === 'MENTAL' ? itemMental : Number(itemBase.str) || 0)
       : Number.isFinite(Number(actorProfile?.stats?.[attackKey]))
         ? Number(actorProfile.stats[attackKey])
         : readCombatStat(actor, attackKey);
@@ -14103,7 +14126,7 @@ window.mountProfessionUI = function(containerElement, snapshot, options = {}) {
     const powerRatio = power <= 100 ? power / 100 : Math.pow(power / 100, 0.25);
     const resourceName = damageClass === 'MENTAL' ? '精神力' : '魂力';
     const actorResourceMax = itemBase
-      ? Number(itemBase[damageClass === 'MENTAL' ? 'men_max' : 'sp_max']) || 1
+      ? (damageClass === 'MENTAL' ? itemMental : Number(itemBase.sp_max)) || 1
       : Number.isFinite(Number(actorProfile?.resourceMax?.[resourceName]))
         ? Number(actorProfile.resourceMax[resourceName])
         : readResourceMax(actor, resourceName);
@@ -14131,7 +14154,7 @@ window.mountProfessionUI = function(containerElement, snapshot, options = {}) {
       // 改为 (g/(g+1))^k × 2^(k−1)——同攻防不变，防御的差别（含防御增益）放大。只作用于物理（防御）；精神伤害（精神力对精神力）另见 MENTAL_DAMAGE_CURVE_EXP。
       const curve = damageClass === 'MENTAL' ? MENTAL_DAMAGE_CURVE_EXP : gap < 1 ? DAMAGE_CURVE_EXP_LOW : DAMAGE_CURVE_EXP;
       const mitigation = curve === 1 ? gap / (gap + 1) : Math.pow(gap / (gap + 1), curve) * Math.pow(2, curve - 1);
-      total = effectiveAttack * powerRatio * mitigation * DAMAGE_FORMULA_SCALE * resourceDrive;
+      total = effectiveAttack * (damageClass === 'MENTAL' ? mentalAttackScale(attacker, target, !itemBase) : 1) * powerRatio * mitigation * DAMAGE_FORMULA_SCALE * resourceDrive;
     }
     const actorMultiplier = actorProfile
       ? actorProfile.outgoingDamageMultiplier
@@ -17363,7 +17386,7 @@ function conditionSubject(condition = {}, actor = {}, target = {}, context = {})
         // 释放斗铠 / 机甲的内部结算（S80-A armourReleaseEffect）：不在技能表里，设计台与生成都用不到。
         // 开武魂（spiritReleaseOptions）同样是内部状态「武魂已释放」。
         const internal = prototype === '结算修正' && field === '结算' && normalized === '装备吸收' && !!effect?.__装备释放 ||
-          prototype === '状态施加' && field === '状态' && ['武魂已释放', '生命之火', '冥想', '前压', '后撤', CONTROL_STRIKE_STATE, GEAR_STRIKE_STATE, RECALL_STATE].includes(normalized) || isElementAccumState(normalized);
+          prototype === '状态施加' && field === '状态' && ['武魂已释放', '生命之火', '冥想', '前压', '后撤', MENTAL_WEAR_STATE, CONTROL_STRIKE_STATE, GEAR_STRIKE_STATE, RECALL_STATE].includes(normalized) || isElementAccumState(normalized);
         if (normalized && !internal && !(accepted ? accepted.has(normalized) : fieldDefinition.选项.includes(normalized))) {
           throw new Error(`battle_preview_unknown_enum:${prototype}:${field}:${normalized}`);
         }
@@ -18194,6 +18217,56 @@ function conditionSubject(condition = {}, actor = {}, target = {}, context = {})
     if (battlePanelStat(actor, 'str') < STRENGTH_KNOCKBACK_RATIO * battlePanelStat(target, 'str')) return effects;
     return [...effects, { 原型: '位移执行', 目标: '单体', 位移类型: '击退', 位移对象: '目标', 生效方式: '跟随主原型', 来源: '力量打飞' }];
   }
+  // 精神损耗（W10，用户 2026-11-25「精神系面对敌方的任何魂技都会有一定的伤害属性」：按驱动属性、命中一次 + 挂状态期间持续、直接掉生命、不占 COST；
+  // 11-29「持续走A」= 持续那份也走伤害公式）：魂技里精神力上限驱动的对敌非伤害效果——这一招本身没有对敌伤害时追加一下精神攻击，
+  // 威力 MENTAL_WEAR_POWER × |数值|（夹 5～50，没写数值按 10%）；挂状态的再挂「精神损耗」：每回合掉一下威力 MENTAL_WEAR_DOT × |数值| 的精神攻击（按挂上时的攻防算，
+  // 每个目标各算各的，__按目标），并烧精神力上限的 MENTAL_WEAR_BURN × |数值|，持续与触发概率同原状态。一招取数值最大的那条，只挂一份。
+  // 元素调动（缚等）不算，本身就是掉血状态的不再挂。追加的都是独立生效（跟随主原型要命中结果组，状态施加没有）。LWCS_TUNE MENTAL_WEAR false 关。
+  const MENTAL_WEAR = root.__LWCS_TUNE__?.MENTAL_WEAR !== false;
+  const MENTAL_WEAR_POWER = Number(root.__LWCS_TUNE__?.MENTAL_WEAR_POWER ?? 300), MENTAL_WEAR_DOT = Number(root.__LWCS_TUNE__?.MENTAL_WEAR_DOT ?? 120),
+    MENTAL_WEAR_BURN = Number(root.__LWCS_TUNE__?.MENTAL_WEAR_BURN ?? 0.4), MENTAL_WEAR_STATE = '精神损耗';
+  const mentalWearSources = (skill = {}, effects = []) => !MENTAL_WEAR || !skill || String(skill.来源类别 || '').trim() === '元素调动' ? [] : effects.filter(effect =>
+    String(effect?.驱动属性 || '').trim() === '精神力上限' && String(effect?.原型 || '').trim() !== '伤害结算' && effect?.状态 !== MENTAL_WEAR_STATE && !effectTargetsAllies(effect));
+  function skillCarriesMentalWear(skill = {}) {
+    return mentalWearSources(skill, Array.isArray(skill?._效果数组) ? skill._效果数组.filter(effect => effect && typeof effect === 'object') : []).length > 0;
+  }
+  function withMentalWear(actor = {}, declaration = {}, effects = [], world = null, knownTargets = null) {
+    const skill = declaration?.skill;
+    if (!MENTAL_WEAR || !skill || !Array.isArray(effects) || !effects.length) return effects;
+    const sources = mentalWearSources(skill, effects);
+    if (!sources.length || effects.some(effect => effect?.来源 === MENTAL_WEAR_STATE)) return effects;
+    const size = effect => {
+      const value = Math.abs(parseSignedValue(effect?.数值, 1));
+      return value > 0 && (/%/.test(String(effect?.数值 ?? '')) || value <= 1) ? Math.min(0.5, value) : 0.1;
+    };
+    const largest = list => list.reduce((best, effect) => (!best || size(effect) > size(best) ? effect : best), null);
+    const carry = effect => ({ 目标: effect.目标 ?? '单体', ...(effect.目标数量 !== undefined ? { 目标数量: effect.目标数量 } : {}), 驱动属性: '精神力上限', 影响方向: effect.影响方向 ?? '目标',
+      ...(effect.对应等级 !== undefined ? { 对应等级: effect.对应等级 } : {}), 抗性类型: '精神抗性', 生效方式: '独立生效', 来源: MENTAL_WEAR_STATE });
+    const added = [];
+    if (!effects.some(effect => String(effect?.原型 || '').trim() === '伤害结算' && !effectTargetsAllies(effect))) {
+      const main = largest(sources);
+      added.push({ 原型: '伤害结算', ...carry(main), 伤害类型: '精神攻击', 威力倍率: Math.round(clamp(MENTAL_WEAR_POWER * size(main), 5, 50) * 100) / 100, 结算标签: '标准伤害' });
+    }
+    const lasting = largest(sources.filter(effect => ['状态施加', '判定修正', '属性修正', '结算修正', '资源锁定'].includes(String(effect?.原型 || '').trim()) &&
+      Number(effect?.持续回合) >= 1 && !/中毒|流血|灼烧|冻伤|持续创伤/.test(String(effect?.状态 || ''))));
+    if (lasting) {
+      const value = size(lasting), strike = { 原型: '伤害结算', 目标: lasting.目标 ?? '单体', 伤害类型: '精神攻击', 威力倍率: MENTAL_WEAR_DOT * value,
+        ...(lasting.对应等级 !== undefined ? { 对应等级: lasting.对应等级 } : {}) };
+      const targets = knownTargets || (Array.isArray(declaration?.targetIds) ? declaration.targetIds : []).map(id => findUnit(world || {}, String(id))).filter(unit => unit && unit !== actor);
+      const shares = Object.fromEntries(targets.map(unit => [unitId(unit), Math.round(clamp(calculateBaseDamage(strike, actor, unit, null,
+        { resourceDriveEnabled: true, targetCount: Math.max(1, targets.length) }) / Math.max(1, readHpMax(unit)), 0, 0.5) * 1e6) / 1e6]));
+      const values = Object.values(shares), mean = values.length ? values.reduce((sum, share) => sum + share, 0) / values.length : 0;
+      if (mean > 0) added.push({ 原型: '状态施加', ...carry(lasting), 状态: MENTAL_WEAR_STATE, 数值: `-${Math.round(mean * 1e6) / 1e4}%`, 副数值: `-${Math.round(MENTAL_WEAR_BURN * value * 1e4) / 100}%`,
+        持续回合: lasting.持续回合, ...(lasting.触发概率 !== undefined ? { 触发概率: lasting.触发概率 } : {}), __按目标: shares });
+    }
+    return added.length ? [...effects, ...added] : effects;
+  }
+  // 精神损耗挂到某个目标身上时，换成它自己那份（群体时各人精神力不同）。
+  function stateCombatEffectFor(unit = {}, effect = {}) {
+    const combatEffect = deriveStateCombatEffect(effect), own = effect?.状态 === MENTAL_WEAR_STATE ? effect?.__按目标?.[unitId(unit)] : undefined;
+    if (own !== undefined) combatEffect.dot_damage_ratio = Number(own) || 0;
+    return combatEffect;
+  }
   function positionEffectScale(effect = {}) {
     if (/瞬移|换位/.test(String(effect?.位移类型 || ''))) return 1;
     const distance = clamp(Number(effect?.距离 || 10) || 10, 1, 30);
@@ -18431,6 +18504,11 @@ function conditionSubject(condition = {}, actor = {}, target = {}, context = {})
           { 限定元素: /灼烧/.test(state) ? ['火'] : ['冰'], 数值: -dotSecondary(0.2) },
         ];
       } else if (/持续创伤/.test(state)) combatEffect.reaction_penalty = Math.max(Number(combatEffect.reaction_penalty || 0), dotSecondary(0.05));
+    }
+    if (state === MENTAL_WEAR_STATE) {
+      combatEffect.dot_damage_ratio = magnitude;
+      combatEffect.resource_tick_resource = '精神力';
+      combatEffect.resource_tick_ratio = -secondaryMagnitude;
     }
     // 资源燃烧：技能描述"每回合燃烧魂力{数值}，技能消耗{副数值}"（生成侧固定燃烧魂力）。原先只有暗冰侵蚀接了每回合资源结算，
     // 资源燃烧落地后什么都不做（第一轮样本 3 次施加、0 次燃烧）。
@@ -19853,7 +19931,7 @@ function conditionSubject(condition = {}, actor = {}, target = {}, context = {})
         ...(lockRules.length ? { 锁定类型: lockRules[0].锁定类型, 资源锁定规则: lockRules } : {}),
         ...(effect?.触发消耗 !== undefined ? { 触发消耗: cloneValue(effect.触发消耗) } : {}),
         ...(effect?.限定攻击类型 !== undefined ? { 限定攻击类型: cloneValue(effect.限定攻击类型) } : {}),
-        战斗效果: { ...(existing?.战斗效果 || {}), ...deriveStateCombatEffect(effect) },
+        战斗效果: { ...(existing?.战斗效果 || {}), ...stateCombatEffectFor(unit, effect) },
       };
       return true;
     }
@@ -19892,7 +19970,7 @@ function conditionSubject(condition = {}, actor = {}, target = {}, context = {})
       // 反伤限定攻击类型（第 14 题）：counterDamageRatio 只让对应的来招反伤。
       ...(effect?.限定攻击类型 !== undefined ? { 限定攻击类型: cloneValue(effect.限定攻击类型) } : {}),
       __previewApplicationProbability: clamp(Number(effect?.__previewApplicationProbability ?? 1), 0, 1),
-      战斗效果: deriveStateCombatEffect(effect),
+      战斗效果: stateCombatEffectFor(unit, effect),
       ...(effect?.属性快照 && typeof effect.属性快照 === 'object' ? { 属性快照: cloneValue(effect.属性快照) } : {}),
       面板修改比例: deriveStatePanelRatios(effect),
       面板固定修正: cloneValue(effect?.面板固定修正 || {}),
@@ -20356,7 +20434,7 @@ function conditionSubject(condition = {}, actor = {}, target = {}, context = {})
     const name = stateName(state);
     const semantics = root.__LWCS_SKILL_COST_HELPERS_V1__;
     if (semantics.读取状态施加分类_V1(name)) return semantics.状态施加是否负面语义_V1(name) ? -1 : 1;
-    if (/中毒|流血|灼烧|冻伤|暗冰侵蚀|眩晕|昏迷|麻痹|僵直|定身|冻结|星光停滞|沉默|封技|禁疗|治疗反转|迟缓|减速|致盲|混乱|嘲讽|精神紊乱|标记|束缚|禁锢|缴械|封甲|束手|虚弱|索敌干扰/.test(name)) return -1;
+    if (/中毒|流血|灼烧|冻伤|暗冰侵蚀|眩晕|昏迷|麻痹|僵直|定身|冻结|星光停滞|沉默|封技|禁疗|治疗反转|迟缓|减速|致盲|混乱|嘲讽|精神紊乱|精神损耗|标记|束缚|禁锢|缴械|封甲|束手|虚弱|索敌干扰/.test(name)) return -1;
     if (/护盾|恢复|治疗|增幅|强化|免疫|无视异常|霸体|加速|隐匿|隐身/.test(name)) return 1;
     return 0;
   }
@@ -26713,7 +26791,7 @@ function conditionSubject(condition = {}, actor = {}, target = {}, context = {})
     let remainingShieldAbsorptionCap = Number.isFinite(Number(declaration?.shieldAbsorptionCap))
       ? Math.max(0, Number(declaration.shieldAbsorptionCap))
       : Number.POSITIVE_INFINITY;
-    return effects.filter(effect => effectConditionEnabled(effect, declaration?.worldSnapshot || {}, actor, target, { declaration })).reduce((sum, effect) => {
+    return (target ? withMentalWear(actor, declaration, effects, null, [target]) : effects).filter(effect => effectConditionEnabled(effect, declaration?.worldSnapshot || {}, actor, target, { declaration })).reduce((sum, effect) => {
       if (String(effect?.原型 || '').trim() === '伤害结算' && target) {
         const expectedDamage = calculateBaseDamage(skillBoundEffect(effect, declaration?.skill), actor, target, projectionContext, {
           targetCount: declaration?.targetCount ?? declaration?.targetIds?.length,
@@ -29667,6 +29745,7 @@ function conditionSubject(condition = {}, actor = {}, target = {}, context = {})
       baseEffects = releaseSkillEffects(actor, declaration, baseEffects,
         input?.actionRole || input?.actionOpportunity?.role || declaration?.actionRole);
       baseEffects = withStrengthKnockback(actor, declaration, baseEffects, worldSnapshot);
+      if (String(input?.actionRole || declaration?.actionRole || '').trim().toUpperCase() !== 'STATE_TICK') baseEffects = withMentalWear(actor, declaration, baseEffects, worldSnapshot);
     }
     const grants = declaration?.__includeGrantedEffects === false || String(input?.actionRole || declaration?.actionRole || '').trim().toUpperCase() === 'STATE_TICK'
       ? [] : pendingGrantedEffects(actor, declaration?.actionKind);
@@ -34126,6 +34205,8 @@ function conditionSubject(condition = {}, actor = {}, target = {}, context = {})
     clashTiming,
     answerTimingPair,
     withStrengthKnockback,
+    withMentalWear,
+    skillCarriesMentalWear,
     concedeHoldsBack,
     pullBackChoice,
     validateEffect,
@@ -44431,22 +44512,22 @@ function conditionSubject(condition = {}, actor = {}, target = {}, context = {})
   // 取同等级、同系别典型角色的均值（游戏自己的生成器，tools/battle-analytics/typical-attack-calibration.mjs，生成规则或伤害
   // 公式变了就重跑；看不出系别用「全部」，召唤物按普攻）；己方单位按自己的魂技同口径计（knownRoutineAttackRatio），
   // 两边在同一尺度上。9 级以下没有魂环。
-  // 11-29 重跑（系别系数重拟合、元素调动开着之后；tools/battle-analytics/typical-attack-calibration.mjs，每格 24 个，LWCS_SPIRIT_TENDENCY=0，结果 lwcs-runs/calib-111）。
+  // 11-29 重跑（系别系数重拟合、元素调动开着之后；tools/battle-analytics/typical-attack-calibration.mjs，每格 24 个，LWCS_SPIRIT_TENDENCY=0，结果 lwcs-runs/calib-113，含精神攻击折算）。
   const TYPICAL_ATTACK_RATIO_BY_LEVEL = Object.freeze([
     [9, {全部: 1}],
     [10, {全部: 1.12, 强攻系: 1, 敏攻系: 1, 防御系: 1, 控制系: 1, 元素系: 2.18, 精神系: 1, 辅助系: 1, 治疗系: 1, 召唤系: 1, 食物系: 1}],
-    [20, {全部: 1.41, 强攻系: 1.65, 敏攻系: 1.71, 防御系: 1, 控制系: 1, 元素系: 3.2, 精神系: 1, 辅助系: 1, 治疗系: 1, 召唤系: 1.49, 食物系: 1}],
-    [30, {全部: 2.03, 强攻系: 2.23, 敏攻系: 3.06, 防御系: 1.47, 控制系: 1.41, 元素系: 2.87, 精神系: 1.63, 辅助系: 1.78, 治疗系: 2.09, 召唤系: 1.9, 食物系: 1.83}],
-    [40, {全部: 2.27, 强攻系: 2.26, 敏攻系: 4.05, 防御系: 1.45, 控制系: 1.93, 元素系: 3.58, 精神系: 1.83, 辅助系: 1.93, 治疗系: 2.32, 召唤系: 1.63, 食物系: 1.75}],
-    [50, {全部: 2.36, 强攻系: 2.8, 敏攻系: 3.64, 防御系: 1.77, 控制系: 1.86, 元素系: 3.6, 精神系: 2.15, 辅助系: 1.89, 治疗系: 2.42, 召唤系: 1.71, 食物系: 1.73}],
-    [60, {全部: 2.44, 强攻系: 2.82, 敏攻系: 3.96, 防御系: 2.01, 控制系: 2.63, 元素系: 4.64, 精神系: 1.93, 辅助系: 1.68, 治疗系: 2.34, 召唤系: 1.18, 食物系: 1.24}],
-    [70, {全部: 2.88, 强攻系: 2.94, 敏攻系: 5.6, 防御系: 2.08, 控制系: 2.45, 元素系: 5.04, 精神系: 1.88, 辅助系: 2.19, 治疗系: 3.03, 召唤系: 2.05, 食物系: 1.49}],
-    [80, {全部: 2.68, 强攻系: 3.26, 敏攻系: 5.07, 防御系: 2.15, 控制系: 2.06, 元素系: 4.88, 精神系: 2.13, 辅助系: 1.37, 治疗系: 2.51, 召唤系: 1.93, 食物系: 1.42}],
-    [90, {全部: 3.05, 强攻系: 3.64, 敏攻系: 5.01, 防御系: 2.55, 控制系: 2.13, 元素系: 5.01, 精神系: 3.78, 辅助系: 1.84, 治疗系: 2.98, 召唤系: 1.9, 食物系: 1.63}],
-    [95, {全部: 2.97, 强攻系: 3.49, 敏攻系: 5.16, 防御系: 2.58, 控制系: 3.01, 元素系: 4.52, 精神系: 3.92, 辅助系: 2.1, 治疗系: 2.23, 召唤系: 1.29, 食物系: 1.37}],
-    [98, {全部: 3.02, 强攻系: 3.74, 敏攻系: 5.3, 防御系: 2.3, 控制系: 2.59, 元素系: 6.49, 精神系: 2.76, 辅助系: 1.87, 治疗系: 2.62, 召唤系: 1.23, 食物系: 1.3}],
-    [100, {全部: 4.81, 强攻系: 5.41, 敏攻系: 8.07, 防御系: 3.64, 控制系: 4.94, 元素系: 9.89, 精神系: 4.66, 辅助系: 2.12, 治疗系: 4.97, 召唤系: 2.23, 食物系: 2.12}],
-    [110, {全部: 4.58, 强攻系: 6.27, 敏攻系: 7.86, 防御系: 3.2, 控制系: 3.58, 元素系: 9.04, 精神系: 6.14, 辅助系: 1.47, 治疗系: 5.08, 召唤系: 2.06, 食物系: 1.14}],
+    [20, {全部: 1.44, 强攻系: 1.65, 敏攻系: 1.71, 防御系: 1, 控制系: 1, 元素系: 3.2, 精神系: 1.32, 辅助系: 1, 治疗系: 1, 召唤系: 1.49, 食物系: 1}],
+    [30, {全部: 2.07, 强攻系: 2.23, 敏攻系: 3.06, 防御系: 1.47, 控制系: 1.41, 元素系: 2.87, 精神系: 2.05, 辅助系: 1.78, 治疗系: 2.09, 召唤系: 1.9, 食物系: 1.83}],
+    [40, {全部: 2.27, 强攻系: 2.26, 敏攻系: 4.05, 防御系: 1.45, 控制系: 1.93, 元素系: 3.58, 精神系: 1.8, 辅助系: 1.93, 治疗系: 2.32, 召唤系: 1.63, 食物系: 1.75}],
+    [50, {全部: 2.37, 强攻系: 2.8, 敏攻系: 3.64, 防御系: 1.77, 控制系: 1.86, 元素系: 3.6, 精神系: 2.31, 辅助系: 1.89, 治疗系: 2.42, 召唤系: 1.71, 食物系: 1.73}],
+    [60, {全部: 2.5, 强攻系: 2.82, 敏攻系: 3.96, 防御系: 2.01, 控制系: 2.63, 元素系: 4.64, 精神系: 2.52, 辅助系: 1.68, 治疗系: 2.34, 召唤系: 1.18, 食物系: 1.24}],
+    [70, {全部: 3.03, 强攻系: 2.94, 敏攻系: 5.6, 防御系: 2.08, 控制系: 2.45, 元素系: 5.04, 精神系: 3.44, 辅助系: 2.19, 治疗系: 3.03, 召唤系: 2.05, 食物系: 1.49}],
+    [80, {全部: 2.81, 强攻系: 3.26, 敏攻系: 5.07, 防御系: 2.15, 控制系: 2.06, 元素系: 4.88, 精神系: 3.48, 辅助系: 1.37, 治疗系: 2.51, 召唤系: 1.93, 食物系: 1.42}],
+    [90, {全部: 3.03, 强攻系: 3.64, 敏攻系: 5.01, 防御系: 2.55, 控制系: 2.13, 元素系: 5.01, 精神系: 3.66, 辅助系: 1.84, 治疗系: 2.98, 召唤系: 1.9, 食物系: 1.63}],
+    [95, {全部: 2.88, 强攻系: 3.49, 敏攻系: 5.16, 防御系: 2.58, 控制系: 3.01, 元素系: 4.52, 精神系: 3.06, 辅助系: 2.1, 治疗系: 2.23, 召唤系: 1.29, 食物系: 1.37}],
+    [98, {全部: 3.14, 强攻系: 3.74, 敏攻系: 5.3, 防御系: 2.3, 控制系: 2.59, 元素系: 6.49, 精神系: 3.96, 辅助系: 1.87, 治疗系: 2.62, 召唤系: 1.23, 食物系: 1.3}],
+    [100, {全部: 4.85, 强攻系: 5.41, 敏攻系: 8.07, 防御系: 3.65, 控制系: 4.94, 元素系: 9.89, 精神系: 4.99, 辅助系: 2.14, 治疗系: 4.99, 召唤系: 2.25, 食物系: 2.14}],
+    [110, {全部: 4.61, 强攻系: 6.27, 敏攻系: 7.86, 防御系: 3.2, 控制系: 3.6, 元素系: 9.04, 精神系: 6.32, 辅助系: 1.5, 治疗系: 5.11, 召唤系: 2.09, 食物系: 1.16}],
   ]);
   const TYPICAL_ATTACK_SYSTEMS = Object.freeze(['强攻', '敏攻', '防御', '控制', '元素', '精神', '辅助', '治疗', '召唤', '食物']);
 
@@ -47736,7 +47817,8 @@ function conditionSubject(condition = {}, actor = {}, target = {}, context = {})
     if (skill && typeof skill === 'object' && baseActionRelevantSkillCache.has(skill)) {
       return baseActionRelevantSkillCache.get(skill);
     }
-    const relevant = preview.collectEffects(skill).some(effect => {
+    // 精神损耗（W10）：精神力驱动的对敌招也带伤害。
+    const relevant = preview.skillCarriesMentalWear(skill) || preview.collectEffects(skill).some(effect => {
       const prototype = String(effect?.原型 || '').trim();
       return prototype === '伤害结算' ||
         (prototype === '资源变化' && /生命|HP/i.test(String(effect?.资源 || ''))) ||
@@ -103493,8 +103575,8 @@ function conditionSubject(condition = {}, actor = {}, target = {}, context = {})
       if (root.__LWCS_TUNE__?.LOG_AT_COMMIT === false) recordActiveActionLogs(combatData, actor, declaration, actionKind);
     }
     const useEffects = previewRuntime.inventoryUseEffects(actor, declaration, combatData, declaration?.skill?._效果数组);
-    const explicitEffects = previewRuntime.withStrengthKnockback(actor, declaration, previewRuntime.releaseSkillEffects(actor, declaration,
-      Array.isArray(useEffects) ? useEffects.filter(effect => effect && typeof effect === 'object') : [], actionRole), combatData);
+    const explicitEffects = previewRuntime.withMentalWear(actor, declaration, previewRuntime.withStrengthKnockback(actor, declaration, previewRuntime.releaseSkillEffects(actor, declaration,
+      Array.isArray(useEffects) ? useEffects.filter(effect => effect && typeof effect === 'object') : [], actionRole), combatData), combatData);
     if (declaration?.skill?.__mechanismGrantTemporarySkill === true) {
       const stateKey = String(declaration.skill.__mechanismGrantStateKey || '').trim();
       const state = actor?.状态效果?.[stateKey];
