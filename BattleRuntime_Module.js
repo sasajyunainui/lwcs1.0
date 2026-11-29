@@ -11711,8 +11711,8 @@
       if (root.__LWCS_TUNE__?.LOG_AT_COMMIT === false) recordActiveActionLogs(combatData, actor, declaration, actionKind);
     }
     const useEffects = previewRuntime.inventoryUseEffects(actor, declaration, combatData, declaration?.skill?._效果数组);
-    const explicitEffects = previewRuntime.withStrengthKnockback(actor, declaration, previewRuntime.releaseSkillEffects(actor, declaration,
-      Array.isArray(useEffects) ? useEffects.filter(effect => effect && typeof effect === 'object') : [], actionRole), combatData);
+    const explicitEffects = previewRuntime.withMentalWear(actor, declaration, previewRuntime.withStrengthKnockback(actor, declaration, previewRuntime.releaseSkillEffects(actor, declaration,
+      Array.isArray(useEffects) ? useEffects.filter(effect => effect && typeof effect === 'object') : [], actionRole), combatData), combatData);
     if (declaration?.skill?.__mechanismGrantTemporarySkill === true) {
       const stateKey = String(declaration.skill.__mechanismGrantStateKey || '').trim();
       const state = actor?.状态效果?.[stateKey];

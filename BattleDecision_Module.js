@@ -5277,7 +5277,8 @@
     if (skill && typeof skill === 'object' && baseActionRelevantSkillCache.has(skill)) {
       return baseActionRelevantSkillCache.get(skill);
     }
-    const relevant = preview.collectEffects(skill).some(effect => {
+    // 精神损耗（W10）：精神力驱动的对敌招也带伤害。
+    const relevant = preview.skillCarriesMentalWear(skill) || preview.collectEffects(skill).some(effect => {
       const prototype = String(effect?.原型 || '').trim();
       return prototype === '伤害结算' ||
         (prototype === '资源变化' && /生命|HP/i.test(String(effect?.资源 || ''))) ||
