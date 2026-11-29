@@ -1183,7 +1183,7 @@
    *
    * 账本里的机制事件落成 fact.mechanic = { kind, phase, subjectIds, values, judgement, visibility }：
    *   ENGAGEMENT_TERMS 交手约定 / OBJECTIVE_PROGRESS 赌约进度（接满攻击次数）/ GUARD_BREAK 破防判定 / TRUCE 罢手回应 /
-   *   MEDITATION 冥想（开始、被打断、额外恢复）/ FEINT 佯装（摆出、迎击、收回）/ CLASH 对轰 / PREEMPT 抢先 / REFEREE 裁判出手。
+   *   MEDITATION 冥想（开始、被打断、额外恢复）/ ELEMENT_ACCUM 元素积蓄（失控、自爆、被打断）/ FEINT 佯装（摆出、迎击、收回）/ CLASH 对轰 / PREEMPT 抢先 / REFEREE 裁判出手。
    * judgement 的写法和出招记录的分项一致：check（判什么）、inputs（参与的量）、rule（怎么判）、ratio、outcome。
    * 对轰、抢先只给比值、门槛和结果，不给双方威力原值（拍板 11）。
    */
@@ -1293,6 +1293,23 @@
           round: Math.max(0, Math.floor(number(truce?.round, 0))),
         },
         judgement: null, visibility: { player: 'FULL', ai: 'FULL' },
+      };
+    }
+    // 元素积蓄（V8 阶段 5，BattleRuntime element_accum）：只叙述失控、自爆、被打断；开启与放出是行动本身，增长、维持、撤掉不写（噪音）。
+    if (kind === 'element_accum') {
+      const accum = meta?.elementAccum || {}, phase = text(accum.phase);
+      if (!['overflow', 'burst', 'interrupt'].includes(phase)) return null;
+      const hits = Array.isArray(accum.hits) ? accum.hits : [];
+      return {
+        kind: 'ELEMENT_ACCUM', phase, subjectIds: [actorId].filter(Boolean),
+        values: {
+          unit: publicEntityName(directory, actorId, event?.actorName),
+          by: accum.byActorId ? publicEntityName(directory, accum.byActorId, '') : '',
+          reason: text(accum.reason),
+          before: Math.round(number(accum.before, 0)), after: Math.round(number(accum.after, 0)), control: Math.round(number(accum.control ?? accum.C, 0)),
+          victims: hits.filter(hit => number(hit?.dealt, 0) > 0 || number(hit?.absorbed, 0) > 0).map(hit => publicEntityName(directory, text(hit?.id), '')).filter(Boolean),
+        },
+        judgement: null, visibility,
       };
     }
     if (kind === 'meditation_interrupted') {
@@ -1500,6 +1517,12 @@
         : `${values.target || target}守住了${values.attacker || actor}这一击，没被破防（破防比值${ratio}，未过门槛）`;
     }
     if (mechanic.kind === 'TRUCE') return truceSentence(mechanic.phase, values.proposer, values.proposerSide, values.responderSide);
+    if (mechanic.kind === 'ELEMENT_ACCUM') {
+      const who = values.unit || actor;
+      if (mechanic.phase === 'overflow') return `${who}积蓄的元素超过了掌控（积蓄${displayNumber(values.after)}，掌控${displayNumber(values.control)}），再不放出就要失控`;
+      if (mechanic.phase === 'burst') return `${who}积蓄的元素失控自爆${values.victims?.length ? `，波及${values.victims.join('、')}` : ''}`;
+      return `${who}的元素积蓄被${values.by || '对方'}${values.reason === 'CONTROL' ? '控住' : '重击'}打断，散去一半（${displayNumber(values.before)} → ${displayNumber(values.after)}）`;
+    }
     if (mechanic.kind === 'MEDITATION') {
       if (mechanic.phase === 'interrupted') return `${values.unit || actor}的冥想被${values.by || '对方'}打断，回合末只恢复一半`;
       if (mechanic.phase === 'recovered') return `${values.unit || actor}冥想额外恢复${values.resource || '资源'}${displayNumber(values.amount)}点`;

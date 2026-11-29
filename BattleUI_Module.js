@@ -308,7 +308,8 @@ class BattleUIComponent {
     const 战斗来源类别上下文表 = new WeakMap();
     const 读取战斗来源类别上下文 = (skill = {}, 回退类别 = '魂技') => {
       const 运行态 = skill && typeof skill === 'object' ? 战斗来源类别上下文表.get(skill) || {} : {};
-      const 来源类别 = String(运行态.来源类别 || skill?.__战斗来源类别 || 回退类别 || '魂技').trim() || '魂技';
+      // 元素调动（V8 阶段 5）的虚拟技能自带 来源类别 '元素调动'，单列一类，不混进魂技。
+      const 来源类别 = String(运行态.来源类别 || skill?.__战斗来源类别 || (skill?.来源类别 === '元素调动' ? '元素调动' : '') || 回退类别 || '魂技').trim() || '魂技';
       const 来源明细 = String(运行态.来源明细 || skill?.__战斗来源明细 || 来源类别).trim() || 来源类别;
       const 魂环路径 = Array.isArray(运行态.魂环路径)
         ? 运行态.魂环路径
@@ -2072,6 +2073,9 @@ class BattleUIComponent {
                 ? { type: 'tactical', actionType: '卖破绽', name: '卖破绽', category: '特殊动作' }
               : actionKind === 'DEFEND' && declaration.humanShield
                 ? { type: 'tactical', actionType: '人盾', name: `人盾·${unitNameById(String(declaration.humanShield.unitId || ''))}`, category: '战术' }
+              // 元素积蓄·开启（V8 阶段 5，BattleDecision elementAccumOpenOptions）：EQUIP 动作卡，不是穿戴装备。
+              : actionKind === 'EQUIP' && /^积蓄·/.test(String(declaration.releaseSlot || ''))
+                ? { type: 'tactical', actionType: '元素积蓄', name: String(declaration.skill?.魂技名 || declaration.skill?.name || '元素积蓄'), category: '元素调动' }
               : actionKind === 'EQUIP' && /^砸·/.test(String(declaration.releaseSlot || ''))
                 ? { type: 'tactical', actionType: '砸控制物', name: String(declaration.skill?.name || '砸控制物'), category: '特殊动作' }
               // 道具破坏（11-19）：砸敌人的兵器或魂导器。
@@ -2433,15 +2437,24 @@ class BattleUIComponent {
         function renderUiBuffs(containerId, unit) {
           const node = byId(containerId);
           if (!node) return;
-          const 状态效果 = Object.entries(unit.状态效果 || {}).slice(0, 8);
+          // 战斗中 状态效果 是按内部键的对象（__auto__:元素积蓄、__equipment_passive__xxx 等），名字在 状态名称；也认数组。原来芯片显示的是键
+          // （11-29 V8 阶段 5 查出）。装备状态不重复列（上面装备标签已列）；系统状态（__auto__: 键）只给元素积蓄与冥想。描述走悬停。
+          const 原始状态 = unit.状态效果 || {};
+          const 状态效果 = (Array.isArray(原始状态) ? 原始状态.map((entry, index) => [String(entry?.name || index), entry]) : Object.entries(原始状态))
+            .filter(([key, condition]) => !condition?.__equipmentState && (!/^__auto__:/.test(key) || /^__auto__:(元素积蓄|冥想)$/.test(key)))
+            .map(([key, condition]) => [String(condition?.状态名称 || condition?.状态 || condition?.name || key).replace(/^__auto__:/, '').trim(), condition])
+            .filter(([name]) => name)
+            .slice(0, 8);
           const sustains = Object.keys(unit.持续效果 || {}).slice(0, 4);
           const 装备标签 = 获取可见装备标签(unit);
           const chips = [
             ...装备标签.map(name => `<span class="tag-chip equip">${htmlEscapeText(name)}</span>`),
             ...状态效果.map(([name, condition]) => {
               const typeText = String(condition?.类型 || condition?.type || '').toLowerCase();
-              const kind = /debuff|负面|伤|弱/.test(typeText) ? 'debuff' : 'buff';
-              return `<span class="tag-chip ${kind}">${htmlEscapeText(name)}</span>`;
+              const hint = String(condition?.描述 || condition?.desc || '').trim();
+              // 元素积蓄失控：标成负面（就要自爆）。
+              const kind = /debuff|负面|伤|弱/.test(typeText) || Number(condition?.__积蓄?.失控窗口) > 0 ? 'debuff' : 'buff';
+              return `<span class="tag-chip ${kind}"${hint ? ` title="${htmlEscapeText(hint)}"` : ''}>${htmlEscapeText(name)}</span>`;
             }),
             ...sustains.map(name => `<span class="tag-chip sustain">${htmlEscapeText(name)}</span>`),
           ];
@@ -2886,7 +2899,7 @@ class BattleUIComponent {
         function renderUiActionFilters(actions, activeCategory) {
           const node = byId('ui-action-filters');
           if (!node) return;
-          const categoryOrder = ['魂技', '自创魂技', '武魂融合技', '血脉技能', '召唤', '战术', '特殊动作', '纯操控'];
+          const categoryOrder = ['魂技', '元素调动', '自创魂技', '武魂融合技', '血脉技能', '召唤', '战术', '特殊动作', '纯操控'];
           const categories = ['全部', ...Array.from(new Set(actions.map(action => action.category || '战术')))]
             .sort((left, right) => {
               if (left === '全部') return -1;
