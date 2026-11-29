@@ -26906,6 +26906,56 @@ function conditionSubject(condition = {}, actor = {}, target = {}, context = {})
       answered: result !== 'LOSE',
     });
   }
+  /* 多人合力对轰（Z46-合力，用户 11-29 拍板，规则见项目检查清单「多人合力对轰」）：目标对轰单体来招时，队友同时出招打攻击者，各人出招按晚到打折后相加，
+     按 CLASH_WIN 比。加入的队友（不卡原目标）单人出力 < JOINT_CLASH_MIN_SHARE × 来招的不计入（被震散，招落空）；人数除原目标外至多
+     JOINT_CLASH_SLOTS − 场上敌方人数 + 2。赢：每人那招按 (合计 − 来招) ÷ 合计 打在攻击者身上；平手：每人那招按自己距离的震伤比例打攻击者，
+     每人吃 自己距离比例 × 来招 ÷ 人数；输：余威（来招 − 合计）÷ 来招 归原目标，加入者各吃 自己距离比例 × 来招 ÷ 人数。
+     joiners：[{ unit, declaration }]，按给的先后计（决策层排好）；来不及的（clashTiming 不 inTime）、不是伤害招的不计。
+     返回 { theirs, total, ratio, result, reactor: {mine, shock, inScale, outScale}, joiners: [{ unitId, mine, counted, why, shock, outScale, shockIn }], n }。 */
+  const JOINT_CLASH_MIN_SHARE = Number(root.__LWCS_TUNE__?.JOINT_CLASH_MIN_SHARE ?? 0.15), JOINT_CLASH_SLOTS = 7;
+  function jointClashSlots(worldSnapshot = {}, attacker = {}) {
+    const side = sideOf(worldSnapshot, attacker);
+    const foes = listUnits(worldSnapshot).filter(unit => unit && !isSummonUnit(unit) && isBattleCapable(unit) && sideOf(worldSnapshot, unit) === side).length;
+    return Math.max(0, JOINT_CLASH_SLOTS - Math.max(1, foes) + 2);
+  }
+  function jointClashOutcome(reactor = {}, reactorDeclaration = null, joiners = [], attacker = {}, incomingDeclaration = null, worldSnapshot = null) {
+    const single = clashOutcome(reactor, reactorDeclaration, attacker, incomingDeclaration, worldSnapshot);
+    if (!single) return null;
+    const theirs = single.theirs;
+    const shockOf = (unit, declaration) => {
+      const mental = declarationDamageClass(declaration || {}) === 'MENTAL' && declarationDamageClass(incomingDeclaration || {}) === 'MENTAL';
+      const ranged = !mental && [declaration, incomingDeclaration].some(item => declarationDamageClass(item || {}) === 'RANGED') &&
+        !(worldSnapshot && unitsLocked(worldSnapshot, unit, attacker));
+      return { shock: mental ? MENTAL_CLASH_SHOCK : ranged ? RANGED_CLASH_SHOCK : CLASH_SHOCK, loss: mental ? MENTAL_CLASH_LOSS_MULT : 1 };
+    };
+    const slots = worldSnapshot ? jointClashSlots(worldSnapshot, attacker) : 2;
+    const rows = [];
+    let taken = 0;
+    for (const { unit, declaration } of Array.isArray(joiners) ? joiners : []) {
+      if (!unit || !declaration) continue;
+      const whole = incomingMoveDamage(unit, declaration, attacker, worldSnapshot);
+      const timing = whole === null ? null : clashTiming(attacker, incomingDeclaration, unit, declaration, { intercept: true });
+      const mine = whole === null ? 0 : whole * (1 - clamp(timing?.late || 0, 0, CLASH_LATE_LIMIT));
+      const why = whole === null ? 'NOT_DAMAGE' : !timing?.inTime ? 'LATE' : taken >= slots ? 'NO_ROOM' : theirs > 0 && mine < JOINT_CLASH_MIN_SHARE * theirs - 1e-9 ? 'TOO_WEAK' : '';
+      if (!why) taken += 1;
+      rows.push({ unitId: unitId(unit), unit, declaration, mine, counted: !why, why, late: timing?.late || 0, ...shockOf(unit, declaration) });
+    }
+    const counted = rows.filter(row => row.counted), n = 1 + counted.length;
+    const total = single.mine + counted.reduce((sum, row) => sum + row.mine, 0);
+    const ratio = theirs > 0 ? total / theirs : total > 0 ? Infinity : 1;
+    const result = ratio >= CLASH_WIN - 1e-12 ? 'WIN' : ratio <= 1 / CLASH_WIN + 1e-12 ? 'LOSE' : 'EVEN';
+    const own = shockOf(reactor, reactorDeclaration);
+    const win = result === 'WIN' && total > 0 ? (total - theirs) / total : 0;
+    const outScaleOf = row => result === 'WIN' ? win * row.loss : result === 'EVEN' ? row.shock : 0;
+    return Object.freeze({
+      theirs, total, ratio, result, threshold: CLASH_WIN, n, slots, single,
+      reactor: Object.freeze({ mine: single.mine, shock: own.shock, outScale: outScaleOf(own),
+        inScale: result === 'LOSE' && theirs > 0 ? (theirs - total) / theirs * own.loss : result === 'EVEN' ? own.shock / n : 0 }),
+      joiners: Object.freeze(rows.map(row => Object.freeze({ unitId: row.unitId, mine: row.mine, counted: row.counted, why: row.why, late: row.late, shock: row.shock,
+        outScale: row.counted ? outScaleOf(row) : 0, shockIn: row.counted && result !== 'WIN' ? row.shock / n : 0 }))),
+      answered: result !== 'LOSE',
+    });
+  }
   // 接战链 阶段二补充 (§7.3、§8.3): what a state stops of a move — one that stops a unit acting (the runtime's
   // structuredControlPreventsOpportunity for an action) stops any move; 封技/沉默 (silence) a released skill; 缴械
   // (disarm) a basic attack. `incoming` null: whether it stops a unit acting.
@@ -27301,6 +27351,9 @@ function conditionSubject(condition = {}, actor = {}, target = {}, context = {})
     // 接战链 阶段二 (2026-11-12): clashing and preempting.
     incomingMoveDamage,
     clashOutcome,
+    jointClashOutcome,
+    jointClashSlots,
+    JOINT_CLASH_MIN_SHARE,
     effectStopsAction,
     skillStopsAction,
     effectBlocksMove,

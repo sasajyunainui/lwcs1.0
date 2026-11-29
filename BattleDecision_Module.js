@@ -5981,6 +5981,82 @@
   }
   const INTERCEPT_RACE_MARGIN = 0.01;
 
+  // 多人合力对轰（Z46-合力，用户 11-29 拍板）：目标用 reactorDeclaration 对轰单体来招时，`candidateIds`（运行时按门槛筛过）里哪些人同时出招、出哪一招。
+  // 逐个加：每人试它来得及的伤害招（普攻、对敌伤害魂技），按 BattlePreview jointClashOutcome 结算后各人掉的（原目标的余威 / 震伤、加入者的震伤）
+  // 与攻击者挨的放进推演（同援护 chooseInterceptor 的 r20Race 比较），减去加入者这一招的代价（r20AnswerPrice）；比现有组合好过 INTERCEPT_RACE_MARGIN
+  // 才加——加进去档位不变、白付消耗的自然不选。近似：加入者留下的攻击破绽没进估值。返回 [{ unitId, declaration }]（按加入先后）。
+  function chooseClashJoiners(input = {}) {
+    const world = input.worldSnapshot || {}, attacker = findUnitInWorld(world, input.sourceActorId), target = findUnitInWorld(world, input.targetId);
+    const move = preview.incomingMove(input.declaration) ? input.declaration : null, answer = input.reactorDeclaration || null;
+    if (!attacker || !target || !move || !answer || typeof preview.jointClashOutcome !== 'function') return [];
+    const round = Number(world.回合 || 0), attackerId = preview.unitId(attacker);
+    const debug = lwcsDebug(), ledger = debug ? { kind: '合力对轰', round, attackerId: String(input.sourceActorId || ''), targetId: String(input.targetId || ''),
+      move: r20LedgerMove(move), answer: r20LedgerMove(answer), candidates: (input.candidateIds || []).map(String), options: [] } : null;
+    if (ledger) { (debug.ledger ||= []).push(ledger); r20LedgerTrim(debug); }
+    const side = sideOf(world, target);
+    const table = r20Facts({ visibleWorld: world, actorId: preview.unitId(target), actorSide: side,
+      battleIntent: { mode: world.战斗意图, objectives: world.胜负条件 || {} }, actionOpportunity: { role: 'REACTION' } });
+    const count = table.units.length, hpMax = unit => Math.max(1, preview.readHpMax(unit));
+    const optionsOf = unit => {
+      const list = [];
+      const tryMove = (declaration, skill) => {
+        if (skill && !directImmediateSkillEffects(skill).some(effect => effect?.原型 === '伤害结算')) return;
+        if (!preview.clashTiming(attacker, move, unit, declaration, { intercept: true }).inTime) return;
+        list.push(declaration);
+      };
+      if (!hasStateFlag(unit, 'disarm')) tryMove({ actorId: preview.unitId(unit), actionKind: 'BASIC_ATTACK', targetIds: [attackerId], skill: basicAttackSkill(unit) }, null);
+      if (!hasStateFlag(unit, 'silence') && !preview.isSummonSkillDisabled(unit)) for (const entry of r20Usable(unit, affordablePreparedSkills(unit))) {
+        if (entry.fusionMetadata || !['HOSTILE_SINGLE', 'ANY_SINGLE', 'HOSTILE_GROUP'].includes(targetProfile(entry.skill))) continue;
+        tryMove({ actorId: preview.unitId(unit), actionKind: 'RELEASE_SKILL', targetIds: [attackerId], skill: entry.skill }, entry.skill);
+      }
+      return list;
+    };
+    const value = picked => {
+      const joint = preview.jointClashOutcome(target, answer, picked, attacker, move, world);
+      if (!joint) return null;
+      const remaining = table.remaining.slice(), rowOf = unit => table.index.get(preview.unitId(unit));
+      const hit = (unit, amount) => { const row = rowOf(unit); if (row !== undefined && amount > 0) remaining[row] = Math.max(0, remaining[row] - amount / hpMax(unit)); };
+      hit(target, joint.reactor.inScale * joint.theirs);
+      let dealt = joint.reactor.outScale * joint.reactor.mine, price = 0;
+      for (const row of joint.joiners) {
+        if (!row.counted) continue;
+        const entry = picked.find(item => preview.unitId(item.unit) === row.unitId);
+        if (!entry) continue;
+        hit(entry.unit, row.shockIn * (Number(preview.incomingMoveDamage(attacker, move, entry.unit, world)) || 0));
+        dealt += row.outScale * row.mine;
+        price += Number(r20AnswerPrice(entry.unit, attacker, entry.declaration).price) || 0;
+      }
+      hit(attacker, dealt);
+      const plan = { denied: table.held || null, idle: new Array(count).fill(0), until: new Array(count).fill(0), base: table, leaves: null, baseCount: count,
+        changed: new Array(count).fill(false), busy: table.busy || null, strikes: table.strikes || null };
+      const raced = r20Race({ ...table, remaining, alive: table.alive.slice(), stamina: table.stamina.slice() }, side, plan);
+      return { value: raced - price, raced, price, joint };
+    };
+    const base = value([]);
+    if (!base) return [];
+    if (ledger) ledger.alone = { value: r20LedgerNum(base.value), result: base.joint.result, ratio: r20LedgerNum(base.joint.ratio) };
+    const picked = [];
+    let current = base;
+    const slots = preview.jointClashSlots ? preview.jointClashSlots(world, attacker) : 2;
+    for (const id of Array.isArray(input.candidateIds) ? input.candidateIds : []) {
+      if (picked.length >= slots) break;
+      const unit = findUnitInWorld(world, id);
+      if (!unit || unit === target || unit === attacker) continue;
+      let best = null;
+      for (const declaration of optionsOf(unit)) {
+        const tried = value([...picked, { unit, declaration }]);
+        if (!tried || !tried.joint.joiners.find(row => row.unitId === preview.unitId(unit))?.counted) continue;
+        if (ledger) ledger.options.push({ id: String(id), move: r20LedgerMove(declaration), value: r20LedgerNum(tried.value), price: r20LedgerNum(tried.price), result: tried.joint.result,
+          ratio: r20LedgerNum(tried.joint.ratio) });
+        if (!best || tried.value > best.tried.value) best = { declaration, tried };
+      }
+      if (best && best.tried.value > current.value + INTERCEPT_RACE_MARGIN) { picked.push({ unit, declaration: best.declaration }); current = best.tried; }
+    }
+    if (ledger) Object.assign(ledger, { chosen: picked.map(item => ({ id: preview.unitId(item.unit), move: r20LedgerMove(item.declaration) })), result: current.joint.result,
+      value: r20LedgerNum(current.value), margin: INTERCEPT_RACE_MARGIN });
+    return picked.map(item => ({ unitId: preview.unitId(item.unit), declaration: item.declaration }));
+  }
+
   function r9v2LinearCapacityCostVector(unit = {}, costs = {}) {
     const vector = { sp: 0, men: 0, vit: 0, valid: true };
     Object.entries(costs || {}).forEach(([resource, rawCost]) => {
@@ -48651,6 +48727,7 @@
     projectCooperativeSummonDeclaration,
     actionCompletesWithinBattleHorizon,
     chooseInterceptor,
+    chooseClashJoiners,
     collectPassiveSkills: unit => typeof preview.collectPassiveSkills === 'function' ? preview.collectPassiveSkills(unit) : Object.freeze([]),
     buildPassiveConsumerEvidence: (worldSnapshot, unit, options) =>
       typeof preview.buildPassiveConsumerEvidence === 'function'

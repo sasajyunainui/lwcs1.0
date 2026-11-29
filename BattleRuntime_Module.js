@@ -15839,6 +15839,60 @@
     return chosen ? candidates.find(unit => previewRuntime.unitId(unit) === chosen) || null : null;
   }
 
+  // 多人合力对轰（Z46-合力，用户 11-29 拍板）：目标对轰单体来招时可同时出招的队友——门槛同援护（同阵营、非召唤、能应对、不蓄力、不是融合蓄力宿主、
+  // 没破防、没被攻击者以外的人缠住、来得及：interceptWindupBudget ≥ 0），但不按系别排除辅助类（合力是出招，不是拿身体挡）。
+  // 谁加入、出哪一招由决策层定（BattleDecision chooseClashJoiners）；出力门槛、人数上限在 BattlePreview jointClashOutcome。JOINT_CLASH false 关。
+  function chooseStructuredClashJoiners(combatData = {}, attacker = {}, incomingDeclaration = {}, reactor = {}, reactorDeclaration = {}) {
+    if (root.__LWCS_TUNE__?.JOINT_CLASH === false || typeof decisionRuntime?.chooseClashJoiners !== 'function' || !previewRuntime.jointClashOutcome) return [];
+    const targets = (Array.isArray(incomingDeclaration?.targetIds) ? incomingDeclaration.targetIds : []).map(id => String(id || '').trim()).filter(Boolean);
+    if (targets.length !== 1 || !isUnitIdentityMatch(reactor, targets[0])) return [];
+    const round = Number(combatData?.回合 || 0), side = inferUnitSide(combatData, reactor);
+    const free = unit => (previewRuntime.lockedOpponentsOf ? previewRuntime.lockedOpponentsOf(combatData, unit) : []).every(other => other === attacker);
+    const candidates = listPrimaryCombatUnits(combatData).filter(unit => unit && unit !== reactor && unit !== attacker && !unit.召唤键 &&
+      inferUnitSide(combatData, unit) === side && previewRuntime.isBattleCapable(unit) && structuredActorCanAct(unit, 'REACTION') &&
+      !unit.蓄力技能 && !previewRuntime.fusionChargeHost(combatData, unit) && !previewRuntime.guardBrokenOf(unit, round) && free(unit) &&
+      previewRuntime.interceptWindupBudget(attacker, incomingDeclaration, unit, reactor) >= 0);
+    if (!candidates.length) return [];
+    const picked = decisionRuntime.chooseClashJoiners({ worldSnapshot: combatData, sourceActorId: previewRuntime.unitId(attacker), targetId: previewRuntime.unitId(reactor),
+      declaration: incomingDeclaration, reactorDeclaration, candidateIds: candidates.map(unit => previewRuntime.unitId(unit)) });
+    return (Array.isArray(picked) ? picked : []).map(entry => {
+      const unit = candidates.find(item => previewRuntime.unitId(item) === String(entry?.unitId || ''));
+      return unit && entry?.declaration ? { unit, declaration: { ...entry.declaration, actorId: previewRuntime.unitId(unit), targetIds: [previewRuntime.unitId(attacker)] } } : null;
+    }).filter(Boolean);
+  }
+  // 合力对轰里加入者吃的震伤（平手 / 输时 自己距离比例 × 来招 ÷ 人数）：只算伤害，不判命中、不防，先扣护盾，再按击倒线 / 生命线托住（同反伤
+  // settleCounterDamage），受伤判定照常（settleHitInjuries）。账本 hit_result ruleCode ENGAGEMENT_JOINT_SHOCK。
+  function applyJointClashShock({ combatData, joiner, attacker, incomingDeclaration, factor, parentActionEvent, engagementEventId = '' } = {}) {
+    const raw = Math.floor((Number(previewRuntime.incomingMoveDamage(attacker, incomingDeclaration, joiner, combatData)) || 0) * Math.max(0, Number(factor) || 0));
+    if (!(raw > 0) || !previewRuntime.isBattleCapable(joiner)) return [];
+    const absorbed = absorbRuntimeShield(joiner, raw, structuredDamageEffects(incomingDeclaration)[0] || {}, attacker);
+    const floor = hostileSource(combatData, attacker, joiner) ? knockdownFloorOf(combatData, joiner) : 0;
+    const before = previewRuntime.readHp(joiner);
+    const loss = knockdownHeldLoss(joiner, Math.max(0, Math.min(before, Number(absorbed?.remainingDamage ?? raw) || 0)), floor);
+    if (loss > 0) writeCombatResource(joiner, 'hp', before - loss);
+    const after = previewRuntime.readHp(joiner);
+    const facts = [];
+    const event = writeLedgerEvent(combatData, {
+      eventKind: 'hit_result', round: Number(combatData?.回合 || 0),
+      actorId: previewRuntime.unitId(attacker), actorName: previewRuntime.unitName(attacker), actorSide: inferUnitSide(combatData, attacker),
+      targetId: previewRuntime.unitId(joiner), targetName: previewRuntime.unitName(joiner), targetSide: inferUnitSide(combatData, joiner), targetIds: [previewRuntime.unitId(joiner)],
+      actionName: '合力对轰震伤', actionType: String(incomingDeclaration?.actionKind || ''), actorControl: 'SYSTEM', actionRole: 'REACTION',
+      actionId: String(parentActionEvent?.actionId || ''), sourceActionId: String(parentActionEvent?.actionId || ''), parentNodeId: String(parentActionEvent?.chainNodeId || ''),
+      result: 'hit', resultState: 'SUCCESS', ruleCode: 'ENGAGEMENT_JOINT_SHOCK', appliedDamage: loss, rawDamage: raw,
+      meta: { source: 'structured_runtime', engagementEventId, shockFactor: factor, shieldAbsorbed: Number(absorbed?.absorbed || 0), before, after, delta: after - before },
+    });
+    if (event) facts.push(event);
+    if (previewRuntime.injuryEnabled?.() && loss > 0 && after > 0 && !String(joiner?.__战斗失能原因 || '').trim()) {
+      const root0 = combatData?.__父级战斗数据 || combatData;
+      settleHitInjuries({ combatData, actor: attacker, target: joiner, before, hpAfter: after, actionName: '合力对轰震伤', actorControl: 'SYSTEM', actionRole: 'REACTION',
+        actionEvent: parentActionEvent || {}, sourceEffectId: '', facts, lethal: previewRuntime.battleRules?.(root0)?.lethal === true });
+    }
+    const exit = settleKnockdownExit(combatData, joiner, floor, { actorId: previewRuntime.unitId(attacker), actorName: previewRuntime.unitName(attacker),
+      actionName: '合力对轰震伤', actionId: String(parentActionEvent?.actionId || ''), source: 'joint_clash_shock' });
+    if (exit) facts.push(exit);
+    return facts;
+  }
+
   // DEBUG 模式（K38，与决策模块同一个总开关 root.__LWCS_DEBUG__ = { on: true }）：运行时的规则判定（援护门槛、拉回）记在 .runtime，
   // 不进战斗账本——战斗账本与战报不因开关而变。
   function lwcsRuntimeNote(kind, data) {
@@ -15912,7 +15966,12 @@
     const clashTiming = mode === 'CLASH' ? previewRuntime.clashTiming(sourceActor, incomingDeclaration, reactor, declaration, { intercept: input?.intercept === true }) : null;
     const clashWindow = clashTiming ? clashTiming.window : null, clashWindup = clashTiming ? clashTiming.own : null;
     const clashInTime = mode !== 'CLASH' || clashTiming.inTime;
-    const clashResult = mode === 'CLASH' ? !clashInTime ? 'LATE' : clash?.result || 'LOSE' : '';
+    // 多人合力对轰（Z46-合力）：目标在时限内对轰单体来招时，决策层挑同时出招的队友；有人计入（出力 ≥ 来招 15%、人数上限内）就按合力结算。
+    const jointPicked = mode === 'CLASH' && input?.intercept !== true && clashInTime && clash ? chooseStructuredClashJoiners(combatData, sourceActor, incomingDeclaration, reactor, declaration) : [];
+    const joint = jointPicked.length ? previewRuntime.jointClashOutcome(reactor, declaration, jointPicked, sourceActor, incomingDeclaration, combatData) : null;
+    const jointOn = !!joint && joint.joiners.some(row => row.counted);
+    const reactorOut = jointOn ? joint.reactor.outScale : clash?.outScale;
+    const clashResult = mode === 'CLASH' ? !clashInTime ? 'LATE' : jointOn ? joint.result : clash?.result || 'LOSE' : '';
     const timing = mode === 'PREEMPT' ? previewRuntime.preemptTiming(reactor, declaration, sourceActor, incomingDeclaration) : null;
     const couldAct = structuredActorCanAct(sourceActor, 'ACTIVE');
     const statesBefore = new Set(Object.values(sourceActor?.状态效果 || {}));
@@ -15938,11 +15997,32 @@
       combatData, declaration, actionContext,
       // 接战链 阶段二补充: an even clash's shock is the answer's damage on the attacker only (shockOnlyTargetId).
       ...(mode !== 'CLASH' ? {} : clashResult === 'WIN'
-        ? { reactionByTarget: { [sourceId]: { actionKind: 'CLASH', damageMultiplier: clash.outScale, forceHit: true } } }
-        : clashResult === 'EVEN' && clash?.outScale > 0
-          ? { reactionByTarget: { [sourceId]: { actionKind: 'CLASH', damageMultiplier: clash.outScale, forceHit: true, shockOnly: true } }, shockOnlyTargetId: sourceId }
+        ? { reactionByTarget: { [sourceId]: { actionKind: 'CLASH', damageMultiplier: reactorOut, forceHit: true } } }
+        : clashResult === 'EVEN' && reactorOut > 0
+          ? { reactionByTarget: { [sourceId]: { actionKind: 'CLASH', damageMultiplier: reactorOut, forceHit: true, shockOnly: true } }, shockOnlyTargetId: sourceId }
           : { voidEffects: true }),
     });
+    // 合力对轰的加入者：各自作为应对出招结算（付消耗与体力；赢按同一差额比例、平手按自己距离的震伤比例打攻击者，输则落空），留攻击破绽
+    //（用户 11-29「加入的人留攻击破绽」；普通应对不留），平手 / 输时吃自己那份震伤（applyJointClashShock）。出招时间由调用处记进压制。
+    const jointFacts = [], jointJoiners = [];
+    if (jointOn) for (const row of joint.joiners) {
+      if (!row.counted) continue;
+      const entry = jointPicked.find(item => previewRuntime.unitId(item.unit) === row.unitId);
+      if (!entry || !previewRuntime.isBattleCapable(entry.unit) || !previewRuntime.isBattleCapable(sourceActor) && clashResult !== 'LOSE') continue;
+      const joinContext = beginStructuredDeclaration({ combatData, declaration: entry.declaration, actionRole: 'REACTION', actorControl: 'AI', sourceActionId: parentActionEvent.actionId,
+        opportunityId: common.opportunityId, opportunitySequence: common.opportunitySequence, grantId: common.grantId, decisionCandidateId: '',
+        parentNodeId: parentActionEvent.chainNodeId || '', reactionNodeId: parentActionEvent.chainNodeId || '' });
+      joinContext.actionEvent.meta.engagementMode = 'JOINT_CLASH';
+      joinContext.actionEvent.meta.jointWith = previewRuntime.unitId(reactor);
+      const joined = executeStructuredDeclaration({ combatData, declaration: entry.declaration, actionContext: joinContext,
+        ...(clashResult === 'WIN' && row.outScale > 0 ? { reactionByTarget: { [sourceId]: { actionKind: 'CLASH', damageMultiplier: row.outScale, forceHit: true } } }
+          : clashResult === 'EVEN' && row.outScale > 0 ? { reactionByTarget: { [sourceId]: { actionKind: 'CLASH', damageMultiplier: row.outScale, forceHit: true, shockOnly: true } }, shockOnlyTargetId: sourceId }
+            : { voidEffects: true }) });
+      jointFacts.push(...(Array.isArray(joined?.facts) ? joined.facts : []));
+      previewRuntime.setAttackOpening(entry.unit, previewRuntime.attackOpeningStrength(combatData, entry.unit, entry.declaration), String(joinContext.actionEvent?.actionId || ''));
+      if (row.shockIn > 0) jointFacts.push(...applyJointClashShock({ combatData, joiner: entry.unit, attacker: sourceActor, incomingDeclaration, factor: row.shockIn, parentActionEvent }));
+      jointJoiners.push({ unit: entry.unit, declaration: entry.declaration, actionId: String(joinContext.actionEvent?.actionId || '') });
+    }
     // 接战链 阶段二补充 (§8.3): held — the attacker can no longer act (stopped or down), or a state the control put on it
     // stops this move's kind (封技/沉默 a released skill, 缴械 a basic attack: BattlePreview unitStateBlocksMove).
     const blockingStates = mode === 'PREEMPT' ? Object.entries(sourceActor?.状态效果 || {}).filter(([, state]) => !statesBefore.has(state) &&
@@ -15996,6 +16076,9 @@
           holdKind: !held ? '' : stopped ? (previewRuntime.isBattleCapable(sourceActor) ? 'STOPPED' : 'DOWN') : 'MOVE_BLOCKED', blockingStates,
           ...(disrupted ? { disrupted, slowed, deflectRate, deflectRoll, deflected, braceMultiplier } : {}) } : {}),
         ...(clash?.shock ? { shock: clash.outScale } : {}),
+        ...(jointOn ? { joint: { result: joint.result, total: joint.total, theirs: joint.theirs, ratio: Number.isFinite(joint.ratio) ? joint.ratio : null, n: joint.n, slots: joint.slots,
+          reactorIn: joint.reactor.inScale, reactorOut: joint.reactor.outScale,
+          joiners: joint.joiners.map(row => ({ id: row.unitId, mine: row.mine, counted: row.counted, why: row.why, outScale: row.outScale, shockIn: row.shockIn })) } } : {}),
       },
     });
     actionContext.actionEvent.meta.engagementEventId = String(engagementEvent?.eventId || '').trim();
@@ -16003,7 +16086,9 @@
       actionKind: mode,
       event: settlement.actionEvent,
       engagementEvent,
-      facts: settlement.facts,
+      facts: jointFacts.length ? [...settlement.facts, ...jointFacts] : settlement.facts,
+      jointJoiners,
+      joint: jointOn ? joint : null,
       // A soft preemption that turned the move away is an evasion of it.
       evaded: deflected,
       // The move comes to nothing on the answerer (a clash won), lands on it as CLASH_SHOCK of its damage only (even), or
@@ -16011,7 +16096,7 @@
       // slowed it lets the answerer brace.
       nullified: mode === 'CLASH' && clashResult === 'WIN',
       shockOnly: mode === 'CLASH' && clashResult === 'EVEN',
-      damageMultiplier: mode === 'CLASH' && clashResult !== 'WIN' && clashResult !== 'LATE' ? (clash ? clash.inScale : 1) : braceMultiplier,
+      damageMultiplier: mode === 'CLASH' && clashResult !== 'WIN' && clashResult !== 'LATE' ? (jointOn ? joint.reactor.inScale : clash ? clash.inScale : 1) : braceMultiplier,
       forceHit: mode === 'CLASH' && (clashResult === 'EVEN' || clashResult === 'LOSE'),
       preempted: held,
       agilityBounds,
@@ -16906,6 +16991,8 @@
         ...(meta.truce && typeof meta.truce === 'object' ? { truce: cloneValue(meta.truce) } : {}),
         // 受伤判定（Z47，ruleCode INJURY）：部位、级别、后果、这一下判了几次 / 第几次、受伤概率与掷骰、血线前后。
         ...(meta.injury && typeof meta.injury === 'object' ? { injury: cloneValue(meta.injury) } : {}),
+        ...(meta.joint && typeof meta.joint === 'object' ? { joint: cloneValue(meta.joint) } : {}),
+        ...(meta.jointWith ? { jointWith: String(meta.jointWith) } : {}),
         ...Object.fromEntries(['registrationEventId', 'deferredStateName', 'scheduledRound'].filter(key => Object.hasOwn(meta, key))
           .map(key => [key, typeof meta[key] === (key === 'scheduledRound' ? 'number' : 'string') ? meta[key] : null])),
         ...(Object.hasOwn(meta, 'deferredStateName') && Object.hasOwn(meta, 'duration') ? { duration: meta.duration } : {}),
@@ -19941,6 +20028,8 @@
                 reaction,
               });
               shared.reactionByTarget[reactionTargetId] = reaction;
+              // 合力对轰的加入者：出招时间记进各自下一次主动行动的占用（同接招出手），算在攻击者名下。
+              if (Array.isArray(reaction?.jointJoiners)) for (const joined of reaction.jointJoiners) addPressTime(joined.unit, previewRuntime.actionWindup(joined.unit, joined.declaration, { travel: false }), previewRuntime.unitId(sourceActor));
               // 位移重做: the reaction the unit was cut on (击退 / 换位's one-shot reaction penalty) has been made.
               previewRuntime.consumePositionOnce(actor, ['reaction'], { exceptSourceActionId: String(reaction?.event?.actionId || '').trim() });
               // 位移重做（依斗二玄冥置换/玄武置换原文，第 89/286 章）: a 换位 answer that took on an enemy turns the incoming move — it lands on the
