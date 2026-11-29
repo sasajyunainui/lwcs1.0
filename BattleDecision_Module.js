@@ -40647,7 +40647,7 @@
     };
   }
   // 一个候选的估值分项（r20Shadow 返回的各项，与选中时的 terms 同名）。
-  const R20_LEDGER_PARTS = ['value', 'race', 'tempo', 'granted', 'objective', 'leave', 'stock', 'info', 'regen', 'feint', 'foeDrain', 'cost', 'fusionCost', 'asset', 'restraint', 'reveal', 'idleStance', 'doomGuard', 'passBaseline'];
+  const R20_LEDGER_PARTS = ['value', 'race', 'tempo', 'granted', 'objective', 'leave', 'stock', 'info', 'regen', 'feint', 'foeDrain', 'cost', 'fusionCost', 'asset', 'restraint', 'reveal', 'idleStance', 'doomGuard', 'injuryAfter', 'passBaseline'];
   function r20LedgerParts(shadow) {
     const parts = Object.fromEntries(R20_LEDGER_PARTS.filter(key => Number(shadow?.[key])).map(key => [key, r20LedgerNum(shadow[key])]));
     if (shadow?.raceChances) parts.chances = r20LedgerPlain(shadow.raceChances);
@@ -42916,6 +42916,15 @@
       const off = new Array(count).fill(1), def = new Array(count).fill(1);
       return {
         off, def, now,
+        // 推演结束时每人的预期判定次数（Z47 第二期 A 战后代价）：同 apply 的口径，累计承受不超过推演开始时的剩余 + 回血（打穿以后不再跨刻度）。
+        totalChecks() {
+          return Array.from({ length: count }, (value, unit) => {
+            if (!able[unit]) return 0;
+            const healed = healIn && root.__LWCS_TUNE__?.INJURY_HEAL_RACE !== false ? Math.max(0, healIn[unit]) / step / Math.max(1e-6, chance) : 0;
+            const taken = Math.min(Math.max(0, muIn[unit]), Math.max(0, (Number(remaining[unit]) || 0) * (Number(alive[unit]) || 0)) + Math.max(0, healIn?.[unit] || 0));
+            return Math.max(0, taken / step + now[unit] - healed);
+          });
+        },
         apply() {
           for (let unit = 0; unit < count; unit += 1) {
             if (!able[unit]) { off[unit] = 1; def[unit] = 1; continue; }
@@ -43866,6 +43875,8 @@
     const chances = winOrder ? r20Chances(winMassRaw, loseMass, open, twoSides ? lean : 0, team, twoSides) : null;
     // 这一手推演出的胜率（K13：撤离、罢手的「留下」取最好的留下候选的胜率，r20Shadow 取走）。
     if (plan) plan.chances = chances;
+    // Z47 第二期 A：推演结束时每人的预期判定次数，r20ShadowCore 取走算战后代价（injuryAfter）。
+    if (plan && injuryFold) plan.injuryChecks = injuryFold.totalChecks();
     // DEBUG：推演结束——为什么结束、已分出的赢 / 输、还没分出的 open（按分差 lean 划给两边）、分差、各人倒下概率。
     if (lg) lg.end = { time: r20LedgerNum(time), horizon: r20LedgerNum(horizon), steps: lg.steps.length,
       why: time >= horizon - 1e-9 ? '到推演上限' : standing.size < 2 ? '一方全倒' : lg.steps.length >= 64 ? '步数用完' : '步长为零（中止）',
@@ -45647,11 +45658,12 @@
       const down = chance * r20LedgerValue(r20LedgerTag(plan, '分支：' + table.ids[open] + ' 倒下'), r20Race(withUnit(0, 0), own, plan));
       const first = traced ? { falls: plan.falls, flow0: plan.flow0, firstAim: plan.firstAim } : null;
       if (traced) { plan.falls = []; plan.flow0 = undefined; plan.firstAim = undefined; if (plan.round1) plan.round1.sealed = false; plan.traceWeight = 1 - chance; }
-      const downReport = plan.report, downChances = plan.chances;
+      const downReport = plan.report, downChances = plan.chances, downInjury = plan.injuryChecks;
       if (downReport) plan.report = {};
       const up = (1 - chance) * r20LedgerValue(r20LedgerTag(plan, '分支：' + table.ids[open] + ' 站着'), r20Race(withUnit(standingLeft, 1), own, plan));
       if (downReport) plan.report = { ...plan.report, outcomes: r20MixOutcomes(downReport.outcomes, chance, plan.report.outcomes, 1 - chance) };
       if (downChances && plan.chances) plan.chances = Object.fromEntries(['win', 'lose', 'rawWin', 'rawLose'].map(key => [key, chance * downChances[key] + (1 - chance) * plan.chances[key]]));
+      if (downInjury && plan.injuryChecks) plan.injuryChecks = plan.injuryChecks.map((value, row) => chance * (Number(downInjury[row]) || 0) + (1 - chance) * value);
       if (traced) {
         if (chance > 0.5) Object.assign(plan, first);
         plan.traceWeight = 1;
@@ -45660,7 +45672,8 @@
       raced = down + up;
     }
     // 这一手的各结局（CANDIDATE_OUTCOMES）在主推演一结束就取走：下面交手（metRace）等还会拿同一个 plan 再推演。
-    const raceOutcomes = plan.report?.outcomes || null, raceChances = plan.chances || null;
+    const raceOutcomes = plan.report?.outcomes || null, raceChances = plan.chances || null, raceInjury = plan.injuryChecks || null;
+    delete plan.injuryChecks;
     if (plan.report) delete plan.report;
     mark('raceMs');
     const race = raced - Number(table.score[own] || 0);
@@ -45674,6 +45687,18 @@
     const doomShare = Math.max(0, Number(root.__LWCS_TUNE__?.DOOM_GUARD ?? R20_GUARD_DOOM_SHARE));
     const doomed = doomShare > 0 && !leaving && actorRow !== undefined && raceChances && r20ExitOpen(table.world) ? clamp((Number(raceChances.lose) - R20_GUARD_DOOM_FROM) / (1 - R20_GUARD_DOOM_FROM), 0, 1) : 0;
     const doomGuard = doomed > 0 ? R20_WIN_VALUE * doomShare * doomed * ((Number(remaining[actorRow]) || 0) - (Number(table.remaining[actorRow]) || 0)) : 0;
+    // 伤势的战后代价（Z47 第二期 A，用户 11-29「按草案做」）：推演到结束时己方（含队友，不含召唤物）每人预期判定次数（r20Race injuryChecks，含这一手的）
+    // × 每判一次的预期战后代价（BattlePreview injuryAfterPerCheck：受伤概率 × 部位再升一级的单价 轻 0.05 / 重 0.20 / 断肢 0.60，同 postBattleCostShare
+    // 「自己 = 1」的尺度）× 场合（切磋 0.5，比赛 / 实战 / 生死斗 1）。不算给敌方造成的。用途：输定且能退场时保住自己有价值（还手硬吃根因之一）。
+    // 离场候选推演里离场后不再挨打，只剩这一手的。INJURY_AFTER false 关；需 INJURY 开。
+    // 离场候选推演里把自己剩余置 0 表示离场，「这一手的判定次数」会把它当成挨打算满：改按这一手实际挨的（diag.taken，近身一击收住时为 0）。
+    if (raceInjury && leaving && actorRow !== undefined) {
+      const before = Number(table.remaining[actorRow]) || 0, hitTaken = Math.max(0, Number(diag.taken) || 0);
+      raceInjury[actorRow] = hitTaken > 1e-9 && preview.injuryCheckCount ? preview.injuryCheckCount(before, Math.max(0, before - hitTaken), 1) : 0;
+    }
+    const injuryAfter = raceInjury && preview.injuryEnabled?.() && root.__LWCS_TUNE__?.INJURY_AFTER !== false && preview.injuryAfterPerCheck
+      ? (preview.battleRules(table.world).intensity === 'SPAR' ? 0.5 : 1) * table.units.reduce((sum, unit, row) => table.sides[row] === own && unit && !preview.isSummonUnit(unit)
+        ? sum + Math.max(0, Number(raceInjury[row]) || 0) * preview.injuryAfterPerCheck(unit) : sum, 0) : 0;
     for (let row = 0; row < count; row += 1) if (table.sides[row] === foe && table.pending[row]) tempo += table.worth[row] * (1 - alive[row]);
     // 试探与留手（用户 2026-11-15，原作检验题：原作开场普攻 25%、AI 7%）: what is spent against enemies not yet seen costs more —
     // ×(1 + R20_PROBE_PREMIUM × how unseen they are, belief __clarity) — so an opening probes before it commits; and in a spar
@@ -45962,7 +45987,7 @@
     // 自身暴露的代价（SELF_EXPOSURE_RISK，见 r20SelfExposure）：站到对面面前硬打，按自身扛不扛得住与对面没看清的程度扣。
     const selfExposure = r20SelfExposure(request, table, actorRow, candidate, hitRunCaught?.stay);
     if (selfExposure > 0 && trace?.terms) trace.terms.push({ k: 'selfExposure', v: -selfExposure, f: '自身暴露：站到对面面前硬打（按自身扛不扛得住同等级典型强攻系一下、对面没看清的程度）' });
-    return { value: race + tempo + granted + objective + leave + stock + info + regen + feint + foeDrain - cost - fusionCost - asset - restraint - reveal - idleStance - selfExposure + doomGuard, idleStance, selfExposure, doomGuard, race, tempo, granted, objective, leave, stock, info, regen, feint, foeDrain, cost, fusionCost, asset, restraint, reveal, revealWary, revealLearn, diag, counter, rebuilt: rebuilt.length, added: added.length, outside,
+    return { value: race + tempo + granted + objective + leave + stock + info + regen + feint + foeDrain - cost - fusionCost - asset - restraint - reveal - idleStance - selfExposure + doomGuard - injuryAfter, idleStance, selfExposure, doomGuard, injuryAfter, race, tempo, granted, objective, leave, stock, info, regen, feint, foeDrain, cost, fusionCost, asset, restraint, reveal, revealWary, revealLearn, diag, counter, rebuilt: rebuilt.length, added: added.length, outside,
       seen: seen + added.length + Number(granted !== 0) + Number(objective !== 0) + Number(leave !== 0), ...(outcomes ? { outcomes } : {}),
       ...(raceChances ? { stayWin: raceChances.win, raceChances } : {}) };
   }

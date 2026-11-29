@@ -4032,6 +4032,19 @@
     }
     return out;
   }
+  // 每判一次的预期战后代价（Z47 第二期 A，用户 11-29「按草案做」）：受伤概率 × Σ 部位权重 × 这一部位再升一级的单价，同 postBattleCostShare 的尺度
+  // （自己这个人 = 1；重伤昏迷 1 个月 0.15、本源损耗 1% 0.08）：轻伤 0.05、重伤 0.20、断肢 0.60（头部 / 躯干三级同断肢价，致命本身由胜负算）。
+  // 给了 unit 时按身上已有伤势定升到哪一级，已三级的部位不再计。场合系数在估值里乘（切磋 0.5，其余 1）。
+  const INJURY_AFTER_PRICE = Object.freeze([0, 0.05, 0.2, 0.6]);
+  function injuryAfterPerCheck(unit = null) {
+    const total = INJURY_PARTS.reduce((sum, part) => sum + INJURY_PART_WEIGHTS[part], 0);
+    let price = 0;
+    for (const part of INJURY_PARTS) {
+      const level = unit ? Math.min(3, injuryLevelOf(unit, part)) : 0;
+      if (level < 3) price += INJURY_PART_WEIGHTS[part] / total * INJURY_AFTER_PRICE[level + 1];
+    }
+    return injuryChance() * price;
+  }
   // 每判一次就此出局的概率（升级风险 B）：这一次落在「再升一级就出局」的部位上——头部已一级（二级昏迷）、头部 / 躯干已二级（三级致命；
   // 非致命场合按昏迷出局，运行时 settleHitInjuries）。
   function injuryOutPerCheck(unit = null) {
@@ -27153,7 +27166,7 @@ function conditionSubject(condition = {}, actor = {}, target = {}, context = {})
     isSummonUnit,
     isSummonSkillDisabled,
     shouldTriggerTraumaUnconscious,
-    INJURY_PARTS, INJURY_LEVEL_NAMES, INJURY_STEP, DAMAGE_CURVE_EXP, DAMAGE_CURVE_EXP_LOW, injuryLossPerCheck, injuryOutPerCheck, injuryEnabled, injuryChance, injuryCheckCount, injuryPickPart, injuryPanelRatios, injuryStateKey, injuryLevelOf, injuryConsequence,
+    INJURY_PARTS, INJURY_LEVEL_NAMES, INJURY_STEP, DAMAGE_CURVE_EXP, DAMAGE_CURVE_EXP_LOW, injuryLossPerCheck, injuryOutPerCheck, injuryAfterPerCheck, injuryEnabled, injuryChance, injuryCheckCount, injuryPickPart, injuryPanelRatios, injuryStateKey, injuryLevelOf, injuryConsequence,
     naturalActionOrderProfile,
     compareNaturalActionOrder,
     triggerLimitAllowed,
