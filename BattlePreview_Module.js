@@ -1922,6 +1922,8 @@
 
   // A decision may hold every unit's stamina panel scale at its decision-world value (BattleDecision runProvider with
   // searchBounds.frozenStaminaPanel): id → scale; a unit not listed (a summon created in the look-ahead) reads its own.
+  // 伤害总系数（见伤害公式 calculateDamage 处注释）与它相对 0.4 的比例：按「一下占多少血」设的轻重线跟着等比走（防御轻重、压制、积蓄打断）。
+  const DAMAGE_FORMULA_SCALE = Number(root.__LWCS_TUNE__?.DAMAGE_SCALE ?? 0.4), DAMAGE_HIT_SCALE = DAMAGE_FORMULA_SCALE / 0.4;
   let frozenStaminaScales = null;
   const STAMINA_DECAY_LINE = 0.3;
   function freezeStaminaScales(scales = null) {
@@ -2432,7 +2434,8 @@
   // 压制按威胁（用户 11-24「不可能不管对方能造成什么伤害，只要打过来我就只能匆忙应对吧？如果对方甚至都不破防呢？」，选「按威胁打折 + 硬吃不占」）：
   // 这一下不接会掉的生命份额（incomingHitShare，按双方眼下的攻防）÷ PRESS_THREAT_BASE，封顶 1——破不了防、几乎不掉血的一下几乎不占时间。
   // 不带伤害的来招（控制、减益）按 1。起始值，按原著压制份额与先手胜率实测校准。
-  const PRESS_THREAT_BASE = Number(root.__LWCS_TUNE__?.PRESS_THREAT_BASE ?? 0.1);
+  // 跟着伤害总系数等比（DAMAGE_HIT_SCALE，11-30）：线是系数 0.4 时定的。
+  const PRESS_THREAT_BASE = Number(root.__LWCS_TUNE__?.PRESS_THREAT_BASE ?? 0.1 * DAMAGE_HIT_SCALE);
   // 硬吃（不接、或硬吃还手）按威胁的这一份占时间（BattleRuntime 接招处）。
   const PRESS_TAKE_SHARE = Number(root.__LWCS_TUNE__?.PRESS_TAKE_SHARE ?? 0.5);
   function pressThreat(attacker = {}, declaration = {}, reactor = {}, worldSnapshot = null) {
@@ -7095,7 +7098,6 @@
   // 魂力驱动保留、上限 1.85 → 1.5（95 级后魂力每级翻倍，两级就顶格）。
   const DAMAGE_GAP_EXPONENT = 0.3, RESOURCE_DRIVE_CAP = 1.5;
   // 伤害总系数（Z46，11-28 用户「打 10～15 回合左右，拉锯战 20～30」）：攻防公式末尾的 0.4；DAMAGE_SCALE 调参只做对照，默认不变。
-  const DAMAGE_FORMULA_SCALE = Number(root.__LWCS_TUNE__?.DAMAGE_SCALE ?? 0.4);
   // 11-24 定：攻 ≥ 防用立方、攻 < 防不变（KA；trio-001 三对 96 局：敏攻挨打约强攻 2.9 倍，防御对强攻 41%）。
   const DAMAGE_CURVE_EXP = Number(root.__LWCS_TUNE__?.DAMAGE_CURVE_EXP ?? 3), MENTAL_DAMAGE_CURVE_EXP = Number(root.__LWCS_TUNE__?.MENTAL_DAMAGE_CURVE_EXP ?? 1);
   // 攻低于防（g < 1）那一侧另用 DAMAGE_CURVE_EXP_LOW（用户 11-24「防御系太强了……对强攻系胜率应该在4成左右」：对称立方让高防御一侧也受益）。默认同 DAMAGE_CURVE_EXP。
@@ -10218,7 +10220,7 @@ function conditionSubject(condition = {}, actor = {}, target = {}, context = {})
      每个自己的主动窗口开始时（BattleRuntime）：先扣维持，再按 C' 增长；E > C' 即失控——不能放出、中断，每窗口 ×1.3，满 1.5 C 或失控 2 窗口自爆。 */
   const ELEMENT_ACCUM_KEY = '__auto__:元素积蓄', ELEMENT_ACCUM_STATE = '元素积蓄', ELEMENT_ACCUM_END_STATE = '元素积蓄散去';
   const ELEMENT_ACCUM_OVERFLOW_GROWTH = 1.3, ELEMENT_ACCUM_BURST_RATIO = 1.5, ELEMENT_ACCUM_BURST_WINDOWS = 2;
-  const ELEMENT_ACCUM_INTERRUPT_KEEP = 0.5, ELEMENT_ACCUM_INTERRUPT_HIT = 0.3;
+  const ELEMENT_ACCUM_INTERRUPT_KEEP = 0.5, ELEMENT_ACCUM_INTERRUPT_HIT = 0.3 * DAMAGE_HIT_SCALE;
   const isElementAccumState = name => String(name || '').trim() === ELEMENT_ACCUM_END_STATE || String(name || '').trim().startsWith(ELEMENT_ACCUM_STATE + '·');
   const isElementAccumEffect = effect => String(effect?.原型 || '').trim() === '状态施加' && isElementAccumState(effect?.状态);
   const elementAccumElements = effect => String(effect?.状态 || '').trim().startsWith(ELEMENT_ACCUM_STATE + '·')
@@ -26626,7 +26628,7 @@ function conditionSubject(condition = {}, actor = {}, target = {}, context = {})
   const GUARD_DEFENSE_MID = 0.12, GUARD_DEFENSE_SLOPE = 1.0, GUARD_DEFENSE_CAP = 0.3;
   // 轻重线跟着伤害总系数走（用户 11-30「防御就按你推荐来吧」）：线是系数 0.4 时定的，系数改了同一招占血等比变，线也等比（0.15 时
   // 0.019 / 0.075 / 0.13），轻重的相对划分不变。此前 0.15 下 93% 的普攻都算最轻，防御几乎白挡。GUARD_SHARE_SCALE 给数覆盖（1 = 不缩）。
-  const GUARD_SHARE_SCALE = Number(root.__LWCS_TUNE__?.GUARD_SHARE_SCALE ?? DAMAGE_FORMULA_SCALE / 0.4);
+  const GUARD_SHARE_SCALE = Number(root.__LWCS_TUNE__?.GUARD_SHARE_SCALE ?? DAMAGE_HIT_SCALE);
   const GUARD_LIGHT = 0.4, GUARD_HEAVY = 1.2, GUARD_TYPICAL = 0.7, GUARD_LIGHT_SHARE = 0.05 * GUARD_SHARE_SCALE, GUARD_EVEN_SHARE = 0.2 * GUARD_SHARE_SCALE,
     GUARD_HEAVY_SHARE = 0.35 * GUARD_SHARE_SCALE, GUARD_CAP = 0.95;
   const COUNTER_GUARD_HELD = 0.15, COUNTER_BASE = 0.5, COUNTER_WINDUP_SWING = 0.3, COUNTER_FLOOR = 0.1, COUNTER_CAP = 0.9;
