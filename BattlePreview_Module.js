@@ -4021,11 +4021,25 @@
     return Object.fromEntries(Object.entries(shares).map(([key, share]) => [key, 1 - share * loss]));
   }
   // 每判一次的预期面板损失（推演折进以后的出力用，BattleDecision r20Race）：受伤概率 × Σ 部位权重 × 部位份额 × 轻伤损失，按面板键。
-  // 只算第一级（同部位再中的升级在推演的时间尺度上是二阶小量）。
-  function injuryLossPerCheck() {
+  // 给了 unit 时按它身上已有的伤势算这一次的边际损失（升级风险，11-29 减伤目录 B：同部位再中 −30% → −90%，即多 0.6 份；断肢 1），
+  // 没给按全无伤势（只算第一级）。
+  function injuryLossPerCheck(unit = null) {
     const total = INJURY_PARTS.reduce((sum, part) => sum + INJURY_PART_WEIGHTS[part], 0), chance = injuryChance(), out = {};
-    for (const part of INJURY_PARTS) for (const [key, share] of Object.entries(INJURY_PART_PANEL[part])) out[key] = (out[key] || 0) + chance * INJURY_PART_WEIGHTS[part] / total * share * INJURY_LEVEL_LOSS[1];
+    for (const part of INJURY_PARTS) {
+      const level = unit ? Math.min(3, injuryLevelOf(unit, part)) : 0, step = (INJURY_LEVEL_LOSS[Math.min(3, level + 1)] || 0) - (INJURY_LEVEL_LOSS[level] || 0);
+      if (!(step > 0)) continue;
+      for (const [key, share] of Object.entries(INJURY_PART_PANEL[part])) out[key] = (out[key] || 0) + chance * INJURY_PART_WEIGHTS[part] / total * share * step;
+    }
     return out;
+  }
+  // 每判一次就此出局的概率（升级风险 B）：这一次落在「再升一级就出局」的部位上——头部已一级（二级昏迷）、头部 / 躯干已二级（三级致命；
+  // 非致命场合按昏迷出局，运行时 settleHitInjuries）。
+  function injuryOutPerCheck(unit = null) {
+    if (!unit) return 0;
+    const total = INJURY_PARTS.reduce((sum, part) => sum + INJURY_PART_WEIGHTS[part], 0);
+    let share = 0;
+    for (const part of INJURY_PARTS) if (injuryConsequence(part, Math.min(3, injuryLevelOf(unit, part) + 1))) share += INJURY_PART_WEIGHTS[part] / total;
+    return injuryChance() * share;
   }
   const injuryStateKey = part => `伤势:${part}`;
   const injuryLevelOf = (unit, part) => Math.max(0, Number(unit?.状态效果?.[injuryStateKey(part)]?.伤势等级 || 0));
@@ -27089,7 +27103,7 @@ function conditionSubject(condition = {}, actor = {}, target = {}, context = {})
     isSummonUnit,
     isSummonSkillDisabled,
     shouldTriggerTraumaUnconscious,
-    INJURY_PARTS, INJURY_LEVEL_NAMES, INJURY_STEP, DAMAGE_CURVE_EXP, DAMAGE_CURVE_EXP_LOW, injuryLossPerCheck, injuryEnabled, injuryChance, injuryCheckCount, injuryPickPart, injuryPanelRatios, injuryStateKey, injuryLevelOf, injuryConsequence,
+    INJURY_PARTS, INJURY_LEVEL_NAMES, INJURY_STEP, DAMAGE_CURVE_EXP, DAMAGE_CURVE_EXP_LOW, injuryLossPerCheck, injuryOutPerCheck, injuryEnabled, injuryChance, injuryCheckCount, injuryPickPart, injuryPanelRatios, injuryStateKey, injuryLevelOf, injuryConsequence,
     naturalActionOrderProfile,
     compareNaturalActionOrder,
     triggerLimitAllowed,

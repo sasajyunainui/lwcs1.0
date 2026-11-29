@@ -42467,7 +42467,7 @@
     // 按速率外推到推演结束），stamFell 体力耗尽倒下（确定，不外推）。
     const fallMode = root.__LWCS_TUNE__?.FALL_DIST ?? 'flow', distOn = fallMode === 'end' || fallMode === 'flow', flowOn = fallMode === 'flow';
     const tailEps = Number(root.__LWCS_TUNE__?.TAIL_EPS ?? 0.03), tailStep = Number(root.__LWCS_TUNE__?.TAIL_STEP ?? 1);
-    const muIn = distOn ? new Array(count).fill(0) : null, vrIn = distOn ? new Array(count).fill(0) : null, debt = distOn ? new Array(count).fill(0) : null;
+    const muIn = distOn ? new Array(count).fill(0) : null, healIn = distOn ? new Array(count).fill(0) : null, vrIn = distOn ? new Array(count).fill(0) : null, debt = distOn ? new Array(count).fill(0) : null;
     const varIn = distOn ? new Array(count).fill(0) : null, surv = new Array(count).fill(1), fellAt = distOn ? new Array(count).fill(null) : null, stamFell = distOn ? new Array(count).fill(false) : null;
     const spreadOf = distOn ? new Array(count).fill(null) : null;
     // 推演本身的误差（FALL_MODEL_CV κ）：累计承受的均值有相对误差 κ（信念、对方选招），整段相关，方差加 (κ·均值)²。11-25 实测 κ 0 / 0.3 / 0.6 / 1.0 / 1.5，
@@ -42720,7 +42720,7 @@
     // 敏捷（命中 / 闪避）与头部二级昏迷的风险暂不折。
     const injuryFold = (() => {
       if (!muIn || !preview.injuryEnabled?.() || root.__LWCS_TUNE__?.INJURY_RACE === false || !landUnits) return null;
-      const loss = preview.injuryLossPerCheck(), step = preview.INJURY_STEP;
+      const step = preview.INJURY_STEP, chance = Number(preview.injuryChance?.()) || 0.2;
       const statOf = (row, key) => { const unit = landUnits[row]; return unit ? Math.max(1, Number(preview.readCombatStat(unit, key)) || 1) : 0; };
       const curveOf = gap => (gap >= 1 ? preview.DAMAGE_CURVE_EXP : preview.DAMAGE_CURVE_EXP_LOW);
       const offEl = new Array(count).fill(0), defEl = new Array(count).fill(0), able = new Array(count).fill(false);
@@ -42736,14 +42736,38 @@
         if (!foes) continue;
         offEl[unit] = off / foes; defEl[unit] = def / foes; able[unit] = true;
       }
+      // 升级风险（11-29 减伤目录 B）：每人按身上已有伤势算一次判定的边际面板损失（BattlePreview injuryLossPerCheck(unit)）与就此出局的概率
+      //（injuryOutPerCheck：头部一级再中昏迷、头部 / 躯干二级再中三级）；出局按出力的期望折（推演的倒下判定按生命，出局概率不进胜负，近似）。
+      // INJURY_ESCALATE false 回到只算第一级。
+      const escalate = root.__LWCS_TUNE__?.INJURY_ESCALATE !== false;
+      const lossOf = Array.from({ length: count }, (value, unit) => preview.injuryLossPerCheck(escalate && landUnits[unit] ? landUnits[unit] : null));
+      const outOf = Array.from({ length: count }, (value, unit) => escalate && landUnits[unit] && preview.injuryOutPerCheck ? preview.injuryOutPerCheck(landUnits[unit]) : 0);
+      // 眼前这一手的伤势（G1，11-29 减伤手段目录初审：受伤概率 0.2 → 0.5 伤势多近三倍、硬吃还手与防御的比例不动——这一手自己挨的 / 打出去的
+      // 判定次数此前不进估值，只有推演里以后的累计按每 20% 一次折算）：开局剩余（plan.base.remaining）到这一手结算后剩余的判定次数——
+      // 越过的 20% 刻度 + 单下超 15% 加判（BattlePreview injuryCheckCount，同运行时 settleHitInjuries），这一手各结局（openHit 的概率 × 相对大小）
+      // 加权取期望，加在推演累计的判定次数上。INJURY_NOW false 关。
+      const now = new Array(count).fill(0);
+      if (root.__LWCS_TUNE__?.INJURY_NOW !== false && plan?.base?.remaining && preview.injuryCheckCount) for (let unit = 0; unit < count; unit += 1) {
+        const before = Number(plan.base.remaining[unit]), after = Number(remaining[unit]);
+        if (!able[unit] || !Number.isFinite(before) || !Number.isFinite(after) || !(before - after > 1e-9)) continue;
+        const shape = facts.openHit?.[unit], pre = shape ? Math.min(before - after, Number(shape.loss) || 0) : 0;
+        if (shape && pre > 1e-9 && Array.isArray(shape.atoms) && shape.atoms.length) {
+          const rest = before - after - pre;
+          for (const [weight, rel] of shape.atoms) now[unit] += (Number(weight) || 0) * preview.injuryCheckCount(before, before - rest - pre * (Number(rel) || 0), 1);
+        } else now[unit] = preview.injuryCheckCount(before, after, 1);
+      }
       const off = new Array(count).fill(1), def = new Array(count).fill(1);
       return {
-        off, def,
+        off, def, now,
         apply() {
           for (let unit = 0; unit < count; unit += 1) {
             if (!able[unit]) { off[unit] = 1; def[unit] = 1; continue; }
-            const checks = Math.max(0, muIn[unit]) / step;
-            off[unit] = Math.pow(1 - Math.min(0.9, checks * (loss.str || 0)), offEl[unit]);
+            // G2（11-29）：回血每越过一个 20% 刻度消一处轻伤（运行时 settleHealInjuries）。轻伤期望 = 受伤概率 × 判定次数 − 回血刻度，
+            // 折回判定次数口径：减去 回血刻度 ÷ 受伤概率（0.2 时回一格抵 5 次判定），不低于 0。INJURY_HEAL_RACE false 关。
+            const healed = healIn && root.__LWCS_TUNE__?.INJURY_HEAL_RACE !== false ? Math.max(0, healIn[unit]) / step / Math.max(1e-6, chance) : 0;
+            const checks = Math.max(0, Math.max(0, muIn[unit]) / step + now[unit] - healed);
+            const loss = lossOf[unit];
+            off[unit] = Math.pow(1 - Math.min(0.9, checks * (loss.str || 0)), offEl[unit]) * Math.pow(1 - Math.min(0.9, outOf[unit]), checks);
             def[unit] = Math.pow(1 - Math.min(0.9, checks * (loss.def || 0)), -defEl[unit]);
           }
         },
@@ -43081,7 +43105,7 @@
           offMul[unit] = injuryFold.off[unit]; defMul[unit] = injuryFold.def[unit];
           worth[unit] *= offMul[unit]; pressed[unit] *= defMul[unit];
         }
-        if (lgRow) { lgRow.injOff = r20LedgerRow(injuryFold.off); lgRow.injDef = r20LedgerRow(injuryFold.def); }
+        if (lgRow) { lgRow.injOff = r20LedgerRow(injuryFold.off); lgRow.injDef = r20LedgerRow(injuryFold.def); if (injuryFold.now.some(v => v > 0)) lgRow.injNow = r20LedgerRow(injuryFold.now); }
       }
       // Z31 方案 A：打它按已开（pressed 上面已乘过，这里只进 defMul，后面增益那段除掉它）
       if (spiritOpen) defMul[spiritOpen.row] *= spiritOpen.def;
@@ -43496,6 +43520,8 @@
           if (net < -1e-9) left[unit] = Math.min(Math.max(left[unit], remaining[unit]), left[unit] - net * stepTime);
           if (distOn) { muIn[unit] += stepTime * dealt[unit]; vrIn[unit] += stepTime * varIn[unit]; }
         }
+        // G2：回血另记（治疗越过 20% 刻度消一处轻伤，见 injuryFold）
+        if (healIn && mended[unit] > 0) healIn[unit] += stepTime * mended[unit];
         if (stam && Number.isFinite(stam[unit])) {
           let past = stepTime * dealt[unit];
           if (sh && sh[unit] > 0) { const held = Math.min(sh[unit], past); sh[unit] -= held; past -= held; }
