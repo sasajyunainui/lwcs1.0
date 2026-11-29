@@ -7054,9 +7054,9 @@
   // 远程的攻只看魂力（用户 11-29「远程不看力量吗」；11-15「远程应该主要靠魂力」，旧值 0.3）。LWCS_TUNE RANGED_STRENGTH_SHARE 0.3 = 旧。
   // 魂力折算的基准：本级标准力量 ÷ 本级标准魂力，再乘本级「典型强攻近身攻击 ÷ 魂力折算」（SOUL_ATTACK_LEVEL_RATIO）。等级把魂力涨得远快于力量，
   // 除以本级标准后这份成长被抹掉，而力量另有训练和魂骨（45 级 1.1 倍、95 级 1.5 倍），魂力那份越到高级越弱；乘回来后各级魂力与近身同步。
-  // 道具（对应等级）和召唤物没有训练成长，不乘。LWCS_TUNE SOUL_ATTACK_LEVEL false 关。测量：lwcs-runs/soulk.mjs（强攻、均衡倾向 10 人的中位；100 级以上不稳，取 1.2）。
+  // 道具（对应等级）和召唤物没有训练成长，不乘。LWCS_TUNE SOUL_ATTACK_LEVEL false 关。测量：lwcs-runs/soulk.mjs（强攻、均衡倾向 10 人的中位）；100 级以上标准力量一跳 2.45 倍而训练不跟着涨，强攻 20 人中位 0.93～0.98（soulk100.mjs，原取 1.2 时远程、魂力招在百级以上高出近身约三成）。
   const SOUL_ATTACK_LEVEL = root.__LWCS_TUNE__?.SOUL_ATTACK_LEVEL !== false;
-  const SOUL_ATTACK_LEVEL_RATIO = Object.freeze([[10, 1], [20, 1.03], [30, 1.06], [40, 1.09], [50, 1.12], [60, 1.18], [70, 1.24], [80, 1.32], [90, 1.42], [95, 1.53], [99, 1.6], [100, 1.2]]);
+  const SOUL_ATTACK_LEVEL_RATIO = Object.freeze([[10, 1], [20, 1.03], [30, 1.06], [40, 1.09], [50, 1.12], [60, 1.18], [70, 1.24], [80, 1.32], [90, 1.42], [95, 1.53], [99, 1.6], [100, 0.93], [130, 0.98]]);
   function soulAttackLevelRatio(level = 1) {
     const rows = SOUL_ATTACK_LEVEL_RATIO, index = rows.findIndex(([at]) => at >= level);
     if (index < 0) return rows[rows.length - 1][1];
