@@ -27233,6 +27233,8 @@ function conditionSubject(condition = {}, actor = {}, target = {}, context = {})
     absorbPreviewShield,
     readResource,
     readResourceMax,
+    readCallableElements,
+    readEffectiveUnitLevel,
     syncStaminaMaxGain,
     syncResourceMaxGain,
     enterBattleMaxGain,

@@ -5007,6 +5007,78 @@
     return view;
   }
 
+  /* 元素调动（V8，用户 11-29「元素调动一起做了」；设计：元素体系方案-讨论稿-20261125.md 第十七、十八节）。元素系（另加银龙王 / 龙神血脉）的基础动作族：
+     按单位现算一组虚拟技能，同魂技一样进候选、预演、结算、应对，不写存档、不进 COST；元素取 可调用元素，附带属性写在招上，相克与组合加成走现有规则。
+     强度按「弹（威力 53，带魂力普攻）= 9 COST」对齐，是起始值（lwcs-runs/elemcost.mjs），实测再调。LWCS_TUNE ELEMENT_MOVES true 开，默认关。
+     精神系数 m = √(精神力上限 ÷ 本级典型元素系精神力) 夹 0.6～2.0：乘弹的威力，除前摇（前摇系数夹 0.5～1.5）；稿里分母写同级标准，但元素系实际精神力是标准的 2～5 倍，改用典型值，一般元素使 m≈1。
+     掌控：需要 = ELEMENT_CONTROL_SHARE × 本级典型精神力 × 元素数 × (1 + 0.5 × 相冲对数)，超过精神力上限一半的组合不给（失败反噬留到积蓄阶段）。 */
+  const ELEMENT_MOVES = root.__LWCS_TUNE__?.ELEMENT_MOVES === true;
+  const ELEMENT_MOVE_POWER = 53, ELEMENT_CONTROL_SHARE = 0.05, ELEMENT_CONFLICTS = Object.freeze([['水', '火'], ['冰', '火'], ['光', '暗']]);
+  const ELEMENT_MOVE_CACHE_MAX = 4000;
+  const elementMoveCache = new Map();
+  // 每种元素加在伤害招上的特性（约 3 COST，多元素按 1 / n 稀释）。
+  // 打在别人身上的效果按精神力驱动（校验要求目标驱动效果写驱动属性与影响方向）。
+  const ELEMENT_DRIVE = Object.freeze({ 驱动属性: '精神力上限', 影响方向: '效果强度' });
+  const ELEMENT_TRAITS = Object.freeze({
+    火: k => ({ 原型: '状态施加', 目标: '单体', 持续回合: 1, 状态: '灼烧', 数值: `-${(4 * k).toFixed(1)}%`, 触发方式: '立即触发', 触发概率: 1, 生效方式: '跟随主原型', ...ELEMENT_DRIVE }),
+    冰: k => ({ 原型: '状态施加', 目标: '单体', 持续回合: 1, 状态: '迟缓', 数值: `-${(8 * k).toFixed(1)}%`, 副数值: `-${(6.4 * k).toFixed(1)}%`, 触发方式: '立即触发', 触发概率: 1, 生效方式: '跟随主原型', ...ELEMENT_DRIVE }),
+    雷: k => ({ 原型: '状态施加', 目标: '单体', 持续回合: 1, 状态: '麻痹', 触发方式: '立即触发', 触发概率: Number((0.2 * k).toFixed(3)), 生效方式: '跟随主原型', ...ELEMENT_DRIVE }),
+    光: k => ({ 原型: '状态施加', 目标: '单体', 持续回合: 1, 状态: '致盲', 触发方式: '立即触发', 触发概率: Number((0.25 * k).toFixed(3)), 生效方式: '跟随主原型', ...ELEMENT_DRIVE }),
+    空间: k => ({ 原型: '状态施加', 目标: '单体', 持续回合: 1, 状态: '束缚', 触发方式: '立即触发', 触发概率: Number((0.08 * k).toFixed(3)), 生效方式: '跟随主原型', ...ELEMENT_DRIVE }),
+    暗: k => ({ 原型: '状态施加', 目标: '单体', 持续回合: 1, 状态: '虚弱', 数值: `-${(7 * k).toFixed(1)}%`, 触发方式: '立即触发', 触发概率: 1, 生效方式: '跟随主原型', ...ELEMENT_DRIVE }),
+    水: k => ({ 原型: '判定修正', 目标: '单体', 持续回合: 1, 判定: '反应', 数值: `-${(5 * k).toFixed(1)}%`, 生效方式: '跟随主原型', ...ELEMENT_DRIVE, 影响方向: '成功率' }),
+    风: k => ({ 原型: '判定修正', 目标: '自身', 持续回合: 1, 判定: '闪避', 数值: `+${(4 * k).toFixed(1)}%`, 生效方式: '独立生效' }),
+    土: k => ({ 原型: '属性修正', 目标: '单体', 持续回合: 1, 属性: '防御', 数值: `-${(5 * k).toFixed(1)}%`, 生效方式: '跟随主原型', ...ELEMENT_DRIVE }),
+  });
+  // 缚：元素 → 控制状态与触发概率（9 COST 对齐）。
+  const ELEMENT_BINDS = Object.freeze({ 冰: ['冻结', 0.2], 土: ['束缚', 0.26], 空间: ['束缚', 0.26], 木: ['束缚', 0.26], 雷: ['麻痹', 0.64], 光: ['致盲', 0.8], 水: ['迟缓', 1, '-24%'], 暗: ['虚弱', 1, '-22%'] });
+  const ELEMENT_NURTURE = new Set(['水', '光', '木']);
+  function elementMoveUser(unit = {}) {
+    if (!unit || typeof unit !== 'object' || preview.isSummonUnit(unit)) return false;
+    return /元素/.test(String(unit?.系别 || unit?.第1武魂?.系别 || '')) || /银龙王|龙神/.test(String(unit?.血脉之力?.血脉 || ''));
+  }
+  function elementMoveSkillView(unit = {}) {
+    if (!ELEMENT_MOVES || !elementMoveUser(unit)) return null;
+    const elements = [...new Set(preview.readCallableElements(unit))].filter(Boolean);
+    if (!elements.length) return null;
+    const level = Number(preview.readEffectiveUnitLevel(unit)) || 1, menMax = Math.max(1, Number(preview.readResourceMax(unit, '精神力')) || 1);
+    const soul = Math.max(1, Math.round(preview.basicSoulCost(unit, 'BASIC_ATTACK')));
+    const cacheKey = [elements.join('|'), level, Math.round(menMax), soul].join('#');
+    const cached = elementMoveCache.get(cacheKey);
+    if (cached) return cached;
+    const base = typeof root.__LWCS_GET_BASE_STATS__ === 'function' ? root.__LWCS_GET_BASE_STATS__(level) : null;
+    const typicalMen = Math.max(1, (Number(base?.men_max) || menMax) * (Number(typicalSystemStat(level, '元素系')?.men_max) || 1));
+    const focus = clamp(Math.sqrt(menMax / typicalMen), 0.6, 2), windupScale = clamp(1 / focus, 0.5, 1.5);
+    const conflictsOf = list => ELEMENT_CONFLICTS.filter(([a, b]) => list.includes(a) && list.includes(b)).length;
+    const controllable = list => ELEMENT_CONTROL_SHARE * typicalMen * list.length * (1 + 0.5 * conflictsOf(list)) <= menMax * 0.5;
+    // 组合：单元素全列（至多 4 个），两元素组合（有特殊反应的优先，至多 3 个），三种及以上另给一个全元素组合；超出掌控的不给。
+    const singles = elements.slice(0, 4).map(one => [one]);
+    const pairs = elements.slice(0, 5).flatMap((a, i) => elements.slice(i + 1, 5).map(b => [a, b]));
+    const special = list => ['水火', '风火', '光暗', '光木', '火木', '土水', '土火', '土风'].some(pair => list.includes(pair[0]) && list.includes(pair[1]));
+    const combos = [...singles, ...pairs.sort((x, y) => Number(special(y)) - Number(special(x))).slice(0, 3), ...(elements.length >= 3 ? [elements] : [])].filter(controllable);
+    const cost = n => ({ 魂力: String(soul), 精神力: String(Math.max(1, Math.round((Number(base?.men_max) || 100) * 0.01 * (1 + 0.45 * (n - 1))))) });
+    const windup = list => Math.max(1, Math.round(10 * (1 + 0.25 * (list.length - 1)) * windupScale * (list.includes('风') || list.includes('空间') ? 0.85 : 1)));
+    const skill = (form, list, effects, extra = {}) => [`元素调动·${form}·${list.join('')}`, { 魂技名: `元素调动·${form}·${list.join('')}`, 来源类别: '元素调动', 承载方式: '直接生效', 附带属性: [...list],
+      消耗: cost(list.length), 前摇: windup(list), 效果描述: `调动${list.join('、')}元素：${form}。`, _效果数组: effects, ...extra }];
+    const traits = (list, k = 1) => list.map(one => ELEMENT_TRAITS[one]?.(k / list.length)).filter(Boolean);
+    const power = Number((ELEMENT_MOVE_POWER * focus).toFixed(1));
+    const out = [];
+    for (const list of combos) out.push(skill('弹', list, [{ 原型: '伤害结算', 目标: '单体', 威力倍率: power, 伤害类型: '远程攻击', 生效方式: '独立生效', 结算标签: '标准伤害', 抗性类型: '元素抗性' }, ...traits(list)]));
+    for (const list of combos.slice(0, 2)) out.push(skill('风暴', list, [{ 原型: '伤害结算', 目标: '群体', 威力倍率: Number((10 * focus).toFixed(1)), 伤害类型: '远程攻击', 生效方式: '独立生效', 结算标签: '标准伤害', 抗性类型: '元素抗性' },
+      { 原型: '判定修正', 目标: '群体', 持续回合: 1, 判定: '命中', 数值: '-4%', 生效方式: '跟随主原型', ...ELEMENT_DRIVE, 影响方向: '成功率' }]));
+    for (const one of elements.filter(name => ELEMENT_BINDS[name]).slice(0, 2)) { const [state, chance, value] = ELEMENT_BINDS[one];
+      out.push(skill('缚', [one], [{ 原型: '状态施加', 目标: '单体', 持续回合: 1, 状态: state, ...(value ? { 数值: value, ...(state === '迟缓' ? { 副数值: value } : {}) } : {}), 触发方式: '立即触发', 触发概率: chance, 驱动属性: '精神力上限', 影响方向: '成功率', 生效方式: '独立生效' }])); }
+    out.push(skill('护', [elements[0]], [{ 原型: '护盾变化', 目标: '单体', 护盾模式: '正向护盾', 数值: '+10%', 生效方式: '独立生效', ...ELEMENT_DRIVE }]));
+    const mover = elements.find(name => ['空间', '风', '雷', '火'].includes(name));
+    if (mover) out.push(skill('移', [mover], [{ 原型: '判定修正', 目标: '自身', 持续回合: 1, 判定: '闪避', 数值: '+12%', 生效方式: '独立生效' }]));
+    const nurture = elements.find(name => ELEMENT_NURTURE.has(name));
+    if (nurture) out.push(skill('滋养', [nurture], [{ 原型: '资源变化', 目标: '单体', 持续回合: 1, 资源: '生命', 数值: '+6%', 生效方式: '独立生效', ...ELEMENT_DRIVE }]));
+    const view = Object.freeze(Object.fromEntries(out));
+    if (elementMoveCache.size >= ELEMENT_MOVE_CACHE_MAX) elementMoveCache.clear();
+    elementMoveCache.set(cacheKey, view);
+    return view;
+  }
+
   function collectSkills(unit = {}) {
     const activeGrantedSkills = collectActiveGrantedSkills(unit);
     // 封禁装备 (BattlePreview sealedEquipmentSlots): a sealed weapon, armour or mecha carries no skill, nor a sealed 器武魂.
@@ -5024,6 +5096,8 @@
     const rootLabels = new Map();
     const roots = [
       ...(Array.isArray(unit?.技能列表) && unit.技能列表.length ? [unit.技能列表] : []),
+      // 元素调动（V8）：按单位现算的虚拟技能，视图按（元素、等级、精神力上限、魂力消耗）缓存，同一视图对象不变。
+      ...(ELEMENT_MOVES ? [elementMoveSkillView(unit)].filter(Boolean).map(view => { rootLabels.set(view, '元素调动'); return view; }) : []),
       // 融合技（非武魂融合，S80-E）: its 技能数据 is composed from the participants' skills (MVU_Schema_Runtime 合成魂技融合技能数据_V1).
       // 蓄力技能 (the charge under way, BattleRuntime) matches 技能 but is no skill table: its skill is one of these already,
       // and read twice it gave a charging unit's counter two candidates of one identity (11-17).
