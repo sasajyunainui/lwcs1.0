@@ -12001,7 +12001,7 @@ function conditionSubject(condition = {}, actor = {}, target = {}, context = {})
   // 组合加成至多 ×ELEMENT_COMBO_CAP（四元素含五对特殊组合不封顶是 ×1.8，COST 不跟着变，先封住，实测再定）。
   // 招内相生：威力 ×(1 + WUXING_GENERATION_POWER)，魂力等消耗 ×WUXING_GENERATION_COST（用户 11-18「相生不是应该少付魂力吗？」）。
   const ELEMENT_COMBO_STEP = 0.1, ELEMENT_SPECIAL_STEP = 0.1, ELEMENT_COMBO_CAP = 1.5, WUXING_GENERATION_POWER = 0.15, WUXING_GENERATION_COST = 0.85;
-  const ELEMENT_MOVES_ON = () => root.__LWCS_TUNE__?.ELEMENT_MOVES === true;
+  const ELEMENT_MOVES_ON = () => root.__LWCS_TUNE__?.ELEMENT_MOVES !== false;
   // 银龙王 / 龙神血脉（元素共主）：'银' / '龙神' / ''。
   function silverDragonLine(unit = {}) {
     const name = String(unit?.血脉之力?.血脉 || '');

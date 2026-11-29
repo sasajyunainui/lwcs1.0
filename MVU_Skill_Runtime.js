@@ -25227,7 +25227,7 @@ function 同步银龙王血脉技能模板_V1(血脉 = null, 魂环技能名集�
   if (!构成.银) return;
   if (!血脉.技能 || typeof 血脉.技能 !== 'object' || Array.isArray(血脉.技能)) 血脉.技能 = {};
   // 元素调动（V8 阶段 4）开着：删掉旧的固定元素技能，写新模板与被动（见 银龙王血脉元素调动技能_V1）。
-  if (globalThis.__LWCS_TUNE__?.ELEMENT_MOVES === true) {
+  if (globalThis.__LWCS_TUNE__?.ELEMENT_MOVES !== false) {
     if (!血脉.被动 || typeof 血脉.被动 !== 'object' || Array.isArray(血脉.被动)) 血脉.被动 = {};
     Object.keys(银龙王血脉技能_V1).forEach(技能名 => { if (!银龙王血脉元素调动技能_V1[技能名]) delete 血脉.技能[技能名]; });
     // 战斗里不看 使用条件（BattleDecision / Preview 都没读 最低等级），到级才写进去；没到级的删掉（降级、读旧档）。
