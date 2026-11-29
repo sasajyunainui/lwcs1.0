@@ -26624,8 +26624,11 @@ function conditionSubject(condition = {}, actor = {}, target = {}, context = {})
   // GUARD_LIGHT_SHARE, rising linearly to 1 at GUARD_EVEN_SHARE and to GUARD_HEAVY at GUARD_HEAVY_SHARE, flat after;
   // GUARD_TYPICAL when the hit is not known (table valuations). What gets through never exceeds GUARD_CAP.
   const GUARD_DEFENSE_MID = 0.12, GUARD_DEFENSE_SLOPE = 1.0, GUARD_DEFENSE_CAP = 0.3;
-  const GUARD_LIGHT = 0.4, GUARD_HEAVY = 1.2, GUARD_TYPICAL = 0.7, GUARD_LIGHT_SHARE = 0.05, GUARD_EVEN_SHARE = 0.2,
-    GUARD_HEAVY_SHARE = 0.35, GUARD_CAP = 0.95;
+  // 轻重线跟着伤害总系数走（用户 11-30「防御就按你推荐来吧」）：线是系数 0.4 时定的，系数改了同一招占血等比变，线也等比（0.15 时
+  // 0.019 / 0.075 / 0.13），轻重的相对划分不变。此前 0.15 下 93% 的普攻都算最轻，防御几乎白挡。GUARD_SHARE_SCALE 给数覆盖（1 = 不缩）。
+  const GUARD_SHARE_SCALE = Number(root.__LWCS_TUNE__?.GUARD_SHARE_SCALE ?? DAMAGE_FORMULA_SCALE / 0.4);
+  const GUARD_LIGHT = 0.4, GUARD_HEAVY = 1.2, GUARD_TYPICAL = 0.7, GUARD_LIGHT_SHARE = 0.05 * GUARD_SHARE_SCALE, GUARD_EVEN_SHARE = 0.2 * GUARD_SHARE_SCALE,
+    GUARD_HEAVY_SHARE = 0.35 * GUARD_SHARE_SCALE, GUARD_CAP = 0.95;
   const COUNTER_GUARD_HELD = 0.15, COUNTER_BASE = 0.5, COUNTER_WINDUP_SWING = 0.3, COUNTER_FLOOR = 0.1, COUNTER_CAP = 0.9;
   const COUNTER_STAMINA_FACTOR = 1.5, COUNTER_STAMINA_STEP = 0.5, COUNTER_FADE = 0.7, COUNTER_STANCE_BONUS = 0.25;
 
