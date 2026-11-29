@@ -43367,7 +43367,7 @@
           if (!pick) { if (up > 0) { worth[unit] += up * ownOut; kept = true; if (lgStep) (lgStep.keepUp ||= []).push({ unit: lgId(unit), already: r20LedgerNum(up) }); } continue; }
           const [option, to, crew] = pick;
           // DEBUG：这一步替谁维持哪项持续效果 / 召唤（名字、对谁、增益、占的行动份额、生效概率、各部分的攻 / 防倍率、跳血、召唤出力）。
-          if (lgStep) (lgStep.keepUp ||= []).push({ unit: lgId(unit), names: option.names, kind: option.kind, to: lgId(to), crew: crew.map(lgId), gain: r20LedgerNum(best),
+          if (lgStep) (lgStep.keepUp ||= []).push({ unit: lgId(unit), names: option.names, kind: option.kind, skill: option.skill, to: lgId(to), crew: crew.map(lgId), gain: r20LedgerNum(best),
             pace: r20LedgerNum(option.pace), ...(spare > 0 ? { spare: r20LedgerNum(spare), paid: r20LedgerNum(Math.max(0, option.pace - spare)) } : {}), chance: r20LedgerNum(option.chance), parts: option.parts.map(part => ({ self: !!part.self, off: r20LedgerNum(part.off), def: r20LedgerNum(part.def),
               tick: r20LedgerNum(part.tick), extra: r20LedgerNum(part.extra) })) });
           pace[unit] = Math.max(0, option.pace - spare);
