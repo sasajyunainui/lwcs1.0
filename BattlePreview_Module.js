@@ -2299,10 +2299,12 @@
     if (Object.values(opponent.状态效果 || {}).some(state => state && typeof state === 'object' && unitStateBlocksMove(state, null))) return true;
     return isCharging(world, opponent);
   }
-  // 丢下缠斗对手的代价（unit 去打别人时）：每个不安全的对手追击一下的期望伤害（unit 生命上限的份额）与被追上的概率。
+  // 丢下缠斗对手的代价（unit 去打别人时）：每个不安全的对手追击一下的期望伤害（unit 生命上限的份额）与被追上的概率；
+  // parts：每个对手的三种结局（fail 追上挨一下、partial 半追上挨半下，其余没追上）与一下的份额，推演按结局结（K57，同打完就走 HIT_RUN_ESCAPE）。
   function disengageCost(world = {}, unit = {}, keepIds = []) {
     const keep = new Set((keepIds || []).map(String));
     let share = 0, chased = 0;
+    const parts = [];
     const hpMax = Math.max(1, readHpMax(unit));
     for (const opponent of lockedOpponentsOf(world, unit)) {
       if (keep.has(String(unitId(opponent))) || disengageIsSafe(world, unit, opponent)) continue;
@@ -2311,8 +2313,9 @@
       const hit = estimate.failureProbability + 0.5 * estimate.partialProbability;
       share += hit * strike / hpMax;
       chased = 1 - (1 - chased) * (1 - hit);
+      if (strike > 0) parts.push({ fail: estimate.failureProbability, partial: estimate.partialProbability, strike: strike / hpMax });
     }
-    return { share, chased };
+    return { share, chased, parts };
   }
   // 按当前位置给声明记上赶路时间（首个目标；群体近身按最远的那一个）。返回新声明；不需要突进时去掉旧记录。
   function withAdvanceWindup(world = {}, actor = {}, declaration = {}) {

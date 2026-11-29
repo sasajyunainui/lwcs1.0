@@ -42002,21 +42002,23 @@
   function r20Locks(world, units, rows = null, base = null) {
     const count = units.length;
     const locked = base ? base.locked.slice() : new Array(count).fill(null), lockCost = base ? base.lockCost.slice() : new Array(count).fill(0), lockChase = base ? base.lockChase.slice() : new Array(count).fill(0);
+    const lockParts = base?.lockParts ? base.lockParts.slice() : new Array(count).fill(null);
     while (locked.length < count) { locked.push(null); lockCost.push(0); lockChase.push(0); }
-    if (!R20_ENGAGE_ON || !preview.unitsLocked) return { locked, lockCost, lockChase };
+    while (lockParts.length < count) lockParts.push(null);
+    if (!R20_ENGAGE_ON || !preview.unitsLocked) return { locked, lockCost, lockChase, lockParts };
     const redo = rows ? new Set(rows) : null;
     for (let row = 0; row < count; row += 1) {
       // 重算的行连同和它相关的对子：它锁住的人那一行也要看它（缠斗是双向的）。
       if (redo && !redo.has(row) && !(locked[row] && [...locked[row]].some(other => redo.has(other)))) continue;
       const unit = units[row];
-      if (!unit?.__battleRuntime?.engaged) { locked[row] = null; lockCost[row] = 0; lockChase[row] = 0; continue; }
+      if (!unit?.__battleRuntime?.engaged) { locked[row] = null; lockCost[row] = 0; lockChase[row] = 0; lockParts[row] = null; continue; }
       const set = new Set();
       for (let other = 0; other < count; other += 1) if (other !== row && preview.unitsLocked(world, unit, units[other])) set.add(other);
       locked[row] = set.size ? set : null;
       const cost = set.size ? preview.disengageCost(world, unit) : { share: 0, chased: 0 };
-      lockCost[row] = cost.share; lockChase[row] = cost.chased;
+      lockCost[row] = cost.share; lockChase[row] = cost.chased; lockParts[row] = Array.isArray(cost.parts) && cost.parts.length ? cost.parts : null;
     }
-    return { locked, lockCost, lockChase };
+    return { locked, lockCost, lockChase, lockParts };
   }
   // 多线程分摊援护评估的接口（BattleRuntime 线程池 / 测试脚本）：r20AssistSlice 算请求的估值表到援护为止、只算 rows 这几行援护并交回
   // （纯数据，{ 行号: 选项 }）；r20AssistGive 交给请求合并好的整份援护，之后估值照常（r20Facts 复用已建好的部分补完收尾）。
@@ -45562,7 +45564,29 @@
       ['BASIC_ATTACK', 'RELEASE_SKILL'].includes(String(candidate?.declaration?.actionKind || '').toUpperCase())) {
       const aimed = (Array.isArray(candidate.declaration.targetIds) ? candidate.declaration.targetIds : []).map(id => table.index.get(String(id))).filter(row => row !== undefined);
       if (aimed.some(row => table.sides[row] !== table.sides[actorRow]) && !aimed.some(row => table.locked[actorRow].has(row))) {
-        remaining[actorRow] = Math.max(0, remaining[actorRow] - (table.lockCost?.[actorRow] || 0));
+        // K57（用户 11-29 定做，按打完就走 HIT_RUN_ESCAPE 的写法）：每个缠斗对手追上来那一下按三种结局结——追上挨一下、半追上挨半下、没追上；
+        // 够得着出局线的结局记进存活（alive，走已有的倒下 / 站着两支），剩余取不分结局的期望（倒下的结局剩 0）。此前直接扣期望伤害：扣到 0 时
+        // 推演不把开局剩 0 的人算倒下，成了打不着的人（RACE_START_DECIDED 关时）或必倒（开时）。LOCK_ESCAPE: false 回旧。
+        const parts = root.__LWCS_TUNE__?.LOCK_ESCAPE === false ? null : table.lockParts?.[actorRow];
+        if (Array.isArray(parts) && parts.length && alive[actorRow] > 0) {
+          const left = remaining[actorRow];
+          let outcomes = [[1, 0]];
+          for (const part of parts) {
+            const next = [];
+            for (const [chance, taken] of outcomes) {
+              const free = 1 - part.fail - part.partial;
+              if (free > 0) next.push([chance * free, taken]);
+              if (part.fail > 0) next.push([chance * part.fail, taken + part.strike]);
+              if (part.partial > 0) next.push([chance * part.partial, taken + part.strike / 2]);
+            }
+            outcomes = next;
+          }
+          let down = 0, keptLeft = 0;
+          for (const [chance, taken] of outcomes) { if (taken >= left - 1e-9) down += chance; else keptLeft += chance * (left - taken); }
+          alive[actorRow] *= 1 - down;
+          remaining[actorRow] = keptLeft;
+          if (trace) trace.lockEscape = { parts: parts.map(part => ({ fail: Number(part.fail.toFixed(4)), partial: Number(part.partial.toFixed(4)), strike: Number(part.strike.toFixed(4)) })), left: Number(left.toFixed(4)), down: Number(down.toFixed(4)) };
+        } else remaining[actorRow] = Math.max(0, remaining[actorRow] - (table.lockCost?.[actorRow] || 0));
       }
     }
     // 打完就走走不走得掉（HIT_RUN_ESCAPE，见 r20HitRunCaught）：被打的人追上来那一下按三种结局先结（BattleRuntime 同一判定）——走掉不挨、半走掉挨半下、走不掉挨一下；
