@@ -1,6 +1,6 @@
 /* 此文件由 Build_Runtime_Bundles.cjs 生成，禁止直接编辑。 */
 ;
-/* sources-sha256: LWCS_Location_Path.js:d483d4dfbbe0ae338fc379acba9fb7b6a2cdeedb16573650dd58930ab08dd205|TradeUI_Module.js:c0421946e544aa53bc6035e4787ae28e391fa0281d47dd971eb0fb8a879ede74|ProfessionUI_Module.js:ba25aa1b65bb9da7020e3730ee57b7ecb92d06cdad338293cb5cb43ccb541afa|CompetitionPrivilegeUI_Module.js:8f21922d81f3b5b5de09a7e109ed8ad2978495b3910d5a2fb57274736174eca2|BattlePreview_Module.js:ac31a0848463f3f1bb75d17c3ac2f92b039ad6417840cd087f18bbd508968d5e|BehaviorDecisionPipeline_Module.js:c5bf45e392869a6ab1e0f7c46d9b3277f1517f3e7f090e7fdd8f58a360cb47f7|BattleDecision_Module.js:8219d057b8e61ea3166ebe707cd8fc2a03fd4c030fade2aec028b4bf357a79cd|BattleRuntime_Module.js:04239ba125411888870fc5b3b9a97ec0237563d9fab944920c6b879628ea67ee|BattleReport_Module.js:6e5d62ff827dcebb2fa9942f8ae3a71258268ba86474ffa26d6142c789066415|BattleUI_Module.js:41958cb7ae1c6c79bd8b78ec83a90a82c4519940c36b41b7741fddbd2cae4a61 */
+/* sources-sha256: LWCS_Location_Path.js:d483d4dfbbe0ae338fc379acba9fb7b6a2cdeedb16573650dd58930ab08dd205|TradeUI_Module.js:c0421946e544aa53bc6035e4787ae28e391fa0281d47dd971eb0fb8a879ede74|ProfessionUI_Module.js:ba25aa1b65bb9da7020e3730ee57b7ecb92d06cdad338293cb5cb43ccb541afa|CompetitionPrivilegeUI_Module.js:8f21922d81f3b5b5de09a7e109ed8ad2978495b3910d5a2fb57274736174eca2|BattlePreview_Module.js:ebabf15906f87ad49372c4d2479a95b0c183331e3d2fc9a3b820f168f3a49865|BehaviorDecisionPipeline_Module.js:c5bf45e392869a6ab1e0f7c46d9b3277f1517f3e7f090e7fdd8f58a360cb47f7|BattleDecision_Module.js:cf57ad6fc3a82fe0aa30a533a20db204407d9603b24c980de4c7913e0e631edd|BattleRuntime_Module.js:306e5043889cc101b88df515ee9ba0d4dafdc027a981ae7b9442087300ae55f3|BattleReport_Module.js:17594cde2fb2243773f64c01349a96b33544ef1ac38e539afcd1ab88a58c2422|BattleUI_Module.js:41958cb7ae1c6c79bd8b78ec83a90a82c4519940c36b41b7741fddbd2cae4a61 */
 ;
 /* source: LWCS_Location_Path.js */
 /* LWCS 地点路径：存档地点树的共用解析（交易模块、桥接、座舱共用） */
@@ -8657,7 +8657,7 @@ window.mountProfessionUI = function(containerElement, snapshot, options = {}) {
   // A decision may hold every unit's stamina panel scale at its decision-world value (BattleDecision runProvider with
   // searchBounds.frozenStaminaPanel): id → scale; a unit not listed (a summon created in the look-ahead) reads its own.
   // 伤害总系数（见伤害公式 calculateDamage 处注释）与它相对 0.4 的比例：按「一下占多少血」设的轻重线跟着等比走（防御轻重、压制、积蓄打断）。
-  const DAMAGE_FORMULA_SCALE = Number(root.__LWCS_TUNE__?.DAMAGE_SCALE ?? 0.4), DAMAGE_HIT_SCALE = DAMAGE_FORMULA_SCALE / 0.4;
+  const DAMAGE_FORMULA_SCALE = Number(root.__LWCS_TUNE__?.DAMAGE_SCALE ?? 0.15), DAMAGE_HIT_SCALE = DAMAGE_FORMULA_SCALE / 0.4;
   let frozenStaminaScales = null;
   const STAMINA_DECAY_LINE = 0.3;
   function freezeStaminaScales(scales = null) {
@@ -10734,7 +10734,7 @@ window.mountProfessionUI = function(containerElement, snapshot, options = {}) {
     });
   }
 
-  /* 受伤判定（Z47，用户 11-28 定；开关 INJURY，默认关，关着时不掷骰、不改任何行为）：
+  /* 受伤判定（Z47，用户 11-28 定；11-30 起默认开，INJURY false 关：不掷骰、不改任何行为）：
      累计掉血每跨一个 INJURY_STEP（20%）刻度判一次；单次一下超过 INJURY_BIG_HIT（15%）再附带判一次。每次以 INJURY_CHANCE 受伤，
      部位按 INJURY_PART_WEIGHTS 抽。同部位：一级轻伤该部位效果 −30%，二级重伤 −90%（头部二级昏迷），三级断肢（头部、躯干三级致命：
      生死斗里死亡，其余场合昏迷出局）。部位效果 INJURY_PART_PANEL：部位占哪些面板属性的多少份额（两臂各占力量一半、两腿各占敏捷一半），
@@ -10748,7 +10748,7 @@ window.mountProfessionUI = function(containerElement, snapshot, options = {}) {
   });
   const INJURY_LEVEL_LOSS = Object.freeze([0, 0.3, 0.9, 1]);
   const INJURY_LEVEL_NAMES = Object.freeze(['', '轻伤', '重伤', '断肢']);
-  const injuryEnabled = () => root.__LWCS_TUNE__?.INJURY === true;
+  const injuryEnabled = () => root.__LWCS_TUNE__?.INJURY !== false;
   const injuryChance = () => clamp(Number(root.__LWCS_TUNE__?.INJURY_CHANCE ?? 0.2), 0, 1);
   // 这一下要判几次：掉血跨过的 20% 刻度数（按生命上限的份额，从 before 到 after），加单次超 15% 的一次。
   function injuryCheckCount(before = 0, after = 0, hpMax = 1) {
@@ -10756,7 +10756,9 @@ window.mountProfessionUI = function(containerElement, snapshot, options = {}) {
     const marks = Math.max(0, Math.floor(lostAfter / INJURY_STEP + 1e-9) - Math.floor(lostBefore / INJURY_STEP + 1e-9));
     return marks + ((Number(before || 0) - Number(after || 0)) / max > INJURY_BIG_HIT + 1e-9 ? 1 : 0);
   }
-  function injuryPickPart(roll = 0) {
+  // mental：精神攻击只伤头部（用户 11-30）；近身、远程照权重。
+  function injuryPickPart(roll = 0, mental = false) {
+    if (mental) return '头部';
     const total = INJURY_PARTS.reduce((sum, part) => sum + INJURY_PART_WEIGHTS[part], 0);
     let left = clamp(Number(roll || 0), 0, 1 - 1e-12) * total;
     for (const part of INJURY_PARTS) { left -= INJURY_PART_WEIGHTS[part]; if (left < 0) return part; }
@@ -10767,15 +10769,20 @@ window.mountProfessionUI = function(containerElement, snapshot, options = {}) {
     const loss = INJURY_LEVEL_LOSS[clamp(Math.round(Number(level || 0)), 0, 3)] || 0, shares = INJURY_PART_PANEL[part] || {};
     return Object.fromEntries(Object.entries(shares).map(([key, share]) => [key, 1 - share * loss]));
   }
+  // 一次判定落在各部位的概率（合计 1）：精神攻击占 options.mental（0～1）那份只落头部，其余照权重。
+  function injuryPartShares(mental = 0) {
+    const total = INJURY_PARTS.reduce((sum, part) => sum + INJURY_PART_WEIGHTS[part], 0), share = clamp(Number(mental) || 0, 0, 1);
+    return Object.fromEntries(INJURY_PARTS.map(part => [part, (1 - share) * INJURY_PART_WEIGHTS[part] / total + (part === '头部' ? share : 0)]));
+  }
   // 每判一次的预期面板损失（推演折进以后的出力用，BattleDecision r20Race）：受伤概率 × Σ 部位权重 × 部位份额 × 轻伤损失，按面板键。
   // 给了 unit 时按它身上已有的伤势算这一次的边际损失（升级风险，11-29 减伤目录 B：同部位再中 −30% → −90%，即多 0.6 份；断肢 1），
   // 没给按全无伤势（只算第一级）。
-  function injuryLossPerCheck(unit = null) {
-    const total = INJURY_PARTS.reduce((sum, part) => sum + INJURY_PART_WEIGHTS[part], 0), chance = injuryChance(), out = {};
+  function injuryLossPerCheck(unit = null, { mental = 0 } = {}) {
+    const shares = injuryPartShares(mental), chance = injuryChance(), out = {};
     for (const part of INJURY_PARTS) {
       const level = unit ? Math.min(3, injuryLevelOf(unit, part)) : 0, step = (INJURY_LEVEL_LOSS[Math.min(3, level + 1)] || 0) - (INJURY_LEVEL_LOSS[level] || 0);
       if (!(step > 0)) continue;
-      for (const [key, share] of Object.entries(INJURY_PART_PANEL[part])) out[key] = (out[key] || 0) + chance * INJURY_PART_WEIGHTS[part] / total * share * step;
+      for (const [key, share] of Object.entries(INJURY_PART_PANEL[part])) out[key] = (out[key] || 0) + chance * shares[part] * share * step;
     }
     return out;
   }
@@ -10783,30 +10790,106 @@ window.mountProfessionUI = function(containerElement, snapshot, options = {}) {
   // （自己这个人 = 1；重伤昏迷 1 个月 0.15、本源损耗 1% 0.08）：轻伤 0.05、重伤 0.20、断肢 0.60（头部 / 躯干三级同断肢价，致命本身由胜负算）。
   // 给了 unit 时按身上已有伤势定升到哪一级，已三级的部位不再计。场合系数在估值里乘（切磋 0.5，其余 1）。
   const INJURY_AFTER_PRICE = Object.freeze([0, 0.05, 0.2, 0.6]);
-  function injuryAfterPerCheck(unit = null) {
-    const total = INJURY_PARTS.reduce((sum, part) => sum + INJURY_PART_WEIGHTS[part], 0);
+  function injuryAfterPerCheck(unit = null, { mental = 0 } = {}) {
+    const shares = injuryPartShares(mental);
     let price = 0;
     for (const part of INJURY_PARTS) {
       const level = unit ? Math.min(3, injuryLevelOf(unit, part)) : 0;
-      if (level < 3) price += INJURY_PART_WEIGHTS[part] / total * INJURY_AFTER_PRICE[level + 1];
+      if (level < 3) price += shares[part] * INJURY_AFTER_PRICE[level + 1];
     }
     return injuryChance() * price;
   }
+  // rules：battleRules（比赛里任何部位重伤就下场）。
   // 每判一次就此出局的概率（升级风险 B）：这一次落在「再升一级就出局」的部位上——头部已一级（二级昏迷）、头部 / 躯干已二级（三级致命；
   // 非致命场合按昏迷出局，运行时 settleHitInjuries）。
-  function injuryOutPerCheck(unit = null) {
+  function injuryOutPerCheck(unit = null, { mental = 0, rules = null } = {}) {
     if (!unit) return 0;
-    const total = INJURY_PARTS.reduce((sum, part) => sum + INJURY_PART_WEIGHTS[part], 0);
+    const shares = injuryPartShares(mental);
     let share = 0;
-    for (const part of INJURY_PARTS) if (injuryConsequence(part, Math.min(3, injuryLevelOf(unit, part) + 1))) share += INJURY_PART_WEIGHTS[part] / total;
+    for (const part of INJURY_PARTS) if (injuryConsequence(part, Math.min(3, injuryLevelOf(unit, part) + 1), rules)) share += shares[part];
     return injuryChance() * share;
   }
   const injuryStateKey = part => `伤势:${part}`;
   const injuryLevelOf = (unit, part) => Math.max(0, Number(unit?.状态效果?.[injuryStateKey(part)]?.伤势等级 || 0));
-  // 这一级在这个部位意味着什么：OUT 昏迷出局、FATAL 致命（头部、躯干三级）、否则留在场上。
-  function injuryConsequence(part = '', level = 0) {
-    if ((part === '头部' || part === '躯干') && level >= 3) return 'FATAL';
-    if (part === '头部' && level >= 2) return 'OUT';
+  /* 伤势治疗（受伤机制第 6 条，用户 2026-11-30：治疗系专有）：状态移除 的状态取 伤势·轻 / 伤势·重 / 伤势·断肢——治得了这一级及以下的伤势，
+     每处降一级（断肢 → 重伤 → 轻伤 → 痊愈），先重后轻、同级按 INJURY_HEAL_ORDER。其余状态移除（任意状态、驱散等）、状态转移、交换都碰不到伤势。 */
+  const INJURY_HEAL_ORDER = Object.freeze(['头部', '躯干', '右臂', '左臂', '右腿', '左腿']);
+  const INJURY_CURE_LEVEL = Object.freeze({ '伤势·轻': 1, '伤势·重': 2, '伤势·断肢': 3 });
+  const injuryCureLevel = selector => INJURY_CURE_LEVEL[String(selector ?? '').trim()] || 0;
+  const isInjuryState = state => Number(state?.伤势等级) > 0 && !!state?.伤势部位;
+  // 一次伤势治疗会动到哪些部位：[[部位, 治疗前级别]]。
+  function injuryCureParts(unit, effect = {}) {
+    const top = injuryCureLevel(effect?.状态 ?? effect?.selector);
+    if (!top) return [];
+    const list = INJURY_HEAL_ORDER.map(part => [part, injuryLevelOf(unit, part)]).filter(([, level]) => level > 0 && level <= top).sort((a, b) => b[1] - a[1]);
+    const limit = Math.max(0, Math.floor(Number(effect?.数量 ?? effect?.limit ?? 0))) || list.length;
+    return list.slice(0, limit);
+  }
+  // 治掉的战后代价（INJURY_AFTER_PRICE 尺度：每处 这一级单价 − 下一级单价）。
+  function injuryCurePrice(unit, effect = {}) {
+    return injuryCureParts(unit, effect).reduce((sum, [, level]) => sum + INJURY_AFTER_PRICE[level] - INJURY_AFTER_PRICE[level - 1], 0);
+  }
+  /* 战后带进存档（受伤第 5、7 条，用户 2026-11-30）：MVU 状态.受伤部位.<部位>.程度 轻 / 中 / 重 / 断肢。进战斗按程度带入（轻、中 = 轻伤，重 = 重伤，
+     断肢 = 断肢；头部、躯干最高按重伤），战斗打完按场上伤势写回；切磋不留新伤（只认治好的）。存档的部位是自由文本，injuryPartsOf 归到六个部位。 */
+  const INJURY_ARCHIVE_LEVEL = Object.freeze({ 轻: 1, 中: 1, 重: 2, 断肢: 3 });
+  const INJURY_ARCHIVE_NAME = Object.freeze(['', '轻', '重', '断肢']);
+  function injuryPartsOf(text = '') {
+    const name = String(text || '').trim();
+    const limb = /臂|手|肩|腕|肘|掌|指|胳膊/.test(name) ? '臂' : /腿|脚|膝|足|踝|胯/.test(name) ? '腿' : '';
+    if (limb) return /双|两/.test(name) ? [`左${limb}`, `右${limb}`] : [`${/左/.test(name) ? '左' : '右'}${limb}`];
+    if (/头|脸|面|眼|耳|颅|颈|脖|额/.test(name)) return ['头部'];
+    return /躯干|胸|腹|背|腰|肋|脏|身/.test(name) ? ['躯干'] : [];
+  }
+  function archivedInjuryLevels(unit = {}) {
+    const archive = unit?.状态?.受伤部位, levels = {};
+    if (!archive || typeof archive !== 'object') return levels;
+    for (const [key, entry] of Object.entries(archive)) for (const part of injuryPartsOf(key)) {
+      const level = Math.min(part === '头部' || part === '躯干' ? 2 : 3, INJURY_ARCHIVE_LEVEL[String(entry?.程度 || '轻').trim()] || 0);
+      levels[part] = Math.max(levels[part] || 0, level);
+    }
+    return levels;
+  }
+  // 进战斗带入的伤势状态：[[键, 状态]]。
+  function archivedInjuryStates(unit = {}) {
+    return Object.entries(archivedInjuryLevels(unit)).filter(([part, level]) => level > 0 && !unit?.状态效果?.[injuryStateKey(part)]).map(([part, level]) => [injuryStateKey(part), {
+      类型: 'neutral', 状态: injuryStateKey(part), 状态名称: `${part}${INJURY_LEVEL_NAMES[level]}`, 描述: `${unitName(unit)}${part}${INJURY_LEVEL_NAMES[level]}（旧伤）`,
+      来源技能: '旧伤', 伤势部位: part, 伤势等级: level, 面板修改比例: injuryPanelRatios(part, level) }]);
+  }
+  // 战斗打完写回的 受伤部位（整个对象；没有变化返回 null）。
+  function archivedInjuriesAfter(unit = {}, combatData = {}) {
+    const before = archivedInjuryLevels(unit), spar = battleRules(combatData).spar === true;
+    const archive = { ...(unit?.状态?.受伤部位 && typeof unit.状态.受伤部位 === 'object' ? unit.状态.受伤部位 : {}) };
+    let changed = false;
+    for (const part of INJURY_PARTS) {
+      const was = before[part] || 0, now = spar ? Math.min(was, injuryLevelOf(unit, part)) : injuryLevelOf(unit, part);
+      if (now === was) continue;
+      changed = true;
+      const keys = Object.keys(archive).filter(key => injuryPartsOf(key).includes(part));
+      if (now > was) archive[keys[0] || part] = { 程度: INJURY_ARCHIVE_NAME[now], 描述: String(unit?.状态效果?.[injuryStateKey(part)]?.描述 || '').trim() };
+      else keys.forEach(key => {
+        if (now <= 0) delete archive[key];
+        else archive[key] = { ...archive[key], 程度: INJURY_ARCHIVE_NAME[Math.min(now, INJURY_ARCHIVE_LEVEL[archive[key]?.程度] || now)] };
+      });
+    }
+    return changed ? archive : null;
+  }
+  // 战斗外的伤势治疗（同一效果字段），直接改存档的 受伤部位：返回改过的 [部位键, 前, 后]。
+  function cureArchivedInjuries(archive = {}, effect = {}) {
+    const top = injuryCureLevel(effect?.状态), limit = String(effect?.数量 ?? '').trim() === '全部' ? Infinity : Math.max(1, Math.floor(Number(effect?.数量) || 1));
+    if (!top || !archive || typeof archive !== 'object') return [];
+    return Object.entries(archive).map(([key, entry]) => [key, INJURY_ARCHIVE_LEVEL[String(entry?.程度 || '轻').trim()] || 1]).filter(([, level]) => level <= top)
+      .sort((a, b) => b[1] - a[1]).slice(0, limit).map(([key, level]) => {
+        const was = archive[key].程度 || '轻';
+        if (level <= 1) delete archive[key]; else archive[key] = { ...archive[key], 程度: INJURY_ARCHIVE_NAME[level - 1] };
+        return [key, was, level <= 1 ? '' : INJURY_ARCHIVE_NAME[level - 1]];
+      });
+  }
+  // 这一级在这个部位意味着什么：OUT 昏迷出局、MATCH_OUT 比赛重伤强制下场、FATAL 致命（头部、躯干三级），否则留在场上。
+  // 场合（用户 11-30）：头部、躯干三级只有切磋分（昏迷出局），其他场合都致命；比赛里任何部位重伤就强制下场，轮不到第三次。
+  function injuryConsequence(part = '', level = 0, rules = null) {
+    if (part === '头部' && level >= 2 && !((rules?.spar || rules?.match) !== true && level >= 3)) return 'OUT';
+    if (rules?.match === true && level >= 2) return 'MATCH_OUT';
+    if ((part === '头部' || part === '躯干') && level >= 3) return rules?.spar === true ? 'OUT' : 'FATAL';
     return '';
   }
 
@@ -13705,9 +13788,9 @@ window.mountProfessionUI = function(containerElement, snapshot, options = {}) {
   // 远程的攻只看魂力（用户 11-29「远程不看力量吗」；11-15「远程应该主要靠魂力」，旧值 0.3）。LWCS_TUNE RANGED_STRENGTH_SHARE 0.3 = 旧。
   // 魂力折算的基准：本级标准力量 ÷ 本级标准魂力，再乘本级「典型强攻近身攻击 ÷ 魂力折算」（SOUL_ATTACK_LEVEL_RATIO）。等级把魂力涨得远快于力量，
   // 除以本级标准后这份成长被抹掉，而力量另有训练和魂骨（45 级 1.1 倍、95 级 1.5 倍），魂力那份越到高级越弱；乘回来后各级魂力与近身同步。
-  // 道具（对应等级）和召唤物没有训练成长，不乘。LWCS_TUNE SOUL_ATTACK_LEVEL false 关。测量：lwcs-runs/soulk.mjs（强攻、均衡倾向 10 人的中位；100 级以上不稳，取 1.2）。
+  // 道具（对应等级）和召唤物没有训练成长，不乘。LWCS_TUNE SOUL_ATTACK_LEVEL false 关。测量：lwcs-runs/soulk.mjs（强攻、均衡倾向 10 人的中位）；100 级以上标准力量一跳 2.45 倍而训练不跟着涨，强攻 20 人中位 0.93～0.98（soulk100.mjs，原取 1.2 时远程、魂力招在百级以上高出近身约三成）。
   const SOUL_ATTACK_LEVEL = root.__LWCS_TUNE__?.SOUL_ATTACK_LEVEL !== false;
-  const SOUL_ATTACK_LEVEL_RATIO = Object.freeze([[10, 1], [20, 1.03], [30, 1.06], [40, 1.09], [50, 1.12], [60, 1.18], [70, 1.24], [80, 1.32], [90, 1.42], [95, 1.53], [99, 1.6], [100, 1.2]]);
+  const SOUL_ATTACK_LEVEL_RATIO = Object.freeze([[10, 1], [20, 1.03], [30, 1.06], [40, 1.09], [50, 1.12], [60, 1.18], [70, 1.24], [80, 1.32], [90, 1.42], [95, 1.53], [99, 1.6], [100, 0.93], [130, 0.98]]);
   function soulAttackLevelRatio(level = 1) {
     const rows = SOUL_ATTACK_LEVEL_RATIO, index = rows.findIndex(([at]) => at >= level);
     if (index < 0) return rows[rows.length - 1][1];
@@ -13831,7 +13914,7 @@ window.mountProfessionUI = function(containerElement, snapshot, options = {}) {
   // 同级 L=1 原样；魂骨、系别带来的面板差不压缩，防御越高受伤越少（曾锚在防守方防御上，防御 +91% 的魂骨反而多挨 43%）。
   // 魂力驱动保留、上限 1.85 → 1.5（95 级后魂力每级翻倍，两级就顶格）。
   const DAMAGE_GAP_EXPONENT = 0.3, RESOURCE_DRIVE_CAP = 1.5;
-  // 伤害总系数（Z46，11-28 用户「打 10～15 回合左右，拉锯战 20～30」）：攻防公式末尾的 0.4；DAMAGE_SCALE 调参只做对照，默认不变。
+  // 伤害总系数（Z46，11-28 用户「打 10～15 回合左右，拉锯战 20～30」）：攻防公式末尾的系数，默认 0.15（11-30 切，原 0.4）；LWCS_TUNE DAMAGE_SCALE 0.4 回旧。
   // 11-24 定：攻 ≥ 防用立方、攻 < 防不变（KA；trio-001 三对 96 局：敏攻挨打约强攻 2.9 倍，防御对强攻 41%）。
   const DAMAGE_CURVE_EXP = Number(root.__LWCS_TUNE__?.DAMAGE_CURVE_EXP ?? 3), MENTAL_DAMAGE_CURVE_EXP = Number(root.__LWCS_TUNE__?.MENTAL_DAMAGE_CURVE_EXP ?? 1);
   // 攻低于防（g < 1）那一侧另用 DAMAGE_CURVE_EXP_LOW（用户 11-24「防御系太强了……对强攻系胜率应该在4成左右」：对称立方让高防御一侧也受益）。默认同 DAMAGE_CURVE_EXP。
@@ -17816,7 +17899,7 @@ function conditionSubject(condition = {}, actor = {}, target = {}, context = {})
     if (prototype === '属性修正') {
       return parseSignedValue(effect?.数值 ?? effect?.副数值, 1) >= 0;
     }
-    if (prototype === '状态移除') return /负面|减益|控制|异常/.test(String(effect?.状态 || effect?.状态名称 || ''));
+    if (prototype === '状态移除') return /负面|减益|控制|异常|^伤势·/.test(String(effect?.状态 || effect?.状态名称 || ''));
     if (prototype === '状态施加') {
       // The side follows the one polarity table (statePolarity → the skill library's 状态施加分类); a value's sign
       // is a magnitude, not a direction, so it only decides states that table does not know.
@@ -20490,6 +20573,7 @@ function conditionSubject(condition = {}, actor = {}, target = {}, context = {})
   function matchingStates(unit, selector = '任意状态') {
     const wanted = String(selector || '任意状态').trim();
     return stateEntries(unit).filter(([, state]) => {
+      if (isInjuryState(state)) return false;
       if (!wanted || wanted === '任意状态') return true;
       if (wanted === '任意负面') return statePolarity(state) < 0;
       if (wanted === '任意增益') return statePolarity(state) > 0;
@@ -20503,6 +20587,8 @@ function conditionSubject(condition = {}, actor = {}, target = {}, context = {})
     // 被动先掉再回、当场截掉生命（11-25 差分测试：3v3 驱散辅助系的黄金玳瑁躯干骨·黄金玄武壳，白掉 3070 生命）。
     if (condition?.__equipmentPassiveState === true) return false;
     const selector = String(effect.状态 ?? effect.selector ?? '').trim();
+    const cureLevel = injuryCureLevel(selector);
+    if (cureLevel || isInjuryState(condition)) return cureLevel > 0 && isInjuryState(condition) && Number(condition.伤势等级) <= cureLevel;
     if (selector === '任意负面' && statePolarity(condition) >= 0 || selector === '任意增益' && statePolarity(condition) <= 0) return false;
     if (selector && !['任意状态', '任意负面', '任意增益'].includes(selector) && key !== selector && stateName(condition) !== selector) return false;
     const prototype = String(effect.匹配原型 || '').trim(), effects = condition.战斗效果 || {};
@@ -20520,6 +20606,14 @@ function conditionSubject(condition = {}, actor = {}, target = {}, context = {})
   }
 
   function removeProjectedStates(unit, removal, worldTick = 0) {
+    if (injuryCureLevel(removal.selector ?? removal.状态)) {
+      const cured = injuryCureParts(unit, removal).map(([part, level]) => [injuryStateKey(part), unit.状态效果[injuryStateKey(part)], part, level]);
+      if (!cured.length) return [];
+      const next = new Map(cured.map(([key, state, part, level]) => [key, level > 1 ? { ...state, 状态名称: `${part}${INJURY_LEVEL_NAMES[level - 1]}`, 伤势等级: level - 1, 面板修改比例: injuryPanelRatios(part, level - 1) } : null]));
+      replaceStates(unit, stateEntries(unit).flatMap(([key, state]) => next.has(key) ? (next.get(key) ? [[key, next.get(key)]] : []) : [[key, state]]));
+      unit.final = { ...unit.final, ...buildNumericCombatStats(unit, worldTick) }; syncStaminaMaxGain(unit);
+      return cured.map(([key, state]) => [key, state]);
+    }
     const matches = stateEntries(unit).filter(([key, state]) => key !== removal.excludeKey && conditionMatchesFilter(key, state, removal));
     const limit = Math.max(0, Number(removal.limit || matches.length));
     const removed = matches.slice(0, limit || matches.length);
@@ -34161,7 +34255,7 @@ function conditionSubject(condition = {}, actor = {}, target = {}, context = {})
     isSummonUnit,
     isSummonSkillDisabled,
     shouldTriggerTraumaUnconscious,
-    INJURY_PARTS, INJURY_LEVEL_NAMES, INJURY_STEP, DAMAGE_CURVE_EXP, DAMAGE_CURVE_EXP_LOW, injuryLossPerCheck, injuryOutPerCheck, injuryAfterPerCheck, injuryEnabled, injuryChance, injuryCheckCount, injuryPickPart, injuryPanelRatios, injuryStateKey, injuryLevelOf, injuryConsequence,
+    INJURY_PARTS, INJURY_LEVEL_NAMES, INJURY_STEP, DAMAGE_CURVE_EXP, DAMAGE_CURVE_EXP_LOW, injuryLossPerCheck, injuryOutPerCheck, injuryAfterPerCheck, injuryEnabled, injuryChance, injuryCheckCount, injuryPickPart, injuryPartShares, injuryPanelRatios, injuryStateKey, injuryLevelOf, injuryConsequence, INJURY_HEAL_ORDER, injuryCureLevel, injuryCureParts, injuryCurePrice, isInjuryState, archivedInjuryStates, archivedInjuriesAfter, cureArchivedInjuries,
     naturalActionOrderProfile,
     compareNaturalActionOrder,
     triggerLimitAllowed,
@@ -44559,7 +44653,7 @@ function conditionSubject(condition = {}, actor = {}, target = {}, context = {})
   // 取同等级、同系别典型角色的均值（游戏自己的生成器，tools/battle-analytics/typical-attack-calibration.mjs，生成规则或伤害
   // 公式变了就重跑；看不出系别用「全部」，召唤物按普攻）；己方单位按自己的魂技同口径计（knownRoutineAttackRatio），
   // 两边在同一尺度上。9 级以下没有魂环。
-  // 11-29 重跑（系别系数重拟合、元素调动开着之后；tools/battle-analytics/typical-attack-calibration.mjs，每格 24 个，LWCS_SPIRIT_TENDENCY=0，结果 lwcs-runs/calib-119，含精神攻击折算）。
+  // 11-29 重跑（系别系数重拟合、元素调动开着之后；tools/battle-analytics/typical-attack-calibration.mjs，每格 24 个，LWCS_SPIRIT_TENDENCY=0，结果 lwcs-runs/calib-125，含精神攻击折算）。
   const TYPICAL_ATTACK_RATIO_BY_LEVEL = Object.freeze([
     [9, {全部: 1}],
     [10, {全部: 1.12, 强攻系: 1, 敏攻系: 1, 防御系: 1, 控制系: 1, 元素系: 2.18, 精神系: 1, 辅助系: 1, 治疗系: 1, 召唤系: 1, 食物系: 1}],
@@ -44573,8 +44667,8 @@ function conditionSubject(condition = {}, actor = {}, target = {}, context = {})
     [90, {全部: 3.26, 强攻系: 3.64, 敏攻系: 7.27, 防御系: 2.55, 控制系: 2.13, 元素系: 5.01, 精神系: 3.66, 辅助系: 1.84, 治疗系: 2.98, 召唤系: 1.9, 食物系: 1.63}],
     [95, {全部: 3.09, 强攻系: 3.49, 敏攻系: 7.23, 防御系: 2.58, 控制系: 3.01, 元素系: 4.52, 精神系: 3.06, 辅助系: 2.1, 治疗系: 2.23, 召唤系: 1.29, 食物系: 1.37}],
     [98, {全部: 3.38, 强攻系: 3.74, 敏攻系: 7.72, 防御系: 2.3, 控制系: 2.59, 元素系: 6.49, 精神系: 3.96, 辅助系: 1.87, 治疗系: 2.62, 召唤系: 1.23, 食物系: 1.3}],
-    [100, {全部: 5.01, 强攻系: 5.41, 敏攻系: 9.71, 防御系: 3.65, 控制系: 4.94, 元素系: 9.89, 精神系: 4.99, 辅助系: 2.14, 治疗系: 4.99, 召唤系: 2.25, 食物系: 2.14}],
-    [110, {全部: 4.91, 强攻系: 6.27, 敏攻系: 10.78, 防御系: 3.2, 控制系: 3.6, 元素系: 9.04, 精神系: 6.32, 辅助系: 1.5, 治疗系: 5.11, 召唤系: 2.09, 食物系: 1.16}],
+    [100, {全部: 3.64, 强攻系: 3.92, 敏攻系: 6.79, 防御系: 2.79, 控制系: 3.18, 元素系: 6.07, 精神系: 3.82, 辅助系: 1.69, 治疗系: 4.68, 召唤系: 1.8, 食物系: 1.69}],
+    [110, {全部: 3.7, 强攻系: 4.6, 敏攻系: 7.66, 防御系: 2.52, 控制系: 2.5, 元素系: 5.71, 精神系: 5.03, 辅助系: 1.37, 治疗系: 4.79, 召唤系: 1.72, 食物系: 1.11}],
   ]);
   const TYPICAL_ATTACK_SYSTEMS = Object.freeze(['强攻', '敏攻', '防御', '控制', '元素', '精神', '辅助', '治疗', '召唤', '食物']);
 
@@ -45003,7 +45097,10 @@ function conditionSubject(condition = {}, actor = {}, target = {}, context = {})
     const projectUnit = (sourceUnit, publicSide = '') => {
       // 熟人知根知底（用户 2026-11-15「原本就很熟悉的两人，或者近期对战过的，就没必要试探了」）: an enemy the actor has fought or
       // is close to is pictured as it is — its skills and panel — like the actor's own side.
-      if (alreadyPublic === true || sideOf(worldSnapshot, sourceUnit) === actorSide || sideIntimate(worldSnapshot, sourceActor, sourceUnit)) {
+      // 预演里刚放出来的召唤物带预演编号，信念表没有它（Z41：召唤协同援护在预演节点里问决策，报 battle_decision_belief_strength_range_missing）：
+      // 它本来就是按所见世界推出来的，照预演里的样子取。
+      const unpictured = preview.isSummonUnit(sourceUnit) && !beliefState?.units?.[preview.unitId(sourceUnit)];
+      if (alreadyPublic === true || unpictured || sideOf(worldSnapshot, sourceUnit) === actorSide || sideIntimate(worldSnapshot, sourceActor, sourceUnit)) {
         const unit = preview.inheritProjectedStateSourceWindows(cloneValue(sourceUnit), sourceUnit, worldSnapshot);
         // 佯装蓄力 of an enemy known well: still a feint it may or may not have seen through (BattlePreview feintShown).
         if (sideOf(worldSnapshot, sourceUnit) !== actorSide && preview.isFeint(unit.蓄力技能)) {
@@ -48081,6 +48178,7 @@ function conditionSubject(condition = {}, actor = {}, target = {}, context = {})
         const resource = String(effect?.资源 || '').trim();
         return assumeCrisis || preview.readResource(target, resource) < preview.readResourceMax(target, resource) ? sum + 8 : sum;
       }
+      if (prototype === '状态移除' && preview.injuryCureLevel(effect?.状态)) return assumeCrisis || preview.injuryCureParts(target, effect).length ? sum + 6 : sum;
       if (prototype === '状态移除') {
         const hasRemovableState = Object.keys(target?.状态效果 || {}).length > 0 || Object.keys(target?.持续效果 || {}).length > 0;
         return assumeCrisis || hasRemovableState ? sum + 6 : sum;
@@ -50316,13 +50414,14 @@ function conditionSubject(condition = {}, actor = {}, target = {}, context = {})
       const sourceSkillId = skillId(sourceSkill, index);
       const sourceSkillName = skillName(sourceSkill, index);
       // 开武魂（信息模型 0a）: a skill of the unreleased 武魂 (or 自创魂技, 融合技) is not offered (BattlePreview spiritBlocksSkill).
-      if (!forcedSkill && preview.spiritBlocksSkill?.(actor, sourceSkill)) {
+      // 蓄满强制释放的也查（V5：武魂没开却强制释放第 6 魂技，预演报 battle_preview_spirit_unreleased 整局失败）：没有可放的就按蓄力散去处理。
+      if (preview.spiritBlocksSkill?.(actor, sourceSkill)) {
         recordRejected({ actionKind: 'RELEASE_SKILL', sourceActionId: `${actorId}:skill:${sourceSkillId}`, rejectionCode: 'RULE_SPIRIT_UNRELEASED',
           skillId: sourceSkillId, skillName: sourceSkillName });
         return;
       }
       // 压制修为（交手约定）: no ring above the held level (BattlePreview suppressionBlocksSkill).
-      if (!forcedSkill && preview.suppressionBlocksSkill?.(actor, sourceSkill)) {
+      if (preview.suppressionBlocksSkill?.(actor, sourceSkill)) {
         recordRejected({ actionKind: 'RELEASE_SKILL', sourceActionId: `${actorId}:skill:${sourceSkillId}`, rejectionCode: 'RULE_SUPPRESSED_RING',
           skillId: sourceSkillId, skillName: sourceSkillName });
         return;
@@ -81272,6 +81371,7 @@ function conditionSubject(condition = {}, actor = {}, target = {}, context = {})
         .reduce((sum, granted) => sum + r9v2LinearCreatedEffectValue(granted, target, context), 0);
       return Math.min(0.65, 0.1 + nested * 0.25);
     }
+    if (prototype === '状态移除' && preview.injuryCureLevel(effect?.状态)) return Math.min(0.75, preview.injuryCurePrice(target, effect));
     if (prototype === '状态移除') return hasActionCancellation(target) ? 0.75 : 0;
     if (prototype === '行动机会') return 1;
     if (prototype === '召唤生成') return 0.75;
@@ -83401,7 +83501,7 @@ function conditionSubject(condition = {}, actor = {}, target = {}, context = {})
     };
   }
   // 一个候选的估值分项（r20Shadow 返回的各项，与选中时的 terms 同名）。
-  const R20_LEDGER_PARTS = ['value', 'race', 'tempo', 'granted', 'objective', 'leave', 'stock', 'info', 'regen', 'feint', 'foeDrain', 'cost', 'fusionCost', 'asset', 'restraint', 'reveal', 'idleStance', 'doomGuard', 'injuryAfter', 'passBaseline'];
+  const R20_LEDGER_PARTS = ['value', 'race', 'tempo', 'granted', 'objective', 'leave', 'stock', 'info', 'regen', 'feint', 'foeDrain', 'cost', 'fusionCost', 'asset', 'restraint', 'reveal', 'idleStance', 'doomGuard', 'injuryAfter', 'injuryCure', 'passBaseline'];
   function r20LedgerParts(shadow) {
     const parts = Object.fromEntries(R20_LEDGER_PARTS.filter(key => Number(shadow?.[key])).map(key => [key, r20LedgerNum(shadow[key])]));
     if (shadow?.raceChances) parts.chances = r20LedgerPlain(shadow.raceChances);
@@ -83470,6 +83570,54 @@ function conditionSubject(condition = {}, actor = {}, target = {}, context = {})
         out.push({ from: row, to: best.to, at, delta: -best.lands * keep, accum: 'release' });
       }
     }
+    return out;
+  }
+  /* 交手打出来的轻重（K54，用户 11-28「对面是什么级别什么系别不重要，能打疼自己这个事实最重要」；11-29「只修正打击分量」）：对方最近几下打在我方身上的
+     原始伤害（hit_result rawDamageTotal，封顶、挡、护盾之前）÷ 现在这份画像打同一个人同一招该有的原始伤害，取对数平均、按次数收缩，乘到推演里他打我方的每一下。
+     不动等级、系别画像。普攻和根上只有一条伤害的魂技（看得见的）才算。收缩 R20_OBSERVED_GAIN × n ÷ (n + 1)、倍数夹在 0.5～2（1v1 100 局离线：对数误差 0.467 → 0.378）。
+     LWCS_TUNE OBSERVED_STRIKE false 关。 */
+  const R20_OBSERVED_GAIN = 0.8, R20_OBSERVED_HITS = 6;
+  const r20ObservedCache = new WeakMap();
+  function r20RawStrikeShare(unit, target, kind, name) {
+    let effect = null;
+    if (kind === 'BASIC_ATTACK') effect = preview.basicAttackEffect?.();
+    else if (kind === 'RELEASE_SKILL') {
+      const skill = preparedSkillProfiles(unit).map(profile => profile.skill).find(entry => String(entry?.魂技名 || entry?.name || '').trim() === name);
+      const damage = (Array.isArray(skill?._效果数组) ? skill._效果数组 : []).filter(entry => String(entry?.原型 || '').trim() === '伤害结算' && !entry?.触发方式);
+      if (damage.length === 1) effect = { ...damage[0], 所属技能: skill };
+    }
+    if (!effect) return 0;
+    const raw = Number(preview.buildDamageBasis?.(effect, unit, target, null, { basisView: 'RUNTIME_ACTUAL', snapshotRevision: 'observed', resourceDriveEnabled: kind !== 'BASIC_ATTACK',
+      targetCount: 1, actionDamageMultiplier: 1, reactionDamageMultiplier: 1 })?.operands?.rawDamage) || 0;
+    return raw / Math.max(1, preview.readHpMax(target));
+  }
+  // 每行（敌方）打我方的倍数；自己一方与没有记录的是 1。
+  function r20ObservedStrikes(table) {
+    if (root.__LWCS_TUNE__?.OBSERVED_STRIKE === false) return null;
+    const ledger = Array.isArray(table?.world?.__battleEventLedger) ? table.world.__battleEventLedger : null, ids = table?.ids, actorRow = table?.actorRow;
+    if (!ledger || !ledger.length || !Array.isArray(ids) || !Number.isInteger(actorRow) || !table.units) return null;
+    if (r20ObservedCache.has(table)) return r20ObservedCache.get(table);
+    const own = table.sides[actorRow], rowOf = new Map(ids.map((id, row) => [String(id), row])), hits = new Map(), done = new Set();
+    for (let index = ledger.length - 1; index >= 0; index -= 1) {
+      const event = ledger[index];
+      if (event?.eventKind !== 'hit_result' || !(Number(event?.meta?.rawDamageTotal) > 0)) continue;
+      const from = rowOf.get(String(event.actorId || '')), to = rowOf.get(String(event.targetId || ''));
+      if (from === undefined || to === undefined || table.sides[from] === own || table.sides[to] !== own) continue;
+      const key = String(event.actionId || index) + '|' + to;
+      if (done.has(key)) continue;
+      done.add(key);
+      const list = hits.get(from) || [];
+      if (list.length >= R20_OBSERVED_HITS) continue;
+      const kind = String(event.actionType || '').trim().toUpperCase(), expected = r20RawStrikeShare(table.units[from], table.units[to], kind, String(event.actionName || '').trim());
+      if (!(expected > 1e-9)) continue;
+      list.push(Math.log(clamp(Number(event.meta.rawDamageTotal) / Math.max(1, preview.readHpMax(table.units[to])) / expected, 0.1, 10)));
+      hits.set(from, list);
+    }
+    const out = hits.size ? ids.map((id, row) => {
+      const list = hits.get(row);
+      return list?.length ? clamp(Math.exp(R20_OBSERVED_GAIN * list.length / (list.length + 1) * list.reduce((sum, value) => sum + value, 0) / list.length), 0.5, 2) : 1;
+    }) : null;
+    r20ObservedCache.set(table, out);
     return out;
   }
   // 自爆打在 victim 身上的份额（施法者自己吃全额，敌我不分，躲不开）：同一伤害公式。
@@ -83705,6 +83853,8 @@ function conditionSubject(condition = {}, actor = {}, target = {}, context = {})
     if (prototype === '状态移除') {
       const removed = preview.removeProjectedStates(view, { selector: String(effect?.状态 || '任意状态').trim(), limit: Math.max(0, Number(effect?.数量 || 0)) }, tick);
       if (!removed.length) return 0;
+      // 伤势治疗：伤势不到期，治好的一直有效。
+      if (preview.injuryCureLevel(effect?.状态)) return R20_RACE_ROUNDS;
       const rounds = Math.max(0, ...removed.map(([, state]) => Number(state?.duration ?? state?.持续回合)).filter(Number.isFinite));
       return rounds > 0 ? Math.min(rounds, R20_RACE_ROUNDS) : R20_IMPRINT_ONCE;
     }
@@ -83795,7 +83945,7 @@ function conditionSubject(condition = {}, actor = {}, target = {}, context = {})
     // The names of the states it writes: a unit that already carries one of them has the change up (r20Race).
     const names = new Set();
     for (const [at, view] of changed) for (const [key, state] of Object.entries(view.状态效果 || {})) {
-      if (units[at].状态效果?.[key] !== state) names.add(String(state?.状态 || state?.状态名称 || '').trim());
+      if (units[at].状态效果?.[key] !== state && !preview.isInjuryState(state)) names.add(String(state?.状态 || state?.状态名称 || '').trim());
     }
     // 位移（S81 一次性）: a dodge that goes with the first hit that comes (r20Shadow onceDodges reads it the same way).
     const once = changed.some(([at, view]) => Object.entries(view.状态效果 || {}).some(([key, state]) => units[at].状态效果?.[key] !== state &&
@@ -85460,6 +85610,17 @@ function conditionSubject(condition = {}, actor = {}, target = {}, context = {})
     return { win: win.chance, lose: lose.chance, rawWin: wa * a.rawWin + wb * b.rawWin, rawLose: wa * a.rawLose + wb * b.rawLose,
       tWin: win.t, tLose: lose.t, winLeft: win.left, loseLeft: lose.left };
   }
+  // 挨的伤害里精神攻击占几成（受伤部位用）：敌方精神系占人数的比例 × 精神系出手里精神攻击的份额（魂技多为精神攻击、普攻是近身，取 0.6，起始值）。
+  const R20_MENTAL_HIT_SHARE = 0.6;
+  function r20MentalHitShare(units, sides, row) {
+    let foes = 0, mental = 0;
+    for (let other = 0; other < sides.length; other += 1) {
+      if (sides[other] === sides[row] || !units?.[other] || preview.isSummonUnit(units[other])) continue;
+      foes += 1;
+      if (/精神/.test(String(units[other]?.type || units[other]?.系别 || units[other]?.属性?.系别 || ''))) mental += 1;
+    }
+    return foes ? R20_MENTAL_HIT_SHARE * mental / foes : 0;
+  }
   function r20Race(facts, own, plan = null, baseLedger = null) {
     r20Work.races += 1;
     const { sides, remaining, alive } = facts, count = sides.length, cover = facts.cover || null;
@@ -85533,7 +85694,10 @@ function conditionSubject(condition = {}, actor = {}, target = {}, context = {})
     // 已有的拖延）；WIN_ORDER 之后开 C ≥30 回合 0、最长被动 3，7v7 每次推演步数 +5%。默认开。
     const burstOn = !!plan?.strikeAt && !!plan?.idle, burstActor = (plan?.base || facts).actorRow;
     const burstFrom = burstOn ? plan.idle.map((value, row) => row !== burstActor && value > 1e-9 && value < 1 - 1e-9 ? value : -1) : null;
-    const idle = plan?.idle || null, strikeAt = plan?.strikeAt || null;
+    // K44（11-30）：这一手的目标这回合还没轮到、被这一手压得丢掉这回合的行动——运行时当场归压制者多一次（PRESS_TEMPO_TRANSFER），
+    // 推演第 0 步就判这一行（pressSeed.now），行动者等待的那段按丢掉的概率缩短。默认关（RACE_PRESS_NOW true 开）：1v1 100 局照抄对照，普攻后 1 回合内再出手 0.003 → 0.160（实际同回合 0.098）给过头，行动者打出 ÷ 实际 1.26 → 1.41。
+    const pressNow = plan?.pressSeed?.now === true && !!plan?.idle;
+    const idle = pressNow ? plan.idle.slice() : plan?.idle || null, strikeAt = plan?.strikeAt || null;
     // 最后一击按命中（11-23）：打 `target` 的这一下打中的概率（它能应对时按它最好的应对 r20Meet，被控、蓄力或表外的单位必中），按对缓存。
     const landUnits = (plan?.base || facts).cellUnits || (plan?.base || facts).units || null;
     const landTable = plan?.base || facts;
@@ -85638,9 +85802,7 @@ function conditionSubject(condition = {}, actor = {}, target = {}, context = {})
     // 魂技）就是从这一手起按进攻算（1）；不出手按最近份额、这一手记作没打。
     const attackRate = Array.from({ length: count }, (value, row) => row === rateActor && Number.isFinite(plan?.selfRate) ? plan.selfRate
       : rateUnits?.[row] && row < (plan?.baseCount ?? count) ? r20AttackRate(rateUnits[row], undefined, row !== rateActor) : 1);
-    // 按观察校准产出（11-23 对账：推演假设每人每回合用最好的一招，个人打出误差中位 63%；离线用「已观察到的出手频率 × 每次打出」降到 41%）：
-    // 每下打出乘 (先验 R20_OBSERVED_PRIOR 次 × 1 + 已观察 n 次 × 实际平均 ÷ 基准格子) ÷ (先验 + n)。基准格子取候选前的表（plan.base），
-    // 候选带来的增减益仍经由格子体现。dealtLog 公开可见（BattleRuntime 每次对敌出手打出的扣血＋护盾）。OBSERVED_STRIKE_OFF 关。
+    // 每下打出按交手打出来的轻重校准（r20ObservedStrikes，K54）。
     // 直接伤害乘的份额：INTENT_RATE 开时用伤害份额（r20DamageShare；行动者本人用 plan.selfDamage），否则进攻份额。
     const intentRate = root.__LWCS_TUNE__?.INTENT_RATE !== false;
     const hitRate = !intentRate ? attackRate : Array.from({ length: count }, (value, row) => row === rateActor && Number.isFinite(plan?.selfDamage) ? plan.selfDamage
@@ -85669,25 +85831,8 @@ function conditionSubject(condition = {}, actor = {}, target = {}, context = {})
         : expired && view === expired ? `expired:${lgCid}#${lgSerial}` : facts.late && view === facts.late ? (moved ? `late:${lgCid}#${lgSerial}` : `late#${lgSerial}`)
         : view === facts ? (moved ? `main:${lgCid}#${lgSerial}` : `cur#${lgSerial}`) : '';
     };
-    const observedCache = new Map(), observedRef = plan?.base || facts;
-    const observedRatio = (unit, target) => {
-      // 默认关（OBSERVED_STRIKE 开）：11-23 逐目标对账（ec3|6|4 B1 元素系开武魂真身）推演两回合 218%、实际约 84%/下——比例拿单次重击（实际）
-      // 除以按次数摊平、乘过命中的每回合格子（基准），常顶到 4 倍上限；基准取候选前的表，乘到的却是带了候选增益的格子，增益算两遍。
-      // 要改成每次出手时记「当时预演的期望 vs 实际」再收缩。
-      if (root.__LWCS_TUNE__?.OBSERVED_STRIKE !== true) return 1;
-      const log = rateUnits?.[unit]?.__battleRuntime?.dealtLog;
-      if (!Array.isArray(log) || !log.length) return 1;
-      const key = unit * 4096 + target;
-      if (observedCache.has(key)) return observedCache.get(key);
-      const cell = (Number(observedRef.out?.[unit]?.[target]) || 0) * (Number(observedRef.keep?.[target]?.[unit] ?? 1) || 0), hp = Number(observedRef.hpMax?.[target]) || 0;
-      let value = 1;
-      if (cell > 1e-6 && hp > 0) {
-        const mean = log.reduce((sum, amount) => sum + (Number(amount) || 0), 0) / log.length;
-        value = (R20_OBSERVED_PRIOR + log.length * clamp(mean / hp / cell, 0.25, 4)) / (R20_OBSERVED_PRIOR + log.length);
-      }
-      observedCache.set(key, value);
-      return value;
-    };
+    const observedRef = plan?.base || facts, observedRows = r20ObservedStrikes(observedRef), observedOwn = observedRef.sides?.[observedRef.actorRow];
+    const observedRatio = (unit, target) => observedRows && target < (observedRef.sides?.length || 0) && observedRef.sides[target] === observedOwn ? Number(observedRows[unit] ?? 1) || 1 : 1;
     // 续打目标所在行（见上，RACE_STICKY）；没有、已倒、打不到或是行动者本人时 −1。
     const stickyOn = root.__LWCS_TUNE__?.RACE_STICKY === true, stickyIndex = (plan?.base || facts).index;
     const stickyTarget = unit => {
@@ -85757,8 +85902,11 @@ function conditionSubject(condition = {}, actor = {}, target = {}, context = {})
       //（injuryOutPerCheck：头部一级再中昏迷、头部 / 躯干二级再中三级）；出局按出力的期望折（推演的倒下判定按生命，出局概率不进胜负，近似）。
       // INJURY_ESCALATE false 回到只算第一级。
       const escalate = root.__LWCS_TUNE__?.INJURY_ESCALATE !== false;
-      const lossOf = Array.from({ length: count }, (value, unit) => preview.injuryLossPerCheck(escalate && landUnits[unit] ? landUnits[unit] : null));
-      const outOf = Array.from({ length: count }, (value, unit) => escalate && landUnits[unit] && preview.injuryOutPerCheck ? preview.injuryOutPerCheck(landUnits[unit]) : 0);
+      // 精神攻击只伤头部（11-30）：各人挨的判定里精神那份按敌方精神系人数占比 × R20_MENTAL_HIT_SHARE；场合规则决定重伤 / 三级的后果。
+      const injuryRules = preview.battleRules((plan?.base || facts).world || {});
+      const mentalOf = Array.from({ length: count }, (value, unit) => r20MentalHitShare(landUnits, sides, unit));
+      const lossOf = Array.from({ length: count }, (value, unit) => preview.injuryLossPerCheck(escalate && landUnits[unit] ? landUnits[unit] : null, { mental: mentalOf[unit] }));
+      const outOf = Array.from({ length: count }, (value, unit) => escalate && landUnits[unit] && preview.injuryOutPerCheck ? preview.injuryOutPerCheck(landUnits[unit], { mental: mentalOf[unit], rules: injuryRules }) : 0);
       // 眼前这一手的伤势（G1，11-29 减伤手段目录初审：受伤概率 0.2 → 0.5 伤势多近三倍、硬吃还手与防御的比例不动——这一手自己挨的 / 打出去的
       // 判定次数此前不进估值，只有推演里以后的累计按每 20% 一次折算）：开局剩余（plan.base.remaining）到这一手结算后剩余的判定次数——
       // 越过的 20% 刻度 + 单下超 15% 加判（BattlePreview injuryCheckCount，同运行时 settleHitInjuries），这一手各结局（openHit 的概率 × 相对大小）
@@ -85866,7 +86014,7 @@ function conditionSubject(condition = {}, actor = {}, target = {}, context = {})
         fellAt[unit] = { at: time, mu: muIn[unit], vr: vrIn[unit], d: left[unit] - debt[unit], rate: dealt[unit] || 0, vrate: varIn[unit] || 0, net: (dealt[unit] || 0) - (mended[unit] || 0) };
         left[unit] = 0; surv[unit] = 0;
       }
-      if (pressUnits && step > 0) {
+      if (pressUnits && (step > 0 || pressNow && seedOn)) {
         const used = new Array(count).fill(0), topBy = new Array(count).fill(-1), topUsed = new Array(count).fill(0), partsBy = Array.from({ length: count }, () => []), distBy = Array.from({ length: count }, () => []), judged = new Uint8Array(count);
         besiegedBy.fill(0);
         for (let attacker = 0; attacker < Math.min(count, pressRows); attacker += 1) {
@@ -85900,6 +86048,7 @@ function conditionSubject(condition = {}, actor = {}, target = {}, context = {})
         // 单位四成的步整次丢行动（press-band），实际丢行动少得多。transfers[row]：[[压制者, 概率]]。攻击者超过 6 个时退回一定出手。
         const presence = !transferPartial, transfers = presence ? Array.from({ length: count }, () => []) : null;
         for (let row = 0; row < Math.min(count, pressRows); row += 1) {
+          if (step === 0 && row !== plan.pressSeed.row) continue;
           const seedHere = seedOn && !pressSeen[row] && distBy[row].length === partsBy[row].length && (partsBy[row].length > 0 || seedBase[row] > 0 || plan?.pressSeed?.row === row);
           if (presence && (seedHere || distBy[row].length && distBy[row].length === partsBy[row].length)) {
             // 按分布：瞄着它的攻击者各按进攻份额出手或不出手（混合），占用叠加成分布，每格交共用判定。丢掉的那份归按期望占用排第一的能接的压制者。
@@ -85960,10 +86109,14 @@ function conditionSubject(condition = {}, actor = {}, target = {}, context = {})
           if (top >= 0 && (transferLostOnly ? pressEff[row] <= 1e-9 : pressEff[row] < 1) && left[top] > 1e-9) pressEff[top] += 1 - pressEff[row];
         }
         else if (pressTransferOn) for (let row = 0; row < Math.min(count, pressRows); row += 1) {
-          if (!partsBy[row].length && !judged[row]) continue;
+          if (!partsBy[row].length && !judged[row] || step === 0 && row !== plan.pressSeed.row) continue;
           if (presence && (partsBy[row].length <= 6 || distBy[row].length === partsBy[row].length)) {
             let lostShare = 0;
-            for (const [to, p] of transfers[row]) { pressEff[to] += p; lostShare += p; }
+            for (const [to, p] of transfers[row]) {
+              lostShare += p;
+              if (step === 0 && idle && idle[to] > time) { idle[to] = Math.max(time, idle[to] - p); continue; }
+              pressEff[to] += p;
+            }
             root.__LWCS_DECISION_DEBUG__?.onPressTransfer?.({ row, remaining: pressBudget - used[row], basic: basicOf(row), windup: pressWindup[row], eff: pressEff[row], lost: false, lostShare, presence: true, to: null, time, step, parts: partsBy[row].map(([a, p, w, sp, th, re]) => [a, p, attackRate[a], left[a], w, sp, th, re]), aimed: lastAimed.slice(), idle: idle ? idle.slice() : null, strikeAt: strikeAt ? strikeAt.slice() : null });
             continue;
           }
@@ -88535,11 +88688,17 @@ function conditionSubject(condition = {}, actor = {}, target = {}, context = {})
       const chainBudget = Number(preview.CONTINUOUS_ACTION_BUDGET) || 40;
       const spiritRelease = chainKind === 'EQUIP' && ['武魂', '生命之火'].includes(String(chainDecl.releaseSlot || '').trim());
       const chainWindup = chainActor ? Math.max(0, Number(preview.actionWindup(chainActor, chainDecl, { travel: false })) || 0) : chainBudget;
-      const chainUsed = chainBudget - Math.min(chainBudget, Math.max(0, Number(request.actionOpportunity?.turnBudget ?? chainBudget))) + chainWindup;
+      // K45（11-30）：接续机会本回合前面几手的前摇也算（它的 turnBudget 是满额，剩多少在 immediateBudget；1v1 200 局 197 次在接续机会里放自用魂技，
+      // 实际没有一次再接着动）；抢拍、追击给的机会不再接着动（运行时 chainLink）；剩下的时间连一记普攻都放不下也接不上。RACE_CHAIN_FIT false 回旧。
+      const chainOpp = request.actionOpportunity || {}, chainFit = root.__LWCS_TUNE__?.RACE_CHAIN_FIT !== false, chainCont = chainFit && chainOpp.continuationGrant === true;
+      const chainLinked = !chainCont || /^continuous:/.test(String(chainOpp.grantId || ''));
+      const chainBefore = chainCont ? Math.max(0, chainBudget - Math.max(0, Number(chainOpp.immediateBudget ?? chainBudget))) : 0;
+      const chainUsed = chainBudget - Math.min(chainBudget, Math.max(0, Number(chainOpp.turnBudget ?? chainBudget))) + chainBefore + chainWindup;
+      const chainRoom = !chainFit || !chainActor || (Number(preview.basicAttackWindup?.(chainActor)) || 10) < chainBudget - chainUsed;
       const chainTargets = (Array.isArray(chainDecl.targetIds) ? chainDecl.targetIds : []).map(id => table.index.get(String(id)));
       const enemyAnswers = chainTargets.some(row => row !== undefined && table.sides[row] !== table.sides[actorRow] && table.units[row] &&
         !hasStateFlag(table.units[row], 'cannot_react') && !hasStateFlag(table.units[row], 'skip_turn'));
-      if ((['BASIC_ATTACK', 'RELEASE_SKILL', 'USE_ITEM'].includes(chainKind) && chainWindup > 0 || spiritRelease) && !enemyAnswers && chainUsed < chainBudget) {
+      if ((['BASIC_ATTACK', 'RELEASE_SKILL', 'USE_ITEM'].includes(chainKind) && chainWindup > 0 || spiritRelease) && !enemyAnswers && chainLinked && chainRoom && chainUsed < chainBudget) {
         idle[actorRow] = clamp(chainUsed / chainBudget, 0, 1);
         if (strikeAt) strikeAt[actorRow] = idle[actorRow];
       }
@@ -88584,7 +88743,7 @@ function conditionSubject(condition = {}, actor = {}, target = {}, context = {})
       preview.answeredMoveEffects(declaredNow).length > 0 && !preview.guardBrokenOf?.(table.units[commitRow], Number(table.world?.回合 || 0));
     const pressSeed = idle && commitRow !== undefined && table.sides[commitRow] !== table.sides[actorRow] &&
       ['BASIC_ATTACK', 'RELEASE_SKILL'].includes(seedKind) && seedAnswered
-      ? { row: commitRow, actor: actorRow, time: Math.max(0, Number(preview.pressTime?.(table.units[actorRow], declaredNow, table.units[commitRow], table.world)) || 0) } : null;
+      ? { row: commitRow, actor: actorRow, now: root.__LWCS_TUNE__?.RACE_PRESS_NOW === true && (request.actionOpportunity?.pendingNaturalActorIds || []).some(id => String(id) === String(table.ids[commitRow])), time: Math.max(0, Number(preview.pressTime?.(table.units[actorRow], declaredNow, table.units[commitRow], table.world)) || 0) } : null;
     // DEBUG：这一手在推演表上改了什么（r20LedgerShadow），随推演账一起记。
     if (trace?.ledger) trace.ledger.shadow = r20LedgerShadow(table, rebuilt, expiring, added, hushed);
     const plan = { pressSeed, soulNow, denied, until, base: table, leaves, baseCount: count, changed, busy, strikes: strikes.length ? strikes : null, expired: expiredCells, cuts: cuts.length ? cuts : null, idle, strikeAt, selfRate, selfDamage, ...(selfPress > 0 ? { selfPress: { row: actorRow, time: selfPress, by: pressSourceRow } } : {}), ...(commit ? { commit } : {}), ...(trace ? { falls: [] } : {}), ...(trace?.ledger ? { ledger: trace.ledger, ledgerIds: trace.ledgerIds || null, ledgerCandidate: candidate?.candidateId || '' } : {}),
@@ -88644,7 +88803,7 @@ function conditionSubject(condition = {}, actor = {}, target = {}, context = {})
     const doomGuard = doomed > 0 ? R20_WIN_VALUE * doomShare * doomed * ((Number(remaining[actorRow]) || 0) - (Number(table.remaining[actorRow]) || 0)) : 0;
     // 伤势的战后代价（Z47 第二期 A，用户 11-29「按草案做」）：推演到结束时己方（含队友，不含召唤物）每人预期判定次数（r20Race injuryChecks，含这一手的）
     // × 每判一次的预期战后代价（BattlePreview injuryAfterPerCheck：受伤概率 × 部位再升一级的单价 轻 0.05 / 重 0.20 / 断肢 0.60，同 postBattleCostShare
-    // 「自己 = 1」的尺度）× 场合（切磋 0.5，比赛 / 实战 / 生死斗 1）。不算给敌方造成的。用途：输定且能退场时保住自己有价值（还手硬吃根因之一）。
+    // 「自己 = 1」的尺度）× 场合（切磋 0：不留战后伤，用户 11-30；比赛 / 实战 / 生死斗 1）。不算给敌方造成的。用途：输定且能退场时保住自己有价值（还手硬吃根因之一）。
     // 离场候选推演里离场后不再挨打，只剩这一手的。INJURY_AFTER false 关；需 INJURY 开。
     // 离场候选推演里把自己剩余置 0 表示离场，「这一手的判定次数」会把它当成挨打算满：改按这一手实际挨的（diag.taken，近身一击收住时为 0）。
     if (raceInjury && leaving && actorRow !== undefined) {
@@ -88652,8 +88811,21 @@ function conditionSubject(condition = {}, actor = {}, target = {}, context = {})
       raceInjury[actorRow] = hitTaken > 1e-9 && preview.injuryCheckCount ? preview.injuryCheckCount(before, Math.max(0, before - hitTaken), 1) : 0;
     }
     const injuryAfter = raceInjury && preview.injuryEnabled?.() && root.__LWCS_TUNE__?.INJURY_AFTER !== false && preview.injuryAfterPerCheck
-      ? (preview.battleRules(table.world).intensity === 'SPAR' ? 0.5 : 1) * table.units.reduce((sum, unit, row) => table.sides[row] === own && unit && !preview.isSummonUnit(unit)
-        ? sum + Math.max(0, Number(raceInjury[row]) || 0) * preview.injuryAfterPerCheck(unit) : sum, 0) : 0;
+      ? (preview.battleRules(table.world).intensity === 'SPAR' ? 0 : 1) * table.units.reduce((sum, unit, row) => table.sides[row] === own && unit && !preview.isSummonUnit(unit)
+        ? sum + Math.max(0, Number(raceInjury[row]) || 0) * preview.injuryAfterPerCheck(unit, { mental: r20MentalHitShare(table.units, table.sides, row) }) : sum, 0) : 0;
+    // 伤势治疗治掉的战后代价（同 injuryAfter 的单价与场合；切磋不留战后伤 = 0）。
+    const injuryCure = (() => {
+      if (!preview.injuryEnabled?.() || actionKind !== 'RELEASE_SKILL' || root.__LWCS_TUNE__?.INJURY_AFTER === false || preview.battleRules(table.world).intensity === 'SPAR') return 0;
+      const cures = (Array.isArray(declaration?.skill?._效果数组) ? declaration.skill._效果数组 : []).filter(effect => effect?.原型 === '状态移除' && preview.injuryCureLevel(effect?.状态));
+      if (!cures.length) return 0;
+      const rows = new Set((declaration?.targetIds || []).map(id => table.index.get(String(id))).filter(row => row !== undefined && table.sides[row] === own));
+      let sum = 0;
+      for (const effect of cures) for (const row of /自身/.test(String(effect.目标 || '')) ? [actorRow] : rows) {
+        const unit = row === undefined ? null : table.units[row];
+        if (unit && !preview.isSummonUnit(unit)) sum += clamp(preview.normalizeEffectProbability(effect?.触发概率, 1), 0, 1) * preview.injuryCurePrice(unit, effect);
+      }
+      return sum;
+    })();
     for (let row = 0; row < count; row += 1) if (table.sides[row] === foe && table.pending[row]) tempo += table.worth[row] * (1 - alive[row]);
     // 试探与留手（用户 2026-11-15，原作检验题：原作开场普攻 25%、AI 7%）: what is spent against enemies not yet seen costs more —
     // ×(1 + R20_PROBE_PREMIUM × how unseen they are, belief __clarity) — so an opening probes before it commits; and in a spar
@@ -88942,7 +89114,7 @@ function conditionSubject(condition = {}, actor = {}, target = {}, context = {})
     // 自身暴露的代价（SELF_EXPOSURE_RISK，见 r20SelfExposure）：站到对面面前硬打，按自身扛不扛得住与对面没看清的程度扣。
     const selfExposure = r20SelfExposure(request, table, actorRow, candidate, hitRunCaught?.stay);
     if (selfExposure > 0 && trace?.terms) trace.terms.push({ k: 'selfExposure', v: -selfExposure, f: '自身暴露：站到对面面前硬打（按自身扛不扛得住同等级典型强攻系一下、对面没看清的程度）' });
-    return { value: race + tempo + granted + objective + leave + stock + info + regen + feint + foeDrain - cost - fusionCost - asset - restraint - reveal - idleStance - selfExposure + doomGuard - injuryAfter, idleStance, selfExposure, doomGuard, injuryAfter, race, tempo, granted, objective, leave, stock, info, regen, feint, foeDrain, cost, fusionCost, asset, restraint, reveal, revealWary, revealLearn, diag, counter, rebuilt: rebuilt.length, added: added.length, outside,
+    return { value: race + tempo + granted + objective + leave + stock + info + regen + feint + foeDrain - cost - fusionCost - asset - restraint - reveal - idleStance - selfExposure + doomGuard - injuryAfter + injuryCure, idleStance, selfExposure, doomGuard, injuryAfter, injuryCure, race, tempo, granted, objective, leave, stock, info, regen, feint, foeDrain, cost, fusionCost, asset, restraint, reveal, revealWary, revealLearn, diag, counter, rebuilt: rebuilt.length, added: added.length, outside,
       seen: seen + added.length + Number(granted !== 0) + Number(objective !== 0) + Number(leave !== 0), ...(outcomes ? { outcomes } : {}),
       ...(raceChances ? { stayWin: raceChances.win, raceChances } : {}) };
   }
@@ -93338,6 +93510,21 @@ function conditionSubject(condition = {}, actor = {}, target = {}, context = {})
         item.耐久上限 = Math.max(1, Math.round(Number(released.__装备耐久上限) || 1));
         if (item.耐久 <= 0) item.装备状态 = '损毁';
       });
+    });
+  }
+
+  // 旧伤带入（受伤第 5 条）：第 1 回合按存档 受伤部位 挂上伤势；续打的局状态落盘只留面板倍率，按级别补回面板修改比例。
+  function carryArchivedInjuries(combatData = {}) {
+    if (!previewRuntime.injuryEnabled?.()) return;
+    listCombatUnits(combatData).forEach(unit => {
+      if (previewRuntime.isSummonUnit(unit)) return;
+      const additions = Number(combatData.回合) === 1 ? previewRuntime.archivedInjuryStates(unit) : [];
+      const stale = Object.entries(unit.状态效果 || {}).filter(([, state]) => previewRuntime.isInjuryState(state) && !state.面板修改比例);
+      if (!additions.length && !stale.length) return;
+      unit.状态效果 = unit.状态效果 && typeof unit.状态效果 === 'object' ? unit.状态效果 : {};
+      additions.forEach(([key, state]) => { unit.状态效果[key] = state; });
+      stale.forEach(([key, state]) => { unit.状态效果[key] = { ...state, 面板修改比例: previewRuntime.injuryPanelRatios(state.伤势部位, state.伤势等级) }; });
+      unit.final = buildCombatFinalStats(unit);
     });
   }
 
@@ -99227,10 +99414,11 @@ function conditionSubject(condition = {}, actor = {}, target = {}, context = {})
     return combatData;
   }
 
-  /* 受伤判定（Z47，BattlePreview injury*；开关 INJURY 默认关，关着时不调用、不掷骰）：这一下掉血跨过的刻度数 + 单次超 15% 各判一次，
+  /* 受伤判定（Z47，BattlePreview injury*；11-30 起默认开，INJURY false 关着时不调用、不掷骰）：这一下掉血跨过的刻度数 + 单次超 15% 各判一次，
      受伤的部位升一级，伤势记成不到期的状态 伤势:<部位>（伤势部位、伤势等级、面板修改比例），每处一条 state_apply（ruleCode INJURY）
-     账本，meta 带判定次数、掷骰、刻度前后。头部二级昏迷出局；头部、躯干三级在生死斗里死亡，其余场合昏迷出局。 */
-  function settleHitInjuries({ combatData, actor, target, before, hpAfter, actionName, actorControl, actionRole, actionEvent, sourceEffectId, facts, lethal }) {
+     账本，meta 带判定次数、掷骰、刻度前后。精神攻击只伤头部；头部二级昏迷出局；比赛里任何部位重伤强制下场；头部、躯干三级切磋昏迷出局、
+     其他场合致命（用户 11-30，BattlePreview injuryConsequence）。 */
+  function settleHitInjuries({ combatData, actor, target, before, hpAfter, actionName, actorControl, actionRole, actionEvent, sourceEffectId, facts, mental = false, rules = null }) {
     const hpMax = previewRuntime.readHpMax(target);
     const checks = previewRuntime.injuryCheckCount(before, hpAfter, hpMax);
     const chance = previewRuntime.injuryChance();
@@ -99239,7 +99427,7 @@ function conditionSubject(condition = {}, actor = {}, target = {}, context = {})
       const roll = Math.random();
       if (!(roll < chance)) continue;
       const partRoll = Math.random();
-      const part = previewRuntime.injuryPickPart(partRoll);
+      const part = previewRuntime.injuryPickPart(partRoll, mental);
       const key = previewRuntime.injuryStateKey(part);
       const levelBefore = previewRuntime.injuryLevelOf(target, part);
       const level = Math.min(3, levelBefore + 1);
@@ -99250,10 +99438,10 @@ function conditionSubject(condition = {}, actor = {}, target = {}, context = {})
         来源技能: actionName, 伤势部位: part, 伤势等级: level, 面板修改比例: previewRuntime.injuryPanelRatios(part, level),
       };
       target.final = buildCombatFinalStats(target);
-      const consequence = previewRuntime.injuryConsequence(part, level);
-      const fatal = consequence === 'FATAL' && lethal === true;
+      const consequence = previewRuntime.injuryConsequence(part, level, rules);
+      const fatal = consequence === 'FATAL', stopped = consequence === 'MATCH_OUT';
       if (fatal) writeCombatResource(target, 'hp', 0);
-      else if (consequence) target.__战斗失能原因 = 'UNCONSCIOUS';
+      else if (consequence) target.__战斗失能原因 = stopped ? 'INCAPACITATED' : 'UNCONSCIOUS';
       facts.push(writeLedgerEvent(combatData, {
         eventKind: 'state_apply', round: Number(combatData?.回合 || 0),
         actorId: previewRuntime.unitId(actor), actorName: previewRuntime.unitName(actor),
@@ -99261,12 +99449,12 @@ function conditionSubject(condition = {}, actor = {}, target = {}, context = {})
         actionName, actionType: 'injury', actorControl, actionRole, actionId: actionEvent?.actionId,
         sourceActionId: actionEvent?.actionId, parentNodeId: actionEvent?.chainNodeId || '', sourceNodeId: actionEvent?.chainNodeId || '',
         ruleCode: 'INJURY', result: 'applied', resultState: 'SUCCESS',
-        primaryOutcome: fatal ? 'injury_fatal' : consequence ? 'injury_unconscious' : 'injury', factType: 'STATE', sourceEffectId, operation: 'STATE_APPLY',
+        primaryOutcome: fatal ? 'injury_fatal' : stopped ? 'injury_match_out' : consequence ? 'injury_unconscious' : 'injury', factType: 'STATE', sourceEffectId, operation: 'STATE_APPLY',
         meta: {
           source: 'structured_runtime', stateName: name, stateKey: key,
-          injury: { part, level, levelBefore, consequence: fatal ? 'DEAD' : consequence ? 'UNCONSCIOUS' : '', checks, check: check + 1, chance, roll, partRoll,
+          injury: { part, level, levelBefore, consequence: fatal ? 'DEAD' : stopped ? 'MATCH_OUT' : consequence ? 'UNCONSCIOUS' : '', mental, checks, check: check + 1, chance, roll, partRoll,
             hpBefore: before, hpAfter, hpMax, hpRatioBefore: before / Math.max(1, hpMax), hpRatioAfter: hpAfter / Math.max(1, hpMax) },
-          ...(consequence ? { reasonText: fatal ? `${previewRuntime.unitName(target)}${name}，当场身亡` : `${previewRuntime.unitName(target)}${name}，昏迷出局` } : {}),
+          ...(consequence ? { reasonText: fatal ? `${previewRuntime.unitName(target)}${name}，当场身亡` : stopped ? `${previewRuntime.unitName(target)}${name}，被强制下场` : `${previewRuntime.unitName(target)}${name}，昏迷出局` } : {}),
           operation: 'STATE_APPLY',
         },
       }));
@@ -99276,7 +99464,20 @@ function conditionSubject(condition = {}, actor = {}, target = {}, context = {})
   /* 治疗消伤（Z47 第三期，用户 11-28）：回血把血线抬过的每个 20% 刻度消一处轻伤（先头部、躯干，再右臂、左臂、右腿、左腿）；一次回 40% 以上
      把一处重伤降成轻伤（规则写「二级要专门治疗魂技或一次回 40%+」；降一级还是直接消待用户定，先取降一级）；三级战斗中不可治。专门治伤的魂技原型是第四期。
      每处一条 state_remove / state_replace（ruleCode INJURY_HEAL），meta.injury 记部位、级别前后、回血前后。已出局（昏迷）的人不因此回场。 */
-  const INJURY_HEAL_ORDER = ['头部', '躯干', '右臂', '左臂', '右腿', '左腿'], INJURY_HEAL_BIG = 0.4;
+  const INJURY_HEAL_ORDER = previewRuntime.INJURY_HEAL_ORDER, INJURY_HEAL_BIG = 0.4;
+  function writeInjuryHealEvent({ combatData, actor, target, action, actionEvent, actionRole, part, levelBefore, level, by, extra = {} }) {
+    return writeLedgerEvent(combatData, {
+      eventKind: level <= 0 ? 'state_remove' : 'state_replace', round: Number(combatData?.回合 || 0),
+      actorId: previewRuntime.unitId(actor), actorName: previewRuntime.unitName(actor),
+      targetId: previewRuntime.unitId(target), targetName: previewRuntime.unitName(target),
+      actionName: action?.actionName, actionType: 'injury_heal', actorControl: action?.actorControl, actionRole, actionId: actionEvent?.actionId || '',
+      sourceActionId: actionEvent?.actionId || '', parentNodeId: actionEvent?.chainNodeId || '', sourceNodeId: actionEvent?.chainNodeId || '',
+      ruleCode: 'INJURY_HEAL', result: 'applied', resultState: 'SUCCESS', primaryOutcome: level <= 0 ? 'injury_healed' : 'injury_eased',
+      factType: 'STATE', operation: level <= 0 ? 'STATE_REMOVE' : 'STATE_REPLACE',
+      meta: { source: 'structured_runtime', stateName: `${part}${previewRuntime.INJURY_LEVEL_NAMES[levelBefore]}`, stateKey: previewRuntime.injuryStateKey(part), injury: { part, levelBefore, level, by, ...extra },
+        reasonText: level <= 0 ? `${previewRuntime.unitName(target)}的${part}${previewRuntime.INJURY_LEVEL_NAMES[levelBefore]}痊愈` : `${previewRuntime.unitName(target)}的${part}${previewRuntime.INJURY_LEVEL_NAMES[levelBefore]}转为${previewRuntime.INJURY_LEVEL_NAMES[level]}` },
+    });
+  }
   function settleHealInjuries({ combatData, actor, target, before, after, action, actionEvent, actionRole }) {
     if (!target?.状态效果 || previewRuntime.isSummonUnit(target)) return;
     const hpMax = Math.max(1, previewRuntime.readHpMax(target)), step = previewRuntime.INJURY_STEP;
@@ -99284,20 +99485,11 @@ function conditionSubject(condition = {}, actor = {}, target = {}, context = {})
     let marks = Math.max(0, Math.floor(lostBefore / step + 1e-9) - Math.floor(lostAfter / step + 1e-9));
     let big = (after - before) / hpMax >= INJURY_HEAL_BIG - 1e-9;
     const record = (part, levelBefore, level, by) => {
-      const key = previewRuntime.injuryStateKey(part), name = `${part}${previewRuntime.INJURY_LEVEL_NAMES[levelBefore]}`;
+      const key = previewRuntime.injuryStateKey(part);
       if (level <= 0) delete target.状态效果[key];
       else target.状态效果[key] = { ...target.状态效果[key], 状态名称: `${part}${previewRuntime.INJURY_LEVEL_NAMES[level]}`, 伤势等级: level, 面板修改比例: previewRuntime.injuryPanelRatios(part, level) };
       target.final = buildCombatFinalStats(target);
-      writeLedgerEvent(combatData, {
-        eventKind: level <= 0 ? 'state_remove' : 'state_replace', round: Number(combatData?.回合 || 0),
-        actorId: previewRuntime.unitId(actor), actorName: previewRuntime.unitName(actor),
-        targetId: previewRuntime.unitId(target), targetName: previewRuntime.unitName(target),
-        actionName: action?.actionName, actionType: 'injury_heal', actorControl: action?.actorControl, actionRole, actionId: actionEvent?.actionId || '',
-        sourceActionId: actionEvent?.actionId || '', parentNodeId: actionEvent?.chainNodeId || '', sourceNodeId: actionEvent?.chainNodeId || '',
-        ruleCode: 'INJURY_HEAL', result: 'applied', resultState: 'SUCCESS', primaryOutcome: level <= 0 ? 'injury_healed' : 'injury_eased',
-        factType: 'STATE', operation: level <= 0 ? 'STATE_REMOVE' : 'STATE_REPLACE',
-        meta: { source: 'structured_runtime', stateName: name, stateKey: key, injury: { part, levelBefore, level, by, hpBefore: before, hpAfter: after, hpMax } },
-      });
+      writeInjuryHealEvent({ combatData, actor, target, action, actionEvent, actionRole, part, levelBefore, level, by, extra: { hpBefore: before, hpAfter: after, hpMax } });
     };
     let eased = '';
     if (big) for (const part of INJURY_HEAL_ORDER) {
@@ -102606,6 +102798,11 @@ function conditionSubject(condition = {}, actor = {}, target = {}, context = {})
         bindStateSourceProvenance(combatData, target, stateName, nextRuntimeId('state-src'), stateFact);
       });
       facts.push(...unitFacts);
+      // 伤势治疗（状态移除 取伤势级别）：每处一条 INJURY_HEAL。
+      if (prototype === '状态移除') previewRuntime.INJURY_PARTS.forEach(part => {
+        const levelBefore = previewRuntime.injuryLevelOf(beforeUnit, part), level = previewRuntime.injuryLevelOf(target, part);
+        if (level < levelBefore) writeInjuryHealEvent({ combatData, actor, target, action, actionEvent, actionRole, part, levelBefore, level, by: 'SKILL' });
+      });
       // 击倒线 (type1b): another unit's effect that took this unit down to the knockdown line subdues it.
       if (!isUnitIdentityMatch(actor, unitId) && previewRuntime.readHp(target) < previewRuntime.readHp(beforeUnit)) {
         const exit = !hostileSource(combatData, actor, target) ? null : settleKnockdownExit(combatData, target, knockdownFloorOf(combatData, target), { actorId: previewRuntime.unitId(actor),
@@ -105589,7 +105786,8 @@ function conditionSubject(condition = {}, actor = {}, target = {}, context = {})
             }
             if (previewRuntime.injuryEnabled() && damage > 0 && hpAfter > 0 && !alreadyOut && !traumaUnconscious && !nonlethalIncapacitated &&
               !String(target?.__战斗失能原因 || '').trim() && !previewRuntime.isSummonUnit(target)) {
-              settleHitInjuries({ combatData, actor, target, before, hpAfter, actionName, actorControl, actionRole, actionEvent, sourceEffectId, facts, lethal: battleRule.lethal === true });
+              settleHitInjuries({ combatData, actor, target, before, hpAfter, actionName, actorControl, actionRole, actionEvent, sourceEffectId, facts,
+                mental: previewRuntime.classifyDamageType(effect?.伤害类型) === 'MENTAL', rules: battleRule });
             }
             settleSpecialPassiveBoundary(specialSegmentHp, facts.slice(specialSegmentFactStart), sourceEffectId, segment + 1, previewRuntime.unitId(target));
           }
@@ -107986,7 +108184,8 @@ function conditionSubject(condition = {}, actor = {}, target = {}, context = {})
     if (previewRuntime.injuryEnabled?.() && loss > 0 && after > 0 && !String(joiner?.__战斗失能原因 || '').trim()) {
       const root0 = combatData?.__父级战斗数据 || combatData;
       settleHitInjuries({ combatData, actor: attacker, target: joiner, before, hpAfter: after, actionName: '合力对轰震伤', actorControl: 'SYSTEM', actionRole: 'REACTION',
-        actionEvent: parentActionEvent || {}, sourceEffectId: '', facts, lethal: previewRuntime.battleRules?.(root0)?.lethal === true });
+        actionEvent: parentActionEvent || {}, sourceEffectId: '', facts,
+        mental: previewRuntime.classifyDamageType(structuredDamageEffects(incomingDeclaration)[0]?.伤害类型) === 'MENTAL', rules: previewRuntime.battleRules?.(root0) || null });
     }
     const exit = settleKnockdownExit(combatData, joiner, floor, { actorId: previewRuntime.unitId(attacker), actorName: previewRuntime.unitName(attacker),
       actionName: '合力对轰震伤', actionId: String(parentActionEvent?.actionId || ''), source: 'joint_clash_shock' });
@@ -109967,6 +110166,7 @@ function conditionSubject(condition = {}, actor = {}, target = {}, context = {})
         });
         logs.push(...beginBattleRound(combatData, combatData.回合).filter(Boolean));
         ensureArmourUnreleased(combatData);
+        carryArchivedInjuries(combatData);
         ensureSkillFusionMirrors(combatData);
         if (Number(combatData.回合) === 1) applyBattleInitiative(combatData);
         syncBattlePositions(combatData);
@@ -120667,8 +120867,8 @@ function conditionSubject(condition = {}, actor = {}, target = {}, context = {})
     if (event?.ruleCode === 'MECHANISM_GRANT_EXPIRED') {
       return runtime.describeGrantedStateExpiry(event, target || actor, action || namedState || '授予效果').summary;
     }
-    // 力竭（BattleRuntime settleSoulExhaustion）：进入、解除各一句。
-    if (['SOUL_EXHAUSTED', 'SOUL_EXHAUST_LIFTED'].includes(text(event?.ruleCode)) && text(meta?.reasonText)) return playerSafeText(meta.reasonText, directory);
+    // 力竭（BattleRuntime settleSoulExhaustion）进入、解除，受伤出局（settleHitInjuries：身亡、昏迷、比赛重伤下场）各一句。
+    if (['SOUL_EXHAUSTED', 'SOUL_EXHAUST_LIFTED', 'INJURY', 'INJURY_HEAL'].includes(text(event?.ruleCode)) && text(meta?.reasonText)) return playerSafeText(meta.reasonText, directory);
     // 认输与撤离: leaving the battle reads as its own sentence.
     if (kind === 'state_apply' && meta?.leftBattle === true && text(meta?.reasonText)) return playerSafeText(meta.reasonText, directory);
     if (kind === 'state_apply' || kind === 'state_replace') {
@@ -123462,7 +123662,7 @@ function conditionSubject(condition = {}, actor = {}, target = {}, context = {})
     if (rawEvent?.ruleCode === 'MECHANISM_GRANT_EXPIRED') {
       return runtime.describeGrantedStateExpiry(rawEvent, target || actor, action || '授予效果').summary;
     }
-    if (['SOUL_EXHAUSTED', 'SOUL_EXHAUST_LIFTED'].includes(text(rawEvent?.ruleCode)) && text(meta?.reasonText)) return text(meta.reasonText);
+    if (['SOUL_EXHAUSTED', 'SOUL_EXHAUST_LIFTED', 'INJURY', 'INJURY_HEAL'].includes(text(rawEvent?.ruleCode)) && text(meta?.reasonText)) return text(meta.reasonText);
     if (kind === 'state_apply' && meta?.leftBattle === true && text(meta?.reasonText)) return text(meta.reasonText);
     if (kind === 'state_apply' || kind === 'state_replace') {
       const outcome = resultLabel(rawEvent);

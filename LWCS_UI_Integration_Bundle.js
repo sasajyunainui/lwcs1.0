@@ -1,6 +1,6 @@
 /* 此文件由 Build_Runtime_Bundles.cjs 生成，禁止直接编辑。 */
 ;
-/* sources-sha256: LWCS_Location_Path.js:d483d4dfbbe0ae338fc379acba9fb7b6a2cdeedb16573650dd58930ab08dd205|LWCS_Message_Semantics.js:e5f1994102ba6f4952bcb26b7738625c71017973f2394702fc741fcb512c074a|LWCS_Host_Compatibility.js:79f8a996a913b1ebd6f50fdbd3e11653e67142c69ddfda4e46f8ac55b7e8a608|LWCS_TT_AutoUpdate_Debug.js:eac053d8254946452ab7dd84782ebd3ef6051da9fdd2cbcff5318e5d22f8847e|LWCS_Database_Adapter.js:bd356163d184e6a6190653498cdc4e7f869cc218300cda0b611dfd26ec3c572a|mvu_logic_bridge.js:050c79131a361b519802d023093b95e7d90935faa58a174470c38ac54e487254|cockpit/designer-model.js:1cf7a8456ea9524e9babfd8b24a719eca4038fd0852da03c911dd468fd318b6d|cockpit/locations.js:643eb8e5b8825c411b5467585e53e126be2f27cd4bf7ce247fe292a085a1ccf7|cockpit/cockpit.js:3918de44bc55238469a281fd0110d658159a97e0dc087f0e5f13c614b414d141|cockpit/pages-role.js:59ebb99cff626fa76874c94afa4541fe718b11b1788457e7c123423ee674cf08|cockpit/designer-sim.js:17f7d4c4048c846074f0ef7c06050b2addd43616466175bd38c370bc00c8dde4|cockpit/designer-ui.js:3186f2fe7ee869fba3ae8c23982d2557a0128152974a1f2763b82690b6be954b|cockpit/pages-ability.js:fa929c9ad3b50a48a4ea988b7c155166e8fa555c996aabea8563bb270bbe8647|cockpit/pages-supplies.js:4a0c021d1c0b4e4038dafb49ce66259c6d7230e0ba28cadbb23f833d01b7dfd5|cockpit/pages-map.js:a3cc0f336be9a112c227b6240933b32f12b4dd56fb316bf811fd18adca2d1ea8|cockpit/pages-world.js:14f0089a4d639c1aa625e70295bd5fba84299910f5f7cfe26747547d47adac82|cockpit/pages-terminal.js:8aabecf5ea039b0619e36c13bbb6f2b7b2053e8d730c69cf90b8ff1f6adb6af1 */
+/* sources-sha256: LWCS_Location_Path.js:d483d4dfbbe0ae338fc379acba9fb7b6a2cdeedb16573650dd58930ab08dd205|LWCS_Message_Semantics.js:e5f1994102ba6f4952bcb26b7738625c71017973f2394702fc741fcb512c074a|LWCS_Host_Compatibility.js:79f8a996a913b1ebd6f50fdbd3e11653e67142c69ddfda4e46f8ac55b7e8a608|LWCS_TT_AutoUpdate_Debug.js:eac053d8254946452ab7dd84782ebd3ef6051da9fdd2cbcff5318e5d22f8847e|LWCS_Database_Adapter.js:bd356163d184e6a6190653498cdc4e7f869cc218300cda0b611dfd26ec3c572a|mvu_logic_bridge.js:78e19aa2d875c19cd16757eb18aea57dadd106c8fde90271520410f4af2fe81f|cockpit/designer-model.js:9783561f6130b8bbebf47761ec7345a480a092b76efbdb7a411d2046ff3ab5bb|cockpit/locations.js:643eb8e5b8825c411b5467585e53e126be2f27cd4bf7ce247fe292a085a1ccf7|cockpit/cockpit.js:3918de44bc55238469a281fd0110d658159a97e0dc087f0e5f13c614b414d141|cockpit/pages-role.js:27bf5ed939a8ef0de80a10bb5a6c2114c41cd6f6ce0d8344d37fbfec3b95a0eb|cockpit/designer-sim.js:17f7d4c4048c846074f0ef7c06050b2addd43616466175bd38c370bc00c8dde4|cockpit/designer-ui.js:3186f2fe7ee869fba3ae8c23982d2557a0128152974a1f2763b82690b6be954b|cockpit/pages-ability.js:fa929c9ad3b50a48a4ea988b7c155166e8fa555c996aabea8563bb270bbe8647|cockpit/pages-supplies.js:4a0c021d1c0b4e4038dafb49ce66259c6d7230e0ba28cadbb23f833d01b7dfd5|cockpit/pages-map.js:a3cc0f336be9a112c227b6240933b32f12b4dd56fb316bf811fd18adca2d1ea8|cockpit/pages-world.js:14f0089a4d639c1aa625e70295bd5fba84299910f5f7cfe26747547d47adac82|cockpit/pages-terminal.js:8aabecf5ea039b0619e36c13bbb6f2b7b2053e8d730c69cf90b8ff1f6adb6af1 */
 ;
 /* source: LWCS_Location_Path.js */
 /* LWCS 地点路径：存档地点树的共用解析（交易模块、桥接、座舱共用） */
@@ -15451,7 +15451,7 @@
         '伤害分摊',
         '消耗分摊',
       ]),
-      回复类: Object.freeze(['体力恢复', '魂力恢复', '精神恢复', '持续恢复', '净化/解控']),
+      回复类: Object.freeze(['体力恢复', '魂力恢复', '精神恢复', '持续恢复', '净化/解控', '伤势治疗']),
       '感知/认知类': Object.freeze(['感知干扰', '标记锁定', '共享视野', '幻境', '催眠', '认知扭曲']),
       位移类: Object.freeze(['自身位移', '强制位移', '位移交换', '追击位移', '脱离位移']),
       特殊规则类: Object.freeze([
@@ -15860,6 +15860,7 @@
     魂力恢复: Object.freeze({ main: '回复类', sub: '魂力恢复' }),
     精神恢复: Object.freeze({ main: '回复类', sub: '精神恢复' }),
     持续恢复: Object.freeze({ main: '回复类', sub: '持续恢复' }),
+    伤势治疗: Object.freeze({ main: '回复类', sub: '伤势治疗' }),
     解控: Object.freeze({ main: '回复类', sub: '净化/解控', secondary: '解控' }),
     净化: Object.freeze({ main: '回复类', sub: '净化/解控', secondary: '净化' }),
     共享视野: Object.freeze({ main: '感知/认知类', sub: '共享视野', secondary: '共享视野' }),
@@ -20843,6 +20844,8 @@
           createSkillDesignerNumberParam('duration', '持续回合', '3', '1'),
           createSkillDesignerNumberParam('stackLimit', '叠层上限', '2', '1'),
         ];
+      case '伤势治疗':
+        return [createSkillDesignerNumberParam('cleanseCount', '治疗处数', '1', '1')];
       case '净化/解控':
       case '净化':
       case '解控':
@@ -29464,6 +29467,8 @@ ${播报文本}
         .filter(([, condition]) => !condition.__换下槽位 && !(condition.__equipmentState === true && condition.__equipmentActionId))
         // 斗铠 / 机甲 未释放（S80-A）只在战斗里：每回合开始补上，不进存档。
         .filter(([, condition]) => !condition.__装备未释放)
+        // 伤势战后写进 状态.受伤部位（战后伤势落盘值_桥接），不留在状态效果里；同一场分几次写回时照留。
+        .filter(([, condition]) => !(battleOver && condition.伤势部位 && Number(condition.伤势等级) > 0))
         // 开武魂只在这一场里（用户 11-26「不带，下一场重新开」）：战斗打完（进行中 false）写回时不留「武魂已释放 / 未释放」标记，下一场（含擂台下一子场）
         // 开战时由回合开始重新补「武魂未释放」。同一场分几次写回时照留（还在打）。此前标记持续 100 万回合随存档走，之后每场开局武魂都是开着的。
         .filter(([, condition]) => !(battleOver && (condition.__武魂已释放 === true || condition.__武魂未释放 === true)))
@@ -29480,6 +29485,13 @@ ${播报文本}
       path,
       value: cloneJsonValue(value, value),
     });
+  }
+
+  // 战后伤势（受伤第 5、7 条，用户 2026-11-30）：战斗打完按场上伤势写回 受伤部位（切磋不留新伤）。没有变化或受伤判定关着返回 undefined，照原字段写。
+  function 战后伤势落盘值_桥接(participant = {}, finalSnapshot = {}) {
+    const preview = window.__LWCS_BATTLE_PREVIEW__;
+    if (finalSnapshot?.进行中 !== false || !preview || typeof preview.archivedInjuriesAfter !== 'function' || preview.injuryEnabled?.() !== true) return undefined;
+    try { return preview.archivedInjuriesAfter(participant, finalSnapshot) || undefined; } catch (error) { return undefined; }
   }
 
   // 写回存档的生命、体力、魂力、精神力用本体视角（11-18 用户拍板选项 C；魂力、精神力同日并入）：上限加成还挂着时按 基础上限 ÷ 有效上限 折算（BattlePreview persistedResourceValue），
@@ -29574,7 +29586,7 @@ ${播报文本}
           patchOps,
           currentRoot,
           ['char', charKey, '状态', key],
-          statusSource[key],
+          (key === '受伤部位' ? 战后伤势落盘值_桥接(participant, finalSnapshot) : undefined) ?? statusSource[key],
         );
       });
       战斗提交角色字段.forEach(key => {
@@ -35284,6 +35296,12 @@ ${播报文本}
         ? charData.属性.状态效果
         : {};
       const 状态名 = toText(value.状态, '').trim();
+      if (/^伤势·/.test(状态名)) {
+        const 治好 = window.__LWCS_BATTLE_PREVIEW__?.cureArchivedInjuries?.(charData?.状态?.受伤部位, value) || [];
+        if (!治好.length) return false;
+        logs.push(`治伤:${治好.map(([部位, 前, 后]) => `${部位}${前}→${后 || '痊愈'}`).join('、')}`);
+        return true;
+      }
       const 数量文本 = toText(value.数量, '1').trim();
       const 删除上限 = 数量文本 === '全部' ? Number.POSITIVE_INFINITY : Math.max(1, Math.floor(toNumber(数量文本, 1)));
       const 候选 = Object.keys(statusMap).filter(名称 => {
@@ -37291,7 +37309,7 @@ ${播报文本}
         '伤害分摊',
         '消耗分摊',
       ]),
-      回复类: Object.freeze(['体力恢复', '魂力恢复', '精神恢复', '持续恢复', '净化/解控']),
+      回复类: Object.freeze(['体力恢复', '魂力恢复', '精神恢复', '持续恢复', '净化/解控', '伤势治疗']),
       '感知/认知类': Object.freeze(['感知干扰', '标记锁定', '共享视野', '幻境', '催眠', '认知扭曲']),
       位移类: Object.freeze(['自身位移', '强制位移', '位移交换', '追击位移', '脱离位移']),
       特殊规则类: Object.freeze([
@@ -43791,6 +43809,8 @@ ${播报文本}
           createSkillDesignerNumberParam('duration', '持续回合', '3', '1'),
           createSkillDesignerNumberParam('stackLimit', '叠层上限', '2', '1'),
         ];
+      case '伤势治疗':
+        return [createSkillDesignerNumberParam('cleanseCount', '治疗处数', '1', '1')];
       case '净化/解控':
       case '净化':
       case '解控':
@@ -50330,7 +50350,7 @@ ${播报文本}
     // 记录伤势：部位点选常见部位（「其他」才出输入框），程度三档分段；受伤部位在 MVU 里是自由键，所以保留自定义
     const woundForm = c.state.ui.woundForm ? `<div class="wound-form" data-deg="轻">
         <div class="wf-row"><span class="wf-l">部位</span><div class="wf-chips">${[...WOUND_PARTS, '其他'].map(p => `<button type="button" class="dz-chip" data-wf-part="${p}" aria-pressed="false">${p}</button>`).join('')}</div><input data-wf="part" placeholder="部位名称" hidden></div>
-        <div class="wf-row"><span class="wf-l">程度</span><div class="wf-seg" role="group">${['轻', '中', '重'].map(d => `<button type="button" class="${d === '轻' ? 'on' : ''} d${d}" data-wf-deg="${d}" aria-pressed="${d === '轻'}">${d}</button>`).join('')}</div><input data-wf="desc" placeholder="描述"></div>
+        <div class="wf-row"><span class="wf-l">程度</span><div class="wf-seg" role="group">${['轻', '中', '重', '断肢'].map(d => `<button type="button" class="${d === '轻' ? 'on' : ''} d${d}" data-wf-deg="${d}" aria-pressed="${d === '轻'}">${d}</button>`).join('')}</div><input data-wf="desc" placeholder="描述"></div>
         <div class="wf-row end"><button class="key-s" type="button" data-wound-cancel>取消</button><button class="key-s on" type="button" data-wound-save>保存</button></div>
       </div>` : '';
     const fact = (icon, label, value, dim, title = '') => `<div class="fact ${dim ? 'dim' : ''}" ${title ? `title="${c.esc(title)}"` : ''}><i class="fa-solid fa-${icon}"></i><span>${label}</span><b>${c.esc(value)}</b></div>`;
@@ -50356,7 +50376,7 @@ ${播报文本}
         ${soulRows(c)}
         ${wounds.length
           ? `<div class="sec wound-sec"><div class="strip" style="color:#a3301f;background:linear-gradient(90deg,rgba(230,60,40,.16),transparent 70%);box-shadow:inset 2px 0 0 #d6452a"><i class="fa-solid fa-kit-medical"></i><span>伤势 ${wounds.length} 处</span><button class="key-s" type="button" style="margin-left:auto" data-wound-add><i class="fa-solid fa-plus"></i> 记录</button></div>
-             <div class="list">${wounds.map(([part, w]) => `<div class="row" style="cursor:default"><span class="chip">${c.ed(w.程度 || '轻', c.P('状态', '受伤部位', part, '程度'), { kind: 'enum', options: ['轻', '中', '重'] })}</span><div><strong>${c.ed(part, c.P('状态', '受伤部位', part), { renameKey: true })}</strong><small>${c.ed(w.描述 || '未描述', c.P('状态', '受伤部位', part, '描述'), { raw: w.描述 || '' })}</small></div><button class="key-s danger" type="button" data-del-path="${c.esc(JSON.stringify(c.P('状态', '受伤部位', part)))}"><i class="fa-solid fa-trash"></i></button></div>`).join('')}</div>${woundForm}</div>`
+             <div class="list">${wounds.map(([part, w]) => `<div class="row" style="cursor:default"><span class="chip">${c.ed(w.程度 || '轻', c.P('状态', '受伤部位', part, '程度'), { kind: 'enum', options: ['轻', '中', '重', '断肢'] })}</span><div><strong>${c.ed(part, c.P('状态', '受伤部位', part), { renameKey: true })}</strong><small>${c.ed(w.描述 || '未描述', c.P('状态', '受伤部位', part, '描述'), { raw: w.描述 || '' })}</small></div><button class="key-s danger" type="button" data-del-path="${c.esc(JSON.stringify(c.P('状态', '受伤部位', part)))}"><i class="fa-solid fa-trash"></i></button></div>`).join('')}</div>${woundForm}</div>`
           : `<div class="strip wound-sec"><i class="fa-solid fa-shield-heart"></i><span>身体无伤 · 气息平稳</span><button class="key-s" type="button" style="margin-left:auto" data-wound-add><i class="fa-solid fa-plus"></i> 记录伤势</button></div>${woundForm}`}
       </div>`,
       left: `<div class="pad">
