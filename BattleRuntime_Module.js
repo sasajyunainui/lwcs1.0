@@ -13492,6 +13492,10 @@
                 rawDamageTotal: totalDamage,
                 incomingDamage,
                 defenseMultiplier: reactionDamageMultiplier,
+                // 落下比例（破防按它判，BattlePreview GUARD_BREAK_LANDED）：应对减伤、护盾、减伤状态之后落到身上的 ÷ 这一段整招（不受剩余血量截断）。
+                // 整招已乘过目标的减伤状态（targetMultiplier），所以比例里再乘一次，只算减、不算增（增伤不算多落下）。
+                ...(previewRuntime.GUARD_BREAK_LANDED ? { landedShare: Math.max(0, Math.min(1, (settledSegmentDamage - Number(shieldResult.absorbed || 0)) / Math.max(1e-9, segmentDamage))) *
+                  Math.max(0, Math.min(1, Number(actualDamageBasis.operands.targetMultiplier ?? 1) * Number(actualDamageBasis.formulaTrace?.limitedIncomingMultiplier ?? 1))) } : {}),
                 defenseDamageDelta: segmentDamageBeforeReaction - settledSegmentDamage,
                 hpLimitReduction: Math.max(0, settledSegmentDamage - incomingDamage) + deathSavePreventedDamage,
                 ...(deathSave ? { deathSavePreventedDamage, deathSaveStateName: structuredStateIdentity(deathSave.stateKey, deathSave.state),
@@ -20288,6 +20292,16 @@
               const guardRound = Number(combatData?.回合 || 0), breakEffect = structuredDamageEffects(shared.declaration)[0];
               // 赌约「破防」的判定演算（T26 第 2 批）：有这条胜负条件的战斗里，每一击对敌人的破防判定都记一条 objective_progress。
               const guardObjective = breakEffect && /GUARD_BROKEN|破防/.test(JSON.stringify(combatData?.胜负条件 || {}));
+              // 落下比例（GUARD_BREAK_LANDED）：这一招对每个目标，各段按整招加权；没命中、裁判挡下的段按 0。
+              const landedShareOf = struck => {
+                if (!previewRuntime.GUARD_BREAK_LANDED) return undefined;
+                let full = 0, landedSum = 0;
+                for (const fact of settlement.facts || []) {
+                  if (fact?.eventKind !== 'hit_result' || !(Number(fact?.meta?.rawDamage) > 0) || !isUnitIdentityMatch(struck, fact?.targetId || fact?.targetName || '')) continue;
+                  full += Number(fact.meta.rawDamage); landedSum += Number(fact.meta.rawDamage) * (Number(fact.meta.landedShare) || 0);
+                }
+                return full > 0 ? landedSum / full : undefined;
+              };
               if (breakEffect) for (const event of settlement.facts || []) {
                 if (event?.eventKind !== 'hit_result') continue;
                 const landed = Number(event?.appliedDamage || event?.meta?.appliedDamage || 0) > 0;
@@ -20298,7 +20312,7 @@
                 const answered = String(shared.reactionByTarget[previewRuntime.unitId(struck)]?.actionKind || '').trim().toUpperCase();
                 const defended = ['DEFEND', 'GUARD'].includes(answered);
                 if (guardObjective) {
-                  const judgement = previewRuntime.guardBreakJudgement(actor, breakEffect, struck, defended);
+                  const judgement = previewRuntime.guardBreakJudgement(actor, breakEffect, struck, defended, { landedShare: landedShareOf(struck) });
                   writeMechanicEvent(combatData, { eventKind: 'objective_progress', actionName: '破防判定', round: guardRound,
                     actorId: previewRuntime.unitId(actor), actorName: previewRuntime.unitName(actor),
                     targetId: previewRuntime.unitId(struck), targetName: previewRuntime.unitName(struck),
@@ -20307,8 +20321,13 @@
                       triggeringEventId: String(event?.eventId || '').trim(), landed, ...judgement, broken: landed && judgement.broken } } });
                 }
                 if (!landed) continue;
-                if (!previewRuntime.guardBreaks(actor, breakEffect, struck, defended)) continue;
+                if (!previewRuntime.guardBreaks(actor, breakEffect, struck, defended, { landedShare: landedShareOf(struck) })) continue;
                 previewRuntime.setGuardBroken(struck, guardRound, settlement.actionEvent?.actionId || '');
+                if (previewRuntime.GUARD_BREAK_TRACE) writeMechanicEvent(combatData, { eventKind: 'runtime_trace', round: guardRound, actionName: '破防', actionType: 'guard_break',
+                  actorId: previewRuntime.unitId(actor), actorName: previewRuntime.unitName(actor), targetId: previewRuntime.unitId(struck), targetName: previewRuntime.unitName(struck),
+                  sourceActionId: String(settlement.actionEvent?.actionId || '').trim(), result: 'broken',
+                  meta: { traceType: 'guard_break', answered, landedShare: landedShareOf(struck) ?? null,
+                    ratio: previewRuntime.guardBreakJudgement(actor, breakEffect, struck, defended, { landedShare: landedShareOf(struck) }).ratio } });
                 // 交手约定的胜负条件「破防」读它（攻击记录，只在用到时才记）。
                 if (wantsAttackTally(combatData)) {
                   const record = combatData.攻击记录 && typeof combatData.攻击记录 === 'object' ? combatData.攻击记录 : {};

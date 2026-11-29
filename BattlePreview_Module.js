@@ -2073,6 +2073,12 @@
   // GUARD_BREAK_DEFENDED_RATIO times when the target took the hit defending — breaks its guard: for the rest of the round
   // it answers no attack and strikes nothing back. The hit itself settles as it was answered.
   const GUARD_BREAK_RATIO = 2, GUARD_BREAK_DEFENDED_RATIO = 2.5;
+  // 破防按落下的比例（用户 11-29「前提是被直接打中，或者说经过削减后，伤害的削减百分比 × 力量依然＞防御 2 倍」）：options.landedShare 给了就按
+  // 力量 × 落下比例 > 防御 × GUARD_BREAK_RATIO（防御动作的 2.5 不再用，防御的减伤已在落下比例里）；没给（打之前的预估、只硬接、胜负条件接近度）照旧。
+  // 落下比例 = 扣掉应对减伤 / 减伤状态 / 护盾后落到身上的 ÷ 整招（不受剩余血量截断）。GUARD_BREAK_LANDED true 开，默认关。
+  const GUARD_BREAK_LANDED = root.__LWCS_TUNE__?.GUARD_BREAK_LANDED === true;
+  // 破防事件（统计用，11-29）：GUARD_BREAK_TRACE true 时破防写一条 runtime_trace；GUARD_BREAK_LANDED 开时也写。
+  const GUARD_BREAK_TRACE = GUARD_BREAK_LANDED || root.__LWCS_TUNE__?.GUARD_BREAK_TRACE === true;
   // 削弱防御（用户 11-17「霍雨浩当时是连用三招，其实是类似于削弱对方防御能力的」）: what of the target's defence a 防御剥夺 / 精神抗性剥夺
   // takes away does not stand against the break either (its panel cuts — 虚弱 — are in its stat already), nor what the attacker's
   // 防御穿透 gets past.
@@ -2110,20 +2116,21 @@
     // The attacker's own 防御穿透 (armor_pen) gets past that much of it too.
     const pen = mental ? 0 : clamp(Object.entries(attacker?.状态效果 || {}).filter(lasting).reduce((sum, [, state]) => sum + Math.max(0, Number(state?.战斗效果?.armor_pen || 0)), 0), 0, 0.95);
     const stat = options?.nextRound === true ? combatStatAfterRound : readCombatStat;
-    return stat(attacker, mental ? 'men' : 'str') / (Math.max(1, stat(target, mental ? 'men' : 'def')) * (1 - strip) * (1 - pen) *
-      (defended ? GUARD_BREAK_DEFENDED_RATIO : GUARD_BREAK_RATIO));
+    const landedShare = GUARD_BREAK_LANDED && Number.isFinite(options?.landedShare) ? clamp(options.landedShare, 0, 1) : null;
+    return stat(attacker, mental ? 'men' : 'str') * (landedShare === null ? 1 : landedShare) / (Math.max(1, stat(target, mental ? 'men' : 'def')) * (1 - strip) * (1 - pen) *
+      (landedShare === null && defended ? GUARD_BREAK_DEFENDED_RATIO : GUARD_BREAK_RATIO));
   }
-  function guardBreaks(attacker = {}, effect = {}, target = {}, defended = false) {
-    return guardBreakRatio(attacker, effect, target, defended) > 1;
+  function guardBreaks(attacker = {}, effect = {}, target = {}, defended = false, options = {}) {
+    return guardBreakRatio(attacker, effect, target, defended, options) > 1;
   }
   // 破防判定的演算（T26 第 2 批，战报用）：和 guardBreakRatio 同一算式，把各项拆开给出。
-  function guardBreakJudgement(attacker = {}, effect = {}, target = {}, defended = false) {
+  function guardBreakJudgement(attacker = {}, effect = {}, target = {}, defended = false, options = {}) {
     const mental = classifyDamageType(effect?.伤害类型) === 'MENTAL';
     const strip = clamp(Object.values(target?.状态效果 || {}).reduce((sum, state) => sum + Math.max(0, Number(state?.战斗效果?.[mental ? 'spirit_resist_strip' : 'defense_strip'] || 0)), 0), 0, 0.95);
     const pen = mental ? 0 : clamp(Object.values(attacker?.状态效果 || {}).reduce((sum, state) => sum + Math.max(0, Number(state?.战斗效果?.armor_pen || 0)), 0), 0, 0.95);
     const attack = readCombatStat(attacker, mental ? 'men' : 'str'), defense = Math.max(1, readCombatStat(target, mental ? 'men' : 'def'));
     const multiplier = defended ? GUARD_BREAK_DEFENDED_RATIO : GUARD_BREAK_RATIO;
-    const ratio = guardBreakRatio(attacker, effect, target, defended);
+    const ratio = guardBreakRatio(attacker, effect, target, defended, options);
     return { attackStat: mental ? '精神力' : '力量', defenseStat: mental ? '精神力' : '防御', attack, defense, strip, pen, defended: defended === true,
       multiplier, ratio, broken: ratio > 1 };
   }
@@ -7553,6 +7560,8 @@
           reactionDamageMultiplier,
         ),
         modifierAttribution: formula.modifierAttribution,
+        // 落下比例要用（GUARD_BREAK_LANDED）：目标的限定减伤，operands 里没有。
+        ...(GUARD_BREAK_LANDED ? { limitedIncomingMultiplier: formula.limitedIncomingMultiplier } : {}),
         ...operands,
       }),
     });
@@ -27229,6 +27238,8 @@ function conditionSubject(condition = {}, actor = {}, target = {}, context = {})
     attackOpeningStrength,
     setAttackOpening,
     guardBreaks,
+    GUARD_BREAK_LANDED,
+    GUARD_BREAK_TRACE,
     guardBreakJudgement,
     guardBrokenOf,
     setGuardBroken,
