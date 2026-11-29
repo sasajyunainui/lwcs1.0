@@ -40891,6 +40891,54 @@
     }
     return out;
   }
+  /* 交手打出来的轻重（K54，用户 11-28「对面是什么级别什么系别不重要，能打疼自己这个事实最重要」；11-29「只修正打击分量」）：对方最近几下打在我方身上的
+     原始伤害（hit_result rawDamageTotal，封顶、挡、护盾之前）÷ 现在这份画像打同一个人同一招该有的原始伤害，取对数平均、按次数收缩，乘到推演里他打我方的每一下。
+     不动等级、系别画像。普攻和根上只有一条伤害的魂技（看得见的）才算。收缩 R20_OBSERVED_GAIN × n ÷ (n + 1)、倍数夹在 0.5～2（1v1 100 局离线：对数误差 0.467 → 0.378）。
+     LWCS_TUNE OBSERVED_STRIKE false 关。 */
+  const R20_OBSERVED_GAIN = 0.8, R20_OBSERVED_HITS = 6;
+  const r20ObservedCache = new WeakMap();
+  function r20RawStrikeShare(unit, target, kind, name) {
+    let effect = null;
+    if (kind === 'BASIC_ATTACK') effect = preview.basicAttackEffect?.();
+    else if (kind === 'RELEASE_SKILL') {
+      const skill = preparedSkillProfiles(unit).map(profile => profile.skill).find(entry => String(entry?.魂技名 || entry?.name || '').trim() === name);
+      const damage = (Array.isArray(skill?._效果数组) ? skill._效果数组 : []).filter(entry => String(entry?.原型 || '').trim() === '伤害结算' && !entry?.触发方式);
+      if (damage.length === 1) effect = { ...damage[0], 所属技能: skill };
+    }
+    if (!effect) return 0;
+    const raw = Number(preview.buildDamageBasis?.(effect, unit, target, null, { basisView: 'RUNTIME_ACTUAL', snapshotRevision: 'observed', resourceDriveEnabled: kind !== 'BASIC_ATTACK',
+      targetCount: 1, actionDamageMultiplier: 1, reactionDamageMultiplier: 1 })?.operands?.rawDamage) || 0;
+    return raw / Math.max(1, preview.readHpMax(target));
+  }
+  // 每行（敌方）打我方的倍数；自己一方与没有记录的是 1。
+  function r20ObservedStrikes(table) {
+    if (root.__LWCS_TUNE__?.OBSERVED_STRIKE === false) return null;
+    const ledger = Array.isArray(table?.world?.__battleEventLedger) ? table.world.__battleEventLedger : null, ids = table?.ids, actorRow = table?.actorRow;
+    if (!ledger || !ledger.length || !Array.isArray(ids) || !Number.isInteger(actorRow) || !table.units) return null;
+    if (r20ObservedCache.has(table)) return r20ObservedCache.get(table);
+    const own = table.sides[actorRow], rowOf = new Map(ids.map((id, row) => [String(id), row])), hits = new Map(), done = new Set();
+    for (let index = ledger.length - 1; index >= 0; index -= 1) {
+      const event = ledger[index];
+      if (event?.eventKind !== 'hit_result' || !(Number(event?.meta?.rawDamageTotal) > 0)) continue;
+      const from = rowOf.get(String(event.actorId || '')), to = rowOf.get(String(event.targetId || ''));
+      if (from === undefined || to === undefined || table.sides[from] === own || table.sides[to] !== own) continue;
+      const key = String(event.actionId || index) + '|' + to;
+      if (done.has(key)) continue;
+      done.add(key);
+      const list = hits.get(from) || [];
+      if (list.length >= R20_OBSERVED_HITS) continue;
+      const kind = String(event.actionType || '').trim().toUpperCase(), expected = r20RawStrikeShare(table.units[from], table.units[to], kind, String(event.actionName || '').trim());
+      if (!(expected > 1e-9)) continue;
+      list.push(Math.log(clamp(Number(event.meta.rawDamageTotal) / Math.max(1, preview.readHpMax(table.units[to])) / expected, 0.1, 10)));
+      hits.set(from, list);
+    }
+    const out = hits.size ? ids.map((id, row) => {
+      const list = hits.get(row);
+      return list?.length ? clamp(Math.exp(R20_OBSERVED_GAIN * list.length / (list.length + 1) * list.reduce((sum, value) => sum + value, 0) / list.length), 0.5, 2) : 1;
+    }) : null;
+    r20ObservedCache.set(table, out);
+    return out;
+  }
   // 自爆打在 victim 身上的份额（施法者自己吃全额，敌我不分，躲不开）：同一伤害公式。
   function r20AccumRawShare(unit, victim, accum) {
     const effect = { ...preview.elementAccumDamageEffect(accum, '单体'), 所属技能: { 附带属性: [...(accum.元素 || [])] } };
@@ -43070,9 +43118,7 @@
     // 魂技）就是从这一手起按进攻算（1）；不出手按最近份额、这一手记作没打。
     const attackRate = Array.from({ length: count }, (value, row) => row === rateActor && Number.isFinite(plan?.selfRate) ? plan.selfRate
       : rateUnits?.[row] && row < (plan?.baseCount ?? count) ? r20AttackRate(rateUnits[row], undefined, row !== rateActor) : 1);
-    // 按观察校准产出（11-23 对账：推演假设每人每回合用最好的一招，个人打出误差中位 63%；离线用「已观察到的出手频率 × 每次打出」降到 41%）：
-    // 每下打出乘 (先验 R20_OBSERVED_PRIOR 次 × 1 + 已观察 n 次 × 实际平均 ÷ 基准格子) ÷ (先验 + n)。基准格子取候选前的表（plan.base），
-    // 候选带来的增减益仍经由格子体现。dealtLog 公开可见（BattleRuntime 每次对敌出手打出的扣血＋护盾）。OBSERVED_STRIKE_OFF 关。
+    // 每下打出按交手打出来的轻重校准（r20ObservedStrikes，K54）。
     // 直接伤害乘的份额：INTENT_RATE 开时用伤害份额（r20DamageShare；行动者本人用 plan.selfDamage），否则进攻份额。
     const intentRate = root.__LWCS_TUNE__?.INTENT_RATE !== false;
     const hitRate = !intentRate ? attackRate : Array.from({ length: count }, (value, row) => row === rateActor && Number.isFinite(plan?.selfDamage) ? plan.selfDamage
@@ -43101,25 +43147,8 @@
         : expired && view === expired ? `expired:${lgCid}#${lgSerial}` : facts.late && view === facts.late ? (moved ? `late:${lgCid}#${lgSerial}` : `late#${lgSerial}`)
         : view === facts ? (moved ? `main:${lgCid}#${lgSerial}` : `cur#${lgSerial}`) : '';
     };
-    const observedCache = new Map(), observedRef = plan?.base || facts;
-    const observedRatio = (unit, target) => {
-      // 默认关（OBSERVED_STRIKE 开）：11-23 逐目标对账（ec3|6|4 B1 元素系开武魂真身）推演两回合 218%、实际约 84%/下——比例拿单次重击（实际）
-      // 除以按次数摊平、乘过命中的每回合格子（基准），常顶到 4 倍上限；基准取候选前的表，乘到的却是带了候选增益的格子，增益算两遍。
-      // 要改成每次出手时记「当时预演的期望 vs 实际」再收缩。
-      if (root.__LWCS_TUNE__?.OBSERVED_STRIKE !== true) return 1;
-      const log = rateUnits?.[unit]?.__battleRuntime?.dealtLog;
-      if (!Array.isArray(log) || !log.length) return 1;
-      const key = unit * 4096 + target;
-      if (observedCache.has(key)) return observedCache.get(key);
-      const cell = (Number(observedRef.out?.[unit]?.[target]) || 0) * (Number(observedRef.keep?.[target]?.[unit] ?? 1) || 0), hp = Number(observedRef.hpMax?.[target]) || 0;
-      let value = 1;
-      if (cell > 1e-6 && hp > 0) {
-        const mean = log.reduce((sum, amount) => sum + (Number(amount) || 0), 0) / log.length;
-        value = (R20_OBSERVED_PRIOR + log.length * clamp(mean / hp / cell, 0.25, 4)) / (R20_OBSERVED_PRIOR + log.length);
-      }
-      observedCache.set(key, value);
-      return value;
-    };
+    const observedRef = plan?.base || facts, observedRows = r20ObservedStrikes(observedRef), observedOwn = observedRef.sides?.[observedRef.actorRow];
+    const observedRatio = (unit, target) => observedRows && target < (observedRef.sides?.length || 0) && observedRef.sides[target] === observedOwn ? Number(observedRows[unit] ?? 1) || 1 : 1;
     // 续打目标所在行（见上，RACE_STICKY）；没有、已倒、打不到或是行动者本人时 −1。
     const stickyOn = root.__LWCS_TUNE__?.RACE_STICKY === true, stickyIndex = (plan?.base || facts).index;
     const stickyTarget = unit => {
