@@ -1923,7 +1923,7 @@
   // A decision may hold every unit's stamina panel scale at its decision-world value (BattleDecision runProvider with
   // searchBounds.frozenStaminaPanel): id → scale; a unit not listed (a summon created in the look-ahead) reads its own.
   // 伤害总系数（见伤害公式 calculateDamage 处注释）与它相对 0.4 的比例：按「一下占多少血」设的轻重线跟着等比走（防御轻重、压制、积蓄打断）。
-  const DAMAGE_FORMULA_SCALE = Number(root.__LWCS_TUNE__?.DAMAGE_SCALE ?? 0.4), DAMAGE_HIT_SCALE = DAMAGE_FORMULA_SCALE / 0.4;
+  const DAMAGE_FORMULA_SCALE = Number(root.__LWCS_TUNE__?.DAMAGE_SCALE ?? 0.15), DAMAGE_HIT_SCALE = DAMAGE_FORMULA_SCALE / 0.4;
   let frozenStaminaScales = null;
   const STAMINA_DECAY_LINE = 0.3;
   function freezeStaminaScales(scales = null) {
@@ -4000,7 +4000,7 @@
     });
   }
 
-  /* 受伤判定（Z47，用户 11-28 定；开关 INJURY，默认关，关着时不掷骰、不改任何行为）：
+  /* 受伤判定（Z47，用户 11-28 定；11-30 起默认开，INJURY false 关：不掷骰、不改任何行为）：
      累计掉血每跨一个 INJURY_STEP（20%）刻度判一次；单次一下超过 INJURY_BIG_HIT（15%）再附带判一次。每次以 INJURY_CHANCE 受伤，
      部位按 INJURY_PART_WEIGHTS 抽。同部位：一级轻伤该部位效果 −30%，二级重伤 −90%（头部二级昏迷），三级断肢（头部、躯干三级致命：
      生死斗里死亡，其余场合昏迷出局）。部位效果 INJURY_PART_PANEL：部位占哪些面板属性的多少份额（两臂各占力量一半、两腿各占敏捷一半），
@@ -4014,7 +4014,7 @@
   });
   const INJURY_LEVEL_LOSS = Object.freeze([0, 0.3, 0.9, 1]);
   const INJURY_LEVEL_NAMES = Object.freeze(['', '轻伤', '重伤', '断肢']);
-  const injuryEnabled = () => root.__LWCS_TUNE__?.INJURY === true;
+  const injuryEnabled = () => root.__LWCS_TUNE__?.INJURY !== false;
   const injuryChance = () => clamp(Number(root.__LWCS_TUNE__?.INJURY_CHANCE ?? 0.2), 0, 1);
   // 这一下要判几次：掉血跨过的 20% 刻度数（按生命上限的份额，从 before 到 after），加单次超 15% 的一次。
   function injuryCheckCount(before = 0, after = 0, hpMax = 1) {
@@ -7180,7 +7180,7 @@
   // 同级 L=1 原样；魂骨、系别带来的面板差不压缩，防御越高受伤越少（曾锚在防守方防御上，防御 +91% 的魂骨反而多挨 43%）。
   // 魂力驱动保留、上限 1.85 → 1.5（95 级后魂力每级翻倍，两级就顶格）。
   const DAMAGE_GAP_EXPONENT = 0.3, RESOURCE_DRIVE_CAP = 1.5;
-  // 伤害总系数（Z46，11-28 用户「打 10～15 回合左右，拉锯战 20～30」）：攻防公式末尾的 0.4；DAMAGE_SCALE 调参只做对照，默认不变。
+  // 伤害总系数（Z46，11-28 用户「打 10～15 回合左右，拉锯战 20～30」）：攻防公式末尾的系数，默认 0.15（11-30 切，原 0.4）；LWCS_TUNE DAMAGE_SCALE 0.4 回旧。
   // 11-24 定：攻 ≥ 防用立方、攻 < 防不变（KA；trio-001 三对 96 局：敏攻挨打约强攻 2.9 倍，防御对强攻 41%）。
   const DAMAGE_CURVE_EXP = Number(root.__LWCS_TUNE__?.DAMAGE_CURVE_EXP ?? 3), MENTAL_DAMAGE_CURVE_EXP = Number(root.__LWCS_TUNE__?.MENTAL_DAMAGE_CURVE_EXP ?? 1);
   // 攻低于防（g < 1）那一侧另用 DAMAGE_CURVE_EXP_LOW（用户 11-24「防御系太强了……对强攻系胜率应该在4成左右」：对称立方让高防御一侧也受益）。默认同 DAMAGE_CURVE_EXP。

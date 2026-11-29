@@ -7279,7 +7279,7 @@
     return combatData;
   }
 
-  /* 受伤判定（Z47，BattlePreview injury*；开关 INJURY 默认关，关着时不调用、不掷骰）：这一下掉血跨过的刻度数 + 单次超 15% 各判一次，
+  /* 受伤判定（Z47，BattlePreview injury*；11-30 起默认开，INJURY false 关着时不调用、不掷骰）：这一下掉血跨过的刻度数 + 单次超 15% 各判一次，
      受伤的部位升一级，伤势记成不到期的状态 伤势:<部位>（伤势部位、伤势等级、面板修改比例），每处一条 state_apply（ruleCode INJURY）
      账本，meta 带判定次数、掷骰、刻度前后。精神攻击只伤头部；头部二级昏迷出局；比赛里任何部位重伤强制下场；头部、躯干三级切磋昏迷出局、
      其他场合致命（用户 11-30，BattlePreview injuryConsequence）。 */
