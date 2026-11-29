@@ -7733,13 +7733,14 @@
       const sourceSkillId = skillId(sourceSkill, index);
       const sourceSkillName = skillName(sourceSkill, index);
       // 开武魂（信息模型 0a）: a skill of the unreleased 武魂 (or 自创魂技, 融合技) is not offered (BattlePreview spiritBlocksSkill).
-      if (!forcedSkill && preview.spiritBlocksSkill?.(actor, sourceSkill)) {
+      // 蓄满强制释放的也查（V5：武魂没开却强制释放第 6 魂技，预演报 battle_preview_spirit_unreleased 整局失败）：没有可放的就按蓄力散去处理。
+      if (preview.spiritBlocksSkill?.(actor, sourceSkill)) {
         recordRejected({ actionKind: 'RELEASE_SKILL', sourceActionId: `${actorId}:skill:${sourceSkillId}`, rejectionCode: 'RULE_SPIRIT_UNRELEASED',
           skillId: sourceSkillId, skillName: sourceSkillName });
         return;
       }
       // 压制修为（交手约定）: no ring above the held level (BattlePreview suppressionBlocksSkill).
-      if (!forcedSkill && preview.suppressionBlocksSkill?.(actor, sourceSkill)) {
+      if (preview.suppressionBlocksSkill?.(actor, sourceSkill)) {
         recordRejected({ actionKind: 'RELEASE_SKILL', sourceActionId: `${actorId}:skill:${sourceSkillId}`, rejectionCode: 'RULE_SUPPRESSED_RING',
           skillId: sourceSkillId, skillName: sourceSkillName });
         return;
