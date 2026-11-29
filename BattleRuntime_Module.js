@@ -11597,6 +11597,16 @@
     // 公开可见，BattleDecision r20DamageShare。
     if (actionKind !== 'EQUIP') actor.__battleRuntime.intentLog = [...(Array.isArray(actor.__battleRuntime.intentLog) ? actor.__battleRuntime.intentLog : []),
       actionIntentOf(combatData, actor, declaration, actionKind)].slice(-6);
+    // 支援记录（Z44-1 方案 A，11-29）：最近 6 次主动行动是不是在维持增益——魂技只给自己 / 队友（意图有 a 或 s、没有 d 和 c）、
+    // 造物（食物等：效果里有不带原型、带使用效果的产物；意图因为目标带着敌人会记成 c）、使用物品；守护、等待、对敌出手不算。开武魂不记。
+    // 公开可见，BattleDecision r20SupportShare：推演里别人按这份额维持增益，不再从伤害份额里重扣。
+    if (actionKind !== 'EQUIP') {
+      const intent = String(actor.__battleRuntime.intentLog[actor.__battleRuntime.intentLog.length - 1] || '');
+      const creates = actionKind === 'RELEASE_SKILL' && (Array.isArray(declaration?.skill?._效果数组) ? declaration.skill._效果数组 : [])
+        .some(effect => !String(effect?.原型 || '').trim() && Array.isArray(effect?.使用效果) && effect.使用效果.length > 0);
+      const support = actionKind === 'USE_ITEM' || actionKind === 'RELEASE_SKILL' && (creates || /[as]/.test(intent) && !/[dc]/.test(intent));
+      actor.__battleRuntime.supportLog = [...(Array.isArray(actor.__battleRuntime.supportLog) ? actor.__battleRuntime.supportLog : []), support ? 1 : 0].slice(-6);
+    }
     // 招式混合（11-24 对账：实际带伤害的出手普攻占 1v1 78%、3v3 61%，推演格子却按「魂力够就放最好的技能」）：最近 6 次带伤害的主动出手
     // 是魂技（1）还是普攻（0）。公开可见，BattleDecision r20SkillShare。
     if (actionKind === 'BASIC_ATTACK' || actionKind === 'RELEASE_SKILL' && String(actor.__battleRuntime.intentLog?.[actor.__battleRuntime.intentLog.length - 1] || '').includes('d'))

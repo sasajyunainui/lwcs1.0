@@ -2599,7 +2599,7 @@
         // And who has been at it since it last acted and how much of its next action that took (围攻与压制 11-23, BattlePreview besiegeFactor / pressedBudget).
         ...(sourceUnit?.__battleRuntime?.lastReleasedSkill || Number(sourceUnit?.__battleRuntime?.passiveStreak) > 0 || sourceUnit?.__battleRuntime?.lowResourceStaminaCut ||
           sourceUnit?.__battleRuntime?.activeDefenseStance || sourceUnit?.__battleRuntime?.position || sourceUnit?.__battleRuntime?.closeStruck || sourceUnit?.__battleRuntime?.engaged ||
-          sourceUnit?.__battleRuntime?.pressure || sourceUnit?.__battleRuntime?.pressedTurn || sourceUnit?.__battleRuntime?.attackLog || sourceUnit?.__battleRuntime?.turnLog || sourceUnit?.__battleRuntime?.intentLog || sourceUnit?.__battleRuntime?.moveLog || sourceUnit?.__battleRuntime?.dealtLog || sourceUnit?.__battleRuntime?.pressLog || sourceUnit?.__battleRuntime?.answerTimeLog || sourceUnit?.__battleRuntime?.lastTarget || sourceUnit?.__battleRuntime?.answerLog || sourceUnit?.__battleRuntime?.counterLog ? { __battleRuntime: {
+          sourceUnit?.__battleRuntime?.pressure || sourceUnit?.__battleRuntime?.pressedTurn || sourceUnit?.__battleRuntime?.attackLog || sourceUnit?.__battleRuntime?.turnLog || sourceUnit?.__battleRuntime?.intentLog || sourceUnit?.__battleRuntime?.supportLog || sourceUnit?.__battleRuntime?.moveLog || sourceUnit?.__battleRuntime?.dealtLog || sourceUnit?.__battleRuntime?.pressLog || sourceUnit?.__battleRuntime?.answerTimeLog || sourceUnit?.__battleRuntime?.lastTarget || sourceUnit?.__battleRuntime?.answerLog || sourceUnit?.__battleRuntime?.counterLog ? { __battleRuntime: {
           ...(sourceUnit.__battleRuntime.position ? { position: sourceUnit.__battleRuntime.position } : {}),
           ...(sourceUnit.__battleRuntime.closeStruck ? { closeStruck: cloneValue(sourceUnit.__battleRuntime.closeStruck) } : {}),
           ...(sourceUnit.__battleRuntime.pressure ? { pressure: cloneValue(sourceUnit.__battleRuntime.pressure) } : {}),
@@ -2610,6 +2610,8 @@
           ...(Array.isArray(sourceUnit.__battleRuntime.moveLog) ? { moveLog: sourceUnit.__battleRuntime.moveLog.slice() } : {}),
           // 最近几次主动行动的意图（公开可见，r20DamageShare）。
           ...(Array.isArray(sourceUnit.__battleRuntime.intentLog) ? { intentLog: sourceUnit.__battleRuntime.intentLog.slice() } : {}),
+          // 最近几次主动行动是不是在维持增益（公开可见，r20SupportShare）。
+          ...(Array.isArray(sourceUnit.__battleRuntime.supportLog) ? { supportLog: sourceUnit.__battleRuntime.supportLog.slice() } : {}),
           // 最近几个回合各出手几次（公开可见，r20ActionCount）。
           ...(Array.isArray(sourceUnit.__battleRuntime.turnLog) ? { turnLog: sourceUnit.__battleRuntime.turnLog.slice() } : {}),
           // 最近几次对敌出手各打出多少（公开可见，r20ObservedStrike）。
@@ -40508,7 +40510,8 @@
         attackRate: r20LedgerNum(rates.attackRate[row]), attackFrom: fromRate('selfRate', 'attackLog'),
         hitRate: r20LedgerNum(rates.hitRate[row]), hitFrom: rates.intentRate ? fromRate('selfDamage', 'intentLog') : '同进攻份额（INTENT_RATE 关）',
         count: r20LedgerNum(rates.countOf[row]), countFrom: root.__LWCS_TUNE__?.ACTION_COUNT === false ? '开关关（按 1）'
-          : n('turnLog') ? `先验 ${R20_COUNT_PRIOR} 次 + 记录 ${n('turnLog')} 回合` : '没有记录（按 1）' });
+          : n('turnLog') ? `先验 ${R20_COUNT_PRIOR} 次 + 记录 ${n('turnLog')} 回合` : '没有记录（按 1）',
+        ...(rates.supportShare?.[row] > 0 ? { support: r20LedgerNum(rates.supportShare[row]), supportFrom: `先验 ${r20OtherPriorWeight()} 次（均值 0）+ 记录 ${n('supportLog')} 次` } : {}) });
     }
     // detailUntil：系数链记到推演第几回合（默认不限、全记；root.__LWCS_DEBUG__.detailRounds 可调小）。用户 11-26 问「几乎没人看是指的？
     // 你以后分析也不会用到吗？」——2 回合之后正是倒下模型（拖尾）、召唤物要查的那段，不按回合砍；体积靠下面的去重。
@@ -40999,6 +41002,10 @@
   // An enemy as believed lists no skills: what it has laid on the field (a state whose 来源角色 is it, BattleDecision
   // visibleStates) it can lay again — read the other way, the unit with the state against the unit without it.
   const R20_ASSIST_KEPT = 3, R20_ASSIST_SHARE_MIN = 0.1, R20_ASSIST_SHARE_MAX = 3;
+  // 造物魂技的产物（不带原型、带使用效果的效果）当成一招给吃的人用的技能：使用效果里「自身」指吃的人，改成单体（与 creationProductSkill 同一读法）。
+  const r20CreationProducts = skill => (Array.isArray(skill?._效果数组) ? skill._效果数组 : [])
+    .filter(effect => !String(effect?.原型 || '').trim() && Array.isArray(effect?.使用效果) && effect.使用效果.length)
+    .map(effect => ({ _效果数组: effect.使用效果.map(use => String(use?.目标 || '').trim() === '自身' ? { ...use, 目标: '单体' } : use) }));
   function r20Assists(table, request, context, rows = null) {
     const { cellUnits: units, sides, ids, world } = table, count = units.length, tick = Number(world?.当前世界tick ?? world?.当前tick ?? 0);
     const brings = row => Math.max(0, ...table.out[row], ...table.support[row]);
@@ -41158,6 +41165,32 @@
                 `${skillId(skill)}:召唤`, { hosted: true });
             }
           }
+        }
+      }
+      // 造物（Z44-1 方案 C，用户 11-29「现在就做」）：推演原先只读技能不读道具——食物系不带伤害那份 0.39，推演里维持仅 0.014。
+      // 造物魂技按产物的使用效果读成给队友（含自己）的持续改变：产物递给打得最多的队友；吃下是对自己的动作（之后能接着出手），不另扣吃的人。
+      // 背包里别人做好的食物（制作者ID）按物品读给持有者自己；数量 × 持续回合撑不满推演回合的，按比例折生效概率。FOOD_ASSIST: false 关。
+      crew = null;
+      if (root.__LWCS_TUNE__?.FOOD_ASSIST !== false) {
+        for (const entry of shown || own) {
+          if (!shown && entry.fusionMetadata) continue;
+          const skill = shown ? entry : entry.skill;
+          for (const product of r20CreationProducts(skill)) {
+            let target = -1;
+            for (let other = 0; other < count; other += 1) {
+              if (sides[other] !== sides[row] || !(table.remaining[other] > 0)) continue;
+              if (target < 0 || brings(other) > brings(target)) target = other;
+            }
+            const imprint = target >= 0 ? r20Imprint(units, sides, row, target, product, tick) : null;
+            if (imprint) add('ally', readParts(row, imprint.views, false, imprint.once), imprint.rounds, imprint.chance, imprint.names, `${skillId(skill)}:造物`);
+          }
+        }
+        if (!shown) for (const entry of collectInventory(unit)) {
+          const item = entry.item, effects = Array.isArray(item?._效果数组) && item._效果数组.length ? item._效果数组 : Array.isArray(item?.使用效果) ? item.使用效果 : [];
+          if (!(entry.quantity > 0) || !item?.制作者ID || !effects.length || isEquipment(item) || !preview.inventoryItemAvailable(item, world, unit)) continue;
+          const imprint = r20Imprint(units, sides, row, row, { _效果数组: effects.map(effect => String(effect?.目标 || '').trim() === '单体' ? { ...effect, 目标: '自身' } : effect) }, tick);
+          if (imprint) add('self', readParts(row, imprint.views, false, imprint.once), imprint.rounds,
+            imprint.chance * clamp(entry.quantity * imprint.rounds / R20_RACE_ROUNDS, 0, 1), imprint.names, `item:${entry.id}`);
         }
       }
       // (The deciding side's own units list their skills; an enemy's are what it has shown, and what it has laid.)
@@ -42409,6 +42442,16 @@
     if (!Array.isArray(log) || !log.length) return prior;
     return (log.reduce((sum, value) => sum + (String(value).includes('d') ? 1 : 0), 0) + weight * prior) / (log.length + weight);
   }
+  // 支援份额（Z44-1 方案 A，用户 11-29「现在就做」）：别人最近 6 次主动行动里维持增益的份额（supportLog，运行时记），先验与伤害份额同次数、
+  // 均值 0（伤害份额先验均值 1 的另一面；没有记录时推演照旧）。推演里非行动者伤害只乘伤害份额，不带伤害的那份原先什么都不产出、维持增益还要
+  // 再扣一次 pace（3v3-2049-o1 98 级辅助：伤害份额 0.667，维持 +12.3% 攻再扣 0.5，等于用掉 2/3 行动维持一个半份的增益）——这份拿来维持，
+  // 只有超出的部分扣 pace。SUPPORT_SHARE: false 关回。
+  function r20SupportShare(unit) {
+    if (root.__LWCS_TUNE__?.SUPPORT_SHARE === false) return 0;
+    const log = unit?.__battleRuntime?.supportLog;
+    if (!Array.isArray(log) || !log.length) return 0;
+    return log.reduce((sum, value) => sum + (Number(value) > 0 ? 1 : 0), 0) / (log.length + r20OtherPriorWeight());
+  }
   // ATTACK_RATE_PRIOR（11-27 K28 第 ③ 层对照实验，默认不设 = 原样：先验均值 1）：别人进攻份额的先验均值，取值同 DAMAGE_SHARE_PRIOR（'class' 暂用同一张表）。
   // 压制里「这一步出不出手」（PRESS_PRESENCE）、来袭威胁、份额之外去帮队友都按它——只调伤害份额时压制不动（y-1v1-009 / 010）。
   const r20OtherRatePrior = unit => {
@@ -42788,9 +42831,11 @@
     const hitRate = !intentRate ? attackRate : Array.from({ length: count }, (value, row) => row === rateActor && Number.isFinite(plan?.selfDamage) ? plan.selfDamage
       : rateUnits?.[row] && row < (plan?.baseCount ?? count) ? r20DamageShare(rateUnits[row], undefined, row !== rateActor) : 1);
     const countOf = Array.from({ length: count }, (value, row) => rateUnits?.[row] && row < (plan?.baseCount ?? count) ? r20ActionCount(rateUnits[row]) : 1);
+    // 支援份额（Z44-1 方案 A，r20SupportShare）：只给别人；行动者本人照旧。
+    const supportShare = Array.from({ length: count }, (value, row) => row !== rateActor && rateUnits?.[row] && row < (plan?.baseCount ?? count) ? r20SupportShare(rateUnits[row]) : 0);
     // DEBUG：推演账本（plan.ledger 只在出招记录重算、DEBUG 开时有，见 r20LedgerRun）。
-    const lg = plan?.ledger ? r20LedgerRun(plan, facts, count, { attackRate, hitRate, countOf, rateUnits, rateActor, intentRate })
-      : baseLedger ? r20LedgerRun({ ledger: baseLedger, ledgerTag: '现局（不带候选）' }, facts, count, { attackRate, hitRate, countOf, rateUnits, rateActor, intentRate }) : null;
+    const lg = plan?.ledger ? r20LedgerRun(plan, facts, count, { attackRate, hitRate, countOf, supportShare, rateUnits, rateActor, intentRate })
+      : baseLedger ? r20LedgerRun({ ledger: baseLedger, ledgerTag: '现局（不带候选）' }, facts, count, { attackRate, hitRate, countOf, supportShare, rateUnits, rateActor, intentRate }) : null;
     const lgIds = plan?.ledgerIds || facts.ids || plan?.base?.ids || null, lgId = row => lgIds?.[row] ?? `+${row}`;
     // DEBUG：这一手中不中——每个挨这一手的人推演前扣掉的那一截 pre 与形状 atoms（[概率, 相对大小]），倒下概率按它加权（见 openShape）。
     if (lg && openShape) lg.openHit = openShape.map((shape, unit) => shape && { unit: lgId(unit), pre: r20LedgerNum(shape.pre), atoms: shape.atoms.map(([w, rel]) => [r20LedgerNum(w), r20LedgerNum(rel)]) }).filter(Boolean);
@@ -42852,7 +42897,7 @@
     // it gains, under the changes kept up on it this step (r20Assists); a unit beyond the table's (a summon a candidate
     // brought) has none of its own.
     // summonOut[u]: what the summons u keeps calling land a round on the enemy its side turns on (r20Assists extra).
-    const assist = facts.assist || null, offMul = new Array(count).fill(1), defMul = new Array(count).fill(1), tickAdd = new Array(count).fill(0), summonOut = new Array(count).fill(0);
+    const assist = facts.assist || null, keptFree = new Array(count).fill(false), offMul = new Array(count).fill(1), defMul = new Array(count).fill(1), tickAdd = new Array(count).fill(0), summonOut = new Array(count).fill(0);
     let released = 0;
     const horizon = Math.max(1, Math.min(R20_RACE_ROUNDS, Number(facts.horizon) || R20_RACE_ROUNDS)), tick = facts.tick || null, tickRounds = facts.tickRounds || null;
     const dealt = new Array(count), mended = new Array(count), hits = new Array(count), worth = new Array(count), pressed = new Array(count);
@@ -43264,7 +43309,7 @@
       // 防御系 losing a duel kept a −82% guard up every round and struck no more: it fell later and left its enemy whole (11-16
       // class pairs). The changed shares carry into the strikes, the help and the periodic HP of this step; the side turns
       // again with the worth they leave.
-      offMul.fill(1); defMul.fill(1); tickAdd.fill(0); summonOut.fill(0);
+      offMul.fill(1); defMul.fill(1); tickAdd.fill(0); summonOut.fill(0); keptFree.fill(false);
       if (injuryFold) {
         injuryFold.apply();
         for (let unit = 0; unit < count; unit += 1) {
@@ -43288,6 +43333,8 @@
           // up: what the unit keeps of a change it has up already — not paid for again while it lasts, but the unit is worth it
           // to the side that turns on it (downed, it lays it no more: 第 5 题「打让全队变强的节点」).
           let best = 0, pick = null, up = 0;
+          // Z44-1 方案 A：别人不带伤害那份里维持增益的份额（supportShare）不再从出手里扣，只有超出的部分（paid）扣；全由它出时门槛就是收益 > 0。
+          const spare = supportShare[unit];
           for (const option of assist[unit]) for (let to = 0; to < count; to += 1) {
             if (!(left[to] > 1e-9) || (option.kind === 'self' ? to !== unit : (sides[to] === sides[unit]) !== (option.kind === 'ally'))) continue;
             // The candidate's own lasting change on that unit is in its cells already, and so is a state of the change it still has up.
@@ -43303,7 +43350,7 @@
               const at = part.self ? unit : to, side = sides[at], turnedOn = focus[side]?.unit === at;
               // On itself a change raises only the hits it still makes (the share of its actions recasting leaves it); a summon
               // strikes on its own (extra).
-              const ownShare = at === unit ? 1 - option.pace : 1;
+              const ownShare = at === unit ? 1 - Math.max(0, option.pace - spare) : 1;
               if (part.extra > 0) gain += part.extra / ownOut;
               if (side === mine) {
                 gain += (part.off - 1) * ownShare * worth[at] / ownOut + (turnedOn ? 1 - part.def : 0) +
@@ -43312,7 +43359,7 @@
                 gain += (1 - part.off) * worth[at] / Math.max(1e-6, brings[side] || 0) + (turnedOn ? part.def - 1 : 0) - Math.min(0, part.tick) / ownOut;
               }
             }
-            gain = gain * option.chance - option.pace * crew.reduce((sum, row) => sum + worth[row], worth[unit]) / ownOut;
+            gain = gain * option.chance - Math.max(0, option.pace - spare) * worth[unit] / ownOut - option.pace * crew.reduce((sum, row) => sum + worth[row], 0) / ownOut;
             if (still) up = Math.max(up, gain);
             else if (gain > best) { best = gain; pick = [option, to, crew]; }
           }
@@ -43321,9 +43368,10 @@
           const [option, to, crew] = pick;
           // DEBUG：这一步替谁维持哪项持续效果 / 召唤（名字、对谁、增益、占的行动份额、生效概率、各部分的攻 / 防倍率、跳血、召唤出力）。
           if (lgStep) (lgStep.keepUp ||= []).push({ unit: lgId(unit), names: option.names, kind: option.kind, to: lgId(to), crew: crew.map(lgId), gain: r20LedgerNum(best),
-            pace: r20LedgerNum(option.pace), chance: r20LedgerNum(option.chance), parts: option.parts.map(part => ({ self: !!part.self, off: r20LedgerNum(part.off), def: r20LedgerNum(part.def),
+            pace: r20LedgerNum(option.pace), ...(spare > 0 ? { spare: r20LedgerNum(spare), paid: r20LedgerNum(Math.max(0, option.pace - spare)) } : {}), chance: r20LedgerNum(option.chance), parts: option.parts.map(part => ({ self: !!part.self, off: r20LedgerNum(part.off), def: r20LedgerNum(part.def),
               tick: r20LedgerNum(part.tick), extra: r20LedgerNum(part.extra) })) });
-          pace[unit] = option.pace;
+          pace[unit] = Math.max(0, option.pace - spare);
+          keptFree[unit] = true;
           for (const row of crew) pace[row] = Math.min(1, pace[row] + option.pace);
           if (paceWhy) { paceWhy[unit] = 9; for (const row of crew) paceWhy[row] ||= 9; }
           for (const part of option.parts) {
@@ -43347,7 +43395,7 @@
       // enemy its side turns on, when what its allies then land past that enemy's guard (expose × their hits × what the
       // enemy keeps off them) is more than the share of its own actions that takes.
       for (let unit = 0; unit < count; unit += 1) {
-        if (!striking(unit) || pace[unit] > 0) continue;
+        if (!striking(unit) || pace[unit] > 0 || keptFree[unit]) continue;
         const foe = sideNames.find(side => side !== sides[unit]), target = focus[foe].unit;
         const kept = cells(unit, target).control?.[unit]?.[target];
         if (!(kept?.expose > 0) || !(kept.exposePace > 0) || !acting(target)) continue;
