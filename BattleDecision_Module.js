@@ -43013,7 +43013,10 @@
     // 已有的拖延）；WIN_ORDER 之后开 C ≥30 回合 0、最长被动 3，7v7 每次推演步数 +5%。默认开。
     const burstOn = !!plan?.strikeAt && !!plan?.idle, burstActor = (plan?.base || facts).actorRow;
     const burstFrom = burstOn ? plan.idle.map((value, row) => row !== burstActor && value > 1e-9 && value < 1 - 1e-9 ? value : -1) : null;
-    const idle = plan?.idle || null, strikeAt = plan?.strikeAt || null;
+    // K44（11-30）：这一手的目标这回合还没轮到、被这一手压得丢掉这回合的行动——运行时当场归压制者多一次（PRESS_TEMPO_TRANSFER），
+    // 推演第 0 步就判这一行（pressSeed.now），行动者等待的那段按丢掉的概率缩短。RACE_PRESS_NOW false 关。
+    const pressNow = plan?.pressSeed?.now === true && !!plan?.idle;
+    const idle = pressNow ? plan.idle.slice() : plan?.idle || null, strikeAt = plan?.strikeAt || null;
     // 最后一击按命中（11-23）：打 `target` 的这一下打中的概率（它能应对时按它最好的应对 r20Meet，被控、蓄力或表外的单位必中），按对缓存。
     const landUnits = (plan?.base || facts).cellUnits || (plan?.base || facts).units || null;
     const landTable = plan?.base || facts;
@@ -43330,7 +43333,7 @@
         fellAt[unit] = { at: time, mu: muIn[unit], vr: vrIn[unit], d: left[unit] - debt[unit], rate: dealt[unit] || 0, vrate: varIn[unit] || 0, net: (dealt[unit] || 0) - (mended[unit] || 0) };
         left[unit] = 0; surv[unit] = 0;
       }
-      if (pressUnits && step > 0) {
+      if (pressUnits && (step > 0 || pressNow && seedOn)) {
         const used = new Array(count).fill(0), topBy = new Array(count).fill(-1), topUsed = new Array(count).fill(0), partsBy = Array.from({ length: count }, () => []), distBy = Array.from({ length: count }, () => []), judged = new Uint8Array(count);
         besiegedBy.fill(0);
         for (let attacker = 0; attacker < Math.min(count, pressRows); attacker += 1) {
@@ -43364,6 +43367,7 @@
         // 单位四成的步整次丢行动（press-band），实际丢行动少得多。transfers[row]：[[压制者, 概率]]。攻击者超过 6 个时退回一定出手。
         const presence = !transferPartial, transfers = presence ? Array.from({ length: count }, () => []) : null;
         for (let row = 0; row < Math.min(count, pressRows); row += 1) {
+          if (step === 0 && row !== plan.pressSeed.row) continue;
           const seedHere = seedOn && !pressSeen[row] && distBy[row].length === partsBy[row].length && (partsBy[row].length > 0 || seedBase[row] > 0 || plan?.pressSeed?.row === row);
           if (presence && (seedHere || distBy[row].length && distBy[row].length === partsBy[row].length)) {
             // 按分布：瞄着它的攻击者各按进攻份额出手或不出手（混合），占用叠加成分布，每格交共用判定。丢掉的那份归按期望占用排第一的能接的压制者。
@@ -43424,10 +43428,14 @@
           if (top >= 0 && (transferLostOnly ? pressEff[row] <= 1e-9 : pressEff[row] < 1) && left[top] > 1e-9) pressEff[top] += 1 - pressEff[row];
         }
         else if (pressTransferOn) for (let row = 0; row < Math.min(count, pressRows); row += 1) {
-          if (!partsBy[row].length && !judged[row]) continue;
+          if (!partsBy[row].length && !judged[row] || step === 0 && row !== plan.pressSeed.row) continue;
           if (presence && (partsBy[row].length <= 6 || distBy[row].length === partsBy[row].length)) {
             let lostShare = 0;
-            for (const [to, p] of transfers[row]) { pressEff[to] += p; lostShare += p; }
+            for (const [to, p] of transfers[row]) {
+              lostShare += p;
+              if (step === 0 && idle && idle[to] > time) { idle[to] = Math.max(time, idle[to] - p); continue; }
+              pressEff[to] += p;
+            }
             root.__LWCS_DECISION_DEBUG__?.onPressTransfer?.({ row, remaining: pressBudget - used[row], basic: basicOf(row), windup: pressWindup[row], eff: pressEff[row], lost: false, lostShare, presence: true, to: null, time, step, parts: partsBy[row].map(([a, p, w, sp, th, re]) => [a, p, attackRate[a], left[a], w, sp, th, re]), aimed: lastAimed.slice(), idle: idle ? idle.slice() : null, strikeAt: strikeAt ? strikeAt.slice() : null });
             continue;
           }
@@ -46054,7 +46062,7 @@
       preview.answeredMoveEffects(declaredNow).length > 0 && !preview.guardBrokenOf?.(table.units[commitRow], Number(table.world?.回合 || 0));
     const pressSeed = idle && commitRow !== undefined && table.sides[commitRow] !== table.sides[actorRow] &&
       ['BASIC_ATTACK', 'RELEASE_SKILL'].includes(seedKind) && seedAnswered
-      ? { row: commitRow, actor: actorRow, time: Math.max(0, Number(preview.pressTime?.(table.units[actorRow], declaredNow, table.units[commitRow], table.world)) || 0) } : null;
+      ? { row: commitRow, actor: actorRow, now: root.__LWCS_TUNE__?.RACE_PRESS_NOW !== false && (request.actionOpportunity?.pendingNaturalActorIds || []).some(id => String(id) === String(table.ids[commitRow])), time: Math.max(0, Number(preview.pressTime?.(table.units[actorRow], declaredNow, table.units[commitRow], table.world)) || 0) } : null;
     // DEBUG：这一手在推演表上改了什么（r20LedgerShadow），随推演账一起记。
     if (trace?.ledger) trace.ledger.shadow = r20LedgerShadow(table, rebuilt, expiring, added, hushed);
     const plan = { pressSeed, soulNow, denied, until, base: table, leaves, baseCount: count, changed, busy, strikes: strikes.length ? strikes : null, expired: expiredCells, cuts: cuts.length ? cuts : null, idle, strikeAt, selfRate, selfDamage, ...(selfPress > 0 ? { selfPress: { row: actorRow, time: selfPress, by: pressSourceRow } } : {}), ...(commit ? { commit } : {}), ...(trace ? { falls: [] } : {}), ...(trace?.ledger ? { ledger: trace.ledger, ledgerIds: trace.ledgerIds || null, ledgerCandidate: candidate?.candidateId || '' } : {}),
