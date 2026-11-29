@@ -42873,6 +42873,17 @@
     return { win: win.chance, lose: lose.chance, rawWin: wa * a.rawWin + wb * b.rawWin, rawLose: wa * a.rawLose + wb * b.rawLose,
       tWin: win.t, tLose: lose.t, winLeft: win.left, loseLeft: lose.left };
   }
+  // 挨的伤害里精神攻击占几成（受伤部位用）：敌方精神系占人数的比例 × 精神系出手里精神攻击的份额（魂技多为精神攻击、普攻是近身，取 0.6，起始值）。
+  const R20_MENTAL_HIT_SHARE = 0.6;
+  function r20MentalHitShare(units, sides, row) {
+    let foes = 0, mental = 0;
+    for (let other = 0; other < sides.length; other += 1) {
+      if (sides[other] === sides[row] || !units?.[other] || preview.isSummonUnit(units[other])) continue;
+      foes += 1;
+      if (/精神/.test(String(units[other]?.type || units[other]?.系别 || units[other]?.属性?.系别 || ''))) mental += 1;
+    }
+    return foes ? R20_MENTAL_HIT_SHARE * mental / foes : 0;
+  }
   function r20Race(facts, own, plan = null, baseLedger = null) {
     r20Work.races += 1;
     const { sides, remaining, alive } = facts, count = sides.length, cover = facts.cover || null;
@@ -43170,8 +43181,11 @@
       //（injuryOutPerCheck：头部一级再中昏迷、头部 / 躯干二级再中三级）；出局按出力的期望折（推演的倒下判定按生命，出局概率不进胜负，近似）。
       // INJURY_ESCALATE false 回到只算第一级。
       const escalate = root.__LWCS_TUNE__?.INJURY_ESCALATE !== false;
-      const lossOf = Array.from({ length: count }, (value, unit) => preview.injuryLossPerCheck(escalate && landUnits[unit] ? landUnits[unit] : null));
-      const outOf = Array.from({ length: count }, (value, unit) => escalate && landUnits[unit] && preview.injuryOutPerCheck ? preview.injuryOutPerCheck(landUnits[unit]) : 0);
+      // 精神攻击只伤头部（11-30）：各人挨的判定里精神那份按敌方精神系人数占比 × R20_MENTAL_HIT_SHARE；场合规则决定重伤 / 三级的后果。
+      const injuryRules = preview.battleRules((plan?.base || facts).world || {});
+      const mentalOf = Array.from({ length: count }, (value, unit) => r20MentalHitShare(landUnits, sides, unit));
+      const lossOf = Array.from({ length: count }, (value, unit) => preview.injuryLossPerCheck(escalate && landUnits[unit] ? landUnits[unit] : null, { mental: mentalOf[unit] }));
+      const outOf = Array.from({ length: count }, (value, unit) => escalate && landUnits[unit] && preview.injuryOutPerCheck ? preview.injuryOutPerCheck(landUnits[unit], { mental: mentalOf[unit], rules: injuryRules }) : 0);
       // 眼前这一手的伤势（G1，11-29 减伤手段目录初审：受伤概率 0.2 → 0.5 伤势多近三倍、硬吃还手与防御的比例不动——这一手自己挨的 / 打出去的
       // 判定次数此前不进估值，只有推演里以后的累计按每 20% 一次折算）：开局剩余（plan.base.remaining）到这一手结算后剩余的判定次数——
       // 越过的 20% 刻度 + 单下超 15% 加判（BattlePreview injuryCheckCount，同运行时 settleHitInjuries），这一手各结局（openHit 的概率 × 相对大小）
@@ -46057,7 +46071,7 @@
     const doomGuard = doomed > 0 ? R20_WIN_VALUE * doomShare * doomed * ((Number(remaining[actorRow]) || 0) - (Number(table.remaining[actorRow]) || 0)) : 0;
     // 伤势的战后代价（Z47 第二期 A，用户 11-29「按草案做」）：推演到结束时己方（含队友，不含召唤物）每人预期判定次数（r20Race injuryChecks，含这一手的）
     // × 每判一次的预期战后代价（BattlePreview injuryAfterPerCheck：受伤概率 × 部位再升一级的单价 轻 0.05 / 重 0.20 / 断肢 0.60，同 postBattleCostShare
-    // 「自己 = 1」的尺度）× 场合（切磋 0.5，比赛 / 实战 / 生死斗 1）。不算给敌方造成的。用途：输定且能退场时保住自己有价值（还手硬吃根因之一）。
+    // 「自己 = 1」的尺度）× 场合（切磋 0：不留战后伤，用户 11-30；比赛 / 实战 / 生死斗 1）。不算给敌方造成的。用途：输定且能退场时保住自己有价值（还手硬吃根因之一）。
     // 离场候选推演里离场后不再挨打，只剩这一手的。INJURY_AFTER false 关；需 INJURY 开。
     // 离场候选推演里把自己剩余置 0 表示离场，「这一手的判定次数」会把它当成挨打算满：改按这一手实际挨的（diag.taken，近身一击收住时为 0）。
     if (raceInjury && leaving && actorRow !== undefined) {
@@ -46065,8 +46079,8 @@
       raceInjury[actorRow] = hitTaken > 1e-9 && preview.injuryCheckCount ? preview.injuryCheckCount(before, Math.max(0, before - hitTaken), 1) : 0;
     }
     const injuryAfter = raceInjury && preview.injuryEnabled?.() && root.__LWCS_TUNE__?.INJURY_AFTER !== false && preview.injuryAfterPerCheck
-      ? (preview.battleRules(table.world).intensity === 'SPAR' ? 0.5 : 1) * table.units.reduce((sum, unit, row) => table.sides[row] === own && unit && !preview.isSummonUnit(unit)
-        ? sum + Math.max(0, Number(raceInjury[row]) || 0) * preview.injuryAfterPerCheck(unit) : sum, 0) : 0;
+      ? (preview.battleRules(table.world).intensity === 'SPAR' ? 0 : 1) * table.units.reduce((sum, unit, row) => table.sides[row] === own && unit && !preview.isSummonUnit(unit)
+        ? sum + Math.max(0, Number(raceInjury[row]) || 0) * preview.injuryAfterPerCheck(unit, { mental: r20MentalHitShare(table.units, table.sides, row) }) : sum, 0) : 0;
     for (let row = 0; row < count; row += 1) if (table.sides[row] === foe && table.pending[row]) tempo += table.worth[row] * (1 - alive[row]);
     // 试探与留手（用户 2026-11-15，原作检验题：原作开场普攻 25%、AI 7%）: what is spent against enemies not yet seen costs more —
     // ×(1 + R20_PROBE_PREMIUM × how unseen they are, belief __clarity) — so an opening probes before it commits; and in a spar

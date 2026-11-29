@@ -4022,7 +4022,9 @@
     const marks = Math.max(0, Math.floor(lostAfter / INJURY_STEP + 1e-9) - Math.floor(lostBefore / INJURY_STEP + 1e-9));
     return marks + ((Number(before || 0) - Number(after || 0)) / max > INJURY_BIG_HIT + 1e-9 ? 1 : 0);
   }
-  function injuryPickPart(roll = 0) {
+  // mental：精神攻击只伤头部（用户 11-30）；近身、远程照权重。
+  function injuryPickPart(roll = 0, mental = false) {
+    if (mental) return '头部';
     const total = INJURY_PARTS.reduce((sum, part) => sum + INJURY_PART_WEIGHTS[part], 0);
     let left = clamp(Number(roll || 0), 0, 1 - 1e-12) * total;
     for (const part of INJURY_PARTS) { left -= INJURY_PART_WEIGHTS[part]; if (left < 0) return part; }
@@ -4033,15 +4035,20 @@
     const loss = INJURY_LEVEL_LOSS[clamp(Math.round(Number(level || 0)), 0, 3)] || 0, shares = INJURY_PART_PANEL[part] || {};
     return Object.fromEntries(Object.entries(shares).map(([key, share]) => [key, 1 - share * loss]));
   }
+  // 一次判定落在各部位的概率（合计 1）：精神攻击占 options.mental（0～1）那份只落头部，其余照权重。
+  function injuryPartShares(mental = 0) {
+    const total = INJURY_PARTS.reduce((sum, part) => sum + INJURY_PART_WEIGHTS[part], 0), share = clamp(Number(mental) || 0, 0, 1);
+    return Object.fromEntries(INJURY_PARTS.map(part => [part, (1 - share) * INJURY_PART_WEIGHTS[part] / total + (part === '头部' ? share : 0)]));
+  }
   // 每判一次的预期面板损失（推演折进以后的出力用，BattleDecision r20Race）：受伤概率 × Σ 部位权重 × 部位份额 × 轻伤损失，按面板键。
   // 给了 unit 时按它身上已有的伤势算这一次的边际损失（升级风险，11-29 减伤目录 B：同部位再中 −30% → −90%，即多 0.6 份；断肢 1），
   // 没给按全无伤势（只算第一级）。
-  function injuryLossPerCheck(unit = null) {
-    const total = INJURY_PARTS.reduce((sum, part) => sum + INJURY_PART_WEIGHTS[part], 0), chance = injuryChance(), out = {};
+  function injuryLossPerCheck(unit = null, { mental = 0 } = {}) {
+    const shares = injuryPartShares(mental), chance = injuryChance(), out = {};
     for (const part of INJURY_PARTS) {
       const level = unit ? Math.min(3, injuryLevelOf(unit, part)) : 0, step = (INJURY_LEVEL_LOSS[Math.min(3, level + 1)] || 0) - (INJURY_LEVEL_LOSS[level] || 0);
       if (!(step > 0)) continue;
-      for (const [key, share] of Object.entries(INJURY_PART_PANEL[part])) out[key] = (out[key] || 0) + chance * INJURY_PART_WEIGHTS[part] / total * share * step;
+      for (const [key, share] of Object.entries(INJURY_PART_PANEL[part])) out[key] = (out[key] || 0) + chance * shares[part] * share * step;
     }
     return out;
   }
@@ -4049,30 +4056,33 @@
   // （自己这个人 = 1；重伤昏迷 1 个月 0.15、本源损耗 1% 0.08）：轻伤 0.05、重伤 0.20、断肢 0.60（头部 / 躯干三级同断肢价，致命本身由胜负算）。
   // 给了 unit 时按身上已有伤势定升到哪一级，已三级的部位不再计。场合系数在估值里乘（切磋 0.5，其余 1）。
   const INJURY_AFTER_PRICE = Object.freeze([0, 0.05, 0.2, 0.6]);
-  function injuryAfterPerCheck(unit = null) {
-    const total = INJURY_PARTS.reduce((sum, part) => sum + INJURY_PART_WEIGHTS[part], 0);
+  function injuryAfterPerCheck(unit = null, { mental = 0 } = {}) {
+    const shares = injuryPartShares(mental);
     let price = 0;
     for (const part of INJURY_PARTS) {
       const level = unit ? Math.min(3, injuryLevelOf(unit, part)) : 0;
-      if (level < 3) price += INJURY_PART_WEIGHTS[part] / total * INJURY_AFTER_PRICE[level + 1];
+      if (level < 3) price += shares[part] * INJURY_AFTER_PRICE[level + 1];
     }
     return injuryChance() * price;
   }
+  // rules：battleRules（比赛里任何部位重伤就下场）。
   // 每判一次就此出局的概率（升级风险 B）：这一次落在「再升一级就出局」的部位上——头部已一级（二级昏迷）、头部 / 躯干已二级（三级致命；
   // 非致命场合按昏迷出局，运行时 settleHitInjuries）。
-  function injuryOutPerCheck(unit = null) {
+  function injuryOutPerCheck(unit = null, { mental = 0, rules = null } = {}) {
     if (!unit) return 0;
-    const total = INJURY_PARTS.reduce((sum, part) => sum + INJURY_PART_WEIGHTS[part], 0);
+    const shares = injuryPartShares(mental);
     let share = 0;
-    for (const part of INJURY_PARTS) if (injuryConsequence(part, Math.min(3, injuryLevelOf(unit, part) + 1))) share += INJURY_PART_WEIGHTS[part] / total;
+    for (const part of INJURY_PARTS) if (injuryConsequence(part, Math.min(3, injuryLevelOf(unit, part) + 1), rules)) share += shares[part];
     return injuryChance() * share;
   }
   const injuryStateKey = part => `伤势:${part}`;
   const injuryLevelOf = (unit, part) => Math.max(0, Number(unit?.状态效果?.[injuryStateKey(part)]?.伤势等级 || 0));
-  // 这一级在这个部位意味着什么：OUT 昏迷出局、FATAL 致命（头部、躯干三级）、否则留在场上。
-  function injuryConsequence(part = '', level = 0) {
-    if ((part === '头部' || part === '躯干') && level >= 3) return 'FATAL';
-    if (part === '头部' && level >= 2) return 'OUT';
+  // 这一级在这个部位意味着什么：OUT 昏迷出局、MATCH_OUT 比赛重伤强制下场、FATAL 致命（头部、躯干三级），否则留在场上。
+  // 场合（用户 11-30）：头部、躯干三级只有切磋分（昏迷出局），其他场合都致命；比赛里任何部位重伤就强制下场，轮不到第三次。
+  function injuryConsequence(part = '', level = 0, rules = null) {
+    if (part === '头部' && level >= 2 && !((rules?.spar || rules?.match) !== true && level >= 3)) return 'OUT';
+    if (rules?.match === true && level >= 2) return 'MATCH_OUT';
+    if ((part === '头部' || part === '躯干') && level >= 3) return rules?.spar === true ? 'OUT' : 'FATAL';
     return '';
   }
 
@@ -27427,7 +27437,7 @@ function conditionSubject(condition = {}, actor = {}, target = {}, context = {})
     isSummonUnit,
     isSummonSkillDisabled,
     shouldTriggerTraumaUnconscious,
-    INJURY_PARTS, INJURY_LEVEL_NAMES, INJURY_STEP, DAMAGE_CURVE_EXP, DAMAGE_CURVE_EXP_LOW, injuryLossPerCheck, injuryOutPerCheck, injuryAfterPerCheck, injuryEnabled, injuryChance, injuryCheckCount, injuryPickPart, injuryPanelRatios, injuryStateKey, injuryLevelOf, injuryConsequence,
+    INJURY_PARTS, INJURY_LEVEL_NAMES, INJURY_STEP, DAMAGE_CURVE_EXP, DAMAGE_CURVE_EXP_LOW, injuryLossPerCheck, injuryOutPerCheck, injuryAfterPerCheck, injuryEnabled, injuryChance, injuryCheckCount, injuryPickPart, injuryPartShares, injuryPanelRatios, injuryStateKey, injuryLevelOf, injuryConsequence,
     naturalActionOrderProfile,
     compareNaturalActionOrder,
     triggerLimitAllowed,

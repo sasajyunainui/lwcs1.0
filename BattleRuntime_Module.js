@@ -7266,8 +7266,9 @@
 
   /* 受伤判定（Z47，BattlePreview injury*；开关 INJURY 默认关，关着时不调用、不掷骰）：这一下掉血跨过的刻度数 + 单次超 15% 各判一次，
      受伤的部位升一级，伤势记成不到期的状态 伤势:<部位>（伤势部位、伤势等级、面板修改比例），每处一条 state_apply（ruleCode INJURY）
-     账本，meta 带判定次数、掷骰、刻度前后。头部二级昏迷出局；头部、躯干三级在生死斗里死亡，其余场合昏迷出局。 */
-  function settleHitInjuries({ combatData, actor, target, before, hpAfter, actionName, actorControl, actionRole, actionEvent, sourceEffectId, facts, lethal }) {
+     账本，meta 带判定次数、掷骰、刻度前后。精神攻击只伤头部；头部二级昏迷出局；比赛里任何部位重伤强制下场；头部、躯干三级切磋昏迷出局、
+     其他场合致命（用户 11-30，BattlePreview injuryConsequence）。 */
+  function settleHitInjuries({ combatData, actor, target, before, hpAfter, actionName, actorControl, actionRole, actionEvent, sourceEffectId, facts, mental = false, rules = null }) {
     const hpMax = previewRuntime.readHpMax(target);
     const checks = previewRuntime.injuryCheckCount(before, hpAfter, hpMax);
     const chance = previewRuntime.injuryChance();
@@ -7276,7 +7277,7 @@
       const roll = Math.random();
       if (!(roll < chance)) continue;
       const partRoll = Math.random();
-      const part = previewRuntime.injuryPickPart(partRoll);
+      const part = previewRuntime.injuryPickPart(partRoll, mental);
       const key = previewRuntime.injuryStateKey(part);
       const levelBefore = previewRuntime.injuryLevelOf(target, part);
       const level = Math.min(3, levelBefore + 1);
@@ -7287,10 +7288,10 @@
         来源技能: actionName, 伤势部位: part, 伤势等级: level, 面板修改比例: previewRuntime.injuryPanelRatios(part, level),
       };
       target.final = buildCombatFinalStats(target);
-      const consequence = previewRuntime.injuryConsequence(part, level);
-      const fatal = consequence === 'FATAL' && lethal === true;
+      const consequence = previewRuntime.injuryConsequence(part, level, rules);
+      const fatal = consequence === 'FATAL', stopped = consequence === 'MATCH_OUT';
       if (fatal) writeCombatResource(target, 'hp', 0);
-      else if (consequence) target.__战斗失能原因 = 'UNCONSCIOUS';
+      else if (consequence) target.__战斗失能原因 = stopped ? 'INCAPACITATED' : 'UNCONSCIOUS';
       facts.push(writeLedgerEvent(combatData, {
         eventKind: 'state_apply', round: Number(combatData?.回合 || 0),
         actorId: previewRuntime.unitId(actor), actorName: previewRuntime.unitName(actor),
@@ -7298,12 +7299,12 @@
         actionName, actionType: 'injury', actorControl, actionRole, actionId: actionEvent?.actionId,
         sourceActionId: actionEvent?.actionId, parentNodeId: actionEvent?.chainNodeId || '', sourceNodeId: actionEvent?.chainNodeId || '',
         ruleCode: 'INJURY', result: 'applied', resultState: 'SUCCESS',
-        primaryOutcome: fatal ? 'injury_fatal' : consequence ? 'injury_unconscious' : 'injury', factType: 'STATE', sourceEffectId, operation: 'STATE_APPLY',
+        primaryOutcome: fatal ? 'injury_fatal' : stopped ? 'injury_match_out' : consequence ? 'injury_unconscious' : 'injury', factType: 'STATE', sourceEffectId, operation: 'STATE_APPLY',
         meta: {
           source: 'structured_runtime', stateName: name, stateKey: key,
-          injury: { part, level, levelBefore, consequence: fatal ? 'DEAD' : consequence ? 'UNCONSCIOUS' : '', checks, check: check + 1, chance, roll, partRoll,
+          injury: { part, level, levelBefore, consequence: fatal ? 'DEAD' : stopped ? 'MATCH_OUT' : consequence ? 'UNCONSCIOUS' : '', mental, checks, check: check + 1, chance, roll, partRoll,
             hpBefore: before, hpAfter, hpMax, hpRatioBefore: before / Math.max(1, hpMax), hpRatioAfter: hpAfter / Math.max(1, hpMax) },
-          ...(consequence ? { reasonText: fatal ? `${previewRuntime.unitName(target)}${name}，当场身亡` : `${previewRuntime.unitName(target)}${name}，昏迷出局` } : {}),
+          ...(consequence ? { reasonText: fatal ? `${previewRuntime.unitName(target)}${name}，当场身亡` : stopped ? `${previewRuntime.unitName(target)}${name}，被强制下场` : `${previewRuntime.unitName(target)}${name}，昏迷出局` } : {}),
           operation: 'STATE_APPLY',
         },
       }));
@@ -13626,7 +13627,8 @@
             }
             if (previewRuntime.injuryEnabled() && damage > 0 && hpAfter > 0 && !alreadyOut && !traumaUnconscious && !nonlethalIncapacitated &&
               !String(target?.__战斗失能原因 || '').trim() && !previewRuntime.isSummonUnit(target)) {
-              settleHitInjuries({ combatData, actor, target, before, hpAfter, actionName, actorControl, actionRole, actionEvent, sourceEffectId, facts, lethal: battleRule.lethal === true });
+              settleHitInjuries({ combatData, actor, target, before, hpAfter, actionName, actorControl, actionRole, actionEvent, sourceEffectId, facts,
+                mental: previewRuntime.classifyDamageType(effect?.伤害类型) === 'MENTAL', rules: battleRule });
             }
             settleSpecialPassiveBoundary(specialSegmentHp, facts.slice(specialSegmentFactStart), sourceEffectId, segment + 1, previewRuntime.unitId(target));
           }
@@ -16023,7 +16025,8 @@
     if (previewRuntime.injuryEnabled?.() && loss > 0 && after > 0 && !String(joiner?.__战斗失能原因 || '').trim()) {
       const root0 = combatData?.__父级战斗数据 || combatData;
       settleHitInjuries({ combatData, actor: attacker, target: joiner, before, hpAfter: after, actionName: '合力对轰震伤', actorControl: 'SYSTEM', actionRole: 'REACTION',
-        actionEvent: parentActionEvent || {}, sourceEffectId: '', facts, lethal: previewRuntime.battleRules?.(root0)?.lethal === true });
+        actionEvent: parentActionEvent || {}, sourceEffectId: '', facts,
+        mental: previewRuntime.classifyDamageType(structuredDamageEffects(incomingDeclaration)[0]?.伤害类型) === 'MENTAL', rules: previewRuntime.battleRules?.(root0) || null });
     }
     const exit = settleKnockdownExit(combatData, joiner, floor, { actorId: previewRuntime.unitId(attacker), actorName: previewRuntime.unitName(attacker),
       actionName: '合力对轰震伤', actionId: String(parentActionEvent?.actionId || ''), source: 'joint_clash_shock' });
