@@ -5015,6 +5015,8 @@
   const ELEMENT_MOVES = root.__LWCS_TUNE__?.ELEMENT_MOVES === true;
   const ELEMENT_MOVE_POWER = 53, ELEMENT_CONTROL_SHARE = 0.05, ELEMENT_CONFLICTS = Object.freeze([['水', '火'], ['冰', '火'], ['光', '暗']]);
   const ELEMENT_MOVE_CACHE_MAX = 4000;
+  const SILVER_DRAGON_ELEMENTS = Object.freeze(['水', '火', '风', '土', '光', '暗', '空间']);
+  const ELEMENT_SILVER_CONTROL = 1.5, ELEMENT_SILVER_MENTAL = 0.7, ELEMENT_SILVER_WINDUP = 0.8, ELEMENT_SILVER_FUSION = 0.5;
   const ELEMENT_ACCUM_GROUP_SHARE = 0.403, ELEMENT_ACCUM_SOUL_SHARE = 0.3, ELEMENT_ACCUM_OPEN_MAX = 3, ELEMENT_ACCUM_CAP = 6;
   // 积蓄进缓存键：积蓄量取整、失控窗口；没在积蓄为 '-'。
   function elementAccumKey(unit = {}) {
@@ -5070,34 +5072,39 @@
     const level = Number(preview.readEffectiveUnitLevel(unit)) || 1, menMax = Math.max(1, Number(preview.readResourceMax(unit, '精神力')) || 1);
     const base = typeof root.__LWCS_GET_BASE_STATS__ === 'function' ? root.__LWCS_GET_BASE_STATS__(level) : null;
     const typicalMen = Math.max(1, (Number(base?.men_max) || menMax) * (Number(typicalSystemStat(level, '元素系')?.men_max) || 1));
-    const focus = clamp(Math.sqrt(menMax / typicalMen), 0.6, 2), ratio = clamp(menMax / typicalMen, 0.36, 4), affinity = 1;
+    // 元素共主（银龙王 / 龙神血脉，阶段 4）：掌控上限 × 1.5。
+    const focus = clamp(Math.sqrt(menMax / typicalMen), 0.6, 2), ratio = clamp(menMax / typicalMen, 0.36, 4), affinity = preview.silverDragonLine?.(unit) ? ELEMENT_SILVER_CONTROL : 1;
     return { 元素: [...elements], C: Number((ELEMENT_ACCUM_CAP * ELEMENT_MOVE_POWER * ratio * affinity).toFixed(1)),
       增长: Number((ELEMENT_MOVE_POWER * focus * affinity).toFixed(1)), 维持: Number((typicalMen * 0.01 / ELEMENT_MOVE_POWER).toFixed(5)) };
   }
   function elementMoveSkillView(unit = {}) {
     if (!ELEMENT_MOVES || !elementMoveUser(unit)) return null;
-    const elements = [...new Set(preview.readCallableElements(unit))].filter(Boolean);
+    // 银龙王 / 龙神血脉（阶段 4）：武魂的可调用元素并上银龙王七元素（创造、毁灭没有调动特性，不进）。
+    const elements = [...new Set([...preview.readCallableElements(unit), ...(preview.silverDragonLine?.(unit) ? SILVER_DRAGON_ELEMENTS : [])])].filter(Boolean);
     if (!elements.length) return null;
     const level = Number(preview.readEffectiveUnitLevel(unit)) || 1, menMax = Math.max(1, Number(preview.readResourceMax(unit, '精神力')) || 1);
     const soul = Math.max(1, Math.round(preview.basicSoulCost(unit, 'BASIC_ATTACK')));
     // 元素积蓄（阶段 2，BattlePreview elementAccumOf）：积蓄中给 放出 / 中断、其他调动魂力 × ELEMENT_ACCUM_SOUL_SHARE；没积蓄时给 开启。
     const accum = preview.elementAccumOf(unit);
-    const cacheKey = [elements.join('|'), level, Math.round(menMax), soul, elementAccumKey(unit)].join('#');
+    const silver = !!preview.silverDragonLine?.(unit);
+    const cacheKey = [elements.join('|'), level, Math.round(menMax), soul, elementAccumKey(unit), silver ? 'silver' : ''].join('#');
     const cached = elementMoveCache.get(cacheKey);
     if (cached) return cached;
     const base = typeof root.__LWCS_GET_BASE_STATS__ === 'function' ? root.__LWCS_GET_BASE_STATS__(level) : null;
     const typicalMen = Math.max(1, (Number(base?.men_max) || menMax) * (Number(typicalSystemStat(level, '元素系')?.men_max) || 1));
     const focus = clamp(Math.sqrt(menMax / typicalMen), 0.6, 2), windupScale = clamp(1 / focus, 0.5, 1.5);
     const conflictsOf = list => ELEMENT_CONFLICTS.filter(([a, b]) => list.includes(a) && list.includes(b)).length;
-    const controllable = list => ELEMENT_CONTROL_SHARE * typicalMen * list.length * (1 + 0.5 * conflictsOf(list)) <= menMax * 0.5;
+    // 元素共主的「融合失败率减半」：元素调动没有失败判定、靠掌控门槛挡组合，银龙王 / 龙神的掌控需要 × 0.5（阶段 4）。
+    const controllable = list => ELEMENT_CONTROL_SHARE * typicalMen * list.length * (1 + 0.5 * conflictsOf(list)) * (silver ? ELEMENT_SILVER_FUSION : 1) <= menMax * 0.5;
     // 组合：单元素全列（至多 4 个），两元素组合（有特殊反应的优先，至多 3 个），三种及以上另给一个全元素组合；超出掌控的不给。
     const singles = elements.slice(0, 4).map(one => [one]);
     const pairs = elements.slice(0, 5).flatMap((a, i) => elements.slice(i + 1, 5).map(b => [a, b]));
     const special = list => ['水火', '风火', '光暗', '光木', '火木', '土水', '土火', '土风'].some(pair => list.includes(pair[0]) && list.includes(pair[1]));
     const combos = [...singles, ...pairs.sort((x, y) => Number(special(y)) - Number(special(x))).slice(0, 3), ...(elements.length >= 3 ? [elements] : [])].filter(controllable);
     const moveSoul = accum ? Math.max(1, Math.round(soul * ELEMENT_ACCUM_SOUL_SHARE)) : soul;
-    const cost = n => ({ 魂力: String(moveSoul), 精神力: String(Math.max(1, Math.round((Number(base?.men_max) || 100) * 0.01 * (1 + 0.45 * (n - 1))))) });
-    const windup = list => Math.max(1, Math.round(10 * (1 + 0.25 * (list.length - 1)) * windupScale * (list.includes('风') || list.includes('空间') ? 0.85 : 1)));
+    // 元素共主（银龙王 / 龙神）：元素调动的精神力 × 0.7、前摇 × 0.8。
+    const cost = n => ({ 魂力: String(moveSoul), 精神力: String(Math.max(1, Math.round((Number(base?.men_max) || 100) * 0.01 * (1 + 0.45 * (n - 1)) * (silver ? ELEMENT_SILVER_MENTAL : 1)))) });
+    const windup = list => Math.max(1, Math.round(10 * (1 + 0.25 * (list.length - 1)) * windupScale * (list.includes('风') || list.includes('空间') ? 0.85 : 1) * (silver ? ELEMENT_SILVER_WINDUP : 1)));
     const skill = (form, list, effects, extra = {}) => [`元素调动·${form}·${list.join('')}`, { 魂技名: `元素调动·${form}·${list.join('')}`, 来源类别: '元素调动', 承载方式: '直接生效', 附带属性: [...list],
       消耗: cost(list.length), 前摇: windup(list), 效果描述: `调动${list.join('、')}元素：${form}。`, _效果数组: effects, ...extra }];
     const traits = (list, k = 1) => list.map(one => ELEMENT_TRAITS[one]?.(k / list.length)).filter(Boolean);
@@ -40898,7 +40905,9 @@
       return best / 100;
     }
     // 元素积蓄的开启 / 放出 / 中断是一次性的，价值走 table.strikes（r20AccumStrikes），不进每回合的格子。
-    const prepared = affordablePreparedSkills(unit), all = prepared.some(isElementAccumSkill) ? prepared.filter(skill => !isElementAccumSkill(skill)) : prepared, own = r20Usable(unit, all);
+    // affordablePreparedSkills 给的是包装（技能在 sourceSkill）：按包装里的技能判（11-29 阶段 4 查出此前直接判包装、一直没排除掉）。
+    const prepared = affordablePreparedSkills(unit), accumEntry = entry => isElementAccumSkill(entry?.sourceSkill || entry);
+    const all = prepared.some(accumEntry) ? prepared.filter(entry => !accumEntry(entry)) : prepared, own = r20Usable(unit, all);
     // An enemy as believed lists no skills: the ones it has shown count as it used them (their cost is not known).
     if (!all.length) for (const skill of r20Shown(unit)) {
       if (!skillHasBaseActionValue(skill)) continue;

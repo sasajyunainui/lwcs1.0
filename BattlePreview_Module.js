@@ -12001,6 +12001,13 @@ function conditionSubject(condition = {}, actor = {}, target = {}, context = {})
   // 组合加成至多 ×ELEMENT_COMBO_CAP（四元素含五对特殊组合不封顶是 ×1.8，COST 不跟着变，先封住，实测再定）。
   // 招内相生：威力 ×(1 + WUXING_GENERATION_POWER)，魂力等消耗 ×WUXING_GENERATION_COST（用户 11-18「相生不是应该少付魂力吗？」）。
   const ELEMENT_COMBO_STEP = 0.1, ELEMENT_SPECIAL_STEP = 0.1, ELEMENT_COMBO_CAP = 1.5, WUXING_GENERATION_POWER = 0.15, WUXING_GENERATION_COST = 0.85;
+  const ELEMENT_MOVES_ON = () => root.__LWCS_TUNE__?.ELEMENT_MOVES === true;
+  // 银龙王 / 龙神血脉（元素共主）：'银' / '龙神' / ''。
+  function silverDragonLine(unit = {}) {
+    const name = String(unit?.血脉之力?.血脉 || '');
+    return /龙神/.test(name) || (/金龙王/.test(name) && /银龙王/.test(name)) ? '龙神' : /银龙王/.test(name) ? '银' : '';
+  }
+  const silverDragonComboCap = unit => ({ 银: 2, 龙神: 2.5 })[silverDragonLine(unit)] || ELEMENT_COMBO_CAP;
   function counterElementTokens(value) {
     return [...new Set(normalizedElementTokens(value).map(token => ELEMENT_ALIASES[token] || token).filter(token => COUNTER_ELEMENTS.has(token)))];
   }
@@ -12071,7 +12078,9 @@ function conditionSubject(condition = {}, actor = {}, target = {}, context = {})
     const elements = attackElementsOf(effect);
     if (!elements.length) return null;
     const specials = ELEMENT_SPECIAL_PAIRS.filter(([left, right]) => elements.includes(left) && elements.includes(right)).map(pair => pair.join(''));
-    const combo = Math.min(ELEMENT_COMBO_CAP, 1 + ELEMENT_COMBO_STEP * (elements.length - 1) + ELEMENT_SPECIAL_STEP * specials.length);
+    // 元素共主（银龙王 2.0、龙神 2.5，V8 阶段 4；元素调动开着才生效）：组合加成上限放宽。
+    const comboCap = ELEMENT_MOVES_ON() ? silverDragonComboCap(actor) : ELEMENT_COMBO_CAP;
+    const combo = Math.min(comboCap, 1 + ELEMENT_COMBO_STEP * (elements.length - 1) + ELEMENT_SPECIAL_STEP * specials.length);
     const generator = wuxingGeneratorOf(actor, elements);
     const generation = generator ? 1 + WUXING_GENERATION_POWER : 1;
     const defense = bodyElementOf(target);
@@ -27650,6 +27659,7 @@ function conditionSubject(condition = {}, actor = {}, target = {}, context = {})
     meditating,
     beginMeditation, meditationSupplyAmount, dropMeditationSupply, drainSoulToolGear, soulToolGearLeft,
     interruptMeditation,
+    silverDragonLine,
     ELEMENT_ACCUM_KEY, ELEMENT_ACCUM_STATE, ELEMENT_ACCUM_END_STATE, ELEMENT_ACCUM_INTERRUPT_HIT, isElementAccumEffect, isElementAccumState, elementAccumOf, elementAccumControl, beginElementAccum,
     endElementAccum, setElementAccum, elementAccumNext, interruptElementAccum, elementAccumBurstUnits, elementAccumDamageEffect,
     naturalRecoveryRatios,
