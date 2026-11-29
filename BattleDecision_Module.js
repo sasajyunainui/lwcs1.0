@@ -43014,7 +43014,7 @@
     const burstOn = !!plan?.strikeAt && !!plan?.idle, burstActor = (plan?.base || facts).actorRow;
     const burstFrom = burstOn ? plan.idle.map((value, row) => row !== burstActor && value > 1e-9 && value < 1 - 1e-9 ? value : -1) : null;
     // K44（11-30）：这一手的目标这回合还没轮到、被这一手压得丢掉这回合的行动——运行时当场归压制者多一次（PRESS_TEMPO_TRANSFER），
-    // 推演第 0 步就判这一行（pressSeed.now），行动者等待的那段按丢掉的概率缩短。RACE_PRESS_NOW false 关。
+    // 推演第 0 步就判这一行（pressSeed.now），行动者等待的那段按丢掉的概率缩短。默认关（RACE_PRESS_NOW true 开）：1v1 100 局照抄对照，普攻后 1 回合内再出手 0.003 → 0.160（实际同回合 0.098）给过头，行动者打出 ÷ 实际 1.26 → 1.41。
     const pressNow = plan?.pressSeed?.now === true && !!plan?.idle;
     const idle = pressNow ? plan.idle.slice() : plan?.idle || null, strikeAt = plan?.strikeAt || null;
     // 最后一击按命中（11-23）：打 `target` 的这一下打中的概率（它能应对时按它最好的应对 r20Meet，被控、蓄力或表外的单位必中），按对缓存。
@@ -46062,7 +46062,7 @@
       preview.answeredMoveEffects(declaredNow).length > 0 && !preview.guardBrokenOf?.(table.units[commitRow], Number(table.world?.回合 || 0));
     const pressSeed = idle && commitRow !== undefined && table.sides[commitRow] !== table.sides[actorRow] &&
       ['BASIC_ATTACK', 'RELEASE_SKILL'].includes(seedKind) && seedAnswered
-      ? { row: commitRow, actor: actorRow, now: root.__LWCS_TUNE__?.RACE_PRESS_NOW !== false && (request.actionOpportunity?.pendingNaturalActorIds || []).some(id => String(id) === String(table.ids[commitRow])), time: Math.max(0, Number(preview.pressTime?.(table.units[actorRow], declaredNow, table.units[commitRow], table.world)) || 0) } : null;
+      ? { row: commitRow, actor: actorRow, now: root.__LWCS_TUNE__?.RACE_PRESS_NOW === true && (request.actionOpportunity?.pendingNaturalActorIds || []).some(id => String(id) === String(table.ids[commitRow])), time: Math.max(0, Number(preview.pressTime?.(table.units[actorRow], declaredNow, table.units[commitRow], table.world)) || 0) } : null;
     // DEBUG：这一手在推演表上改了什么（r20LedgerShadow），随推演账一起记。
     if (trace?.ledger) trace.ledger.shadow = r20LedgerShadow(table, rebuilt, expiring, added, hushed);
     const plan = { pressSeed, soulNow, denied, until, base: table, leaves, baseCount: count, changed, busy, strikes: strikes.length ? strikes : null, expired: expiredCells, cuts: cuts.length ? cuts : null, idle, strikeAt, selfRate, selfDamage, ...(selfPress > 0 ? { selfPress: { row: actorRow, time: selfPress, by: pressSourceRow } } : {}), ...(commit ? { commit } : {}), ...(trace ? { falls: [] } : {}), ...(trace?.ledger ? { ledger: trace.ledger, ledgerIds: trace.ledgerIds || null, ledgerCandidate: candidate?.candidateId || '' } : {}),
