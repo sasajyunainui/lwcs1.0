@@ -15848,17 +15848,29 @@
     if (targets.length !== 1 || !isUnitIdentityMatch(reactor, targets[0])) return [];
     const round = Number(combatData?.回合 || 0), side = inferUnitSide(combatData, reactor);
     const free = unit => (previewRuntime.lockedOpponentsOf ? previewRuntime.lockedOpponentsOf(combatData, unit) : []).every(other => other === attacker);
-    const candidates = listPrimaryCombatUnits(combatData).filter(unit => unit && unit !== reactor && unit !== attacker && !unit.召唤键 &&
-      inferUnitSide(combatData, unit) === side && previewRuntime.isBattleCapable(unit) && structuredActorCanAct(unit, 'REACTION') &&
-      !unit.蓄力技能 && !previewRuntime.fusionChargeHost(combatData, unit) && !previewRuntime.guardBrokenOf(unit, round) && free(unit) &&
-      previewRuntime.interceptWindupBudget(attacker, incomingDeclaration, unit, reactor) >= 0);
-    if (!candidates.length) return [];
+    // 加入者筛选账（11-29，Z46-7v7「单体来招对轰输时为什么没人加入」）：站着的队友依次按条件刷掉，各条件刷掉几人、剩几人够格、估值选了几人，
+    // 记进对轰事件 meta.jointScreen（B 域统计）。条件与顺序同原来的一次过滤，结果不变。
+    const screen = { allies: 0, cantAct: 0, charging: 0, guardBroken: 0, locked: 0, tooSlow: 0, eligible: 0, picked: 0 };
+    const candidates = listPrimaryCombatUnits(combatData).filter(unit => {
+      if (!unit || unit === reactor || unit === attacker || unit.召唤键 || inferUnitSide(combatData, unit) !== side || !previewRuntime.isBattleCapable(unit)) return false;
+      screen.allies += 1;
+      const cut = !structuredActorCanAct(unit, 'REACTION') ? 'cantAct' : unit.蓄力技能 || previewRuntime.fusionChargeHost(combatData, unit) ? 'charging'
+        : previewRuntime.guardBrokenOf(unit, round) ? 'guardBroken' : !free(unit) ? 'locked'
+          : !(previewRuntime.interceptWindupBudget(attacker, incomingDeclaration, unit, reactor) >= 0) ? 'tooSlow' : '';
+      if (cut) { screen[cut] += 1; return false; }
+      screen.eligible += 1;
+      return true;
+    });
+    const withScreen = list => Object.assign(list, { screen });
+    if (!candidates.length) return withScreen([]);
     const picked = decisionRuntime.chooseClashJoiners({ worldSnapshot: combatData, sourceActorId: previewRuntime.unitId(attacker), targetId: previewRuntime.unitId(reactor),
       declaration: incomingDeclaration, reactorDeclaration, candidateIds: candidates.map(unit => previewRuntime.unitId(unit)) });
-    return (Array.isArray(picked) ? picked : []).map(entry => {
+    const joiners = (Array.isArray(picked) ? picked : []).map(entry => {
       const unit = candidates.find(item => previewRuntime.unitId(item) === String(entry?.unitId || ''));
       return unit && entry?.declaration ? { unit, declaration: { ...entry.declaration, actorId: previewRuntime.unitId(unit), targetIds: [previewRuntime.unitId(attacker)] } } : null;
     }).filter(Boolean);
+    screen.picked = joiners.length;
+    return withScreen(joiners);
   }
   // 合力对轰里加入者吃的震伤（平手 / 输时 自己距离比例 × 来招 ÷ 人数）：只算伤害，不判命中、不防，先扣护盾，再按击倒线 / 生命线托住（同反伤
   // settleCounterDamage），受伤判定照常（settleHitInjuries）。账本 hit_result ruleCode ENGAGEMENT_JOINT_SHOCK。
@@ -16076,6 +16088,7 @@
           holdKind: !held ? '' : stopped ? (previewRuntime.isBattleCapable(sourceActor) ? 'STOPPED' : 'DOWN') : 'MOVE_BLOCKED', blockingStates,
           ...(disrupted ? { disrupted, slowed, deflectRate, deflectRoll, deflected, braceMultiplier } : {}) } : {}),
         ...(clash?.shock ? { shock: clash.outScale } : {}),
+        ...(jointPicked?.screen ? { jointScreen: { ...jointPicked.screen } } : {}),
         ...(jointOn ? { joint: { result: joint.result, total: joint.total, theirs: joint.theirs, ratio: Number.isFinite(joint.ratio) ? joint.ratio : null, n: joint.n, slots: joint.slots,
           reactorIn: joint.reactor.inScale, reactorOut: joint.reactor.outScale,
           joiners: joint.joiners.map(row => ({ id: row.unitId, mine: row.mine, counted: row.counted, why: row.why, outScale: row.outScale, shockIn: row.shockIn })) } } : {}),
@@ -16993,6 +17006,7 @@
         ...(meta.injury && typeof meta.injury === 'object' ? { injury: cloneValue(meta.injury) } : {}),
         ...(meta.joint && typeof meta.joint === 'object' ? { joint: cloneValue(meta.joint) } : {}),
         ...(meta.jointWith ? { jointWith: String(meta.jointWith) } : {}),
+        ...(meta.jointScreen && typeof meta.jointScreen === 'object' ? { jointScreen: cloneValue(meta.jointScreen) } : {}),
         ...(meta.jointShock && typeof meta.jointShock === 'object' ? { jointShock: cloneValue(meta.jointShock) } : {}),
         ...Object.fromEntries(['registrationEventId', 'deferredStateName', 'scheduledRound'].filter(key => Object.hasOwn(meta, key))
           .map(key => [key, typeof meta[key] === (key === 'scheduledRound' ? 'number' : 'string') ? meta[key] : null])),
