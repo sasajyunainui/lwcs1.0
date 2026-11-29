@@ -5494,6 +5494,7 @@
         const resource = String(effect?.资源 || '').trim();
         return assumeCrisis || preview.readResource(target, resource) < preview.readResourceMax(target, resource) ? sum + 8 : sum;
       }
+      if (prototype === '状态移除' && preview.injuryCureLevel(effect?.状态)) return assumeCrisis || preview.injuryCureParts(target, effect).length ? sum + 6 : sum;
       if (prototype === '状态移除') {
         const hasRemovableState = Object.keys(target?.状态效果 || {}).length > 0 || Object.keys(target?.持续效果 || {}).length > 0;
         return assumeCrisis || hasRemovableState ? sum + 6 : sum;
@@ -38685,6 +38686,7 @@
         .reduce((sum, granted) => sum + r9v2LinearCreatedEffectValue(granted, target, context), 0);
       return Math.min(0.65, 0.1 + nested * 0.25);
     }
+    if (prototype === '状态移除' && preview.injuryCureLevel(effect?.状态)) return Math.min(0.75, preview.injuryCurePrice(target, effect));
     if (prototype === '状态移除') return hasActionCancellation(target) ? 0.75 : 0;
     if (prototype === '行动机会') return 1;
     if (prototype === '召唤生成') return 0.75;
@@ -40814,7 +40816,7 @@
     };
   }
   // 一个候选的估值分项（r20Shadow 返回的各项，与选中时的 terms 同名）。
-  const R20_LEDGER_PARTS = ['value', 'race', 'tempo', 'granted', 'objective', 'leave', 'stock', 'info', 'regen', 'feint', 'foeDrain', 'cost', 'fusionCost', 'asset', 'restraint', 'reveal', 'idleStance', 'doomGuard', 'injuryAfter', 'passBaseline'];
+  const R20_LEDGER_PARTS = ['value', 'race', 'tempo', 'granted', 'objective', 'leave', 'stock', 'info', 'regen', 'feint', 'foeDrain', 'cost', 'fusionCost', 'asset', 'restraint', 'reveal', 'idleStance', 'doomGuard', 'injuryAfter', 'injuryCure', 'passBaseline'];
   function r20LedgerParts(shadow) {
     const parts = Object.fromEntries(R20_LEDGER_PARTS.filter(key => Number(shadow?.[key])).map(key => [key, r20LedgerNum(shadow[key])]));
     if (shadow?.raceChances) parts.chances = r20LedgerPlain(shadow.raceChances);
@@ -41118,6 +41120,8 @@
     if (prototype === '状态移除') {
       const removed = preview.removeProjectedStates(view, { selector: String(effect?.状态 || '任意状态').trim(), limit: Math.max(0, Number(effect?.数量 || 0)) }, tick);
       if (!removed.length) return 0;
+      // 伤势治疗：伤势不到期，治好的一直有效。
+      if (preview.injuryCureLevel(effect?.状态)) return R20_RACE_ROUNDS;
       const rounds = Math.max(0, ...removed.map(([, state]) => Number(state?.duration ?? state?.持续回合)).filter(Number.isFinite));
       return rounds > 0 ? Math.min(rounds, R20_RACE_ROUNDS) : R20_IMPRINT_ONCE;
     }
@@ -41208,7 +41212,7 @@
     // The names of the states it writes: a unit that already carries one of them has the change up (r20Race).
     const names = new Set();
     for (const [at, view] of changed) for (const [key, state] of Object.entries(view.状态效果 || {})) {
-      if (units[at].状态效果?.[key] !== state) names.add(String(state?.状态 || state?.状态名称 || '').trim());
+      if (units[at].状态效果?.[key] !== state && !preview.isInjuryState(state)) names.add(String(state?.状态 || state?.状态名称 || '').trim());
     }
     // 位移（S81 一次性）: a dodge that goes with the first hit that comes (r20Shadow onceDodges reads it the same way).
     const once = changed.some(([at, view]) => Object.entries(view.状态效果 || {}).some(([key, state]) => units[at].状态效果?.[key] !== state &&
@@ -46081,6 +46085,19 @@
     const injuryAfter = raceInjury && preview.injuryEnabled?.() && root.__LWCS_TUNE__?.INJURY_AFTER !== false && preview.injuryAfterPerCheck
       ? (preview.battleRules(table.world).intensity === 'SPAR' ? 0 : 1) * table.units.reduce((sum, unit, row) => table.sides[row] === own && unit && !preview.isSummonUnit(unit)
         ? sum + Math.max(0, Number(raceInjury[row]) || 0) * preview.injuryAfterPerCheck(unit, { mental: r20MentalHitShare(table.units, table.sides, row) }) : sum, 0) : 0;
+    // 伤势治疗治掉的战后代价（同 injuryAfter 的单价与场合；切磋不留战后伤 = 0）。
+    const injuryCure = (() => {
+      if (!preview.injuryEnabled?.() || actionKind !== 'RELEASE_SKILL' || root.__LWCS_TUNE__?.INJURY_AFTER === false || preview.battleRules(table.world).intensity === 'SPAR') return 0;
+      const cures = (Array.isArray(declaration?.skill?._效果数组) ? declaration.skill._效果数组 : []).filter(effect => effect?.原型 === '状态移除' && preview.injuryCureLevel(effect?.状态));
+      if (!cures.length) return 0;
+      const rows = new Set((declaration?.targetIds || []).map(id => table.index.get(String(id))).filter(row => row !== undefined && table.sides[row] === own));
+      let sum = 0;
+      for (const effect of cures) for (const row of /自身/.test(String(effect.目标 || '')) ? [actorRow] : rows) {
+        const unit = row === undefined ? null : table.units[row];
+        if (unit && !preview.isSummonUnit(unit)) sum += clamp(preview.normalizeEffectProbability(effect?.触发概率, 1), 0, 1) * preview.injuryCurePrice(unit, effect);
+      }
+      return sum;
+    })();
     for (let row = 0; row < count; row += 1) if (table.sides[row] === foe && table.pending[row]) tempo += table.worth[row] * (1 - alive[row]);
     // 试探与留手（用户 2026-11-15，原作检验题：原作开场普攻 25%、AI 7%）: what is spent against enemies not yet seen costs more —
     // ×(1 + R20_PROBE_PREMIUM × how unseen they are, belief __clarity) — so an opening probes before it commits; and in a spar
@@ -46369,7 +46386,7 @@
     // 自身暴露的代价（SELF_EXPOSURE_RISK，见 r20SelfExposure）：站到对面面前硬打，按自身扛不扛得住与对面没看清的程度扣。
     const selfExposure = r20SelfExposure(request, table, actorRow, candidate, hitRunCaught?.stay);
     if (selfExposure > 0 && trace?.terms) trace.terms.push({ k: 'selfExposure', v: -selfExposure, f: '自身暴露：站到对面面前硬打（按自身扛不扛得住同等级典型强攻系一下、对面没看清的程度）' });
-    return { value: race + tempo + granted + objective + leave + stock + info + regen + feint + foeDrain - cost - fusionCost - asset - restraint - reveal - idleStance - selfExposure + doomGuard - injuryAfter, idleStance, selfExposure, doomGuard, injuryAfter, race, tempo, granted, objective, leave, stock, info, regen, feint, foeDrain, cost, fusionCost, asset, restraint, reveal, revealWary, revealLearn, diag, counter, rebuilt: rebuilt.length, added: added.length, outside,
+    return { value: race + tempo + granted + objective + leave + stock + info + regen + feint + foeDrain - cost - fusionCost - asset - restraint - reveal - idleStance - selfExposure + doomGuard - injuryAfter + injuryCure, idleStance, selfExposure, doomGuard, injuryAfter, injuryCure, race, tempo, granted, objective, leave, stock, info, regen, feint, foeDrain, cost, fusionCost, asset, restraint, reveal, revealWary, revealLearn, diag, counter, rebuilt: rebuilt.length, added: added.length, outside,
       seen: seen + added.length + Number(granted !== 0) + Number(objective !== 0) + Number(leave !== 0), ...(outcomes ? { outcomes } : {}),
       ...(raceChances ? { stayWin: raceChances.win, raceChances } : {}) };
   }

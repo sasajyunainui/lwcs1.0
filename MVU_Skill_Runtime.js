@@ -3307,7 +3307,7 @@ var SKILL_MAIN_MECHANIC_POOL_V1 = {
   },
   回复类: {
     desc: '以恢复当前生命、魂力、精神力或清除异常为核心结果的技能骨架',
-    children: ['生命恢复', '体力恢复', '魂力恢复', '精神恢复', '持续恢复', '净化/解控'],
+    children: ['生命恢复', '体力恢复', '魂力恢复', '精神恢复', '持续恢复', '净化/解控', '伤势治疗'],
   },
   '感知/认知类': {
     desc: '以干涉感知、认知、情报或判断为核心结果的技能骨架',
@@ -3450,7 +3450,7 @@ var SKILL_ARCHETYPE_POOL_V1 = {
   削弱类: ['单属性削弱', '多属性削弱', '禁疗', '消耗', '前摇', '掌控压制', '元素封禁'],
   增益类: ['单属性增益', '多属性增益', '全属性增益', '威力增幅', '技能效果增幅', '消耗', '前摇', '掌控提升', '速度提升', '修炼增益'],
   防御类: ['护盾', '承伤修正', '免伤', '霸体', '免死/锁血', '无敌金身', '伤害反射', '伤害转移', '伤害分摊', '消耗分摊'],
-  回复类: ['生命恢复', '体力恢复', '魂力恢复', '精神恢复', '持续恢复', '净化/解控'],
+  回复类: ['生命恢复', '体力恢复', '魂力恢复', '精神恢复', '持续恢复', '净化/解控', '伤势治疗'],
   '感知/认知类': ['感知干扰', '标记锁定', '共享视野', '幻境', '催眠', '认知扭曲'],
   位移类: ['自身位移', '强制位移', '位移交换', '追击位移', '脱离位移'],
   特殊规则类: ['召唤', '分身', '复制', '反制', '转化', '状态交换', '状态转移', '强制绑定/锁定', '规则改写', '引爆持续伤害', '斩盾', '吞噬', '能力共享', '机制抹消', '炸环', '时光回溯', '气运干涉', '资源燃烧', '资源锁定'],
@@ -3461,6 +3461,8 @@ var SKILL_ARCHETYPE_POOL_V1 = {
 var 双向修正机制_V1 = new Set(['消耗', '前摇']);
 // 并入其他机制、随机生成不再抽取的主机制（软控 → 迟缓，规格 2）。仍留在 SKILL_ARCHETYPE_POOL_V1 里，显式写出的照常编译。
 var 随机生成不再抽取的主机制_V1 = new Set(['软控']);
+// 系别专有主机制：只有列出的系别抽得到（伤势治疗，用户 2026-11-30 定治疗系专有）。
+var 系别专有主机制_V1 = Object.freeze({ 伤势治疗: Object.freeze(['治疗系']) });
 
 function 双向修正机制为削弱_V1(机制 = '', 大类 = '') {
   return 双向修正机制_V1.has(String(机制 || '').trim()) && String(大类 || '').trim() === '削弱类';
@@ -4161,6 +4163,16 @@ var SKILL_MECHANISM_META_V1 = (() => {
       select('cleansePriority', '净化优先级', 'CLEANSE_PRIORITY'),
       select('extraGain', '附带收益', 'CLEANSE_GAIN'),
     ],
+  });
+  // 伤势治疗（受伤机制第 6 条，用户 2026-11-30）：治疗系专有。能治到哪一级跟品质走（伤势治疗等级_V1），每处降一级：轻伤痊愈、重伤变轻、断肢接回变重伤。
+  register('伤势治疗', {
+    说明: '治疗目标身上的伤势，每处降一级（断肢接回为重伤、重伤转为轻伤、轻伤痊愈），能治的级别由品质决定。',
+    可主机制: true,
+    目标语义: '可赋予',
+    摘要提示: { skillType: '辅助', mainType: '回复类', recoverNature: '伤势治疗' },
+    designerMainHint: '回复类',
+    designerSubHint: '伤势治疗',
+    设计台参数定义: [num('cleanseCount', '治疗处数', '1', '1')],
   });
   register('感知干扰', {
     说明: '干扰目标的感知，使其判断出现偏差。',
@@ -4975,6 +4987,7 @@ var SKILL_MECHANISM_NAME_TO_PROTOTYPES_V1 = Object.freeze({
   '净化/解控': [原型编译条目('状态移除', { 状态: '任意负面' })],
   净化: [原型编译条目('状态移除', { 状态: '任意负面' })],
   解控: [原型编译条目('状态移除', { 状态: '任意负面' })],
+  伤势治疗: [原型编译条目('状态移除', { 状态: '伤势·轻' })],
   // 规格 2b（用户 2026-11-12 看过多效果主机制清单后定）：以下四个套装各只留一条。索敌干扰在战斗里已折算出命中下降、反应下降与打偏目标；
   // 标记的「被标记者闪避下降」写进状态本身（BattlePreview deriveStateCombatEffect）。
   感知干扰: [原型编译条目('决策干扰', { 干扰: '索敌干扰' })],
@@ -5047,6 +5060,12 @@ var SKILL_MECHANISM_NAME_TO_PROTOTYPES_V1 = Object.freeze({
 
 var 技能状态选项_V1 = Object.freeze(['中毒', '流血', '灼烧', '冻伤', '持续创伤', '持续恢复', '迟缓', '资源燃烧', '眩晕', '束缚', '冻结', '沉睡', '沉默', '缴械', '封甲', '致盲', '禁疗', '治疗反转', '隐匿', '探查屏蔽', '共享视野', '护盾', '无视异常', '霸体', '属性隔绝', '异常抗性', '标记', '封技', '护卫', '嘲讽', '防御剥夺', '精神抗性剥夺', '虚弱', '失控', '反噬', '精神紊乱', '魂力枯竭', '僵直', '麻痹', '混乱', '坚挺金苍蝇·武魂真身维持']);
 var 技能负面状态选项_V1 = Object.freeze(['中毒', '流血', '灼烧', '冻伤', '持续创伤', '迟缓', '资源燃烧', '眩晕', '束缚', '冻结', '沉睡', '沉默', '缴械', '封甲', '致盲', '禁疗', '治疗反转', '标记', '封技', '嘲讽', '防御剥夺', '精神抗性剥夺', '虚弱', '失控', '反噬', '精神紊乱', '魂力枯竭', '僵直', '麻痹', '混乱']);
+// 伤势治疗的级别选择（只用在 状态移除.状态）：治得了这一级及以下的伤势，每处降一级。
+var 伤势治疗状态选项_V1 = Object.freeze(['伤势·轻', '伤势·重', '伤势·断肢']);
+function 伤势治疗等级_V1(品质 = '') {
+  const 档位 = normalizeSkillTableGrade(品质);
+  return ['S', 'S+'].includes(档位) ? '伤势·断肢' : ['B', 'A'].includes(档位) ? '伤势·重' : '伤势·轻';
+}
 var 战斗外可继承技能状态选项_V1 = Object.freeze(['中毒', '灼烧', '冻伤', '虚弱', '反噬', '精神紊乱', '魂力枯竭']);
 var 日常系统状态选项_V1 = Object.freeze(['饥饿']);
 var 战斗内限定技能状态选项_V1 = Object.freeze(技能状态选项_V1.filter(状态 => !战斗外可继承技能状态选项_V1.includes(状态)));
@@ -5515,7 +5534,7 @@ var 读取原型字段选项_V1 = (原型 = '', 字段名 = '') => {
   if (原型名 === '战斗外复活' && key === '复活代价对象') return SKILL_PROTOTYPE_FIELD_OPTIONS_V1.复活代价对象;
   if (原型名 === '状态交换' && key === '状态') return Object.freeze(['任意负面', ...技能负面状态选项_V1]);
   // 触发来源（R5）：被动在「被控制时」移除触发这次被动的那一个控制状态。
-  if (原型名 === '状态移除' && key === '状态') return Object.freeze(['任意状态', '任意负面', '任意增益', '触发来源', ...SKILL_PROTOTYPE_FIELD_OPTIONS_V1.状态]);
+  if (原型名 === '状态移除' && key === '状态') return Object.freeze(['任意状态', '任意负面', '任意增益', '触发来源', ...伤势治疗状态选项_V1, ...SKILL_PROTOTYPE_FIELD_OPTIONS_V1.状态]);
   if (原型名 === '状态转移' && key === '状态') return Object.freeze(['任意状态', '任意负面', '任意增益', ...SKILL_PROTOTYPE_FIELD_OPTIONS_V1.状态]);
   if (原型名 === '状态移除' && key === '匹配原型') return Object.freeze(['无', '资源变化', '护盾变化']);
   if (原型名 === '状态移除' && key === '资源') return Object.freeze(['生命']);
@@ -5850,7 +5869,7 @@ var SKILL_UNIT_COST_TABLE_V1 = Object.freeze({
     触发方式: Object.freeze({ 立即触发: 0, 延迟触发: 3, 遥控触发: 8 }),
   }),
   时窗修正: Object.freeze({ 回合型: 5, tick型: 0.35 }),
-  状态移除: Object.freeze({ 任意状态: 10, 任意负面: 8, 任意增益: 9 }),
+  状态移除: Object.freeze({ 任意状态: 10, 任意负面: 8, 任意增益: 9, '伤势·轻': 7, '伤势·重': 12, '伤势·断肢': 18 }),
   规则防御: Object.freeze({ 免伤: 50, 免死: 80, 反射: 50 }),
   状态转移: 10,
   状态交换: 12,
@@ -7354,6 +7373,8 @@ function rollSpecialRuleArchetypeByContext(grade, type = '强攻系', roll = 1) 
 function 机制是合法生成主机制_V1(机制名 = '', context = {}) {
   const 机制 = String(机制名 || '').trim();
   if (!机制 || ['无', '无效', '未设置'].includes(机制)) return false;
+  const 专有系别 = 系别专有主机制_V1[机制];
+  if (专有系别 && !专有系别.includes(String(context?.type || context?.系别 || '').trim())) return false;
   return (
     SKILL_MECHANISM_META_V1[机制]?.可主机制 === true &&
     机制具备共享原型编译_V1(机制) &&
@@ -7368,6 +7389,7 @@ function 机制属于当前系别主候选池_V1(机制名 = '', context = {}) {
   const 大类 = 双向修正机制_V1.has(机制) && String(context?.主机制大类 || '').trim() ? String(context.主机制大类).trim() : findMainMechanicGroupByArchetype(机制);
   if (!大类) return false;
   const 系别 = String(context?.type || context?.系别 || '强攻系').trim() || '强攻系';
+  if (系别专有主机制_V1[机制] && !系别专有主机制_V1[机制].includes(系别)) return false;
   const 品质 = normalizeSkillTableGrade(context?.gradeOverride || context?.grade || context?.sourceQuality || context?.品质 || 'B');
   if (!(SKILL_MAIN_MECHANIC_DISTRIBUTION_V1[系别] || SKILL_MAIN_MECHANIC_DISTRIBUTION_V1['强攻系'] || []).some(item => String(item?.main || '').trim() === 大类)) return false;
   if (大类 === '防御类') return buildDefenseArchetypeWeightedTableByContext(品质, 系别, context?.sourceName || '').some(item => String(item?.value || '').trim() === 机制);
@@ -7435,9 +7457,12 @@ var 普通回复随机权重表_V1 = Object.freeze({
   ]),
 });
 
-function 读取普通回复随机权重表_V1(品质 = 'B') {
+// 伤势治疗（治疗系专有）：F～B 与体力恢复同权，A 以上与其余回复同权。
+function 读取普通回复随机权重表_V1(品质 = 'B', 系别 = '') {
   const 档位 = normalizeSkillTableGrade(品质);
-  return (普通回复随机权重表_V1[档位] || 普通回复随机权重表_V1.B).map(项 => ({ ...项 }));
+  const 表 = (普通回复随机权重表_V1[档位] || 普通回复随机权重表_V1.B).map(项 => ({ ...项 }));
+  if (系别专有主机制_V1.伤势治疗.includes(系别)) 表.push({ value: '伤势治疗', weight: ['A', 'S', 'S+'].includes(档位) ? 1 : 15 });
+  return 表;
 }
 
 var 普通恢复原型资源映射_V1 = Object.freeze({
@@ -8082,6 +8107,10 @@ function 读取技能机制原型条目基础预算档_V1(条目 = {}, 上下文
     }
   }
   if (原型 === '时窗修正') return 可调(Number(SKILL_UNIT_COST_TABLE_V1.时窗修正?.回合型 || 5), 45, ['调整回合', '调整tick'], ['调整次数']);
+  if (原型 === '状态移除' && 机制 === '伤势治疗') {
+    const 单位 = Number(SKILL_UNIT_COST_TABLE_V1.状态移除[伤势治疗等级_V1(上下文?.gradeOverride || 上下文?.grade || 上下文?.品质 || 'B')]);
+    return 可调(单位, 单位 * 6, ['数量'], []);
+  }
   if (原型 === '状态移除') return 可调(8, 35, ['数量'], ['持续回合']);
   if (原型 === '规则防御') {
     const 规则 = String(条目.规则 || '免伤').trim() || '免伤';
@@ -8890,13 +8919,13 @@ function rollSubModelByGrade(mainMechanic, grade, roll, context = {}) {
       S: buildDefenseArchetypeWeightedTableByContext('S', context?.type || '强攻系', context?.sourceName || ''),
     },
     回复类: {
-      F: 读取普通回复随机权重表_V1('F'),
-      D: 读取普通回复随机权重表_V1('D'),
-      C: 读取普通回复随机权重表_V1('C'),
-      B: 读取普通回复随机权重表_V1('B'),
-      A: 读取普通回复随机权重表_V1('A'),
-      S: 读取普通回复随机权重表_V1('S'),
-      'S+': 读取普通回复随机权重表_V1('S+'),
+      F: 读取普通回复随机权重表_V1('F', 系别),
+      D: 读取普通回复随机权重表_V1('D', 系别),
+      C: 读取普通回复随机权重表_V1('C', 系别),
+      B: 读取普通回复随机权重表_V1('B', 系别),
+      A: 读取普通回复随机权重表_V1('A', 系别),
+      S: 读取普通回复随机权重表_V1('S', 系别),
+      'S+': 读取普通回复随机权重表_V1('S+', 系别),
     },
     '感知/认知类': {
       C: [
@@ -9317,7 +9346,7 @@ function rollAttributeDirectionByType(type, subModel, roll, context = {}) {
   if (type === '敏攻系' && 机制 === '多属性增益' && ['力量', '敏捷'].every(属性 => hints.includes(属性))) return ['力量', '敏捷'];
   if (机制 === '魂力恢复') return ['魂力'];
   if (机制 === '精神恢复') return ['精神力'];
-  if (['体力恢复', '持续恢复', '净化/解控'].includes(机制)) return ['体力'];
+  if (['体力恢复', '持续恢复', '净化/解控', '伤势治疗'].includes(机制)) return ['体力'];
   if (['多属性增益', '多属性削弱'].includes(机制)) return pickUniqueRandom(hints, 2);
   return pickUniqueRandom(hints, 1);
 }
@@ -11640,6 +11669,9 @@ function 构建机制编译输入覆盖列表_V1(机制名 = '', 原型列表 = 
       字段.规则 ??= '束手';
       if (字段.规则 === '死亡转存活') 字段.数值 ??= 数值倍率(品质范围({ C: [0.12, 0.18], B: [0.18, 0.28], A: [0.24, 0.38], S: [0.28, 0.42], 'S+': [0.42, 0.6] }, 0.24), 0.24, 1);
       else delete 字段.数值;
+    } else if (原型 === '状态移除' && 机制 === '伤势治疗') {
+      字段.状态 = 伤势治疗等级_V1(品质);
+      字段.数量 ??= 1;
     } else if (原型 === '机制抹消') {
       字段.抹消对象 ??= 抹消对象();
     } else if (原型 === '状态交换') {
@@ -12433,7 +12465,8 @@ function 清理执行效果原型语义_V1(原型 = '', 字段 = {}, 上下文 =
   }
   if (原型 === '状态移除') {
     const 数量 = String(字段.数量 || '').trim();
-    if (数量) 字段.数量 = 数量 === '全部' ? '全部' : Math.max(1, Math.min(3, Math.round(Number(数量) || 1)));
+    // 伤势治疗按处数算，身上六个部位，上限 6；其余状态移除 3。
+    if (数量) 字段.数量 = 数量 === '全部' ? '全部' : Math.max(1, Math.min(伤势治疗状态选项_V1.includes(String(字段.状态 || '').trim()) ? 6 : 3, Math.round(Number(数量) || 1)));
     const 匹配原型 = String(字段.匹配原型 || '').trim();
     if (!['资源变化', '护盾变化'].includes(匹配原型)) {
       delete 字段.匹配原型;
@@ -12473,6 +12506,7 @@ function 清理执行效果原型语义_V1(原型 = '', 字段 = {}, 上下文 =
       delete 字段.复活后状态时限tick;
     }
   }
+  if (原型 === '状态移除' && 伤势治疗状态选项_V1.includes(String(字段.状态 || '').trim())) delete 字段.持续回合;
   if (['规则防御', '状态移除', '状态转移', '状态交换'].includes(原型) && 字段.持续回合 !== undefined) {
     const 持续回合 = Math.max(0, Math.min(10, Math.round(Number(字段.持续回合 || 0))));
     if (持续回合 > 0) 字段.持续回合 = 持续回合;
@@ -13280,6 +13314,7 @@ function 断言技能执行效果原型契约_V1(effectArray = [], path = '_效�
       } else if (effect.资源 !== undefined || effect.数值方向 !== undefined) {
         throw new Error(`技能执行结构错误:${path}[${index}]状态移除非资源变化不允许资源或数值方向`);
       }
+      if (伤势治疗状态选项_V1.includes(String(effect.状态 || '').trim()) && (effect.持续回合 !== undefined || 匹配原型)) throw new Error(`技能执行结构错误:${path}[${index}]伤势治疗不允许持续回合或匹配原型`);
       if (effect.持续回合 !== undefined) {
         const 持续回合 = Number(effect.持续回合);
         if (!Number.isFinite(持续回合) || 持续回合 < 1 || 持续回合 > 10 || Math.round(持续回合) !== 持续回合) throw new Error(`技能执行结构错误:${path}[${index}]状态移除持续回合必须为1到10的整数`);
@@ -17084,6 +17119,8 @@ function 计算单项效果COST_V1(效果 = {}, 上下文 = {}) {
   const 规则次数系数 = 原型 === '规则防御' ? Math.max(1, Math.floor(Number(效果?.次数) || 1)) *
       (String(效果?.规则 || '').trim() === '反射' ? 1 + Math.max(0, Math.min(1, Number(效果?.反射比例 ?? 0.5) || 0)) : 1)
     // 资源转移的转化比例（运行时夹在 0～2）按比例进价（11-15 排查：0.5 与 1.5 同价）。
+    // 伤势治疗按处数计价（每处一份单价；缺省 1 处、全部按 6 处）。
+    : 原型 === '状态移除' && 伤势治疗状态选项_V1.includes(选项值) ? (String(效果?.数量 ?? '').trim() === '全部' ? 6 : Math.max(1, Math.min(6, Math.floor(Number(效果?.数量) || 1))))
     : 原型 === '资源转移' && 效果?.转化比例 !== undefined ? Math.max(0, Math.min(2, Number(效果.转化比例) || 0)) : 1;
   // 死亡反噬折扣（11-15 用户点头）：分身倒下宿主反噬一种资源 30%（9 折），本命召唤兽反噬生命与精神力（8.5 折）。
   const 召唤反噬折扣 = 原型 !== '召唤生成' ? 1
@@ -18255,6 +18292,7 @@ function 读取生成补强数字字段上限_V1(效果 = {}, 字段名 = '') {
 function 读取生成补强数字字段通用上限_V1(效果 = {}, 字段名 = '') {
   const 原型 = String(效果?.原型 || '').trim();
   if (字段名 === '持续回合') {
+    if (原型 === '状态移除' && 伤势治疗状态选项_V1.includes(String(效果.状态 || '').trim())) return 0;
     if (原型 === '位移执行' && 技能原型字段值是百分比修正_V1(效果.数值) && parseSkillSignedChangeNumber(效果.数值) === 0) return 0;
     if (原型 === '护盾变化' && ['斩盾', '窃盾'].includes(String(效果.护盾模式 || '').trim())) return 0;
     if (原型 === '状态施加' && ['群体', '全场'].includes(String(效果.目标 || '').trim()) && 读取状态施加分类_V1(效果.状态) === '硬控封禁类') return 1;
@@ -18266,6 +18304,7 @@ function 读取生成补强数字字段通用上限_V1(效果 = {}, 字段名 = 
   if (字段名 === '次数') return 原型 === '规则防御' ? 5 : 0;
   if (字段名 === '攻击段数') return 原型 === '伤害结算' ? 5 : 0;
   if (字段名 === '数量') {
+    if (原型 === '状态移除' && 伤势治疗状态选项_V1.includes(String(效果.状态 || '').trim())) return 6;
     if (原型 === '状态移除' || 原型 === '状态转移') return 3;
     if (原型 === '召唤生成' && 召唤生成允许普通批量_V1(效果)) return 3;
     if (原型 === '结算修正' && ['伤害分摊', '消耗分摊'].includes(String(效果?.结算 || '').trim())) return 3;
@@ -21010,6 +21049,15 @@ function 转译技能状态施加描述_V1(效果 = {}, 目标 = '目标') {
   return `${触发前缀}使${目标}进入【${状态}】状态${打断文本}`;
 }
 
+function 转译伤势治疗对象_V1(状态 = '') {
+  return 状态 === '伤势·断肢' ? '断肢及以下伤势' : 状态 === '伤势·重' ? '重伤及轻伤' : '轻伤';
+}
+
+function 转译伤势治疗描述_V1(状态 = '', 目标 = '', 效果 = {}) {
+  const 处数 = String(效果?.数量 ?? '').trim() === '全部' ? '全部' : `${Math.max(1, Number(效果?.数量) || 1)}处`;
+  return `治疗${目标}${处数}${转译伤势治疗对象_V1(状态)}，每处降一级${状态 === '伤势·断肢' ? '（断肢接回为重伤、重伤转轻伤、轻伤痊愈）' : 状态 === '伤势·重' ? '（重伤转轻伤、轻伤痊愈）' : '（痊愈）'}`;
+}
+
 function 转译状态移除对象_V1(效果 = {}) {
   const 状态 = 格式化技能结构转译字段_V1(效果?.状态, '');
   const 匹配原型 = 格式化技能结构转译字段_V1(效果?.匹配原型, '');
@@ -21018,6 +21066,8 @@ function 转译状态移除对象_V1(效果 = {}) {
   const 状态文本 =
     状态 === '触发来源'
       ? '触发这次被动的控制状态'
+      : 伤势治疗状态选项_V1.includes(状态)
+      ? 转译伤势治疗对象_V1(状态)
       : 状态 === '任意负面'
       ? '负面状态'
       : 状态 === '任意增益'
@@ -21277,6 +21327,7 @@ function 转译单条执行效果_V1(效果 = {}, 选项 = {}) {
       return `调整${目标文本}全部持续回合窗口：${格式化技能结构转译字段_V1(效果.调整方式, '调整')}${调整值文本}${结算文本}${上限文本}${附加}`;
     }
     case '状态移除':
+      if (伤势治疗状态选项_V1.includes(String(效果.状态 || '').trim())) return 转译伤势治疗描述_V1(String(效果.状态).trim(), 目标, 效果) + 转译状态移除附加语义_V1(效果, 深度);
       return `若${目标}存在${转译状态移除对象_V1(效果)}，则移除${转译状态移除对象_V1(效果)}${效果.数量 ? `，数量${formatSkillNumber(效果.数量)}` : ''}${转译状态移除附加语义_V1(效果, 深度)}`;
     case '规则防御': {
       const 规则 = String(效果.规则 || '').trim();
@@ -21774,6 +21825,7 @@ function buildSingleSkillEffectSummary(effect) {
     case '状态施加':
       return 转译技能状态施加描述_V1(effect, target) + 持续文本;
     case '状态移除':
+      if (伤势治疗状态选项_V1.includes(String(effect.状态 || '').trim())) return 转译伤势治疗描述_V1(String(effect.状态).trim(), target, effect) + 转译状态移除附加语义_V1(effect);
       return '若' + target + '存在' + 转译状态移除对象_V1(effect) + '，则移除' + 转译状态移除对象_V1(effect) + (effect.数量 ? '，数量' + formatSkillNumber(effect.数量) : '') + 持续文本 + 转译状态移除附加语义_V1(effect);
     case '规则防御': {
       const 限定 = String(effect.规则 || '').trim() === '免伤' ? [格式化技能结构转译字段_V1(effect.限定攻击类型, ''), 格式化技能结构转译字段_V1(effect.限定元素, ''),
@@ -26524,6 +26576,7 @@ var 技能机制最低品质_V1 = Object.freeze({
   精神恢复: 'D',
   持续恢复: 'D',
   '净化/解控': 'D',
+  伤势治疗: 'D',
   感知干扰: 'D',
   标记锁定: 'D',
   共享视野: 'A',

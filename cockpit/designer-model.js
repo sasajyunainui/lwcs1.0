@@ -548,7 +548,7 @@
         '伤害分摊',
         '消耗分摊',
       ]),
-      回复类: Object.freeze(['体力恢复', '魂力恢复', '精神恢复', '持续恢复', '净化/解控']),
+      回复类: Object.freeze(['体力恢复', '魂力恢复', '精神恢复', '持续恢复', '净化/解控', '伤势治疗']),
       '感知/认知类': Object.freeze(['感知干扰', '标记锁定', '共享视野', '幻境', '催眠', '认知扭曲']),
       位移类: Object.freeze(['自身位移', '强制位移', '位移交换', '追击位移', '脱离位移']),
       特殊规则类: Object.freeze([
@@ -7048,6 +7048,8 @@
           createSkillDesignerNumberParam('duration', '持续回合', '3', '1'),
           createSkillDesignerNumberParam('stackLimit', '叠层上限', '2', '1'),
         ];
+      case '伤势治疗':
+        return [createSkillDesignerNumberParam('cleanseCount', '治疗处数', '1', '1')];
       case '净化/解控':
       case '净化':
       case '解控':

@@ -4077,6 +4077,24 @@
   }
   const injuryStateKey = part => `伤势:${part}`;
   const injuryLevelOf = (unit, part) => Math.max(0, Number(unit?.状态效果?.[injuryStateKey(part)]?.伤势等级 || 0));
+  /* 伤势治疗（受伤机制第 6 条，用户 2026-11-30：治疗系专有）：状态移除 的状态取 伤势·轻 / 伤势·重 / 伤势·断肢——治得了这一级及以下的伤势，
+     每处降一级（断肢 → 重伤 → 轻伤 → 痊愈），先重后轻、同级按 INJURY_HEAL_ORDER。其余状态移除（任意状态、驱散等）、状态转移、交换都碰不到伤势。 */
+  const INJURY_HEAL_ORDER = Object.freeze(['头部', '躯干', '右臂', '左臂', '右腿', '左腿']);
+  const INJURY_CURE_LEVEL = Object.freeze({ '伤势·轻': 1, '伤势·重': 2, '伤势·断肢': 3 });
+  const injuryCureLevel = selector => INJURY_CURE_LEVEL[String(selector ?? '').trim()] || 0;
+  const isInjuryState = state => Number(state?.伤势等级) > 0 && !!state?.伤势部位;
+  // 一次伤势治疗会动到哪些部位：[[部位, 治疗前级别]]。
+  function injuryCureParts(unit, effect = {}) {
+    const top = injuryCureLevel(effect?.状态 ?? effect?.selector);
+    if (!top) return [];
+    const list = INJURY_HEAL_ORDER.map(part => [part, injuryLevelOf(unit, part)]).filter(([, level]) => level > 0 && level <= top).sort((a, b) => b[1] - a[1]);
+    const limit = Math.max(0, Math.floor(Number(effect?.数量 ?? effect?.limit ?? 0))) || list.length;
+    return list.slice(0, limit);
+  }
+  // 治掉的战后代价（INJURY_AFTER_PRICE 尺度：每处 这一级单价 − 下一级单价）。
+  function injuryCurePrice(unit, effect = {}) {
+    return injuryCureParts(unit, effect).reduce((sum, [, level]) => sum + INJURY_AFTER_PRICE[level] - INJURY_AFTER_PRICE[level - 1], 0);
+  }
   // 这一级在这个部位意味着什么：OUT 昏迷出局、MATCH_OUT 比赛重伤强制下场、FATAL 致命（头部、躯干三级），否则留在场上。
   // 场合（用户 11-30）：头部、躯干三级只有切磋分（昏迷出局），其他场合都致命；比赛里任何部位重伤就强制下场，轮不到第三次。
   function injuryConsequence(part = '', level = 0, rules = null) {
@@ -11092,7 +11110,7 @@ function conditionSubject(condition = {}, actor = {}, target = {}, context = {})
     if (prototype === '属性修正') {
       return parseSignedValue(effect?.数值 ?? effect?.副数值, 1) >= 0;
     }
-    if (prototype === '状态移除') return /负面|减益|控制|异常/.test(String(effect?.状态 || effect?.状态名称 || ''));
+    if (prototype === '状态移除') return /负面|减益|控制|异常|^伤势·/.test(String(effect?.状态 || effect?.状态名称 || ''));
     if (prototype === '状态施加') {
       // The side follows the one polarity table (statePolarity → the skill library's 状态施加分类); a value's sign
       // is a magnitude, not a direction, so it only decides states that table does not know.
@@ -13766,6 +13784,7 @@ function conditionSubject(condition = {}, actor = {}, target = {}, context = {})
   function matchingStates(unit, selector = '任意状态') {
     const wanted = String(selector || '任意状态').trim();
     return stateEntries(unit).filter(([, state]) => {
+      if (isInjuryState(state)) return false;
       if (!wanted || wanted === '任意状态') return true;
       if (wanted === '任意负面') return statePolarity(state) < 0;
       if (wanted === '任意增益') return statePolarity(state) > 0;
@@ -13779,6 +13798,8 @@ function conditionSubject(condition = {}, actor = {}, target = {}, context = {})
     // 被动先掉再回、当场截掉生命（11-25 差分测试：3v3 驱散辅助系的黄金玳瑁躯干骨·黄金玄武壳，白掉 3070 生命）。
     if (condition?.__equipmentPassiveState === true) return false;
     const selector = String(effect.状态 ?? effect.selector ?? '').trim();
+    const cureLevel = injuryCureLevel(selector);
+    if (cureLevel || isInjuryState(condition)) return cureLevel > 0 && isInjuryState(condition) && Number(condition.伤势等级) <= cureLevel;
     if (selector === '任意负面' && statePolarity(condition) >= 0 || selector === '任意增益' && statePolarity(condition) <= 0) return false;
     if (selector && !['任意状态', '任意负面', '任意增益'].includes(selector) && key !== selector && stateName(condition) !== selector) return false;
     const prototype = String(effect.匹配原型 || '').trim(), effects = condition.战斗效果 || {};
@@ -13796,6 +13817,14 @@ function conditionSubject(condition = {}, actor = {}, target = {}, context = {})
   }
 
   function removeProjectedStates(unit, removal, worldTick = 0) {
+    if (injuryCureLevel(removal.selector ?? removal.状态)) {
+      const cured = injuryCureParts(unit, removal).map(([part, level]) => [injuryStateKey(part), unit.状态效果[injuryStateKey(part)], part, level]);
+      if (!cured.length) return [];
+      const next = new Map(cured.map(([key, state, part, level]) => [key, level > 1 ? { ...state, 状态名称: `${part}${INJURY_LEVEL_NAMES[level - 1]}`, 伤势等级: level - 1, 面板修改比例: injuryPanelRatios(part, level - 1) } : null]));
+      replaceStates(unit, stateEntries(unit).flatMap(([key, state]) => next.has(key) ? (next.get(key) ? [[key, next.get(key)]] : []) : [[key, state]]));
+      unit.final = { ...unit.final, ...buildNumericCombatStats(unit, worldTick) }; syncStaminaMaxGain(unit);
+      return cured.map(([key, state]) => [key, state]);
+    }
     const matches = stateEntries(unit).filter(([key, state]) => key !== removal.excludeKey && conditionMatchesFilter(key, state, removal));
     const limit = Math.max(0, Number(removal.limit || matches.length));
     const removed = matches.slice(0, limit || matches.length);
@@ -27437,7 +27466,7 @@ function conditionSubject(condition = {}, actor = {}, target = {}, context = {})
     isSummonUnit,
     isSummonSkillDisabled,
     shouldTriggerTraumaUnconscious,
-    INJURY_PARTS, INJURY_LEVEL_NAMES, INJURY_STEP, DAMAGE_CURVE_EXP, DAMAGE_CURVE_EXP_LOW, injuryLossPerCheck, injuryOutPerCheck, injuryAfterPerCheck, injuryEnabled, injuryChance, injuryCheckCount, injuryPickPart, injuryPartShares, injuryPanelRatios, injuryStateKey, injuryLevelOf, injuryConsequence,
+    INJURY_PARTS, INJURY_LEVEL_NAMES, INJURY_STEP, DAMAGE_CURVE_EXP, DAMAGE_CURVE_EXP_LOW, injuryLossPerCheck, injuryOutPerCheck, injuryAfterPerCheck, injuryEnabled, injuryChance, injuryCheckCount, injuryPickPart, injuryPartShares, injuryPanelRatios, injuryStateKey, injuryLevelOf, injuryConsequence, INJURY_HEAL_ORDER, injuryCureLevel, injuryCureParts, injuryCurePrice, isInjuryState,
     naturalActionOrderProfile,
     compareNaturalActionOrder,
     triggerLimitAllowed,

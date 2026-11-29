@@ -7314,7 +7314,20 @@
   /* 治疗消伤（Z47 第三期，用户 11-28）：回血把血线抬过的每个 20% 刻度消一处轻伤（先头部、躯干，再右臂、左臂、右腿、左腿）；一次回 40% 以上
      把一处重伤降成轻伤（规则写「二级要专门治疗魂技或一次回 40%+」；降一级还是直接消待用户定，先取降一级）；三级战斗中不可治。专门治伤的魂技原型是第四期。
      每处一条 state_remove / state_replace（ruleCode INJURY_HEAL），meta.injury 记部位、级别前后、回血前后。已出局（昏迷）的人不因此回场。 */
-  const INJURY_HEAL_ORDER = ['头部', '躯干', '右臂', '左臂', '右腿', '左腿'], INJURY_HEAL_BIG = 0.4;
+  const INJURY_HEAL_ORDER = previewRuntime.INJURY_HEAL_ORDER, INJURY_HEAL_BIG = 0.4;
+  function writeInjuryHealEvent({ combatData, actor, target, action, actionEvent, actionRole, part, levelBefore, level, by, extra = {} }) {
+    return writeLedgerEvent(combatData, {
+      eventKind: level <= 0 ? 'state_remove' : 'state_replace', round: Number(combatData?.回合 || 0),
+      actorId: previewRuntime.unitId(actor), actorName: previewRuntime.unitName(actor),
+      targetId: previewRuntime.unitId(target), targetName: previewRuntime.unitName(target),
+      actionName: action?.actionName, actionType: 'injury_heal', actorControl: action?.actorControl, actionRole, actionId: actionEvent?.actionId || '',
+      sourceActionId: actionEvent?.actionId || '', parentNodeId: actionEvent?.chainNodeId || '', sourceNodeId: actionEvent?.chainNodeId || '',
+      ruleCode: 'INJURY_HEAL', result: 'applied', resultState: 'SUCCESS', primaryOutcome: level <= 0 ? 'injury_healed' : 'injury_eased',
+      factType: 'STATE', operation: level <= 0 ? 'STATE_REMOVE' : 'STATE_REPLACE',
+      meta: { source: 'structured_runtime', stateName: `${part}${previewRuntime.INJURY_LEVEL_NAMES[levelBefore]}`, stateKey: previewRuntime.injuryStateKey(part), injury: { part, levelBefore, level, by, ...extra },
+        reasonText: level <= 0 ? `${previewRuntime.unitName(target)}的${part}${previewRuntime.INJURY_LEVEL_NAMES[levelBefore]}痊愈` : `${previewRuntime.unitName(target)}的${part}${previewRuntime.INJURY_LEVEL_NAMES[levelBefore]}转为${previewRuntime.INJURY_LEVEL_NAMES[level]}` },
+    });
+  }
   function settleHealInjuries({ combatData, actor, target, before, after, action, actionEvent, actionRole }) {
     if (!target?.状态效果 || previewRuntime.isSummonUnit(target)) return;
     const hpMax = Math.max(1, previewRuntime.readHpMax(target)), step = previewRuntime.INJURY_STEP;
@@ -7322,20 +7335,11 @@
     let marks = Math.max(0, Math.floor(lostBefore / step + 1e-9) - Math.floor(lostAfter / step + 1e-9));
     let big = (after - before) / hpMax >= INJURY_HEAL_BIG - 1e-9;
     const record = (part, levelBefore, level, by) => {
-      const key = previewRuntime.injuryStateKey(part), name = `${part}${previewRuntime.INJURY_LEVEL_NAMES[levelBefore]}`;
+      const key = previewRuntime.injuryStateKey(part);
       if (level <= 0) delete target.状态效果[key];
       else target.状态效果[key] = { ...target.状态效果[key], 状态名称: `${part}${previewRuntime.INJURY_LEVEL_NAMES[level]}`, 伤势等级: level, 面板修改比例: previewRuntime.injuryPanelRatios(part, level) };
       target.final = buildCombatFinalStats(target);
-      writeLedgerEvent(combatData, {
-        eventKind: level <= 0 ? 'state_remove' : 'state_replace', round: Number(combatData?.回合 || 0),
-        actorId: previewRuntime.unitId(actor), actorName: previewRuntime.unitName(actor),
-        targetId: previewRuntime.unitId(target), targetName: previewRuntime.unitName(target),
-        actionName: action?.actionName, actionType: 'injury_heal', actorControl: action?.actorControl, actionRole, actionId: actionEvent?.actionId || '',
-        sourceActionId: actionEvent?.actionId || '', parentNodeId: actionEvent?.chainNodeId || '', sourceNodeId: actionEvent?.chainNodeId || '',
-        ruleCode: 'INJURY_HEAL', result: 'applied', resultState: 'SUCCESS', primaryOutcome: level <= 0 ? 'injury_healed' : 'injury_eased',
-        factType: 'STATE', operation: level <= 0 ? 'STATE_REMOVE' : 'STATE_REPLACE',
-        meta: { source: 'structured_runtime', stateName: name, stateKey: key, injury: { part, levelBefore, level, by, hpBefore: before, hpAfter: after, hpMax } },
-      });
+      writeInjuryHealEvent({ combatData, actor, target, action, actionEvent, actionRole, part, levelBefore, level, by, extra: { hpBefore: before, hpAfter: after, hpMax } });
     };
     let eased = '';
     if (big) for (const part of INJURY_HEAL_ORDER) {
@@ -10644,6 +10648,11 @@
         bindStateSourceProvenance(combatData, target, stateName, nextRuntimeId('state-src'), stateFact);
       });
       facts.push(...unitFacts);
+      // 伤势治疗（状态移除 取伤势级别）：每处一条 INJURY_HEAL。
+      if (prototype === '状态移除') previewRuntime.INJURY_PARTS.forEach(part => {
+        const levelBefore = previewRuntime.injuryLevelOf(beforeUnit, part), level = previewRuntime.injuryLevelOf(target, part);
+        if (level < levelBefore) writeInjuryHealEvent({ combatData, actor, target, action, actionEvent, actionRole, part, levelBefore, level, by: 'SKILL' });
+      });
       // 击倒线 (type1b): another unit's effect that took this unit down to the knockdown line subdues it.
       if (!isUnitIdentityMatch(actor, unitId) && previewRuntime.readHp(target) < previewRuntime.readHp(beforeUnit)) {
         const exit = !hostileSource(combatData, actor, target) ? null : settleKnockdownExit(combatData, target, knockdownFloorOf(combatData, target), { actorId: previewRuntime.unitId(actor),
