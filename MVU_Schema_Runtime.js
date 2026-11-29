@@ -2907,6 +2907,7 @@ function 成长技能槽已写实_V1(技能 = null, 模板 = {}) {
   if (!技能 || typeof 技能 !== 'object' || Array.isArray(技能)) return false;
   const 技能名 = String(技能.魂技名 || '').trim();
   const 模板技能名 = String(模板?.技能数据?.魂技名 || 模板?.魂技名 || '').trim();
+  if (技能名 === '武魂真身' && 模板技能名 && 模板技能名 !== '武魂真身') return false;
   const 文本 = [技能.魂技名, 技能.画面描述, 技能.效果描述].map(值 => String(值 || '').trim()).filter(Boolean).join('\n');
   if (!文本) return false;
   if (模板技能名 && 技能名 && 模板技能名 !== 技能名) return false;
@@ -2997,7 +2998,13 @@ function 写入成长魂骨技能_V1(角色 = {}, 模板 = {}, 变更列表 = nu
   const 技能键 = String(路径片段[3] || '').trim();
   if (路径片段.length !== 4 || 路径片段[0] !== '魂骨' || 路径片段[2] !== '附带技能' || !魂骨槽位列表_V1.includes(魂骨键) || !技能键 || 技能键 !== String(技能数据?.魂技名 || '').trim()) return false;
   if (!角色.魂骨 || typeof 角色.魂骨 !== 'object' || Array.isArray(角色.魂骨)) 角色.魂骨 = {};
-  if (!角色.魂骨[魂骨键] || typeof 角色.魂骨[魂骨键] !== 'object' || Array.isArray(角色.魂骨[魂骨键])) 角色.魂骨[魂骨键] = { 名称: 魂骨键 };
+  if (!角色.魂骨[魂骨键] || typeof 角色.魂骨[魂骨键] !== 'object' || Array.isArray(角色.魂骨[魂骨键])) {
+    角色.魂骨[魂骨键] = { 名称: `${角色名 ? `${角色名}的` : ''}${魂骨键}` };
+  }
+  const 现有魂骨名 = String(角色.魂骨[魂骨键].名称 || '').trim();
+  if (!现有魂骨名 || 现有魂骨名 === '无' || isAiTodoText(现有魂骨名)) {
+    角色.魂骨[魂骨键].名称 = String(模板?.魂骨名 || '').trim() || `${角色名 ? `${角色名}的` : ''}${魂骨键}`;
+  }
   if (!角色.魂骨[魂骨键].附带技能 || typeof 角色.魂骨[魂骨键].附带技能 !== 'object' || Array.isArray(角色.魂骨[魂骨键].附带技能)) 角色.魂骨[魂骨键].附带技能 = {};
   if (成长技能槽已写实_V1(角色.魂骨[魂骨键].附带技能[技能键], 模板)) return false;
   角色.魂骨[魂骨键].附带技能[技能键] = 技能数据;
@@ -3333,7 +3340,10 @@ function 写入已过时成长技能模板_V1(角色 = {}, 角色名 = '', 当�
         const 魂环 = 读取成长模板目标魂环_V1(角色, 模板?.写入路径);
         const 技能键 = String(模板?.写入路径 || '').split('.').map(片段 => 片段.trim()).filter(Boolean)[3] || '';
         const 现有 = 魂环?.[技能键];
-        if (现有 && typeof 现有 === 'object' && String(现有.魂技名 || '').trim() && !/待补全|AI_TODO/.test(String(现有.魂技名 || ''))) return;
+        const 现有魂技名 = String(现有?.魂技名 || '').trim();
+        const 模板魂技名 = String(模板?.技能数据?.魂技名 || 模板?.魂技名 || '').trim();
+        const 是默认真身占位 = 现有魂技名 === '武魂真身' && 模板魂技名 && 模板魂技名 !== '武魂真身';
+        if (现有 && typeof 现有 === 'object' && 现有魂技名 && !/待补全|AI_TODO/.test(现有魂技名) && !是默认真身占位) return;
       }
       if (写入成长技能模板_V1(角色, 模板, [], 角色名)) 写入数 += 1;
     });
@@ -6501,6 +6511,11 @@ function 规范化Schema根转换_V1(data = {}, 选项 = {}) {
     } else {
       autoBreakthrough(data, 突破补环选项);
     }
+    // autoBreakthrough 可能为整十级瓶颈或突破角色补出新魂环，需再补跑一遍过时成长模板以写入专属魂技（避免新环停留在待补全/通用真身）。
+    _(data.char).forEach((char, charName) => {
+      if (!char || typeof char !== 'object' || Array.isArray(char)) return;
+      if (写入已过时成长技能模板_V1(char, charName, currentTick, data) > 0) 本轮补齐魂环角色.add(charName);
+    });
     // 魂技预算复核（11-15）：新魂环的魂技在这里按当前面板生成，面板在下面才重算，变了就在重算后复核一次。
     const 魂技预算面板快照表 = new Map(Object.entries(data.char || {}).map(([角色名, 角色数据]) => [角色名, typeof 面板预算快照_V1 === 'function' ? 面板预算快照_V1(角色数据) : '']));
     if (是否新档初始化) {
@@ -7563,11 +7578,19 @@ function 规范化Schema根转换_V1(data = {}, 选项 = {}) {
               soulSpirit.描述 = buildSoulSpiritDescriptionTodoText(soulSpirit);
             ensureDisplayText(soulSpirit, '品质', AI_TODO_SOUL_SPIRIT_QUALITY);
             if (Object.prototype.hasOwnProperty.call(soulSpirit, '附机制候选')) delete soulSpirit.附机制候选;
-            取魂灵魂环条目_V1(soulSpirit).forEach(([, ringData]) => {
+            取魂灵魂环条目_V1(soulSpirit).forEach(([ringKey, ringData]) => {
               if (!ringData || typeof ringData !== 'object') return;
+              const ringIndex = Math.max(1, Number((String(ringKey || '').match(/\d+/) || [1])[0]));
+              const ringAge = Number(ringData?.年限 || soulSpirit?.年限 || 0) || undefined;
+              const sourceQuality = String(soulSpirit?.品质 || '').trim();
               ensureDisplayText(ringData, '颜色', '无');
               injectDisplaySkillMapDefaults(Object.fromEntries(取魂环魂技条目_V1(ringData)), skillName => ({
                 type: 武魂系别,
+                ringIndex,
+                魂环位: ringIndex,
+                ...(ringAge ? { age: ringAge, ringAge } : {}),
+                ...(sourceQuality && !isAiTodoText(sourceQuality) ? { sourceQuality, 来源品质: sourceQuality } : {}),
+                path: `char.${charName}.${spiritKey}.${soulSpiritKey}.${ringKey}.${skillName}`,
                 允许机制决策临时,
                 textContext: {
                   spiritName:
@@ -7589,13 +7612,19 @@ function 规范化Schema根转换_V1(data = {}, 选项 = {}) {
               }));
             });
           });
-          取武魂直接魂环条目_V1(spiritData).forEach(([, ringData]) => {
+          取武魂直接魂环条目_V1(spiritData).forEach(([ringKey, ringData]) => {
             if (!ringData || typeof ringData !== 'object') return;
+            const ringIndex = Math.max(1, Number((String(ringKey || '').match(/\d+/) || [1])[0]));
+            const ringAge = Number(ringData?.年限 || 0) || undefined;
             ensureDisplayText(ringData, '颜色', '无');
             ensureDisplayText(ringData, '来源', '无');
             if (Object.prototype.hasOwnProperty.call(ringData, '附机制候选')) delete ringData.附机制候选;
             injectDisplaySkillMapDefaults(Object.fromEntries(取魂环魂技条目_V1(ringData)), skillName => ({
               type: 武魂系别,
+              ringIndex,
+              魂环位: ringIndex,
+              ...(ringAge ? { age: ringAge, ringAge } : {}),
+              path: `char.${charName}.${spiritKey}.${ringKey}.${skillName}`,
               允许机制决策临时,
               textContext: {
                 spiritName:

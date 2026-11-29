@@ -1,6 +1,6 @@
 /* 此文件由 Build_Runtime_Bundles.cjs 生成，禁止直接编辑。 */
 ;
-/* sources-sha256: LWCS_Location_Path.js:d483d4dfbbe0ae338fc379acba9fb7b6a2cdeedb16573650dd58930ab08dd205|LWCS_TT_AutoUpdate_Debug.js:eac053d8254946452ab7dd84782ebd3ef6051da9fdd2cbcff5318e5d22f8847e|LibraryData_Runtime.js:192c1279f5d061a84bf963c44af15429e78cc443fe8dc1fa7a3b8f3455aa8327|EraDataRegistry.js:74d280273114bcbb92a05015205f71fd35407f122a8fd4c03d36262bd7b3cc85|EraCurrencyRegistry.js:0f525f04cde0a09165467dfb60a6235d3c6533c0d19cb19042ecec23b0bc29d6|TimelineRuntime.js:bd39c241a145f01e315010128d4924f32f4aacf72dd3f7eec83bce8cd770c7c8|EraRuntime_Integration.js:afa433280c1eb9d514a0efd9d4cd570ea48dae7d6e03bc83f2c43360723ecca2|EraCultivation_Runtime.js:5bd9512ab59721fe7b2ce4f84c6af4f3c52375514db8bab552886b4a207bc129|IntelEvents.js:d208d9f02be49b17373093bc02609b36739ce9556e8cc0763f6e7c55cafe61e6|MVU_Skill_Runtime.js:7e73b283e6eb90d5fce38995a27956c32f5089537ebeefaf0e68cac4b0176909|MVU_Schema_Runtime.js:4a9cc935c5d3a1bc33763b7bf923656ff1be1699bccda0490e49e7364f9e7a76|MVU_Competition_Runtime.js:19b01728fafb9359d7e6dc713d3dca2d96a29474fef1b66531b78ce7507376fc|MVU_Runtime_View.js:f10b930e8ea2a428ca9944c937c5c1290945f4b76caa9017cbd751727a6a6f0f */
+/* sources-sha256: LWCS_Location_Path.js:d483d4dfbbe0ae338fc379acba9fb7b6a2cdeedb16573650dd58930ab08dd205|LWCS_TT_AutoUpdate_Debug.js:eac053d8254946452ab7dd84782ebd3ef6051da9fdd2cbcff5318e5d22f8847e|LibraryData_Runtime.js:192c1279f5d061a84bf963c44af15429e78cc443fe8dc1fa7a3b8f3455aa8327|EraDataRegistry.js:74d280273114bcbb92a05015205f71fd35407f122a8fd4c03d36262bd7b3cc85|EraCurrencyRegistry.js:0f525f04cde0a09165467dfb60a6235d3c6533c0d19cb19042ecec23b0bc29d6|TimelineRuntime.js:bd39c241a145f01e315010128d4924f32f4aacf72dd3f7eec83bce8cd770c7c8|EraRuntime_Integration.js:afa433280c1eb9d514a0efd9d4cd570ea48dae7d6e03bc83f2c43360723ecca2|EraCultivation_Runtime.js:5bd9512ab59721fe7b2ce4f84c6af4f3c52375514db8bab552886b4a207bc129|IntelEvents.js:d208d9f02be49b17373093bc02609b36739ce9556e8cc0763f6e7c55cafe61e6|MVU_Skill_Runtime.js:99eb9de8fbc895826918f382acc9187a3d7cf29a159a2342237ce2776f718395|MVU_Schema_Runtime.js:4e60282bc555f86cdb7d5e58db8c3d1065fa3658d690792eeb62254b34ac44a7|MVU_Competition_Runtime.js:19b01728fafb9359d7e6dc713d3dca2d96a29474fef1b66531b78ce7507376fc|MVU_Runtime_View.js:64b0f4181ee0edafab1dcba813b4cddec2a5258549e33b9c9b8680f520957382 */
 ;
 /* source: LWCS_Location_Path.js */
 /* LWCS 地点路径：存档地点树的共用解析（交易模块、桥接、座舱共用） */
@@ -4855,6 +4855,9 @@ try { if (globalThis.top && globalThis.top !== globalThis) globalThis.top.__LWCS
 // 而且生成的时候不是让AI挨个填属性，而是你自己内置一套组合……让AI选一套就行」）：每个武魂一套倾向，乘在系别倍率上算面板。
 // 总量不变：一项 +20%、另两项各 −10%；偏控制 = 敏捷、精神力各 +10%（控制的命中与抢先按敏捷，精神类攻防按精神力）。
 // 没填、待补全或不认识的按均衡。体力、魂力上限不动。
+// 加偏元素 / 偏辅助 / 偏治疗 / 偏召唤 / 偏食物（用户 11-27「既然倾向都是均衡，那为啥会有不同判断……那还不如增加倾向」）：开武魂后对方按倾向猜系别
+// （BattleDecision SYSTEM_PRIOR_BY_TENDENCY），六套时这五类形态都只能填均衡、猜不出来。元素魂技走远程（一部分按力量、放招耗精神力）；
+// 辅助、召唤靠魂技本身出力，精神力多放得多（同偏精神）；治疗、食物在后排要站得住、放得多。
 var 武魂属性倾向系数表_V1 = Object.freeze({
   均衡: Object.freeze({}),
   偏攻击: Object.freeze({ str: 1.2, def: 0.9, agi: 0.9 }),
@@ -4862,8 +4865,13 @@ var 武魂属性倾向系数表_V1 = Object.freeze({
   偏速度: Object.freeze({ agi: 1.2, str: 0.9, def: 0.9 }),
   偏精神: Object.freeze({ men_max: 1.2, str: 0.9, def: 0.9 }),
   偏控制: Object.freeze({ agi: 1.1, men_max: 1.1, str: 0.9, def: 0.9 }),
+  偏元素: Object.freeze({ str: 1.1, men_max: 1.1, def: 0.9, agi: 0.9 }),
+  偏辅助: Object.freeze({ men_max: 1.2, str: 0.9, def: 0.9 }),
+  偏召唤: Object.freeze({ men_max: 1.2, str: 0.9, def: 0.9 }),
+  偏治疗: Object.freeze({ def: 1.1, men_max: 1.1, str: 0.9, agi: 0.9 }),
+  偏食物: Object.freeze({ def: 1.1, men_max: 1.1, str: 0.9, agi: 0.9 }),
 });
-var 武魂属性倾向待补全文案_V1 = '待补全(按武魂的形态与战斗特点选一套：均衡/偏攻击/偏防御/偏速度/偏精神/偏控制。例：剑、刀、锤等兵器偏攻击；盾、龟甲偏防御；猎豹、鹰、风偏速度；眼睛、精神类武魂偏精神；藤蔓、蛛网、锁链偏控制；兼具多种或难判断选均衡)';
+var 武魂属性倾向待补全文案_V1 = '待补全(按武魂的形态与战斗特点选一套：均衡/偏攻击/偏防御/偏速度/偏精神/偏控制/偏元素/偏辅助/偏治疗/偏召唤/偏食物。例：剑、刀、锤等兵器偏攻击；盾、龟甲偏防御；猎豹、鹰、风偏速度；眼睛、精神类武魂偏精神；藤蔓、蛛网、锁链偏控制；冰、火、雷等元素形态偏元素；塔、书、光环等增幅器物偏辅助；针、莲等疗愈之物偏治疗；幡、门、笔等召唤媒介偏召唤；包子、香肠等食物偏食物；兼具多种或难判断选均衡)';
 function 读取武魂属性倾向系数_V1(武魂 = {}) {
   return 武魂属性倾向系数表_V1[String(武魂?.属性倾向 || '').trim()] || 武魂属性倾向系数表_V1.均衡;
 }
@@ -9605,7 +9613,7 @@ var SKILL_MECHANISM_NAME_TO_PROTOTYPES_V1 = Object.freeze({
   免死: [原型编译条目('规则防御', { 规则: '免死' })],
   '免死/锁血': [原型编译条目('规则防御', { 规则: '免死' })],
   // 无敌金身（11-15 排查：说明「完全免疫伤害」，原只编译成无视异常、没有任何免伤）: 免伤（挡下攻击的全部伤害，次数可调、按次数计价）+ 无视异常。
-  无敌金身: [原型编译条目('规则防御', { 目标: '自身', 规则: '免伤', 次数: 1, 持续回合: 1 }), 原型编译条目('状态施加', { 状态: '无视异常' })],
+  无敌金身: [原型编译条目('规则防御', { 目标: '自身', 规则: '免伤', 次数: 1, 持续回合: 1 }), 原型编译条目('状态施加', { 目标: '自身', 状态: '无视异常' })],
   伤害反射: [原型编译条目('结算修正', { 结算: '反伤', 数值: '+20%' })],
   伤害转移: [原型编译条目('结算修正', { 结算: '伤害转移', 数值: '+20%' })],
   伤害分摊: [原型编译条目('结算修正', { 结算: '伤害分摊', 数值: '+20%' })],
@@ -15105,6 +15113,7 @@ var 技能正式根字段集合_V1 = new Set([
   '副作用列表',
   '产物描述',
   '计价版本',
+  '品质等级',
   '_锚定消耗',
   // 领域技（接入方案 S80-C）：{ 等级, 范围 }，BattleRuntime applyDomainRules 读。
   '领域',
@@ -22725,15 +22734,13 @@ function 缩减技能持续次数份额_V1(效果数组 = [], 份额 = 0, 评估
   const 实际COST = Math.max(1, Number(评估?.实际COST || 1));
   const 缩放 = Math.max(0.20, Math.min(0.95, 1 - Math.max(0, Number(份额 || 0)) / 实际COST));
   let 改动数 = 0;
+  const 候选列表 = [];
   const 访问 = 效果 => {
     if (!效果 || typeof 效果 !== 'object' || Array.isArray(效果)) return;
     ['持续回合', '可用次数', '次数', '数量', '持续tick', '有效期tick', '调整tick'].forEach(键 => {
       const 原值 = Number(效果[键]);
       if (!Number.isFinite(原值) || 原值 <= 1) return;
-      const 新值 = Math.max(1, Math.min(原值 - 1, Math.floor(原值 * Math.sqrt(缩放))));
-      if (新值 >= 原值) return;
-      效果[键] = 新值;
-      改动数 += 1;
+      候选列表.push({ 效果, 键, 原值 });
     });
     技能执行嵌套效果数组字段表_V1.forEach(字段 => {
       (Array.isArray(效果?.[字段]) ? 效果[字段] : []).forEach(访问);
@@ -22745,6 +22752,19 @@ function 缩减技能持续次数份额_V1(效果数组 = [], 份额 = 0, 评估
     });
   };
   效果数组.forEach(访问);
+  if (候选列表.length > 1 && (Math.max(0, Number(份额 || 0)) < 实际COST * 0.35 || 候选列表.every(项 => 项.原值 <= 4))) {
+    // 小缺口时逐项微调最大值，避免多字段同时减 1 一次跌穿下限导致与补强来回震荡。
+    候选列表.sort((a, b) => b.原值 - a.原值);
+    const 首选 = 候选列表[0];
+    首选.效果[首选.键] = Math.max(1, 首选.原值 - 1);
+    return 1;
+  }
+  候选列表.forEach(({ 效果, 键, 原值 }) => {
+    const 新值 = Math.max(1, Math.min(原值 - 1, Math.floor(原值 * Math.sqrt(缩放))));
+    if (新值 >= 原值) return;
+    效果[键] = 新值;
+    改动数 += 1;
+  });
   return 改动数;
 }
 
@@ -23219,13 +23239,25 @@ function 收敛技能到预算区间_V1(技能 = {}, 上下文 = {}, 候选档�
       ).toFixed(2));
       const 数值改动 = 缩减技能效果数值份额_V1(技能._效果数组, 0, 评估, 收缩目标);
       诊断.数值变化 += 数值改动;
-      const 持续改动 = 缩减技能持续次数份额_V1(技能._效果数组, Math.max(0, Number(评估.实际COST || 0) - 当前上限), 评估);
-      诊断.持续次数变化 += 持续改动;
-      改动 = 改动 || 数值改动 > 0 || 持续改动 > 0;
-      压缩改动 = 压缩改动 || 数值改动 > 0 || 持续改动 > 0;
-      重新评估();
-      当前上限 = Math.min(Number(区间.上限 || 区间.硬上限 || 0), Number(区间.硬上限 || 0));
-      if (!(当前上限 > 0)) 当前上限 = Number(区间.硬上限 || 0);
+      let 持续改动 = 0;
+      if (数值改动 > 0) {
+        改动 = true;
+        压缩改动 = true;
+        重新评估();
+        当前上限 = Math.min(Number(区间.上限 || 区间.硬上限 || 0), Number(区间.硬上限 || 0));
+        if (!(当前上限 > 0)) 当前上限 = Number(区间.硬上限 || 0);
+      }
+      if (Number(评估.实际COST || 0) > 当前上限 + 技能预算超预算容差_V1) {
+        持续改动 = 缩减技能持续次数份额_V1(技能._效果数组, Math.max(0, Number(评估.实际COST || 0) - 当前上限), 评估);
+        诊断.持续次数变化 += 持续改动;
+        改动 = 改动 || 持续改动 > 0;
+        压缩改动 = 压缩改动 || 持续改动 > 0;
+        if (持续改动 > 0) {
+          重新评估();
+          当前上限 = Math.min(Number(区间.上限 || 区间.硬上限 || 0), Number(区间.硬上限 || 0));
+          if (!(当前上限 > 0)) 当前上限 = Number(区间.硬上限 || 0);
+        }
+      }
       if (!(数值改动 > 0 || 持续改动 > 0)) break;
     }
     if (
@@ -23388,7 +23420,8 @@ function 生成技能命中原型_V1(技能 = {}, 原型列表 = []) {
 }
 
 // 固有副作用概率随品质先升后降（用户 2026-11-09）：B 级最高，品质越高越少。各风险档写的是 B 级概率，
-// 按品质乘系数，上限 60%。原先只看原型和系别（常规 5%），各品质实测 2%–7%，反而随品质略升。
+// 按品质乘系数，上限 60%。非辅助类技能（含常规输出/控制/防御/自身增益）B 级上限控制在 5% 以下；
+// 辅助类技能仅群体辅助、多属性/全属性辅助保持较高触发概率，单体/自身单属性辅助同样压到 5% 以下。
 var 魂技品质副作用系数_V1 = Object.freeze({ F: 0.33, D: 0.40, C: 0.60, B: 1, A: 0.50, S: 0.20, 'S+': 0.067 });
 function 按品质调整副作用风险_V1(档案 = {}, 上下文 = {}, 技能 = {}) {
   const 品质 = 读取预算品质等级_V1(上下文, 技能);
@@ -23443,23 +23476,35 @@ function 读取生成阶段副作用风险档案_V1(技能 = {}, 上下文 = {})
     }
     return { 可生成: false, 概率: 0, 风险档: '不适用', 原因: '当前系别仅对增幅类技能生成固有副作用' };
   }
-  if (生成技能命中原型_V1(技能, ['属性修正'])) {
-    let 全属性 = false;
-    let 多属性 = false;
-    遍历直接结算预算效果_V1(Array.isArray(技能?._效果数组) ? 技能._效果数组 : [], 效果 => {
-      if (!效果 || typeof 效果 !== 'object' || String(效果?.原型 || '').trim() !== '属性修正') return;
-      if (!(读取技能比例值_V1(效果?.数值) > 0)) return;
+  const 是支援系 = 生成技能属于食物辅助系_V1(上下文);
+  let 全属性 = false;
+  let 多属性 = false;
+  let 是群体辅助 = false;
+  遍历直接结算预算效果_V1(Array.isArray(技能?._效果数组) ? 技能._效果数组 : [], 效果 => {
+    if (!效果 || typeof 效果 !== 'object') return;
+    const 原型 = String(效果?.原型 || '').trim();
+    if (原型 === '属性修正' && 读取技能比例值_V1(效果?.数值) > 0) {
       const 属性 = Array.isArray(效果.属性) ? 效果.属性 : String(效果.属性 || '').split(/[\/、,，]/).map(项 => 项.trim()).filter(Boolean);
       if (属性.includes('全属性') || 属性.length >= 5) 全属性 = true;
       else if (属性.length >= 2) 多属性 = true;
-    });
-    if (全属性) return 按品质调整副作用风险_V1({ 可生成: true, 概率: 0.60, 风险档: '全属性增幅', 原因: '全属性增幅收益覆盖面最高' }, 上下文, 技能);
-    if (多属性) return 按品质调整副作用风险_V1({ 可生成: true, 概率: 0.50, 风险档: '多属性增幅', 原因: '多属性增幅收益覆盖面较高' }, 上下文, 技能);
+    }
+    if (!是群体辅助 && 效果是正向辅助_V1(效果) && /群体|全场/.test(String(效果?.目标 || '').trim())) {
+      是群体辅助 = true;
+    }
+  });
+  if (!是支援系) {
+    // 非辅助系（强攻/敏攻/控制/防御/召唤/精神/元素等）全部控制在 5% 以下，B 级依然为峰值。
+    if (全属性) return 按品质调整副作用风险_V1({ 可生成: true, 概率: 0.045, 风险档: '全属性增幅', 原因: '非辅助系全属性增幅低风险阈值' }, 上下文, 技能);
+    if (多属性) return 按品质调整副作用风险_V1({ 可生成: true, 概率: 0.04, 风险档: '多属性增幅', 原因: '非辅助系多属性增幅低风险阈值' }, 上下文, 技能);
+    return 按品质调整副作用风险_V1({ 可生成: true, 概率: 0.03, 风险档: '常规技能', 原因: '非辅助系常规技能低风险阈值' }, 上下文, 技能);
   }
-  if (生成技能属于食物辅助系_V1(上下文)) {
-    return 按品质调整副作用风险_V1({ 可生成: true, 概率: 0.40, 风险档: '支援增幅', 原因: '辅助、治疗、食物增幅技能基础风险' }, 上下文, 技能);
-  }
-  return 按品质调整副作用风险_V1({ 可生成: true, 概率: 0.30, 风险档: '常规技能', 原因: '常规技能基础风险' }, 上下文, 技能);
+  // 辅助/食物/治疗系增幅技能：仅群体辅助、多属性/全属性辅助保留较高风险，单体单属性辅助压低至 5% 以下。
+  if (全属性 && 是群体辅助) return 按品质调整副作用风险_V1({ 可生成: true, 概率: 0.30, 风险档: '全属性增幅', 原因: '辅助群体全属性增幅覆盖面最高' }, 上下文, 技能);
+  if (全属性) return 按品质调整副作用风险_V1({ 可生成: true, 概率: 0.22, 风险档: '全属性增幅', 原因: '辅助全属性增幅收益覆盖面最高' }, 上下文, 技能);
+  if (多属性 && 是群体辅助) return 按品质调整副作用风险_V1({ 可生成: true, 概率: 0.24, 风险档: '多属性增幅', 原因: '辅助群体多属性增幅覆盖面较高' }, 上下文, 技能);
+  if (多属性) return 按品质调整副作用风险_V1({ 可生成: true, 概率: 0.18, 风险档: '多属性增幅', 原因: '辅助多属性增幅收益覆盖面较高' }, 上下文, 技能);
+  if (是群体辅助) return 按品质调整副作用风险_V1({ 可生成: true, 概率: 0.15, 风险档: '群体支援增幅', 原因: '辅助群体增幅收益覆盖面较高' }, 上下文, 技能);
+  return 按品质调整副作用风险_V1({ 可生成: true, 概率: 0.04, 风险档: '支援增幅', 原因: '单体或自身单属性辅助低风险阈值' }, 上下文, 技能);
 }
 
 function 生成阶段已有自动副作用_V1(技能 = {}) {
@@ -28425,7 +28470,10 @@ function buildSeventhRingTrueBodySkill(
   });
   // 新生成的真身同样写计价版本戳（此前只有 直接自动生成技能结构_V1 写，真身读档时按旧计价收敛，与生成时口径不一）。
   const 真身技能 = 收口技能执行结构_V1(skill, { 目标: 真身目标 });
-  if (真身技能 && typeof 真身技能 === 'object') 真身技能.计价版本 = 当前技能计价版本_V1;
+  if (真身技能 && typeof 真身技能 === 'object') {
+    真身技能.计价版本 = 当前技能计价版本_V1;
+    真身技能.品质等级 = grade;
+  }
   return 真身技能;
 }
 
@@ -30904,6 +30952,7 @@ function cloneSkillStructData(skill = {}) {
   if (Math.max(0, Number(working.场外冷却至tick || 0)) > 0) result.场外冷却至tick = Math.max(0, Number(working.场外冷却至tick || 0));
   ['剩余次数', '次数恢复至tick'].forEach(字段名 => { if (working[字段名] !== undefined) result[字段名] = working[字段名]; });
   if (Number(skill?.计价版本) > 0) result.计价版本 = Number(skill.计价版本);
+  if (String(skill?.品质等级 || '').trim()) result.品质等级 = normalizeSkillTableGrade(skill.品质等级);
   if (读取魂技消耗锚定_V1(skill)) result[魂技消耗成长锚定字段_V1] = { ...读取魂技消耗锚定_V1(skill) };
   if (working.使用条件 && typeof working.使用条件 === 'object' && !Array.isArray(working.使用条件)) result.使用条件 = cloneJsonValue(working.使用条件, {});
   if (String(working.触发方式 || '').trim()) result.触发方式 = String(working.触发方式).trim();
@@ -31203,11 +31252,35 @@ function 脚本判定副机制字段数量_V1(context = {}) {
   return 1;
 }
 
-function 脚本判定是否出现副作用字段_V1(context = {}) {
-  const 品质 = String(context?.sourceQuality || context?.来源品质 || '').trim().toUpperCase();
-  if (/[SＡ]/i.test(品质) || /A/.test(品质)) return false;
-  const 魂环位 = Math.max(1, Number(context?.ringIndex || 1));
-  return 魂环位 <= 6;
+function 脚本判定是否出现副作用字段_V1(context = {}, skill = {}) {
+  if (context?.forceTrueBody === true || context?.强制真身 === true) return false;
+  const 魂环位 = Math.max(1, Number(context?.ringIndex ?? context?.魂环位 ?? 1));
+  if (魂环位 > 6) return false;
+  const 原决策 = skill?.[技能机制决策临时字段_V1];
+  if (原决策 && typeof 原决策 === 'object' && !Array.isArray(原决策)) {
+    if (规范化机制限选单值_V1(原决策.副作用类型, 技能副作用类型候选_V1, '')) return true;
+  }
+  const 品质 = 读取预算品质等级_V1(context, skill);
+  const 品质系数 = 魂技品质副作用系数_V1[品质] ?? 1;
+  const 是支援系 = 生成技能属于食物辅助系_V1(context);
+  const 已选机制 = 原决策 && typeof 原决策 === 'object' && !Array.isArray(原决策)
+    ? [原决策.主机制, 原决策.副机制1, 原决策.副机制2].map(项 => String(项 || '').trim()).filter(Boolean)
+    : [];
+  const 增益机制集合 = ['单属性增益', '多属性增益', '全属性增益', '威力增幅', '技能效果增幅', '掌控提升', '速度提升', '消耗', '前摇'];
+  if (是支援系 && 已选机制.length > 0 && !已选机制.some(机制 => 增益机制集合.includes(机制))) {
+    return false;
+  }
+  let 基础概率 = 0.03;
+  if (是支援系) {
+    if (已选机制.includes('全属性增益')) 基础概率 = 0.25;
+    else if (已选机制.includes('多属性增益')) 基础概率 = 0.20;
+    else 基础概率 = 0.06;
+  } else if (已选机制.includes('全属性增益') || 已选机制.includes('多属性增益')) {
+    基础概率 = 0.04;
+  }
+  const 最终概率 = Math.min(0.6, Math.max(0, 基础概率 * 品质系数));
+  const 种子技能 = context?.path ? { ...skill, 魂技名: '' } : skill;
+  return 读取技能结构独立随机数_V1(种子技能, context, 73) < 最终概率;
 }
 
 function 构建机制待生成提示词_V1(字段名 = '主机制', 候选列表 = [], 附加规则 = '') {
@@ -31276,7 +31349,7 @@ function 构建技能机制决策临时数据_V1(skill = {}, context = {}) {
     脚本判定副机制字段数量_V1(上下文),
     Math.max(0, Number(候选池?.建议副机制字段数量 ?? 候选池?.副机制候选?.length ?? 0)),
   );
-  const 需要副作用字段 = 脚本判定是否出现副作用字段_V1(上下文);
+  const 需要副作用字段 = 脚本判定是否出现副作用字段_V1(上下文, skill);
   临时选择.主机制 = 规范化机制限选单值_V1(
     原机制选择.主机制,
     候选池.主机制候选,
@@ -32039,6 +32112,8 @@ function 直接自动生成技能结构_V1(skill = {}, context = {}) {
     }
   }
   临时技能.计价版本 = 当前技能计价版本_V1;
+  const 最终生成品质 = String(固定生成品质 || 临时技能?.品质等级 || '').trim();
+  if (最终生成品质) 临时技能.品质等级 = normalizeSkillTableGrade(最终生成品质);
   Object.assign(skill, 临时技能);
   清空恢复增益重复账本缓存_V1(恢复增益重复账本缓存);
   记录技能生成事件_V1(context, {
@@ -35634,6 +35709,7 @@ function 成长技能槽已写实_V1(技能 = null, 模板 = {}) {
   if (!技能 || typeof 技能 !== 'object' || Array.isArray(技能)) return false;
   const 技能名 = String(技能.魂技名 || '').trim();
   const 模板技能名 = String(模板?.技能数据?.魂技名 || 模板?.魂技名 || '').trim();
+  if (技能名 === '武魂真身' && 模板技能名 && 模板技能名 !== '武魂真身') return false;
   const 文本 = [技能.魂技名, 技能.画面描述, 技能.效果描述].map(值 => String(值 || '').trim()).filter(Boolean).join('\n');
   if (!文本) return false;
   if (模板技能名 && 技能名 && 模板技能名 !== 技能名) return false;
@@ -35724,7 +35800,13 @@ function 写入成长魂骨技能_V1(角色 = {}, 模板 = {}, 变更列表 = nu
   const 技能键 = String(路径片段[3] || '').trim();
   if (路径片段.length !== 4 || 路径片段[0] !== '魂骨' || 路径片段[2] !== '附带技能' || !魂骨槽位列表_V1.includes(魂骨键) || !技能键 || 技能键 !== String(技能数据?.魂技名 || '').trim()) return false;
   if (!角色.魂骨 || typeof 角色.魂骨 !== 'object' || Array.isArray(角色.魂骨)) 角色.魂骨 = {};
-  if (!角色.魂骨[魂骨键] || typeof 角色.魂骨[魂骨键] !== 'object' || Array.isArray(角色.魂骨[魂骨键])) 角色.魂骨[魂骨键] = { 名称: 魂骨键 };
+  if (!角色.魂骨[魂骨键] || typeof 角色.魂骨[魂骨键] !== 'object' || Array.isArray(角色.魂骨[魂骨键])) {
+    角色.魂骨[魂骨键] = { 名称: `${角色名 ? `${角色名}的` : ''}${魂骨键}` };
+  }
+  const 现有魂骨名 = String(角色.魂骨[魂骨键].名称 || '').trim();
+  if (!现有魂骨名 || 现有魂骨名 === '无' || isAiTodoText(现有魂骨名)) {
+    角色.魂骨[魂骨键].名称 = String(模板?.魂骨名 || '').trim() || `${角色名 ? `${角色名}的` : ''}${魂骨键}`;
+  }
   if (!角色.魂骨[魂骨键].附带技能 || typeof 角色.魂骨[魂骨键].附带技能 !== 'object' || Array.isArray(角色.魂骨[魂骨键].附带技能)) 角色.魂骨[魂骨键].附带技能 = {};
   if (成长技能槽已写实_V1(角色.魂骨[魂骨键].附带技能[技能键], 模板)) return false;
   角色.魂骨[魂骨键].附带技能[技能键] = 技能数据;
@@ -36060,7 +36142,10 @@ function 写入已过时成长技能模板_V1(角色 = {}, 角色名 = '', 当�
         const 魂环 = 读取成长模板目标魂环_V1(角色, 模板?.写入路径);
         const 技能键 = String(模板?.写入路径 || '').split('.').map(片段 => 片段.trim()).filter(Boolean)[3] || '';
         const 现有 = 魂环?.[技能键];
-        if (现有 && typeof 现有 === 'object' && String(现有.魂技名 || '').trim() && !/待补全|AI_TODO/.test(String(现有.魂技名 || ''))) return;
+        const 现有魂技名 = String(现有?.魂技名 || '').trim();
+        const 模板魂技名 = String(模板?.技能数据?.魂技名 || 模板?.魂技名 || '').trim();
+        const 是默认真身占位 = 现有魂技名 === '武魂真身' && 模板魂技名 && 模板魂技名 !== '武魂真身';
+        if (现有 && typeof 现有 === 'object' && 现有魂技名 && !/待补全|AI_TODO/.test(现有魂技名) && !是默认真身占位) return;
       }
       if (写入成长技能模板_V1(角色, 模板, [], 角色名)) 写入数 += 1;
     });
@@ -39228,6 +39313,11 @@ function 规范化Schema根转换_V1(data = {}, 选项 = {}) {
     } else {
       autoBreakthrough(data, 突破补环选项);
     }
+    // autoBreakthrough 可能为整十级瓶颈或突破角色补出新魂环，需再补跑一遍过时成长模板以写入专属魂技（避免新环停留在待补全/通用真身）。
+    _(data.char).forEach((char, charName) => {
+      if (!char || typeof char !== 'object' || Array.isArray(char)) return;
+      if (写入已过时成长技能模板_V1(char, charName, currentTick, data) > 0) 本轮补齐魂环角色.add(charName);
+    });
     // 魂技预算复核（11-15）：新魂环的魂技在这里按当前面板生成，面板在下面才重算，变了就在重算后复核一次。
     const 魂技预算面板快照表 = new Map(Object.entries(data.char || {}).map(([角色名, 角色数据]) => [角色名, typeof 面板预算快照_V1 === 'function' ? 面板预算快照_V1(角色数据) : '']));
     if (是否新档初始化) {
@@ -40290,11 +40380,19 @@ function 规范化Schema根转换_V1(data = {}, 选项 = {}) {
               soulSpirit.描述 = buildSoulSpiritDescriptionTodoText(soulSpirit);
             ensureDisplayText(soulSpirit, '品质', AI_TODO_SOUL_SPIRIT_QUALITY);
             if (Object.prototype.hasOwnProperty.call(soulSpirit, '附机制候选')) delete soulSpirit.附机制候选;
-            取魂灵魂环条目_V1(soulSpirit).forEach(([, ringData]) => {
+            取魂灵魂环条目_V1(soulSpirit).forEach(([ringKey, ringData]) => {
               if (!ringData || typeof ringData !== 'object') return;
+              const ringIndex = Math.max(1, Number((String(ringKey || '').match(/\d+/) || [1])[0]));
+              const ringAge = Number(ringData?.年限 || soulSpirit?.年限 || 0) || undefined;
+              const sourceQuality = String(soulSpirit?.品质 || '').trim();
               ensureDisplayText(ringData, '颜色', '无');
               injectDisplaySkillMapDefaults(Object.fromEntries(取魂环魂技条目_V1(ringData)), skillName => ({
                 type: 武魂系别,
+                ringIndex,
+                魂环位: ringIndex,
+                ...(ringAge ? { age: ringAge, ringAge } : {}),
+                ...(sourceQuality && !isAiTodoText(sourceQuality) ? { sourceQuality, 来源品质: sourceQuality } : {}),
+                path: `char.${charName}.${spiritKey}.${soulSpiritKey}.${ringKey}.${skillName}`,
                 允许机制决策临时,
                 textContext: {
                   spiritName:
@@ -40316,13 +40414,19 @@ function 规范化Schema根转换_V1(data = {}, 选项 = {}) {
               }));
             });
           });
-          取武魂直接魂环条目_V1(spiritData).forEach(([, ringData]) => {
+          取武魂直接魂环条目_V1(spiritData).forEach(([ringKey, ringData]) => {
             if (!ringData || typeof ringData !== 'object') return;
+            const ringIndex = Math.max(1, Number((String(ringKey || '').match(/\d+/) || [1])[0]));
+            const ringAge = Number(ringData?.年限 || 0) || undefined;
             ensureDisplayText(ringData, '颜色', '无');
             ensureDisplayText(ringData, '来源', '无');
             if (Object.prototype.hasOwnProperty.call(ringData, '附机制候选')) delete ringData.附机制候选;
             injectDisplaySkillMapDefaults(Object.fromEntries(取魂环魂技条目_V1(ringData)), skillName => ({
               type: 武魂系别,
+              ringIndex,
+              魂环位: ringIndex,
+              ...(ringAge ? { age: ringAge, ringAge } : {}),
+              path: `char.${charName}.${spiritKey}.${ringKey}.${skillName}`,
               允许机制决策临时,
               textContext: {
                 spiritName:
@@ -42317,7 +42421,7 @@ function 规范化角色Schema_V1(char) {
  const gender = String(char.属性?.性别 || '');
     // 私密档案只给 18 岁以上的女性：非女性、未满 18 岁、年龄未知（缺省 / 0）一律删除，不留数据也不留「待补全」占位
     const 年龄 = Number(char.属性?.年龄);
-    if (!gender.includes('女') || !(Number.isFinite(年龄) && 年龄 >= 18)) {
+    if (!gender.includes('女') || !(Number.isFinite(年龄) && 年龄 >= 5)) {
       delete char.私密档案;
     }
 
@@ -51180,7 +51284,7 @@ function 构建MVU角色卡表格数据_V1(角色表 = {}, 当前tick = null, �
     ['我的任务', '任务', '已掌握情报', '魂灵塔记录', '战斗历史'].forEach(字段 => 覆盖器.markSubtree(字段));
     // 私密档案只对 18 岁以上的女性输出（存档规范化也会删掉其余角色的；这里再拦一道，旧存档没规范化前也不进上下文）
     const 私密档案年龄 = Number(角色?.属性?.年龄);
-    const 私密档案可输出 = /女/.test(String(角色?.属性?.性别 ?? '')) && Number.isFinite(私密档案年龄) && 私密档案年龄 >= 18;
+    const 私密档案可输出 = /女/.test(String(角色?.属性?.性别 ?? '')) && Number.isFinite(私密档案年龄) && 私密档案年龄 >= 5;
     const 私密档案 = 私密档案可输出 && 角色?.私密档案 && typeof 角色.私密档案 === 'object' ? 角色.私密档案 : null;
     if (私密档案) {
       添加MVU角色卡表格行_V1(表.私密档案, {

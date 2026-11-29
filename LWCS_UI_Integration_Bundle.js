@@ -1,6 +1,6 @@
 /* 此文件由 Build_Runtime_Bundles.cjs 生成，禁止直接编辑。 */
 ;
-/* sources-sha256: LWCS_Location_Path.js:d483d4dfbbe0ae338fc379acba9fb7b6a2cdeedb16573650dd58930ab08dd205|LWCS_Message_Semantics.js:e5f1994102ba6f4952bcb26b7738625c71017973f2394702fc741fcb512c074a|LWCS_Host_Compatibility.js:79f8a996a913b1ebd6f50fdbd3e11653e67142c69ddfda4e46f8ac55b7e8a608|LWCS_TT_AutoUpdate_Debug.js:eac053d8254946452ab7dd84782ebd3ef6051da9fdd2cbcff5318e5d22f8847e|LWCS_Database_Adapter.js:bd356163d184e6a6190653498cdc4e7f869cc218300cda0b611dfd26ec3c572a|mvu_logic_bridge.js:791af4dfe230bfc858a7d10cd09284ed3ce9293441aafa91e0f35b0c76114847|cockpit/designer-model.js:1cf7a8456ea9524e9babfd8b24a719eca4038fd0852da03c911dd468fd318b6d|cockpit/locations.js:643eb8e5b8825c411b5467585e53e126be2f27cd4bf7ce247fe292a085a1ccf7|cockpit/cockpit.js:3918de44bc55238469a281fd0110d658159a97e0dc087f0e5f13c614b414d141|cockpit/pages-role.js:59ebb99cff626fa76874c94afa4541fe718b11b1788457e7c123423ee674cf08|cockpit/designer-sim.js:17f7d4c4048c846074f0ef7c06050b2addd43616466175bd38c370bc00c8dde4|cockpit/designer-ui.js:3186f2fe7ee869fba3ae8c23982d2557a0128152974a1f2763b82690b6be954b|cockpit/pages-ability.js:fa929c9ad3b50a48a4ea988b7c155166e8fa555c996aabea8563bb270bbe8647|cockpit/pages-supplies.js:4a0c021d1c0b4e4038dafb49ce66259c6d7230e0ba28cadbb23f833d01b7dfd5|cockpit/pages-map.js:a3cc0f336be9a112c227b6240933b32f12b4dd56fb316bf811fd18adca2d1ea8|cockpit/pages-world.js:14f0089a4d639c1aa625e70295bd5fba84299910f5f7cfe26747547d47adac82|cockpit/pages-terminal.js:a14424537ca86e3bee741831cc77461f69b1132cbafe7374530184e7bbfdae33 */
+/* sources-sha256: LWCS_Location_Path.js:d483d4dfbbe0ae338fc379acba9fb7b6a2cdeedb16573650dd58930ab08dd205|LWCS_Message_Semantics.js:e5f1994102ba6f4952bcb26b7738625c71017973f2394702fc741fcb512c074a|LWCS_Host_Compatibility.js:79f8a996a913b1ebd6f50fdbd3e11653e67142c69ddfda4e46f8ac55b7e8a608|LWCS_TT_AutoUpdate_Debug.js:eac053d8254946452ab7dd84782ebd3ef6051da9fdd2cbcff5318e5d22f8847e|LWCS_Database_Adapter.js:bd356163d184e6a6190653498cdc4e7f869cc218300cda0b611dfd26ec3c572a|mvu_logic_bridge.js:050c79131a361b519802d023093b95e7d90935faa58a174470c38ac54e487254|cockpit/designer-model.js:1cf7a8456ea9524e9babfd8b24a719eca4038fd0852da03c911dd468fd318b6d|cockpit/locations.js:643eb8e5b8825c411b5467585e53e126be2f27cd4bf7ce247fe292a085a1ccf7|cockpit/cockpit.js:3918de44bc55238469a281fd0110d658159a97e0dc087f0e5f13c614b414d141|cockpit/pages-role.js:59ebb99cff626fa76874c94afa4541fe718b11b1788457e7c123423ee674cf08|cockpit/designer-sim.js:17f7d4c4048c846074f0ef7c06050b2addd43616466175bd38c370bc00c8dde4|cockpit/designer-ui.js:3186f2fe7ee869fba3ae8c23982d2557a0128152974a1f2763b82690b6be954b|cockpit/pages-ability.js:fa929c9ad3b50a48a4ea988b7c155166e8fa555c996aabea8563bb270bbe8647|cockpit/pages-supplies.js:4a0c021d1c0b4e4038dafb49ce66259c6d7230e0ba28cadbb23f833d01b7dfd5|cockpit/pages-map.js:a3cc0f336be9a112c227b6240933b32f12b4dd56fb316bf811fd18adca2d1ea8|cockpit/pages-world.js:14f0089a4d639c1aa625e70295bd5fba84299910f5f7cfe26747547d47adac82|cockpit/pages-terminal.js:8aabecf5ea039b0619e36c13bbb6f2b7b2053e8d730c69cf90b8ff1f6adb6af1 */
 ;
 /* source: LWCS_Location_Path.js */
 /* LWCS 地点路径：存档地点树的共用解析（交易模块、桥接、座舱共用） */
@@ -9341,6 +9341,10 @@
     [...(参战者.team_player || []), ...(参战者.team_enemy || [])].forEach(单位 => {
       const 属性 = 数据根?.char?.[toText(单位?.name ?? 单位, '').trim()]?.属性;
       if (!属性 || typeof 属性 !== 'object') return;
+      // 下一子场重新开武魂（用户 11-26）：存档里还留着的「武魂已释放 / 未释放」标记清掉（战斗写回时已不留，这里兜底）。
+      if (属性.状态效果 && typeof 属性.状态效果 === 'object') {
+        Object.keys(属性.状态效果).forEach(键 => { const 记录 = 属性.状态效果[键]; if (记录 && (记录.__武魂已释放 === true || 记录.__武魂未释放 === true)) delete 属性.状态效果[键]; });
+      }
       // 精神力恢复只有魂力、体力的一半（用户 11-20：无魂核时 魂力 = 体力 > 精神力）。
       [['魂力', '魂力上限', 1], ['精神力', '精神力上限', 0.5], ['体力', '体力上限', 1]].forEach(([当前键, 上限键, 比]) => {
         const 上限 = toNumber(属性[上限键], 0);
@@ -29451,7 +29455,7 @@ ${播报文本}
     return persisted;
   }
 
-  function 构建战斗状态集合落盘值(conditionMap) {
+  function 构建战斗状态集合落盘值(conditionMap, battleOver = false) {
     if (!conditionMap || typeof conditionMap !== 'object' || Array.isArray(conditionMap)) return {};
     return Object.fromEntries(
       Object.entries(conditionMap)
@@ -29460,6 +29464,9 @@ ${播报文本}
         .filter(([, condition]) => !condition.__换下槽位 && !(condition.__equipmentState === true && condition.__equipmentActionId))
         // 斗铠 / 机甲 未释放（S80-A）只在战斗里：每回合开始补上，不进存档。
         .filter(([, condition]) => !condition.__装备未释放)
+        // 开武魂只在这一场里（用户 11-26「不带，下一场重新开」）：战斗打完（进行中 false）写回时不留「武魂已释放 / 未释放」标记，下一场（含擂台下一子场）
+        // 开战时由回合开始重新补「武魂未释放」。同一场分几次写回时照留（还在打）。此前标记持续 100 万回合随存档走，之后每场开局武魂都是开着的。
+        .filter(([, condition]) => !(battleOver && (condition.__武魂已释放 === true || condition.__武魂未释放 === true)))
         .map(([name, condition]) => [name, 构建战斗状态落盘值(condition)]),
     );
   }
@@ -29550,6 +29557,7 @@ ${播报文本}
               participant.状态效果 && typeof participant.状态效果 === 'object'
                 ? participant.状态效果
                 : attributeSource.状态效果,
+              finalSnapshot.进行中 === false,
             )
           : ['HP', '体力', '魂力', '精神力'].includes(key) && 战斗写回本体视角值_桥接(participant, key) !== null
             ? 战斗写回本体视角值_桥接(participant, key)
@@ -54714,13 +54722,14 @@ ${播报文本}
   const SET_KEY = 'lwcs-cockpit-settings';
   const readSet = () => { try { return JSON.parse(localStorage.getItem(SET_KEY) || '{}'); } catch (e) { return {}; } };
 // 每个选项：[值, 图标, 悬停说明]；设置项图标
-  const SET_ICON = { motion: 'wand-magic-sparkles', hover: 'arrow-pointer', scan: 'bullseye', battle: 'khanda', calc: 'microchip' };
+  const SET_ICON = { motion: 'wand-magic-sparkles', hover: 'arrow-pointer', scan: 'bullseye', battle: 'khanda', calc: 'microchip', debug: 'bug' };
   const SET_OPTS = {
     motion: [['标准', 'wand-magic-sparkles'], ['柔和', 'feather'], ['关闭', 'ban']],
     hover: [['快', 'bolt'], ['标准', 'arrow-pointer'], ['慢', 'hourglass-half']],
     scan: [['开启', 'bullseye'], ['关闭', 'circle']],
     battle: [['自动', 'robot', 'AI 代为出手'], ['手动', 'hand', '每回合自己选'], ['自由', 'feather-pointed', '只叙事不结算']],
     calc: [['完整', 'layer-group', '每种打法都推演到底'], ['简化', 'gauge-high', '算得快，偶尔选得不如完整']],
+    debug: [['关闭', 'circle', '不记录'], ['开启', 'bug', '记下 AI 每次决策的推演账本']],
   };
   const SET_GROUPS = [
     ['显示', 'palette', [
@@ -54733,12 +54742,25 @@ ${播报文本}
     ['战斗', 'khanda', [
       ['battle', '代理模式', '自动：AI 代为出手；手动：每回合自己选；自由：只叙事不结算。', ['自动', '手动', '自由'], '手动'],
       ['calc', '战斗演算', '完整：AI 把每种打法都推演到底。简化：挨打时只算这一下怎么接，同一招只比较最值得打的几个目标；人多的战斗快很多，但 AI 偶尔会选得不如完整。机器吃力时再开。', ['完整', '简化'], '完整'],
+      ['debug', 'DEBUG 记录', '开启后 AI 每次决策都记下推演账本：看到的局面、每个候选的估值、推演里每个数由哪些系数乘出来、选择经过，供排查与分析；只留最近 200 次决策，开着时战斗慢约 6%。开启后下方可导出、清空。', ['关闭', '开启'], '关闭'],
     ]],
   ];
   try { const m = JSON.parse(localStorage.getItem('lwcs-cockpit-settings') || '{}').motion; if (m) document.querySelector('.cockpit').dataset.motion = m; } catch (e) {}
   // 战斗演算档位（用户 11-21：简化做成可选项，性能不足时用）：写到战斗引擎读的全局开关上（BattleDecision r20Simple）。
   const applyCalc = val => { const on = val === '简化'; try { window.__LWCS_BATTLE_SIMPLE__ = on; } catch (e) {} try { if (window.parent && window.parent !== window) window.parent.__LWCS_BATTLE_SIMPLE__ = on; } catch (e) {} };
   try { applyCalc(JSON.parse(localStorage.getItem('lwcs-cockpit-settings') || '{}').calc || '完整'); } catch (e) {}
+  // DEBUG 记录（用户 11-26：总开关做进设置）：写到战斗引擎读的 __LWCS_DEBUG__（BattleDecision lwcsDebug），座舱与上一级窗口各一份；
+  // 只留最近 200 次决策（limit），关掉时保留已记的，便于事后导出。
+  const debugRoots = () => [window, window.parent].filter((w, i, all) => { try { return !!w && all.indexOf(w) === i && !!w.document; } catch (e) { return false; } });
+  const applyDebug = val => { for (const w of debugRoots()) { try { if (val === '开启') { w.__LWCS_DEBUG__ ||= { ledger: [], limit: 200 }; w.__LWCS_DEBUG__.on = true; } else if (w.__LWCS_DEBUG__) w.__LWCS_DEBUG__.on = false; } catch (e) {} } };
+  try { applyDebug(JSON.parse(localStorage.getItem('lwcs-cockpit-settings') || '{}').debug || '关闭'); } catch (e) {}
+  const debugLedger = () => { for (const w of debugRoots()) { try { if (w.__LWCS_DEBUG__?.ledger?.length) return w.__LWCS_DEBUG__; } catch (e) {} } return null; };
+  const debugTile = c => {
+    if ((readSet().debug || '关闭') !== '开启') return '';
+    const d = debugLedger(), n = d?.ledger?.length || 0;
+    return `<section class="set-tile"><header>${c.sock('bug', 'gd')}<div><small>战斗 · DEBUG${n ? ` · ${n} 次决策` : ''}</small><strong>推演账本${c.hint('导出最近的 AI 决策账本（压缩的 JSON 文件），交给开发排查；清空释放内存。')}</strong></div></header>
+      <div class="opts set-opts" style="--n:2"><button class="opt" type="button" data-debug-ledger="export"${n ? '' : ' disabled'}><i class="fa-solid fa-file-export"></i><span>导出</span></button><button class="opt" type="button" data-debug-ledger="clear"${n ? '' : ' disabled'}><i class="fa-solid fa-trash-can"></i><span>清空</span></button></div></section>`;
+  };
   // 战斗代理模式存在原项目（BattleUIBridge，存储键 lwcs_battle_submit_mode），座舱只做中文显示映射
   const BATTLE_MODE = { 自动: 'auto', 手动: 'manual', 自由: 'free_narrative' };
   const battleBridge = () => window.COCKPIT.rt('BattleUIBridge');
@@ -54756,7 +54778,7 @@ ${播报文本}
       tag: 'CORE · SYSTEM', wide: 'both',
       core: `<div class="pad">
         ${c.head('sliders', '设置', 'Settings', 'gd', c.hint('设置保存在本机，只影响这台设备。'))}
-        <div class="set-tiles">${SET_GROUPS.flatMap(([g, , rows]) => rows.map(r => tile(g, r))).join('')}${plotSyncTile(c)}</div>
+        <div class="set-tiles">${SET_GROUPS.flatMap(([g, , rows]) => rows.map(r => tile(g, r))).join('')}${debugTile(c)}${plotSyncTile(c)}</div>
       </div>`,
       railL: `<div class="rail">${c.sock('sliders', 'gd')}<small>设置</small></div>`,
       // 运行环境：原型按本卡目标环境（TauriTavern）显示；移植时换成原项目 当前为TauriTavern环境_桥接()
@@ -54785,6 +54807,22 @@ ${播报文本}
     if (k === 'motion') document.querySelector('.cockpit').dataset.motion = val;
     if (k === 'battle') battleBridge()?.setBattleSubmitMode?.(BATTLE_MODE[val]);
     if (k === 'calc') applyCalc(val);
+    if (k === 'debug') { applyDebug(val); window.COCKPIT.refresh(); }
+  });
+  // 推演账本：导出（下载 JSON：决策账本 ledger 与运行时规则记录 runtime）、清空。
+  // 导出用 gzip（用户 11-26「大可以直接压缩文件，反正最终是用脚本提取」：账本 JSON 压缩约 8 倍）；浏览器不支持 CompressionStream 时存原样 JSON。
+  document.addEventListener('click', async e => {
+    const b = e.target.closest('[data-debug-ledger]'); if (!b || b.disabled) return;
+    const d = debugLedger(); if (!d) return;
+    if (b.dataset.debugLedger === 'export') {
+      try {
+        const json = JSON.stringify({ exportedAt: new Date().toISOString(), ledger: d.ledger, runtime: d.runtime || [] });
+        const gzip = typeof CompressionStream === 'function';
+        const blob = gzip ? await new Response(new Blob([json]).stream().pipeThrough(new CompressionStream('gzip'))).blob() : new Blob([json], { type: 'application/json' });
+        const a = document.createElement('a'); a.href = URL.createObjectURL(blob); a.download = `lwcs-debug-ledger-${Date.now()}.json${gzip ? '.gz' : ''}`;
+        document.body.appendChild(a); a.click(); setTimeout(() => { URL.revokeObjectURL(a.href); a.remove(); }, 1000);
+      } catch (err) { try { (window.MVU_Toast || window.parent?.MVU_Toast)?.show?.(`导出失败：${err?.message || err}`, 'warning'); } catch (e2) {} }
+    } else { d.ledger.length = 0; d.runtime = []; d.cellNotes?.clear?.(); d.pairNotes?.clear?.(); window.COCKPIT.refresh(); }
   });
 
   // 行动按钮：捕获阶段写好确认文案与动作规格（data-act），确认后由座舱交给原项目执行——
