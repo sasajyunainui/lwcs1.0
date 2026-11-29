@@ -6952,6 +6952,9 @@
   // × MELEE_AGILITY_SHARE，各系同一公式；破防、硬接、卸力仍看力量。真实伤害的攻（同日「真实伤害改成按魂力」）：魂力折算（同远程的魂力那一份，不含力量）。
   // LWCS_TUNE：MELEE_AGILITY_SHARE 0 = 旧（只看力量），TRUE_DAMAGE_BY_SOUL false = 旧（看力量）。
   const MELEE_AGILITY_SHARE = clamp(Number(root.__LWCS_TUNE__?.MELEE_AGILITY_SHARE ?? 0.25), 0, 1), TRUE_DAMAGE_BY_SOUL = root.__LWCS_TUNE__?.TRUE_DAMAGE_BY_SOUL !== false;
+  // 近身魂技的攻（用户 11-29「嗯，可以改」；11-15「近身伤害靠力量+魂力」）：MELEE_SKILL_PHYSICAL_SHARE × 近身攻击 ＋ 其余 × 魂力折算，各系同一公式；普攻只看近身攻击。
+  // LWCS_TUNE MELEE_SKILL_PHYSICAL_SHARE 1 = 旧（魂技同普攻）。
+  const MELEE_SKILL_PHYSICAL_SHARE = clamp(Number(root.__LWCS_TUNE__?.MELEE_SKILL_PHYSICAL_SHARE ?? 0.3), 0, 1);
   function meleeAttackStat(actor = {}, strength = 0, agility = 0) {
     if (!(MELEE_AGILITY_SHARE > 0) || !(agility > 0)) return strength;
     const level = unitLevelOf(actor);
@@ -7315,13 +7318,16 @@
       : Number.isFinite(Number(actorProfile?.stats?.[attackKey]))
         ? Number(actorProfile.stats[attackKey])
         : readCombatStat(actor, attackKey);
+    // 普攻：效果带「基础动作：普攻」，或结算时不开魂力驱动（BASIC_ATTACK）。
+    const basicStrike = effect?.基础动作 === '普攻' || resourceDriveEnabled === false;
     const soulMaxOfAttack = itemBase ? Number(itemBase.sp_max) || 0
       : Number.isFinite(Number(actorProfile?.resourceMax?.魂力)) ? Number(actorProfile.resourceMax.魂力) : readResourceMax(actor, '魂力');
     const agilityOfAttack = itemBase ? Number(itemBase.agi) || 0
       : Number.isFinite(Number(actorProfile?.stats?.agi)) ? Number(actorProfile.stats.agi) : readCombatStat(actor, 'agi');
     const attack = damageClass === 'RANGED' ? rangedAttackStat(attacker, panelAttack, soulMaxOfAttack)
       : damageClass === 'TRUE' && TRUE_DAMAGE_BY_SOUL ? rangedAttackStat(attacker, panelAttack, soulMaxOfAttack, 0)
-        : damageClass === 'MELEE' ? meleeAttackStat(attacker, panelAttack, agilityOfAttack)
+        : damageClass === 'MELEE' ? (basicStrike || MELEE_SKILL_PHYSICAL_SHARE >= 1 ? meleeAttackStat(attacker, panelAttack, agilityOfAttack)
+          : rangedAttackStat(attacker, meleeAttackStat(attacker, panelAttack, agilityOfAttack), soulMaxOfAttack, MELEE_SKILL_PHYSICAL_SHARE))
           : panelAttack;
     const rawDefense = Math.max(
       1,

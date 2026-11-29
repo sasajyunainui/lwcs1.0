@@ -162,20 +162,22 @@ function 补齐角色魂骨槽位_V1(char = {}) {
 
 var TypeMultipliers = {
   // 体力（生命上限、体力上限、魂环承载年限同用这一项）各系一律 1.0（用户 2026-11-29「不应该是和魂力一样都是1.0吗」「跟着变」；此前 0.7～0.9，旧提交 65ba32b，没有记录的理由）。
-  强攻系: { sp_max: 1.0, men_max: 1.0, str: 1.0, def: 1.0, agi: 1.0, vit_max: 1.0 },
-  防御系: { sp_max: 1.0, men_max: 1.0, str: 0.9, def: 1.5, agi: 0.7, vit_max: 1.0 },
+  // 力量 / 防御 / 敏捷按目标反推（用户 2026-11-29：挨强攻一下普攻掉血 / 打强攻一下普攻，强攻 = 1：防御 0.8/0.6、控制 1.2/0.6、敏攻 1.8/0.6、元素 1.8/0.6（元素调动做了再定）、
+  // 精神与召唤 1.8/0.4、辅助食物治疗 1.8/0.3；魂技以魂力为主、各系接近强攻）。tools/battle-analytics/attr-fit.mjs（游戏生成器 45/75/95 级各 6 人）；此前的值与 11-24 的防御下调见 git。
+  强攻系: { sp_max: 1.0, men_max: 1.0, str: 1.03, def: 1.0, agi: 0.9, vit_max: 1.0 },
+  防御系: { sp_max: 1.0, men_max: 1.0, str: 1.02, def: 0.95, agi: 0.6, vit_max: 1.0 },
   // 防御下调（用户 2026-11-24「防御强攻控制以外的防御都调低吧」「召唤也不动」「不如把基础系数调低，不动训练系数」）：敏攻 0.7 → 0.4、
   // 元素 0.6 → 0.35、精神 0.6 → 0.32、辅助 / 食物 / 治疗 0.45 → 0.22——训练加成各系相同、高等级占防御一半左右，按 55～75 级取值。此前敏攻系挨强攻系一下只比强攻系自己多掉三到四成生命（防御是强攻系的 74%），贴身压制不怕被换血。
-  敏攻系: { sp_max: 1.0, men_max: 1.0, str: 0.8, def: 0.4, agi: 1.6, vit_max: 1.0 },
-  控制系: { sp_max: 1.0, men_max: 1.2, str: 0.9, def: 0.8, agi: 1.1, vit_max: 1.0 },
+  敏攻系: { sp_max: 1.0, men_max: 1.0, str: 0.48, def: 0.57, agi: 1.8, vit_max: 1.0 },
+  控制系: { sp_max: 1.0, men_max: 1.2, str: 0.81, def: 0.85, agi: 1, vit_max: 1.0 },
   // 辅助、食物、治疗系 敏捷 0.8 → 0.6、防御 0.6 → 0.45（用户 2026-11-14「辅助系，食物系，治疗系的敏捷和防御需要调低才行」）：
   // 训练加成按基础属性算、不乘系别倍率，原先 75 级时这三系最终敏捷仍有强攻系的 87%、防御 71%；现在约 70%、59%（按平均天赋）。
-  辅助系: { sp_max: 1.0, men_max: 1.2, str: 0.7, def: 0.22, agi: 0.6, vit_max: 1.0 },
-  食物系: { sp_max: 1.0, men_max: 1.2, str: 0.7, def: 0.22, agi: 0.6, vit_max: 1.0 },
-  治疗系: { sp_max: 1.0, men_max: 1.2, str: 0.7, def: 0.22, agi: 0.6, vit_max: 1.0 },
-  精神系: { sp_max: 1.0, men_max: 1.7, str: 0.7, def: 0.32, agi: 0.8, vit_max: 1.0 },
-  元素系: { sp_max: 1.0, men_max: 1.5, str: 0.8, def: 0.35, agi: 0.8, vit_max: 1.0 },
-  召唤系: { sp_max: 1.0, men_max: 1.35, str: 0.8, def: 0.8, agi: 0.8, vit_max: 1.0 },
+  辅助系: { sp_max: 1.0, men_max: 1.2, str: 0.5, def: 0.56, agi: 0.6, vit_max: 1.0 },
+  食物系: { sp_max: 1.0, men_max: 1.2, str: 0.52, def: 0.48, agi: 0.6, vit_max: 1.0 },
+  治疗系: { sp_max: 1.0, men_max: 1.2, str: 0.51, def: 0.5, agi: 0.6, vit_max: 1.0 },
+  精神系: { sp_max: 1.0, men_max: 1.7, str: 0.59, def: 0.57, agi: 0.8, vit_max: 1.0 },
+  元素系: { sp_max: 1.0, men_max: 1.5, str: 0.79, def: 0.57, agi: 0.9, vit_max: 1.0 },
+  召唤系: { sp_max: 1.0, men_max: 1.35, str: 0.55, def: 0.57, agi: 0.8, vit_max: 1.0 },
 };
 
 globalThis.__LWCS_SKILL_TYPE_REGISTRY__ = Object.freeze(Object.keys(TypeMultipliers));
