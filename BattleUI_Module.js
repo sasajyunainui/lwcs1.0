@@ -2441,7 +2441,7 @@ class BattleUIComponent {
           // （11-29 V8 阶段 5 查出）。装备状态不重复列（上面装备标签已列）；系统状态（__auto__: 键）只给元素积蓄与冥想。描述走悬停。
           const 原始状态 = unit.状态效果 || {};
           const 状态效果 = (Array.isArray(原始状态) ? 原始状态.map((entry, index) => [String(entry?.name || index), entry]) : Object.entries(原始状态))
-            .filter(([key, condition]) => !condition?.__equipmentState && (!/^__auto__:/.test(key) || /^__auto__:(元素积蓄|冥想)$/.test(key)))
+            .filter(([key, condition]) => !condition?.__equipmentState && (!/^__auto__:/.test(key) || /^__auto__:(元素积蓄|冥想|力竭)$/.test(key)))
             .map(([key, condition]) => [String(condition?.状态名称 || condition?.状态 || condition?.name || key).replace(/^__auto__:/, '').trim(), condition])
             .filter(([name]) => name)
             .slice(0, 8);

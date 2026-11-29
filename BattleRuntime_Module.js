@@ -9200,6 +9200,30 @@
     });
   }
 
+  // 力竭（BattlePreview soulExhaustionDue）：每回合开始判一次，进入 / 解除各写一条账本（ruleCode SOUL_EXHAUSTED / SOUL_EXHAUST_LIFTED）。
+  function settleSoulExhaustion(combatData = {}) {
+    if (!previewRuntime.soulExhaustEnabled?.()) return [];
+    const key = previewRuntime.SOUL_EXHAUST_KEY;
+    return listPrimaryCombatUnits(combatData).filter(unit => previewRuntime.isBattleCapable(unit)).flatMap(unit => {
+      const was = previewRuntime.soulExhausted(unit), due = previewRuntime.soulExhaustionDue(unit);
+      if (was === due) return [];
+      unit.状态效果 = unit.状态效果 && typeof unit.状态效果 === 'object' ? unit.状态效果 : {};
+      if (due) unit.状态效果[key] = previewRuntime.soulExhaustState();
+      else delete unit.状态效果[key];
+      unit.final = buildCombatFinalStats(unit);
+      const name = previewRuntime.unitName(unit);
+      return [writeLedgerEvent(combatData, {
+        eventKind: due ? 'state_apply' : 'state_remove', round: Number(combatData?.回合 || 0),
+        actorId: previewRuntime.unitId(unit), actorName: name, targetId: previewRuntime.unitId(unit), targetName: name,
+        actionName: '力竭', actionType: 'soul_exhaust', actorControl: 'SYSTEM', actionRole: 'STATE_TICK',
+        ruleCode: due ? 'SOUL_EXHAUSTED' : 'SOUL_EXHAUST_LIFTED', result: 'applied', resultState: 'SUCCESS',
+        primaryOutcome: due ? 'soul_exhausted' : 'soul_exhaust_lifted', factType: 'STATE', operation: due ? 'STATE_APPLY' : 'STATE_REMOVE',
+        meta: { source: 'structured_runtime', stateName: '力竭', stateKey: key, soul: persistentResourceValue(unit, 'sp'), basicSoulCost: previewRuntime.basicSoulCost(unit, 'DEFEND'),
+          reasonText: due ? `${name}魂力耗尽，武魂附体撑不住，力竭了` : `${name}魂力回上来，武魂重新稳住`, operation: due ? 'STATE_APPLY' : 'STATE_REMOVE' },
+      })];
+    });
+  }
+
   // R07 / R17: the stamina an action costs (previewRuntime.actionStaminaCost), drained to 0 at most — running out of
   // stamina weakens the unit through staminaScaleForUnit but never forbids an action. Written as a PAY resource fact plus
   // an action_cost event with source ACTION_STAMINA, so the ledger and analytics see it like any other cost.
@@ -16432,7 +16456,7 @@
         primaryOutcome: deflect?.failed ? 'deflect_failed' : deflect ? 'deflected' : 'guarded',
         ruleCode: deflect?.failed ? 'REACTION_FAILED' : 'REACTION_SUCCEEDED',
         meta: { ...reactionMeta, damageMultiplier, guardBaseMultiplier: guardBase, hitShare,
-          guardWeightFactor: previewRuntime.guardWeightFactor(hitShare), preparedDefenseConsumed: !!preparedDefense,
+          guardWeightFactor: previewRuntime.soulExhausted(reactor) ? Math.max(1, previewRuntime.guardWeightFactor(hitShare)) : previewRuntime.guardWeightFactor(hitShare), preparedDefenseConsumed: !!preparedDefense,
           // 卖破绽（T32）: the stance was a bait — the strike back is sure (openStructuredCounterWindow).
           // 看穿的来者面对的只是普通架势：反击照普通架势判，不必开、不加重（baitConsumed 只给没看穿的）。
           ...(baitTaken ? { baitConsumed: true, baitTaken: true } : {}),
@@ -17985,6 +18009,7 @@
         syncBattlePositions(combatData);
         invalidateRouteUnitHashes(combatData);
         settleStaminaExhaustion(combatData);
+        settleSoulExhaustion(combatData);
         const queueTrace = runtime.actionQueueTrace;
         const naturalEntries = buildActionQueue(combatData);
         performanceTrace('queue-built', {

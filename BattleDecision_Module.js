@@ -41558,6 +41558,8 @@
     preempt: prepared ? 0 : clamp(Number(unit?.routine_preempt_share) || 0, 0, 1),
     soak: r20Soak(unit),
     guard: preview.calculateGuardBaseMultiplier(unit, attacker, prepared),
+    // 力竭（BattlePreview soulExhausted）：防御没有轻击优惠。
+    ...(preview.soulExhausted?.(unit) ? { exhausted: true, unit } : {}),
     // 卸力（T31）: what a deflection leaves of the hit (the move known, or the assumed basic attack), and the catch off balance.
     deflect: prepared || !preview.deflectOutcome ? null : preview.deflectOutcome(unit, attacker, incoming || R20_ASSUMED_MOVE),
     dodge: preview.calculateDodgeProbability(unit, attacker, prepared, runUp),
@@ -41865,7 +41867,7 @@
   // lands 不是「这一下扣血」的概率——对轰平手原招没落下却吃震伤，防御魂技的盾可以把整击吃掉）。只记录，不影响取舍。
   const r20Meet = (stand, weight, held = '', follow = null) => {
     if (stand.blocked) return { kind: 'NONE', keep: stand.soak, share: 1, lands: 1, defends: false, answer: 0, back: 0, outs: [[1, stand.soak]] };
-    const guard = preview.applyGuardWeight(stand.guard, weight);
+    const guard = preview.applyGuardWeight(stand.guard, weight, stand.exhausted ? stand.unit : null);
     const options = [
       { kind: 'DEFEND', keep: stand.soak * guard, share: guard, lands: 1, answer: preview.guardHolds(weight, guard * stand.soak) ? stand.catch : 0, back: 0, price: stand.defendPrice || 0,
         outs: [[1, stand.soak * guard]] },
@@ -43210,6 +43212,48 @@
         },
       };
     })();
+    // 力竭折进以后的出力与挨打（SOUL_EXHAUST 默认开；方案 力竭实施方案-20261129.md）：推演不走资源，按每人这场花魂力的速率（同 r20OutcomeStates：
+    // 已花份额 + 先验 ÷ 已打回合 + 2，不花魂力的没先验）估这一手之后还能撑几回合 T，推演到 t 的力竭权重 w = 1 ÷ (1 + (T ÷ t)²)。
+    // 出力、挨打倍数直接代攻防曲线 c(g) = (g ÷ (g + 1))^k × 2^(k − 1)：出力 0.8 × c(0.8g) ÷ c(g)、挨打 c(2g) ÷ c(g)（不用 injuryFold 的弹性近似：
+    // 防御减半步子大，均势时近似 2.83、精确 2.37），各对手取平均，按 w 线性加权。已力竭的格子已是弱的，
+    // 不再折；没开武魂的（按开了算的推演里会开）照算。解除、闪避、轻击优惠不折。
+    const soulFold = (() => {
+      if (!preview.soulExhaustEnabled?.() || !landUnits || root.__LWCS_TUNE__?.SOUL_EXHAUST_RACE === false) return null;
+      const panel = preview.SOUL_EXHAUST_PANEL, elapsed = Math.max(0, Number((plan?.base || facts).world?.回合 || 1) - 1) + 0.5;
+      const statOf = (row, key) => Math.max(1, Number(preview.readCombatStat(landUnits[row], key)) || 1);
+      const curve = gap => { const k = gap >= 1 ? preview.DAMAGE_CURVE_EXP : preview.DAMAGE_CURVE_EXP_LOW; return Math.pow(gap / (gap + 1), k) * Math.pow(2, k - 1); };
+      const offAt = new Array(count).fill(1), defAt = new Array(count).fill(1), dryAt = new Array(count).fill(Infinity);
+      let any = false;
+      for (let unit = 0; unit < count; unit += 1) {
+        const self = landUnits[unit];
+        if (!self || preview.isSummonUnit(self) || preview.soulExhausted(self) || !preview.hasMartialSpirit(self)) continue;
+        const max = preview.readResourceMax(self, '魂力');
+        if (!(max > 0)) continue;
+        const line = preview.basicSoulCost(self, 'DEFEND') / max, start = clamp(preview.readResource(self, '魂力') / max, 0, 1);
+        const now = plan?.soulNow && typeof plan.soulNow[unit] === 'number' ? clamp(plan.soulNow[unit] / max, 0, 1) : start;
+        const rate = ((1 - start) + (r20UsesResource(self, '魂力') ? 2 * R20_EXIT_SPEND_PRIOR : 0)) / (elapsed + 2);
+        dryAt[unit] = now <= line ? 0 : rate > 1e-9 ? (now - line) / rate : Infinity;
+        let off = 0, def = 0, foes = 0;
+        for (let other = 0; other < count; other += 1) {
+          if (other === unit || sides[other] === sides[unit] || !landUnits[other]) continue;
+          const gOut = statOf(unit, 'str') / statOf(other, 'def'), gIn = statOf(other, 'str') / statOf(unit, 'def');
+          off += panel.str * curve(panel.str * gOut) / curve(gOut); def += curve(gIn / panel.def) / curve(gIn); foes += 1;
+        }
+        if (!foes || !Number.isFinite(dryAt[unit])) continue;
+        offAt[unit] = off / foes; defAt[unit] = def / foes; any = true;
+      }
+      if (!any) return null;
+      const off = new Array(count).fill(1), def = new Array(count).fill(1);
+      return { off, def, dryAt, apply(at) {
+        for (let unit = 0; unit < count; unit += 1) {
+          const dry = dryAt[unit], weight = !Number.isFinite(dry) ? 0 : dry <= 1e-9 ? 1 : at <= 1e-9 ? 0 : 1 / (1 + (dry / at) ** 2);
+          off[unit] = 1 + weight * (offAt[unit] - 1); def[unit] = 1 + weight * (defAt[unit] - 1);
+        }
+      } };
+    })();
+    if (lg && soulFold) lg.soulDry = r20LedgerRow(soulFold.dryAt.map(value => Number.isFinite(value) ? value : -1));
+    // 受伤与力竭合在一起的倍数（增益那段重乘时除掉它）。
+    const wearOff = new Array(count).fill(1), wearDef = new Array(count).fill(1);
     // Z31 方案 A（r20NoteSpiritOpen）：基础表上记的「没藏就当已开」比值；这一手之后已开（facts.actorSpiritOpen）就不用。
     const spiritOpen = (() => {
       const note = r20SpiritOpens.get(plan?.base || facts) || r20SpiritOpens.get(facts) || null;
@@ -43536,13 +43580,17 @@
       // class pairs). The changed shares carry into the strikes, the help and the periodic HP of this step; the side turns
       // again with the worth they leave.
       offMul.fill(1); defMul.fill(1); tickAdd.fill(0); summonOut.fill(0); keptFree.fill(false);
-      if (injuryFold) {
-        injuryFold.apply();
+      if (injuryFold || soulFold) {
+        injuryFold?.apply();
+        soulFold?.apply(time);
         for (let unit = 0; unit < count; unit += 1) {
-          offMul[unit] = injuryFold.off[unit]; defMul[unit] = injuryFold.def[unit];
+          wearOff[unit] = (injuryFold ? injuryFold.off[unit] : 1) * (soulFold ? soulFold.off[unit] : 1);
+          wearDef[unit] = (injuryFold ? injuryFold.def[unit] : 1) * (soulFold ? soulFold.def[unit] : 1);
+          offMul[unit] = wearOff[unit]; defMul[unit] = wearDef[unit];
           worth[unit] *= offMul[unit]; pressed[unit] *= defMul[unit];
         }
-        if (lgRow) { lgRow.injOff = r20LedgerRow(injuryFold.off); lgRow.injDef = r20LedgerRow(injuryFold.def); if (injuryFold.now.some(v => v > 0)) lgRow.injNow = r20LedgerRow(injuryFold.now); }
+        if (lgRow && soulFold) { lgRow.dryOff = r20LedgerRow(soulFold.off); lgRow.dryDef = r20LedgerRow(soulFold.def); }
+        if (lgRow && injuryFold) { lgRow.injOff = r20LedgerRow(injuryFold.off); lgRow.injDef = r20LedgerRow(injuryFold.def); if (injuryFold.now.some(v => v > 0)) lgRow.injNow = r20LedgerRow(injuryFold.now); }
       }
       // Z31 方案 A：打它按已开（pressed 上面已乘过，这里只进 defMul，后面增益那段除掉它）
       if (spiritOpen) defMul[spiritOpen.row] *= spiritOpen.def;
@@ -43611,7 +43659,7 @@
         }
         if (kept) {
           // 受伤的那份上面已乘进 worth / pressed，这里只乘增益改变的部分
-          for (let unit = 0; unit < count; unit += 1) { worth[unit] *= offMul[unit] / (injuryFold ? injuryFold.off[unit] : 1); pressed[unit] *= defMul[unit] / (injuryFold ? injuryFold.def[unit] : 1) / (spiritOpen && unit === spiritOpen.row ? spiritOpen.def : 1); }
+          for (let unit = 0; unit < count; unit += 1) { worth[unit] *= offMul[unit] / wearOff[unit]; pressed[unit] *= defMul[unit] / wearDef[unit] / (spiritOpen && unit === spiritOpen.row ? spiritOpen.def : 1); }
           focus = pickFocus();
         }
       }
@@ -44272,8 +44320,8 @@
       for (let other = 0; other < count; other += 1) {
         if (sides[other] === sides[host]) continue;
         const guard = preview.calculateGuardBaseMultiplier(units[index], units[other], false);
-        keep[host][other] = Math.min(keep[host][other], preview.applyGuardWeight(guard, r20Weight(out[other][host])));
-        keepBack[host][other] = Math.min(keepBack[host][other], preview.applyGuardWeight(guard, r20Weight(back[other][host])));
+        keep[host][other] = Math.min(keep[host][other], preview.applyGuardWeight(guard, r20Weight(out[other][host]), units[index]));
+        keepBack[host][other] = Math.min(keepBack[host][other], preview.applyGuardWeight(guard, r20Weight(back[other][host]), units[index]));
       }
     }
     return { acts, bound, out, support, stop, control, keep, keepBack, answer, answerOpen, openBack, back, turn };
@@ -44928,6 +44976,8 @@
       }
     }
     const spentBy = { 魂力: 0, 精神力: 0 };
+    // 力竭折进推演（r20Race soulFold）：这一手之后各行剩的魂力。
+    const soulNow = new Array(table.units.length).fill(null);
     // 对账用（不进估值）: what the sheet read of an answer and of a stance, for checking against what the runtime settles.
     const diag = {};
     let r20FreshRest = null;
@@ -44941,6 +44991,7 @@
       const prior = table.units[row], next = findUnitInWorld(after, id);
       if (!next || !preview.isBattleCapable(next)) { remaining[row] = 0; alive[row] = 0; seen += 1; continue; }
       if (next === prior) continue;
+      soulNow[row] = preview.readResource(next, '魂力');
       remaining[row] = r20Left(next, table.sides[row] === request.actorSide, table.against[table.sides[row]]);
       if (typeof stamina[row] === 'number') { const now = r20Stamina(next); if (now !== null) stamina[row] = now; }
       shieldLeft[row] = r20Shield(next, table.against[table.sides[row]]) / Math.max(1, preview.readHpMax(next));
@@ -45948,7 +45999,7 @@
       ? { row: commitRow, actor: actorRow, time: Math.max(0, Number(preview.pressTime?.(table.units[actorRow], declaredNow, table.units[commitRow], table.world)) || 0) } : null;
     // DEBUG：这一手在推演表上改了什么（r20LedgerShadow），随推演账一起记。
     if (trace?.ledger) trace.ledger.shadow = r20LedgerShadow(table, rebuilt, expiring, added, hushed);
-    const plan = { pressSeed, denied, until, base: table, leaves, baseCount: count, changed, busy, strikes: strikes.length ? strikes : null, expired: expiredCells, cuts: cuts.length ? cuts : null, idle, strikeAt, selfRate, selfDamage, ...(selfPress > 0 ? { selfPress: { row: actorRow, time: selfPress, by: pressSourceRow } } : {}), ...(commit ? { commit } : {}), ...(trace ? { falls: [] } : {}), ...(trace?.ledger ? { ledger: trace.ledger, ledgerIds: trace.ledgerIds || null, ledgerCandidate: candidate?.candidateId || '' } : {}),
+    const plan = { pressSeed, soulNow, denied, until, base: table, leaves, baseCount: count, changed, busy, strikes: strikes.length ? strikes : null, expired: expiredCells, cuts: cuts.length ? cuts : null, idle, strikeAt, selfRate, selfDamage, ...(selfPress > 0 ? { selfPress: { row: actorRow, time: selfPress, by: pressSourceRow } } : {}), ...(commit ? { commit } : {}), ...(trace ? { falls: [] } : {}), ...(trace?.ledger ? { ledger: trace.ledger, ledgerIds: trace.ledgerIds || null, ledgerCandidate: candidate?.candidateId || '' } : {}),
       // 每个候选各自的结局（K10，11-26 外部意见「价值函数要选 A / 选 B 之后各怎样」）：CANDIDATE_OUTCOMES 开时这一手的推演也出 report.outcomes，
       // 下面按各结局的状态（r20OutcomeStates）放进返回的 outcomes。终局价值（K2）接上之前不参与估值，默认关（多算各结局的剩余要花时间）。
       ...(root.__LWCS_TUNE__?.CANDIDATE_OUTCOMES === true ? { report: {} } : {}) };

@@ -9984,6 +9984,24 @@ function conditionSubject(condition = {}, actor = {}, target = {}, context = {})
       描述: '武魂尚未释放：力量、防御、敏捷减半，不能使用武魂魂技、武魂真身、融合技与自创魂技', 面板修改比例: { str: 0.5, def: 0.5, agi: 0.5 }, 面板固定修正: {},
       __武魂未释放: true }]];
   }
+  // 力竭（用户 11-29 定 B：魂力用光，武魂附体撑不住、防御明显变弱）：已开武魂的人魂力不够付一次普攻 / 防御（basicSoulCost）就力竭——
+  // 防御 ×0.5、敏捷 ×0.8、力量 ×0.8，防御不吃轻击优惠（applyGuardWeight）；魂力回到 SOUL_EXHAUST_EXIT 倍才解除（自然恢复每回合 0.5%，
+  // 不设这条会一回合一跳）。每回合开始由 BattleRuntime settleSoulExhaustion 挂 / 摘（__auto__ 键，驱散、落盘都不碰）。LWCS_TUNE SOUL_EXHAUST false 关。
+  const SOUL_EXHAUST_KEY = '__auto__:力竭', SOUL_EXHAUST_EXIT = 2, SOUL_EXHAUST_PANEL = Object.freeze({ str: 0.8, def: 0.5, agi: 0.8 });
+  const soulExhaustEnabled = () => root.__LWCS_TUNE__?.SOUL_EXHAUST !== false;
+  const soulExhausted = unit => !!unit?.状态效果?.[SOUL_EXHAUST_KEY];
+  // 这一刻该不该力竭（当前已力竭的按解除线，没力竭的按进入线）。
+  function soulExhaustionDue(unit = {}) {
+    if (!soulExhaustEnabled() || !hasMartialSpirit(unit) || spiritUnreleased(unit)) return false;
+    const max = readResourceMax(unit, '魂力');
+    if (!(max > 0)) return false;
+    const line = Math.min(basicSoulCost(unit, 'DEFEND') * (soulExhausted(unit) ? SOUL_EXHAUST_EXIT : 1), max);
+    return readResource(unit, '魂力') < line - 1e-9;
+  }
+  function soulExhaustState() {
+    return { 状态: '力竭', 状态名称: '力竭', 类型: 'neutral', duration: ARMOUR_LASTING_ROUNDS, 持续回合: ARMOUR_LASTING_ROUNDS,
+      描述: '魂力耗尽，武魂附体撑不住：防御减半，力量、敏捷降两成，防御时轻招也挡不干净；魂力回上来解除', 面板修改比例: { ...SOUL_EXHAUST_PANEL }, 面板固定修正: {} };
+  }
   // The release the unit may declare now (BattleDecision): its 武魂 still unreleased.
   function spiritReleaseOptions(unit = {}) {
     if (!spiritUnreleased(unit)) return [];
@@ -26862,8 +26880,10 @@ function conditionSubject(condition = {}, actor = {}, target = {}, context = {})
     if (weight <= GUARD_HEAVY_SHARE) return 1 + (GUARD_HEAVY - 1) * (weight - GUARD_EVEN_SHARE) / (GUARD_HEAVY_SHARE - GUARD_EVEN_SHARE);
     return GUARD_HEAVY;
   }
-  function applyGuardWeight(baseMultiplier = 1, hitShare = null) {
-    return Math.min(GUARD_CAP, Math.max(0, Number(baseMultiplier) || 0) * guardWeightFactor(hitShare));
+  // reactor：力竭的人没有轻击优惠（系数至少 1）。
+  function applyGuardWeight(baseMultiplier = 1, hitShare = null, reactor = null) {
+    const factor = guardWeightFactor(hitShare);
+    return Math.min(GUARD_CAP, Math.max(0, Number(baseMultiplier) || 0) * (reactor && soulExhausted(reactor) ? Math.max(1, factor) : factor));
   }
   // `incoming`: the hit's weight (a number, its share of the defender's HP maximum), or the move coming (its weight is
   // read off it: incomingHitShare on `worldSnapshot`), or nothing (GUARD_TYPICAL).
@@ -26877,7 +26897,7 @@ function conditionSubject(condition = {}, actor = {}, target = {}, context = {})
     }
     const hitShare = typeof incoming === 'number' ? incoming
       : incomingMove(incoming) ? incomingHitShare(sourceActor, incoming, reactor, worldSnapshot) : null;
-    return applyGuardWeight(calculateGuardBaseMultiplier(reactor, sourceActor, prepared), hitShare);
+    return applyGuardWeight(calculateGuardBaseMultiplier(reactor, sourceActor, prepared), hitShare, reactor);
   }
   /* 卸力（T31，用户 11-18；新机制方案 三）：顺着来招拨开，格挡、闪避、对轰之外的一种应对（DEFEND 带 deflect）。
      偏开的份额 = DEFLECT_SHARE_AT_PAR × 自己力量 ÷ 这一招的力（近身取对方力量，远程取对方魂力按基础表折成力量），至多 DEFLECT_CAP；
@@ -27768,6 +27788,13 @@ function conditionSubject(condition = {}, actor = {}, target = {}, context = {})
     exposedSkills,
     recordExposure,
     SPIRIT_UNRELEASED_KEY,
+    SOUL_EXHAUST_KEY,
+    SOUL_EXHAUST_PANEL,
+    soulExhaustEnabled,
+    soulExhausted,
+    hasMartialSpirit,
+    soulExhaustionDue,
+    soulExhaustState,
     armourReleaseState,
     armourStateAtDurability,
     armourDurabilityMax,
