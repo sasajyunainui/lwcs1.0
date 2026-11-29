@@ -5015,7 +5015,7 @@
   const ELEMENT_MOVES = root.__LWCS_TUNE__?.ELEMENT_MOVES === true;
   const ELEMENT_MOVE_POWER = 53, ELEMENT_CONTROL_SHARE = 0.05, ELEMENT_CONFLICTS = Object.freeze([['水', '火'], ['冰', '火'], ['光', '暗']]);
   const ELEMENT_MOVE_CACHE_MAX = 4000;
-  const ELEMENT_ACCUM_SOUL_SHARE = 0.3, ELEMENT_ACCUM_OPEN_MAX = 3, ELEMENT_ACCUM_CAP = 6;
+  const ELEMENT_ACCUM_GROUP_SHARE = 0.403, ELEMENT_ACCUM_SOUL_SHARE = 0.3, ELEMENT_ACCUM_OPEN_MAX = 3, ELEMENT_ACCUM_CAP = 6;
   // 积蓄进缓存键：积蓄量取整、失控窗口；没在积蓄为 '-'。
   function elementAccumKey(unit = {}) {
     const accum = preview.elementAccumOf?.(unit);
@@ -5026,7 +5026,8 @@
   function elementAccumOpenOptions(unit = {}) {
     if (!ELEMENT_MOVES || preview.elementAccumOf(unit)) return [];
     const view = elementMoveSkillView(unit);
-    return view ? elementAccumOpens.get(view) || [] : [];
+    // 付不起的不给（动作卡不走技能的可付检查；11-29 3v3 九级角色魂力不够也给了开启，预演报 RESOURCE_INSUFFICIENT）。
+    return view ? (elementAccumOpens.get(view) || []).filter(option => resourceCostsAffordable(unit, option.resourceCosts)) : [];
   }
   const isElementAccumSkill = skill => !!skill && typeof skill === 'object' && ['开启', '放出', '中断'].includes(String(skill.元素积蓄 || ''));
   const elementMoveCache = new Map();
@@ -5047,6 +5048,17 @@
   // 缚：元素 → 控制状态与触发概率（9 COST 对齐）。
   const ELEMENT_BINDS = Object.freeze({ 冰: ['冻结', 0.2], 土: ['束缚', 0.26], 空间: ['束缚', 0.26], 木: ['束缚', 0.26], 雷: ['麻痹', 0.64], 光: ['致盲', 0.8], 水: ['迟缓', 1, '-24%'], 暗: ['虚弱', 1, '-22%'] });
   const ELEMENT_NURTURE = new Set(['水', '光', '木']);
+  // 护的元素分化（阶段 3）：土冰金等厚盾、火灼近身者（反伤）、风偏转远程、水卸力并导走雷电。目标单体（可护队友）。
+  const guardCut = (value, extra = {}) => ({ 原型: '结算修正', 目标: '单体', 持续回合: 1, 结算: '受到伤害', 数值: value, 生效方式: '独立生效', ...ELEMENT_DRIVE, ...extra });
+  const guardShield = value => ({ 原型: '护盾变化', 目标: '单体', 护盾模式: '正向护盾', 数值: value, 生效方式: '独立生效', ...ELEMENT_DRIVE });
+  const ELEMENT_GUARDS = Object.freeze({
+    火: () => [guardShield('+3%'), { 原型: '结算修正', 目标: '单体', 持续回合: 1, 结算: '反伤', 数值: '+3%', 生效方式: '独立生效' }],
+    风: () => [guardCut('-6%', { 限定攻击类型: ['远程攻击'] })],
+    水: () => [guardCut('-3%', { 限定攻击类型: ['近身攻击'] }), guardCut('-3%', { 限定元素: '雷' })],
+    其他: () => [guardShield('+7%')],
+  });
+  const ELEMENT_GUARD_ABSORBABLE = new Set(['金', '木', '水', '火', '土', '风', '雷', '冰', '光', '暗', '空间']);
+  const ELEMENT_STRIP_CHANCE = 0.18;
   function elementMoveUser(unit = {}) {
     if (!unit || typeof unit !== 'object' || preview.isSummonUnit(unit)) return false;
     return /元素/.test(String(unit?.系别 || unit?.第1武魂?.系别 || '')) || /银龙王|龙神/.test(String(unit?.血脉之力?.血脉 || ''));
@@ -5096,7 +5108,10 @@
       { 原型: '判定修正', 目标: '群体', 持续回合: 1, 判定: '命中', 数值: '-4%', 生效方式: '跟随主原型', ...ELEMENT_DRIVE, 影响方向: '成功率' }]));
     for (const one of elements.filter(name => ELEMENT_BINDS[name]).slice(0, 2)) { const [state, chance, value] = ELEMENT_BINDS[one];
       out.push(skill('缚', [one], [{ 原型: '状态施加', 目标: '单体', 持续回合: 1, 状态: state, ...(value ? { 数值: value, ...(state === '迟缓' ? { 副数值: value } : {}) } : {}), 触发方式: '立即触发', 触发概率: chance, 驱动属性: '精神力上限', 影响方向: '成功率', 生效方式: '独立生效' }])); }
-    out.push(skill('护', [elements[0]], [{ 原型: '护盾变化', 目标: '单体', 护盾模式: '正向护盾', 数值: '+10%', 生效方式: '独立生效', ...ELEMENT_DRIVE }]));
+    // 护（阶段 3，按元素分化，都约 9 COST，lwcs-runs/elemguard2.mjs）：至多前三种元素各一个，都带同元素吸收（受到伤害 −3% 限定本元素）。
+    for (const one of elements.slice(0, 3)) out.push(skill('护', [one], [...(ELEMENT_GUARDS[one] || ELEMENT_GUARDS.其他)(), ...(ELEMENT_GUARD_ABSORBABLE.has(one) ? [guardCut('-3%', { 限定元素: one })] : [])]));
+    // 缚·剥离（阶段 3）：封技 0.18（9 COST），封住对方的魂技与元素调动；落在积蓄中的人身上积蓄散一半（BattleRuntime interruptStoredChargeByControl）。
+    out.push(skill('剥离', [elements[0]], [{ 原型: '状态施加', 目标: '单体', 持续回合: 1, 状态: '封技', 触发方式: '立即触发', 触发概率: ELEMENT_STRIP_CHANCE, 驱动属性: '精神力上限', 影响方向: '成功率', 生效方式: '独立生效' }]));
     const mover = elements.find(name => ['空间', '风', '雷', '火'].includes(name));
     if (mover) out.push(skill('移', [mover], [{ 原型: '判定修正', 目标: '自身', 持续回合: 1, 判定: '闪避', 数值: '+12%', 生效方式: '独立生效' }]));
     const nurture = elements.find(name => ELEMENT_NURTURE.has(name));
@@ -5111,11 +5126,13 @@
       resourceCosts: { 魂力: Math.max(1, 2 * soul), 精神力: Number(cost(list.length).精神力) } }));
     if (accum && !(accum.失控窗口 > 0)) {
       const list = accum.元素 || [], quick = Math.max(1, Math.round(windup(list) / 2)), name = list.join('');
-      const hit = scope => ({ ...preview.elementAccumDamageEffect(accum, scope) });
+      // 群体放出按同 COST 折算威力（ELEMENT_ACCUM_GROUP_SHARE，生成器单价：同威力群体 COST 是单体的 1 ÷ 0.403；lwcs-runs/grpcost.mjs）——
+      // 否则群攻打单目标的命中补正（AREA_SINGLE_TARGET_HIT_BONUS）让同威力的群体放出在 1v1 里白占便宜。
+      const hit = scope => scope === '群体' ? preview.elementAccumDamageEffect({ ...accum, E: (Number(accum.E) || 0) * ELEMENT_ACCUM_GROUP_SHARE }, scope) : preview.elementAccumDamageEffect(accum, scope);
       out.push([`元素调动·放出·单体·${name}`, { 魂技名: `元素调动·放出·单体·${name}`, 来源类别: '元素调动', 承载方式: '直接生效', 附带属性: [...list], 消耗: {}, 前摇: quick,
         效果描述: `放出积蓄的${list.join('、')}元素（${Math.round(accum.E)}），打一个人。`, _效果数组: [hit('单体'), ...traits(list), endAccum], 元素积蓄: '放出' }]);
       out.push([`元素调动·放出·群体·${name}`, { 魂技名: `元素调动·放出·群体·${name}`, 来源类别: '元素调动', 承载方式: '直接生效', 附带属性: [...list], 消耗: {}, 前摇: quick,
-        效果描述: `放出积蓄的${list.join('、')}元素（${Math.round(accum.E)}），打一片。`, _效果数组: [hit('群体'), endAccum], 元素积蓄: '放出' }]);
+        效果描述: `放出积蓄的${list.join('、')}元素（散开后威力 ${Math.round(accum.E * ELEMENT_ACCUM_GROUP_SHARE)}），打一片。`, _效果数组: [hit('群体'), endAccum], 元素积蓄: '放出' }]);
       out.push([`元素调动·中断·${name}`, { 魂技名: `元素调动·中断·${name}`, 来源类别: '元素调动', 承载方式: '直接生效', 附带属性: [...list], 消耗: {}, 前摇: quick,
         效果描述: '主动散掉积蓄，什么也不发生。', _效果数组: [endAccum], 元素积蓄: '中断' }]);
     }
@@ -8081,6 +8098,13 @@
       ...controlStrikeCandidates(actor, worldSnapshot, actorId, { holderOnly: true })];
     // 接战链 阶段二: meeting the move (对轰 / 抢先) beside guarding, evading and the response skills.
     if (reactionOnly) candidates.push(...engagementCandidates(input, actor, worldSnapshot, immediateBudget));
+    // 元素剥离（V8 阶段 3）只对元素使（或正在积蓄的人）：应对不走必要性剪枝（那里是「剥离只对元素使」），在这里同样去掉。
+    if (ELEMENT_MOVES && (reactionOnly || counterOnly || assistOnly)) for (let index = candidates.length - 1; index >= 0; index -= 1) {
+      const declaration = candidates[index]?.declaration || {}, name = String(declaration.skill?.魂技名 || declaration.skill?.name || '');
+      if (!/^元素调动·剥离·/.test(name)) continue;
+      const targets = (declaration.targetIds || []).map(id => findUnitInWorld(worldSnapshot, id)).filter(Boolean);
+      if (targets.length && targets.every(unit => !elementMoveUser(unit) && !preview.elementAccumOf(unit))) candidates.splice(index, 1);
+    }
     if (reactionOnly || counterOnly || assistOnly) {
       if (counterOnly) {
         // Every counter-opportunity candidate carries an explicit boolean
@@ -42420,7 +42444,9 @@
         const heals = effects.some(effect => (proto(effect) === '资源变化' && /生命|HP/i.test(String(effect?.资源 || '')) && !/敌方/.test(String(effect?.目标 || ''))) || (proto(effect) === '状态施加' && String(effect?.状态 || '').trim() === '持续恢复'));
         const buffs = effects.some(effect => ['属性修正', '判定修正', '结算修正'].includes(proto(effect)) && !/敌方/.test(String(effect?.目标 || '')));
         const shields = effects.some(effect => proto(effect) === '护盾变化');
-        if (hostile.length && !damaging && states.length && hostile.every(row => states.every(state => hasState(row, state)))) rule = '对方已有同样状态不重复';
+        // 元素剥离（V8 阶段 3）：对元素使让元素招失效、打散积蓄——对手不是元素使（也没在积蓄）就不给。
+        if (/^元素调动·剥离·/.test(name) && hostile.length && hostile.every(row => !elementMoveUser(units[row]) && !preview.elementAccumOf(units[row]))) rule = '剥离只对元素使';
+        else if (hostile.length && !damaging && states.length && hostile.every(row => states.every(state => hasState(row, state)))) rule = '对方已有同样状态不重复';
         else if (!hostile.length && friendly.length && !damaging) {
           if (heals && !buffs && !shields && friendly.every(row => hpShare(row) >= 0.9 && !endangered(row))) rule = '治疗只给掉血的';
           else if (buffs && !heals && !shields && friendly.every(row => row !== actorRow && r20UnitRole(units[row]) === '支援' && !underFire(row))) rule = '增益不给没受威胁的支援系';
@@ -44876,7 +44902,10 @@
     let spent = 0, outside = 0, seen = 0, regenGain = 0, foeSpent = 0;
     // 元素积蓄（阶段 2）：这一手放出或中断了积蓄，排着的那一下撤掉（放出的这一下在候选自己的结算里）；这一手开启了积蓄，按开启后的世界排一下。
     if (ELEMENT_MOVES && actorRow !== undefined) {
-      const was = preview.elementAccumOf(table.units[actorRow]), nowUnit = findUnitInWorld(after, request.actorId), now = nowUnit ? preview.elementAccumOf(nowUnit) : null;
+      const was = preview.elementAccumOf(table.units[actorRow]), nowUnit = findUnitInWorld(after, request.actorId);
+      // 拿放出去对轰 / 抢先（结算不跑技能效果，预演后积蓄还挂着）也算放掉了（BattleRuntime 宣告时撤掉）。
+      const spending = ['放出', '中断'].includes(String(candidate?.declaration?.skill?.元素积蓄 || ''));
+      const now = nowUnit && !spending ? preview.elementAccumOf(nowUnit) : null;
       if (was && !now) {
         for (const strike of strikes) if (strike.from === actorRow && strike.accum) strike.delta = 0;
         seen += 1;

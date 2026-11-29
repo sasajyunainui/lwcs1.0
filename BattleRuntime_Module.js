@@ -11392,6 +11392,15 @@
           : [],
       },
     });
+    // 元素积蓄的放出 / 中断一宣告就撤掉积蓄（BattlePreview endElementAccum）：拿放出去对轰、抢先时不跑技能效果，「元素积蓄散去」不会执行
+    // （11-29 1v1-0085-o2：拿放出对轰输了，积蓄还在，之后失控自爆）。正常放出时效果里的散去随后记 no_effect。
+    if (!stateTick && ['放出', '中断'].includes(String(declaration?.skill?.元素积蓄 || '')) && previewRuntime.elementAccumOf?.(actor)) {
+      const spent = previewRuntime.endElementAccum(actor);
+      writeMechanicEvent(combatData, { eventKind: 'element_accum', actionName: '元素积蓄', round: Number(combatData?.回合 || 0),
+        actorId: previewRuntime.unitId(actor), actorName: previewRuntime.unitName(actor), targetId: previewRuntime.unitId(actor), targetName: previewRuntime.unitName(actor),
+        result: 'spent', meta: { elementAccum: { phase: 'spent', how: String(declaration.skill.元素积蓄), role: actionRole,
+          before: spent ? cloneValue(spent) : null, triggeringEventId: String(actionEvent?.eventId || '') } } });
+    }
     if (!stateTick && actionRole === 'ACTIVE' && root.__LWCS_TUNE__?.LOG_AT_COMMIT !== false) recordActiveActionLogs(combatData, actor, declaration, actionKind);
     return {
       combatData,
@@ -15339,8 +15348,8 @@
     stateName = '',
     force = false,
   } = {}) {
-    // 元素积蓄：同一判定的硬控落下，积蓄散掉一半（BattlePreview interruptElementAccum）；不影响下面的蓄力。
-    if (previewRuntime.elementAccumOf?.(target) && (force === true || structuredControlPreventsOpportunity(target?.状态效果?.[stateName] || {}, actionRole))) {
+    // 元素积蓄：同一判定的硬控落下，或封技 / 沉默（元素剥离，阶段 3），积蓄散掉一半（BattlePreview interruptElementAccum）；不影响下面的蓄力。
+    if (previewRuntime.elementAccumOf?.(target) && (force === true || /沉默|封技/.test(String(stateName || '')) || structuredControlPreventsOpportunity(target?.状态效果?.[stateName] || {}, actionRole))) {
       const cut = previewRuntime.interruptElementAccum(target);
       if (cut) writeMechanicEvent(combatData, { eventKind: 'element_accum', actionName: '元素积蓄', round: Number(combatData?.回合 || 0),
         actorId: previewRuntime.unitId(target), actorName: previewRuntime.unitName(target), targetId: previewRuntime.unitId(target), targetName: previewRuntime.unitName(target),
