@@ -1,6 +1,6 @@
 /* 此文件由 Build_Runtime_Bundles.cjs 生成，禁止直接编辑。 */
 ;
-/* sources-sha256: LWCS_Location_Path.js:d483d4dfbbe0ae338fc379acba9fb7b6a2cdeedb16573650dd58930ab08dd205|TradeUI_Module.js:c0421946e544aa53bc6035e4787ae28e391fa0281d47dd971eb0fb8a879ede74|ProfessionUI_Module.js:ba25aa1b65bb9da7020e3730ee57b7ecb92d06cdad338293cb5cb43ccb541afa|CompetitionPrivilegeUI_Module.js:8f21922d81f3b5b5de09a7e109ed8ad2978495b3910d5a2fb57274736174eca2|BattlePreview_Module.js:ebabf15906f87ad49372c4d2479a95b0c183331e3d2fc9a3b820f168f3a49865|BehaviorDecisionPipeline_Module.js:c5bf45e392869a6ab1e0f7c46d9b3277f1517f3e7f090e7fdd8f58a360cb47f7|BattleDecision_Module.js:b160a25f16d94643dd098b089171e7408ea941964c4f20304a6a573cc65e540d|BattleRuntime_Module.js:a5b2a1285f1b0ecd2eed44ab12c155bebe61b952fc9f046621df3d76c9aa548b|BattleReport_Module.js:17594cde2fb2243773f64c01349a96b33544ef1ac38e539afcd1ab88a58c2422|BattleUI_Module.js:41958cb7ae1c6c79bd8b78ec83a90a82c4519940c36b41b7741fddbd2cae4a61 */
+/* sources-sha256: LWCS_Location_Path.js:d483d4dfbbe0ae338fc379acba9fb7b6a2cdeedb16573650dd58930ab08dd205|TradeUI_Module.js:c0421946e544aa53bc6035e4787ae28e391fa0281d47dd971eb0fb8a879ede74|ProfessionUI_Module.js:ba25aa1b65bb9da7020e3730ee57b7ecb92d06cdad338293cb5cb43ccb541afa|CompetitionPrivilegeUI_Module.js:8f21922d81f3b5b5de09a7e109ed8ad2978495b3910d5a2fb57274736174eca2|BattlePreview_Module.js:ebabf15906f87ad49372c4d2479a95b0c183331e3d2fc9a3b820f168f3a49865|BehaviorDecisionPipeline_Module.js:c5bf45e392869a6ab1e0f7c46d9b3277f1517f3e7f090e7fdd8f58a360cb47f7|BattleDecision_Module.js:0654a68aa0ca98ed74cfab5b189adc81d0af762389b5ecdd23b95054b39a4723|BattleRuntime_Module.js:a5b2a1285f1b0ecd2eed44ab12c155bebe61b952fc9f046621df3d76c9aa548b|BattleReport_Module.js:17594cde2fb2243773f64c01349a96b33544ef1ac38e539afcd1ab88a58c2422|BattleUI_Module.js:41958cb7ae1c6c79bd8b78ec83a90a82c4519940c36b41b7741fddbd2cae4a61 */
 ;
 /* source: LWCS_Location_Path.js */
 /* LWCS 地点路径：存档地点树的共用解析（交易模块、桥接、座舱共用） */
@@ -83761,11 +83761,18 @@ function conditionSubject(condition = {}, actor = {}, target = {}, context = {})
   // it took an action in — BattleRuntime __回合末解除 — so one that has taken that action keeps nothing more), each by its chance.
   // Until 11-14 a unit under any control was read as unable to act for the whole race (acts false), so a one-round stun on an
   // ally was worth the ally's whole battle to the cleanse that lifted it (a 治疗系 valued one at 109).
-  function r20Held(unit) {
+  // 受击解除（K61，用户 11-30「没问题」）：同 BattlePreview WAKE_ON_HIT_STATES——心神控制与冻结挨打掉血即解；fixedOnly 只算解不掉的那部分。
+  const R20_WAKE_STATES = /催眠|幻境|混乱|沉睡|睡眠|魅惑|冻结/;
+  function r20Held(unit, fixedOnly = false) {
     let held = 0;
     for (const state of stateEntries(unit)) {
       if (!root.__LWCS_BATTLE_RUNTIME__.structuredControlConsumesActiveOpportunity(state) || state?.__回合末解除 === true) continue;
-      held = Math.max(held, clamp(Number(state.__previewApplicationProbability ?? 1), 0, 1) * Math.max(1, Number(state.duration ?? state.持续回合) || 1));
+      if (fixedOnly && R20_WAKE_STATES.test(String(state?.状态 || state?.状态名称 || ''))) continue;
+      // 挣脱（K61，11-30）：同 r20Control 以后再控的写法，拘束 / 眩晕按 1 − struggleChance 折（运行时每到被控者的回合先挣脱一次）。
+      // 此前这一手刚挂上的控制不折挣脱，推演里被控者整段打不回（真打出却没记打回：精神 57%、元素 41%，对手侧 5%）。LWCS_TUNE HELD_STRUGGLE true 开。
+      const caster = root.__LWCS_TUNE__?.HELD_STRUGGLE === true && r20World && state.来源ID ? findUnitInWorld(r20World, state.来源ID) : null;
+      const hold = caster ? 1 - clamp(Number(preview.struggleChance(unit, caster, state)) || 0, 0, 1) : 1;
+      held = Math.max(held, clamp(Number(state.__previewApplicationProbability ?? 1), 0, 1) * Math.max(1, Number(state.duration ?? state.持续回合) || 1) * hold);
     }
     return held;
   }
@@ -85379,6 +85386,11 @@ function conditionSubject(condition = {}, actor = {}, target = {}, context = {})
   const R20_RACE_ROUNDS = 12, R20_WIN_VALUE = 1;
   // 输定时仍护身（Z48 B，r20ShadowCore doomGuard）：输面从 R20_GUARD_DOOM_FROM 起线性加满，系数 R20_GUARD_DOOM_SHARE（实测定）。
   const R20_GUARD_DOOM_FROM = 0.9, R20_GUARD_DOOM_SHARE = 0.1;
+  // 受击解除（K61）：控制期里一步的上限（回合）与每次来袭掉到血的概率（闪开、全被盾吃下的不算；起始值，可调）。
+  const R20_WAKE_STEP = 0.5, R20_WAKE_LAND = 0.75;
+  // 这一下自己掉多少的系数（11-30 C，SELF_GUARD；0 = 旧的 doomGuard）。3v3 同种子 40 局（sg000 / sg025-3v3-001）：能退场的局里判输后最好防御比让过
+  // 0.003 → 0.012，回合中位 11 → 12，未完 2 → 4；1v1 100 局未完 9 → 9。生死斗不加（DOOM_SPEND 拼死）。
+  const R20_SELF_GUARD = 0.25;
   const R20_RACE_WIN = Number(root.__LWCS_TUNE__?.RACE_WIN ?? 2 * R20_WIN_VALUE), R20_RACE_DISCOUNT = Number(root.__LWCS_TUNE__?.RACE_DISCOUNT ?? 0.85);
   // 蓄力中挨打转去应对的份额（r20Shadow 蓄力 holds）。起始值，实测校准。
   const R20_CHARGE_ABANDON = Number(root.__LWCS_TUNE__?.CHARGE_ABANDON ?? 0.5);
@@ -85697,7 +85709,11 @@ function conditionSubject(condition = {}, actor = {}, target = {}, context = {})
     // 「推演结束时、不分结局」准：赢时对方生命平均绝对误差 35.9 → 14.5 点，赢时自己 31.1 → 25.5，燃料 55 → 28～32。
     const outcomeSums = plan?.report && winOrder ? { winT: 0, loseT: 0, winLeft: new Array(count).fill(0), loseLeft: new Array(count).fill(0) } : null;
     const tailZ = (() => { const e = clamp(tailEps, 1e-6, 0.5), t = Math.sqrt(-2 * Math.log(e)); return t - (2.515517 + 0.802853 * t + 0.010328 * t * t) / (1 + 1.432788 * t + 0.189269 * t * t + 0.001308 * t * t * t); })();
-    const denied = plan?.denied || facts.held || null, until = plan?.until || null, base = plan?.base || facts;
+    // 受击解除（K61）：控制期里挨了打掉了血就按落下的概率解掉心神控制（解到 deniedFixed：解不掉的那部分）。推演里会改，先复制一份。LWCS_TUNE RACE_WAKE false 关。
+    const deniedSrc = plan?.denied || facts.held || null, deniedFixed = root.__LWCS_TUNE__?.RACE_WAKE !== false && deniedSrc ? (plan?.denied ? plan.deniedFixed : facts.heldFixed) || null : null;
+    const denied = deniedFixed ? deniedSrc.slice() : deniedSrc, untilFixed = root.__LWCS_TUNE__?.RACE_WAKE !== false && plan?.until && plan.untilFixed ? plan.untilFixed : null;
+    // until（这一手挂上的状态撑到几时）：心神控制带着不能应对，挨打解了就该换回状态失效后的格子，同样缩到 untilFixed。
+    const until = untilFixed ? plan.until.slice() : plan?.until || null, base = plan?.base || facts;
     // idle[u]: rounds u gives up its own action but still answers what comes at it (援护：只用掉本回合的主动机会，
     // BattleRuntime 的应对机会按每次来袭另给）——不同于 denied（被控住，连应对也没有、整份吃下）。
     // 离散出手（RACE_BURST，11-25 C）：本回合已出过手的人下一次在 s（0～1，行动者下一次出手之前）轮到，连续流从 s 起到 t=1 只流出 1 − s 下，实际
@@ -86176,6 +86192,10 @@ function conditionSubject(condition = {}, actor = {}, target = {}, context = {})
         if (leaves[unit] <= time + 1e-9) left[unit] = 0; else nextChange = Math.min(nextChange, leaves[unit]);
       }
       if (denied) for (let unit = 0; unit < count; unit += 1) if (denied[unit] > time + 1e-9) nextChange = Math.min(nextChange, denied[unit]);
+      // 受击解除：心神控制期里一步最多 R20_WAKE_STEP 回合，挨了打能在步末解掉（不切的话一步跨过整段控制，解了也没用）。
+      const wakeable = unit => deniedFixed && denied[unit] > time + 1e-9 && denied[unit] > (deniedFixed[unit] || 0) + 1e-9 ||
+        untilFixed && until[unit] > time + 1e-9 && Number.isFinite(until[unit]) && until[unit] > untilFixed[unit] + 1e-9;
+      if (deniedFixed || untilFixed) for (let unit = 0; unit < count; unit += 1) if (wakeable(unit)) nextChange = Math.min(nextChange, time + R20_WAKE_STEP);
       if (idle) for (let unit = 0; unit < count; unit += 1) if (idle[unit] > time + 1e-9) nextChange = Math.min(nextChange, idle[unit]);
       if (burstFrom && time < 1 - 1e-9 && burstFrom.some(start => start >= 0)) nextChange = Math.min(nextChange, 1);
       if (cover) for (let unit = 0; unit < count; unit += 1) if (cover[unit] && cover[unit].until > time + 1e-9 && Number.isFinite(cover[unit].until)) nextChange = Math.min(nextChange, cover[unit].until);
@@ -86742,7 +86762,7 @@ function conditionSubject(condition = {}, actor = {}, target = {}, context = {})
       if (flowOn) stepTime = Math.min(stepTime, tailStep);
       if (!(stepTime > 0) || !Number.isFinite(stepTime)) break;
       const upStep = distOn ? left.map(value => value > 1e-9) : null;
-      const standingBefore = left.map(value => value > 1e-9);
+      const standingBefore = left.map(value => value > 1e-9), leftBefore = deniedFixed || untilFixed ? left.slice() : null;
       // 对账用（只在理由记录重算时）：这一步开始时谁还在场——一步截到下一个人倒下为止，倒下的那一步整步它都还在出手（11-24：按步末读，
       // 倒下那一整步记成了「已倒」，两回合窗口的已倒时长多算约 1.5 倍、出手时间少算）。
       const traceUp = plan?.falls ? left.map(value => value > 1e-9) : null;
@@ -86770,6 +86790,15 @@ function conditionSubject(condition = {}, actor = {}, target = {}, context = {})
           stam[unit] = Math.max(0, stam[unit] - r20Injury * past);
           if (!(stam[unit] > 1e-9)) { if (stamOut && left[unit] > 1e-9) stamOut[unit] = true; if (stamFell && left[unit] > 1e-9) stamFell[unit] = true; left[unit] = 0; }
         }
+      }
+      // 受击解除：这一步掉了血（护盾全吃下的不算）的心神控制中的人，按「这一步至少被打中一下」的概率 1 − (1 − R20_WAKE_LAND)^(来袭数 × 步长)
+      // 把控制期缩回到解不掉的那部分（期望写法，同 BattlePreview wakeOnHit 按落下份额留状态）。
+      if (leftBefore) for (let unit = 0; unit < count; unit += 1) {
+        if (!wakeable(unit) || !(leftBefore[unit] - left[unit] > 1e-9)) continue;
+        const wake = 1 - (1 - R20_WAKE_LAND) ** Math.max(1e-6, Math.max(1, hits[unit]) * stepTime);
+        if (deniedFixed && denied[unit] > time + 1e-9) { const to = Math.max(time + stepTime, Math.min(denied[unit], deniedFixed[unit] || 0)); denied[unit] -= wake * Math.max(0, denied[unit] - to); }
+        if (untilFixed && Number.isFinite(until[unit]) && until[unit] > time + 1e-9) { const to = Math.max(time + stepTime, untilFixed[unit]); until[unit] -= wake * Math.max(0, until[unit] - to); }
+        root.__LWCS_DECISION_DEBUG__?.onRaceWake?.({ unit, wake, time, stepTime });
       }
       for (let unit = 0; unit < count; unit += 1) {
         if (!standingBefore[unit] || left[unit] > 1e-9) continue;
@@ -87189,6 +87218,7 @@ function conditionSubject(condition = {}, actor = {}, target = {}, context = {})
     const waiting = Array.isArray(request.actionOpportunity?.pendingNaturalActorIds) ? new Set(request.actionOpportunity.pendingNaturalActorIds.map(String)) : null;
     const table = { request, world, contexts, units, cellUnits, ids, index: new Map(ids.map((id, row) => [id, row])), sides, acts, bound, out, support, stop, control, keep, keepBack, answer, answerOpen, openBack, back, turn, late, bare, stateEnds, against,
       held: units.map(unit => r20Held(unit)),
+      heldFixed: units.map(unit => r20Held(unit, true)),
       remaining: units.map((unit, row) => r20Left(unit, sides[row] === request.actorSide, against[sides[row]])),
       stamina: units.map(unit => r20Stamina(unit)),
       // 护盾与体力一样双方都算（11-22：敌方体力进推演后，敌方「还剩」= min(生命+盾, 体力+盾)，盾只算本方时打在敌盾上的伤害被体力上限吞掉、计 0 分）。
@@ -87704,11 +87734,11 @@ function conditionSubject(condition = {}, actor = {}, target = {}, context = {})
     const actorRow = table.index.get(request.actorId);
     const touched = new Set((result.changedUnitIds || []).map(String));
     for (const entry of result.contributions || []) if (entry.targetId) touched.add(String(entry.targetId));
-    const remaining = table.remaining.slice(), alive = table.alive.slice(), guard = table.guard.slice(), denied = (table.held || new Array(count).fill(0)).slice();
+    const remaining = table.remaining.slice(), alive = table.alive.slice(), guard = table.guard.slice(), denied = (table.held || new Array(count).fill(0)).slice(), deniedFixed = (table.heldFixed || new Array(count).fill(0)).slice();
     const revive = table.revive.slice(), drain = table.drain.slice(), strikes = table.strikes ? table.strikes.map(strike => ({ ...strike })) : [];
     const stamina = table.stamina.slice(), shieldLeft = (table.shieldLeft || []).slice();
     let busy = table.busy ? table.busy.slice() : null;
-    const until = new Array(count).fill(Infinity), tick = table.tick.slice(), tickRounds = table.tickRounds.slice(), reflect = table.reflect.slice(), hpMax = table.hpMax.slice();
+    const until = new Array(count).fill(Infinity), untilFixed = new Array(count).fill(Infinity), tick = table.tick.slice(), tickRounds = table.tickRounds.slice(), reflect = table.reflect.slice(), hpMax = table.hpMax.slice();
     const rebuilt = [], hushed = {}, expiring = [], cuts = [];
     let added = [];
     let spent = 0, outside = 0, seen = 0, regenGain = 0, foeSpent = 0;
@@ -87757,8 +87787,8 @@ function conditionSubject(condition = {}, actor = {}, target = {}, context = {})
         Math.abs(preview.readHp(next) + preview.readShield(next) - preview.readHp(prior) - preview.readShield(prior)) > 1e-9) seen += 1;
       const priorStates = prior.状态效果 || {}, nextStates = next.状态效果 || {};
       // Its controls as the candidate leaves them: lifted (a cleanse), laid (a stun) or as they were.
-      denied[row] = r20Held(next);
-      let changed = Object.keys(priorStates).some(key => !Object.hasOwn(nextStates, key)), lasting = 0;
+      denied[row] = r20Held(next); deniedFixed[row] = r20Held(next, true);
+      let changed = Object.keys(priorStates).some(key => !Object.hasOwn(nextStates, key)), lasting = 0, lastingFixed = 0;
       const onceDodges = [];
       // 这一回合还剩多少（之后还要出手的人 ÷ 活着的人），给当回合新挂上的状态（见下）；至少多出一丝，让行动者下一次出手还在里面。
       const freshRest = (r20FreshRest ??= (() => {
@@ -87788,6 +87818,8 @@ function conditionSubject(condition = {}, actor = {}, target = {}, context = {})
           if (once?.dodge) onceDodges.push([key, stateLasts]);
         }
         lasting = Math.max(lasting, stateLasts);
+        // 受击解除（K61）：解不掉的状态撑多久（心神控制与冻结挨打就解，见 race 的 untilFixed）。
+        if (!R20_WAKE_STATES.test(String(state?.状态 || state?.状态名称 || key))) lastingFixed = Math.max(lastingFixed, stateLasts);
         // A side effect that kills when it comes due (致死献祭 at the round end or when the state ends).
         if (!Object.hasOwn(priorStates, key)) for (const risk of Array.isArray(state?.副作用列表) ? state.副作用列表 : []) {
           if (risk?.副作用类型 === '致死献祭') { alive[row] *= 1 - clamp(Number(risk.触发概率 ?? 1), 0, 1) * clamp(Number(state.__previewApplicationProbability ?? 1), 0, 1); seen += 1; }
@@ -87809,6 +87841,7 @@ function conditionSubject(condition = {}, actor = {}, target = {}, context = {})
         const upkeep = r20Upkeep(candidate?.declaration, next), rounds = upkeep ? 1 + upkeep.payments : Infinity;
         if (rounds < Infinity) {
           lasting = Math.min(lasting > 0 ? lasting : Infinity, rounds);
+          if (lastingFixed > 0) lastingFixed = Math.min(lastingFixed, rounds);
           const states = { ...nextStates };
           for (const [key, state] of Object.entries(nextStates)) {
             if (priorStates[key] === state || !(state && typeof state === 'object') || !(Number(state.duration ?? Infinity) > rounds)) continue;
@@ -87847,6 +87880,7 @@ function conditionSubject(condition = {}, actor = {}, target = {}, context = {})
         rebuilt.push([row, view, false]);
         if (changed) seen += 1;
         until[row] = preview.staminaScaleForUnit(next) !== preview.staminaScaleForUnit(prior) || !(lasting > 0) ? Infinity : lasting;
+        untilFixed[row] = Number.isFinite(until[row]) ? lastingFixed : Infinity;
         // 估值甲（11-14，用户「也得考虑开完后无法战斗的代价」）: a paid release that lapses leaves its actor as it is then — its
         // states gone, what it spent still spent (the table's cells the race went back to had it paid nothing), and the stamina
         // cut a 维持类真身/融合技 put off (BattlePreview staminaCutDeferred) taken when it ends.
@@ -88759,7 +88793,7 @@ function conditionSubject(condition = {}, actor = {}, target = {}, context = {})
       ? { row: commitRow, actor: actorRow, now: root.__LWCS_TUNE__?.RACE_PRESS_NOW === true && (request.actionOpportunity?.pendingNaturalActorIds || []).some(id => String(id) === String(table.ids[commitRow])), time: Math.max(0, Number(preview.pressTime?.(table.units[actorRow], declaredNow, table.units[commitRow], table.world)) || 0) } : null;
     // DEBUG：这一手在推演表上改了什么（r20LedgerShadow），随推演账一起记。
     if (trace?.ledger) trace.ledger.shadow = r20LedgerShadow(table, rebuilt, expiring, added, hushed);
-    const plan = { pressSeed, soulNow, denied, until, base: table, leaves, baseCount: count, changed, busy, strikes: strikes.length ? strikes : null, expired: expiredCells, cuts: cuts.length ? cuts : null, idle, strikeAt, selfRate, selfDamage, ...(selfPress > 0 ? { selfPress: { row: actorRow, time: selfPress, by: pressSourceRow } } : {}), ...(commit ? { commit } : {}), ...(trace ? { falls: [] } : {}), ...(trace?.ledger ? { ledger: trace.ledger, ledgerIds: trace.ledgerIds || null, ledgerCandidate: candidate?.candidateId || '' } : {}),
+    const plan = { pressSeed, soulNow, denied, deniedFixed, until, untilFixed, base: table, leaves, baseCount: count, changed, busy, strikes: strikes.length ? strikes : null, expired: expiredCells, cuts: cuts.length ? cuts : null, idle, strikeAt, selfRate, selfDamage, ...(selfPress > 0 ? { selfPress: { row: actorRow, time: selfPress, by: pressSourceRow } } : {}), ...(commit ? { commit } : {}), ...(trace ? { falls: [] } : {}), ...(trace?.ledger ? { ledger: trace.ledger, ledgerIds: trace.ledgerIds || null, ledgerCandidate: candidate?.candidateId || '' } : {}),
       // 每个候选各自的结局（K10，11-26 外部意见「价值函数要选 A / 选 B 之后各怎样」）：CANDIDATE_OUTCOMES 开时这一手的推演也出 report.outcomes，
       // 下面按各结局的状态（r20OutcomeStates）放进返回的 outcomes。终局价值（K2）接上之前不参与估值，默认关（多算各结局的剩余要花时间）。
       ...(root.__LWCS_TUNE__?.CANDIDATE_OUTCOMES === true ? { report: {} } : {}) };
@@ -88813,7 +88847,14 @@ function conditionSubject(condition = {}, actor = {}, target = {}, context = {})
     const leaving = declaration?.concede === true || ['WITHDRAW', 'TRUCE'].includes(actionKind);
     const doomShare = Math.max(0, Number(root.__LWCS_TUNE__?.DOOM_GUARD ?? R20_GUARD_DOOM_SHARE));
     const doomed = doomShare > 0 && !leaving && actorRow !== undefined && raceChances && r20ExitOpen(table.world) ? clamp((Number(raceChances.lose) - R20_GUARD_DOOM_FROM) / (1 - R20_GUARD_DOOM_FROM), 0, 1) : 0;
-    const doomGuard = doomed > 0 ? R20_WIN_VALUE * doomShare * doomed * ((Number(remaining[actorRow]) || 0) - (Number(table.remaining[actorRow]) || 0)) : 0;
+    // 这一下自己掉多少（用户 11-30 定 C，Z46-饱和）：不随胜负饱和消失——一直加「这一手前后行动者剩余的变化 × SELF_GUARD」，取代上面按输面
+    // 门槛起作用的 doomGuard（团战阶段校准输面封顶 0.886，够不着 0.9）。场合同 doomGuard：只在当下能退场（切磋、比赛、可撤离实战）时；
+    // 退不了场（生死斗等）照旧拼死（DOOM_SPEND）。离场候选不计。新底座 3v3 118 局：重击应对 48% 在已判输时，最好的防御只比让过高 0.002。
+    // LWCS_TUNE SELF_GUARD（系数，默认 R20_SELF_GUARD；0 = 回到 doomGuard）。
+    const selfShare = Math.max(0, Number(root.__LWCS_TUNE__?.SELF_GUARD ?? R20_SELF_GUARD));
+    const selfDelta = (Number(remaining[actorRow]) || 0) - (Number(table.remaining[actorRow]) || 0);
+    const selfGuard = selfShare > 0 && !leaving && actorRow !== undefined && r20ExitOpen(table.world) ? R20_WIN_VALUE * selfShare * selfDelta : 0;
+    const doomGuard = selfShare > 0 ? selfGuard : doomed > 0 ? R20_WIN_VALUE * doomShare * doomed * selfDelta : 0;
     // 伤势的战后代价（Z47 第二期 A，用户 11-29「按草案做」）：推演到结束时己方（含队友，不含召唤物）每人预期判定次数（r20Race injuryChecks，含这一手的）
     // × 每判一次的预期战后代价（BattlePreview injuryAfterPerCheck：受伤概率 × 部位再升一级的单价 轻 0.05 / 重 0.20 / 断肢 0.60，同 postBattleCostShare
     // 「自己 = 1」的尺度）× 场合（切磋 0：不留战后伤，用户 11-30；比赛 / 实战 / 生死斗 1）。不算给敌方造成的。用途：输定且能退场时保住自己有价值（还手硬吃根因之一）。
