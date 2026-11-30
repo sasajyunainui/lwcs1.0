@@ -42707,8 +42707,9 @@
   const R20_GUARD_DOOM_FROM = 0.9, R20_GUARD_DOOM_SHARE = 0.1;
   // 受击解除（K61）：控制期里一步的上限（回合）与每次来袭掉到血的概率（闪开、全被盾吃下的不算；起始值，可调）。
   const R20_WAKE_STEP = 0.5, R20_WAKE_LAND = 0.75;
-  // 这一下自己掉多少的系数（11-30 C，SELF_GUARD）：0 = 旧的 doomGuard。实测定。
-  const R20_SELF_GUARD = 0;
+  // 这一下自己掉多少的系数（11-30 C，SELF_GUARD；0 = 旧的 doomGuard）。3v3 同种子 40 局（sg000 / sg025-3v3-001）：能退场的局里判输后最好防御比让过
+  // 0.003 → 0.012，回合中位 11 → 12，未完 2 → 4；1v1 100 局未完 9 → 9。生死斗不加（DOOM_SPEND 拼死）。
+  const R20_SELF_GUARD = 0.25;
   const R20_RACE_WIN = Number(root.__LWCS_TUNE__?.RACE_WIN ?? 2 * R20_WIN_VALUE), R20_RACE_DISCOUNT = Number(root.__LWCS_TUNE__?.RACE_DISCOUNT ?? 0.85);
   // 蓄力中挨打转去应对的份额（r20Shadow 蓄力 holds）。起始值，实测校准。
   const R20_CHARGE_ABANDON = Number(root.__LWCS_TUNE__?.CHARGE_ABANDON ?? 0.5);
