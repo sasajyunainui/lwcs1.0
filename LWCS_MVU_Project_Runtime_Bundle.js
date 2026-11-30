@@ -1,6 +1,6 @@
 /* 此文件由 Build_Runtime_Bundles.cjs 生成，禁止直接编辑。 */
 ;
-/* sources-sha256: LWCS_Location_Path.js:d483d4dfbbe0ae338fc379acba9fb7b6a2cdeedb16573650dd58930ab08dd205|LWCS_TT_AutoUpdate_Debug.js:eac053d8254946452ab7dd84782ebd3ef6051da9fdd2cbcff5318e5d22f8847e|LibraryData_Runtime.js:192c1279f5d061a84bf963c44af15429e78cc443fe8dc1fa7a3b8f3455aa8327|EraDataRegistry.js:74d280273114bcbb92a05015205f71fd35407f122a8fd4c03d36262bd7b3cc85|EraCurrencyRegistry.js:0f525f04cde0a09165467dfb60a6235d3c6533c0d19cb19042ecec23b0bc29d6|TimelineRuntime.js:bd39c241a145f01e315010128d4924f32f4aacf72dd3f7eec83bce8cd770c7c8|EraRuntime_Integration.js:afa433280c1eb9d514a0efd9d4cd570ea48dae7d6e03bc83f2c43360723ecca2|EraCultivation_Runtime.js:5bd9512ab59721fe7b2ce4f84c6af4f3c52375514db8bab552886b4a207bc129|IntelEvents.js:d208d9f02be49b17373093bc02609b36739ce9556e8cc0763f6e7c55cafe61e6|MVU_Skill_Runtime.js:0997808c6665265a743f3b8c18463e002857af850fbc1043d9e171aba59d3a3b|MVU_Schema_Runtime.js:294a58f8ee231d35b19c83deaec6ef08c0840d6aa390c95e2b35bac5c0dfeaaa|MVU_Competition_Runtime.js:19b01728fafb9359d7e6dc713d3dca2d96a29474fef1b66531b78ce7507376fc|MVU_Runtime_View.js:64b0f4181ee0edafab1dcba813b4cddec2a5258549e33b9c9b8680f520957382 */
+/* sources-sha256: LWCS_Location_Path.js:d483d4dfbbe0ae338fc379acba9fb7b6a2cdeedb16573650dd58930ab08dd205|LWCS_TT_AutoUpdate_Debug.js:eac053d8254946452ab7dd84782ebd3ef6051da9fdd2cbcff5318e5d22f8847e|LibraryData_Runtime.js:192c1279f5d061a84bf963c44af15429e78cc443fe8dc1fa7a3b8f3455aa8327|EraDataRegistry.js:74d280273114bcbb92a05015205f71fd35407f122a8fd4c03d36262bd7b3cc85|EraCurrencyRegistry.js:0f525f04cde0a09165467dfb60a6235d3c6533c0d19cb19042ecec23b0bc29d6|TimelineRuntime.js:bd39c241a145f01e315010128d4924f32f4aacf72dd3f7eec83bce8cd770c7c8|EraRuntime_Integration.js:afa433280c1eb9d514a0efd9d4cd570ea48dae7d6e03bc83f2c43360723ecca2|EraCultivation_Runtime.js:5bd9512ab59721fe7b2ce4f84c6af4f3c52375514db8bab552886b4a207bc129|IntelEvents.js:d208d9f02be49b17373093bc02609b36739ce9556e8cc0763f6e7c55cafe61e6|MVU_Skill_Runtime.js:82ded4a7199c688b7d15f8dafa721a232d4553ccf755fce9e43fa260cbf3398d|MVU_Schema_Runtime.js:0b7d5d80070d9708d5121a1dc6a010d5881fd134c6a63ebdd0bf0a5233174c3c|MVU_Competition_Runtime.js:19b01728fafb9359d7e6dc713d3dca2d96a29474fef1b66531b78ce7507376fc|MVU_Runtime_View.js:64b0f4181ee0edafab1dcba813b4cddec2a5258549e33b9c9b8680f520957382 */
 ;
 /* source: LWCS_Location_Path.js */
 /* LWCS 地点路径：存档地点树的共用解析（交易模块、桥接、座舱共用） */
@@ -4840,12 +4840,11 @@ globalThis.__LWCS_SKILL_TYPE_REGISTRY__ = Object.freeze(Object.keys(TypeMultipli
 globalThis.__LWCS_GET_TYPE_MULTIPLIERS__ = () => TypeMultipliers;
 // 训练加成的系别系数（用户 2026-11-24「训练部分还是得有个系别加成……保持每个属性在全系别里最高的总量和现在差不多……防御系99级的防御和训练加成后的
 // 防御系99级防御要一致，只是其他系的防御会降」）：训练加成按 本系倍率 ÷ 各系该项最高倍率 计入（最高那一系不变，上限 1）；存档里的训练加成数值不动，
-// 在算最终属性时缩放。LWCS_TUNE {"TRAINING_TYPE_SCALE":false} 关回（训练加成各系相同）。
+// 在算最终属性时缩放。
 var TrainingTypeScaleMax = Object.freeze(Object.fromEntries(['str', 'def', 'agi', 'vit_max', 'men_max']
   .map(key => [key, Math.max(...Object.values(TypeMultipliers).map(entry => Number(entry?.[key]) || 0))])));
 // 坡度放缓（同日「系别很难锻炼自己的弱项。可以放缓一点坡度」）：(本系 ÷ 最高)^TRAINING_TYPE_SCALE_EXP，默认 0.5（敏攻训练防御 ×0.27 → ×0.52）。
 function 读取训练加成系别系数_V1(typeMult = {}, key = 'str') {
-  if (globalThis.__LWCS_TUNE__?.TRAINING_TYPE_SCALE === false) return 1;
   const maximum = Number(TrainingTypeScaleMax[key]) || 1;
   const slope = Math.max(0, Number(globalThis.__LWCS_TUNE__?.TRAINING_TYPE_SCALE_EXP ?? 0.5));
   return Math.pow(Math.min(1, Math.max(0, Number(typeMult?.[key] ?? maximum) / maximum)), slope);
@@ -42783,10 +42782,9 @@ function 规范化动态地点Schema_V1(地点数据) {
 
 /* 伤势自愈（用户 2026-11-30 定 B）：存档 状态.受伤部位 随时间结算好转——轻 / 中 满 3 天（432 tick）消掉；重 满 30 天（4320 tick）降成轻，
    从降级那刻再计 3 天；断肢不自愈。计时tick / 计时程度 由这里写：没有（旧档、AI 刚写的）或程度与 计时程度 对不上（AI 改过、战斗里加重或治好过）
-   就从这次结算的起点（上次结算 tick）重新计，以 AI 写的程度为准。返回好转的条目文字（系统播报用）。LWCS_TUNE INJURY_SELF_HEAL false 关。 */
+   就从这次结算的起点（上次结算 tick）重新计，以 AI 写的程度为准。返回好转的条目文字（系统播报用）。*/
 const 伤势自愈时长_ACU = Object.freeze({ 轻: 432, 中: 432, 重: 4320 });
 function 结算伤势自愈_ACU(角色 = {}, 起点tick = 0, 当前tick = 0) {
-  if (globalThis.__LWCS_TUNE__?.INJURY_SELF_HEAL === false) return [];
   const 档案 = 角色?.状态?.受伤部位;
   if (!档案 || typeof 档案 !== 'object' || Array.isArray(档案)) return [];
   const 好转 = [];
