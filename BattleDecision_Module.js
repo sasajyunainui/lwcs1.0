@@ -48082,6 +48082,9 @@
     // 提前剪枝（11-23 外部评审建议，实测 3v3 主动候选最多 58% 先预演、后在估值时被剪掉）：只看当前局面的剪枝（简化、分工、必要性、战团）
     // 在预演之前就算，剪掉的候选走「不结算」路径——估值处照旧按同一组规则剪掉，选择不变。
     const earlyPruned = r20EarlyPruned(request, candidateIds);
+    // 蓄满放出时只给蓄着的那一招（可以按目标分几个候选），它这会儿什么也改变不了也照样放出（11-30 3v3-2189-o1：蓄满的召唤已经生不出新的，被判
+    // 无效果〔NO_EFFECT_ACTION〕后没有合法候选，整局报错）：全是强制放出的候选时不按无效果剪。
+    const forcedReleaseOnly = request.frozenCandidates.length > 0 && request.frozenCandidates.every(candidate => /:forced-skill:/.test(String(candidate.candidateId || '')));
     for (const candidate of request.frozenCandidates) {
       if (parallelShare && !r11ParallelPlan.projectAll && !parallelShare.has(candidate.candidateId)) continue;
       const candidatePreparationStartedAt = collectPerformanceBreakdown
@@ -48200,7 +48203,7 @@
       // happened" settlement instead (7v7: 842 of 2360 candidates). searchBounds.excludedPreviews (development) settles it.
       const unsettledPreview = () => Object.freeze({ contributions: Object.freeze([]), afterSnapshot: { ...request.visibleWorld },
         changedUnitIds: Object.freeze([]), scheduledEvents: Object.freeze([]), changedRules: Object.freeze({}) });
-      const worldExclusionCode = hasIllegalSameSideTarget || playerLockedCandidate ? null : r17NoEffectCode(request, declaration);
+      const worldExclusionCode = hasIllegalSameSideTarget || playerLockedCandidate || forcedReleaseOnly ? null : r17NoEffectCode(request, declaration);
       const prunedEarly = !!earlyPruned?.has(candidate.candidateId);
       const settlementSkipped = (hasIllegalSameSideTarget || worldExclusionCode || prunedEarly) && searchBounds?.excludedPreviews !== true;
       let previewResult;
@@ -48335,7 +48338,7 @@
         illegalTargetCandidateIds.add(candidate.candidateId);
       }
       // 提前剪掉的拿的是空结算，不再据此判「无效果」（否则会从「剪掉」变成「非法」）。
-      const noEffectCode = hasIllegalSameSideTarget || playerLockedCandidate ? null : worldExclusionCode || (prunedEarly ? null : r17NoEffectCode(request, declaration, scoringPreviewResult));
+      const noEffectCode = hasIllegalSameSideTarget || playerLockedCandidate || forcedReleaseOnly ? null : worldExclusionCode || (prunedEarly ? null : r17NoEffectCode(request, declaration, scoringPreviewResult));
       if (noEffectCode) {
         bridgeInput.legalityFlags = [...(bridgeInput.legalityFlags || []), noEffectCode];
         illegalTargetCandidateIds.add(candidate.candidateId);
