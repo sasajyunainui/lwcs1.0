@@ -1,6 +1,6 @@
 /* 此文件由 Build_Runtime_Bundles.cjs 生成，禁止直接编辑。 */
 ;
-/* sources-sha256: LWCS_Location_Path.js:d483d4dfbbe0ae338fc379acba9fb7b6a2cdeedb16573650dd58930ab08dd205|LWCS_Message_Semantics.js:e5f1994102ba6f4952bcb26b7738625c71017973f2394702fc741fcb512c074a|LWCS_Host_Compatibility.js:79f8a996a913b1ebd6f50fdbd3e11653e67142c69ddfda4e46f8ac55b7e8a608|LWCS_TT_AutoUpdate_Debug.js:eac053d8254946452ab7dd84782ebd3ef6051da9fdd2cbcff5318e5d22f8847e|LWCS_Database_Adapter.js:bd356163d184e6a6190653498cdc4e7f869cc218300cda0b611dfd26ec3c572a|mvu_logic_bridge.js:78e19aa2d875c19cd16757eb18aea57dadd106c8fde90271520410f4af2fe81f|cockpit/designer-model.js:9783561f6130b8bbebf47761ec7345a480a092b76efbdb7a411d2046ff3ab5bb|cockpit/locations.js:643eb8e5b8825c411b5467585e53e126be2f27cd4bf7ce247fe292a085a1ccf7|cockpit/cockpit.js:3918de44bc55238469a281fd0110d658159a97e0dc087f0e5f13c614b414d141|cockpit/pages-role.js:27bf5ed939a8ef0de80a10bb5a6c2114c41cd6f6ce0d8344d37fbfec3b95a0eb|cockpit/designer-sim.js:17f7d4c4048c846074f0ef7c06050b2addd43616466175bd38c370bc00c8dde4|cockpit/designer-ui.js:3186f2fe7ee869fba3ae8c23982d2557a0128152974a1f2763b82690b6be954b|cockpit/pages-ability.js:fa929c9ad3b50a48a4ea988b7c155166e8fa555c996aabea8563bb270bbe8647|cockpit/pages-supplies.js:4a0c021d1c0b4e4038dafb49ce66259c6d7230e0ba28cadbb23f833d01b7dfd5|cockpit/pages-map.js:a3cc0f336be9a112c227b6240933b32f12b4dd56fb316bf811fd18adca2d1ea8|cockpit/pages-world.js:14f0089a4d639c1aa625e70295bd5fba84299910f5f7cfe26747547d47adac82|cockpit/pages-terminal.js:8aabecf5ea039b0619e36c13bbb6f2b7b2053e8d730c69cf90b8ff1f6adb6af1|TradeUI_Module.js:c0421946e544aa53bc6035e4787ae28e391fa0281d47dd971eb0fb8a879ede74|ProfessionUI_Module.js:ba25aa1b65bb9da7020e3730ee57b7ecb92d06cdad338293cb5cb43ccb541afa|CompetitionPrivilegeUI_Module.js:8f21922d81f3b5b5de09a7e109ed8ad2978495b3910d5a2fb57274736174eca2|BattlePreview_Module.js:ebabf15906f87ad49372c4d2479a95b0c183331e3d2fc9a3b820f168f3a49865|BehaviorDecisionPipeline_Module.js:c5bf45e392869a6ab1e0f7c46d9b3277f1517f3e7f090e7fdd8f58a360cb47f7|BattleDecision_Module.js:cf57ad6fc3a82fe0aa30a533a20db204407d9603b24c980de4c7913e0e631edd|BattleRuntime_Module.js:306e5043889cc101b88df515ee9ba0d4dafdc027a981ae7b9442087300ae55f3|BattleReport_Module.js:17594cde2fb2243773f64c01349a96b33544ef1ac38e539afcd1ab88a58c2422|BattleUI_Module.js:41958cb7ae1c6c79bd8b78ec83a90a82c4519940c36b41b7741fddbd2cae4a61|Database_Module.js:8d26f2b0aa9d71f29415d5e2b75dce414eeadb9918d10e36db49d54d6829f60f */
+/* sources-sha256: LWCS_Location_Path.js:d483d4dfbbe0ae338fc379acba9fb7b6a2cdeedb16573650dd58930ab08dd205|LWCS_Message_Semantics.js:e5f1994102ba6f4952bcb26b7738625c71017973f2394702fc741fcb512c074a|LWCS_Host_Compatibility.js:79f8a996a913b1ebd6f50fdbd3e11653e67142c69ddfda4e46f8ac55b7e8a608|LWCS_TT_AutoUpdate_Debug.js:eac053d8254946452ab7dd84782ebd3ef6051da9fdd2cbcff5318e5d22f8847e|LWCS_Database_Adapter.js:bd356163d184e6a6190653498cdc4e7f869cc218300cda0b611dfd26ec3c572a|mvu_logic_bridge.js:78e19aa2d875c19cd16757eb18aea57dadd106c8fde90271520410f4af2fe81f|cockpit/designer-model.js:9783561f6130b8bbebf47761ec7345a480a092b76efbdb7a411d2046ff3ab5bb|cockpit/locations.js:643eb8e5b8825c411b5467585e53e126be2f27cd4bf7ce247fe292a085a1ccf7|cockpit/cockpit.js:3918de44bc55238469a281fd0110d658159a97e0dc087f0e5f13c614b414d141|cockpit/pages-role.js:27bf5ed939a8ef0de80a10bb5a6c2114c41cd6f6ce0d8344d37fbfec3b95a0eb|cockpit/designer-sim.js:17f7d4c4048c846074f0ef7c06050b2addd43616466175bd38c370bc00c8dde4|cockpit/designer-ui.js:3186f2fe7ee869fba3ae8c23982d2557a0128152974a1f2763b82690b6be954b|cockpit/pages-ability.js:fa929c9ad3b50a48a4ea988b7c155166e8fa555c996aabea8563bb270bbe8647|cockpit/pages-supplies.js:4a0c021d1c0b4e4038dafb49ce66259c6d7230e0ba28cadbb23f833d01b7dfd5|cockpit/pages-map.js:a3cc0f336be9a112c227b6240933b32f12b4dd56fb316bf811fd18adca2d1ea8|cockpit/pages-world.js:14f0089a4d639c1aa625e70295bd5fba84299910f5f7cfe26747547d47adac82|cockpit/pages-terminal.js:8aabecf5ea039b0619e36c13bbb6f2b7b2053e8d730c69cf90b8ff1f6adb6af1|TradeUI_Module.js:c0421946e544aa53bc6035e4787ae28e391fa0281d47dd971eb0fb8a879ede74|ProfessionUI_Module.js:ba25aa1b65bb9da7020e3730ee57b7ecb92d06cdad338293cb5cb43ccb541afa|CompetitionPrivilegeUI_Module.js:8f21922d81f3b5b5de09a7e109ed8ad2978495b3910d5a2fb57274736174eca2|BattlePreview_Module.js:ebabf15906f87ad49372c4d2479a95b0c183331e3d2fc9a3b820f168f3a49865|BehaviorDecisionPipeline_Module.js:c5bf45e392869a6ab1e0f7c46d9b3277f1517f3e7f090e7fdd8f58a360cb47f7|BattleDecision_Module.js:b160a25f16d94643dd098b089171e7408ea941964c4f20304a6a573cc65e540d|BattleRuntime_Module.js:a5b2a1285f1b0ecd2eed44ab12c155bebe61b952fc9f046621df3d76c9aa548b|BattleReport_Module.js:17594cde2fb2243773f64c01349a96b33544ef1ac38e539afcd1ab88a58c2422|BattleUI_Module.js:41958cb7ae1c6c79bd8b78ec83a90a82c4519940c36b41b7741fddbd2cae4a61|Database_Module.js:8d26f2b0aa9d71f29415d5e2b75dce414eeadb9918d10e36db49d54d6829f60f */
 ;
 /* source: LWCS_Location_Path.js */
 /* LWCS 地点路径：存档地点树的共用解析（交易模块、桥接、座舱共用） */
@@ -105278,6 +105278,19 @@ function conditionSubject(condition = {}, actor = {}, target = {}, context = {})
         });
         return;
       }
+      // 只有免伤的魂技（用户 11-30 定 C8 改法表第 2 行）：主动不列；应对时来招估计 ≥ 生命上限 20% 才列。0.15 底座下一下多 <5%，
+      // 挡一下不值一次行动（新底座 118 局 3v3：主动 0 / 98、应对 2 / 47 选用）。只认所有效果都是 规则防御·免伤 的魂技，带别的效果照常列。
+      // LWCS_TUNE PURE_BLOCK_GATE false 回旧；门槛 PURE_BLOCK_MIN_INCOMING（默认 0.2）。
+      if (root.__LWCS_TUNE__?.PURE_BLOCK_GATE !== false && opportunityRole !== 'ASSIST' && !forcedSkill && skill._效果数组.every(effect =>
+        String(effect?.原型 || '').trim() === '规则防御' && String(effect?.规则 || effect?.防御对象 || '').trim() === '免伤')) {
+        const source = reactionOnly ? findUnitInWorld(worldSnapshot, String(input.actionOpportunity?.sourceActorId || '')) : null;
+        const incoming = source && input.actionOpportunity?.incomingAction
+          ? (Number(preview.incomingMoveDamage(source, input.actionOpportunity.incomingAction, actor, worldSnapshot)) || 0) / Math.max(1, preview.readHpMax(actor)) : 0;
+        if (!reactionOnly || incoming < Number(root.__LWCS_TUNE__?.PURE_BLOCK_MIN_INCOMING ?? 0.2)) {
+          recordRejected({ actionKind: 'RELEASE_SKILL', sourceActionId: `${actorId}:skill:${sourceSkillId}`, rejectionCode: 'PURE_BLOCK_NOT_WORTH', skillId: sourceSkillId, skillName: sourceSkillName });
+          return;
+        }
+      }
       if (skill?.__mechanismGrantReactionOnly === true && !reactionOnly) {
         recordRejected({
           actionKind: 'RELEASE_SKILL',
@@ -168365,7 +168378,12 @@ function conditionSubject(condition = {}, actor = {}, target = {}, context = {})
                 // before this action, the links so far and whether this action is a link at all (a natural action or a link of one).
                 // Until 11-14 it carried none of them and the judge asked for nodeKind ACTIVE, which a settlement never is: no chain
                 // was ever offered.
-                windupUsed: Number(node?.state?.windupUsed || 0), chainDepth: Number(node?.state?.chainDepth || 0),
+                // 压制：自然主动机会开头被占掉的时间（pressedTurn）也算这回合用掉的。连动在结算节点判，那里 nodeKind 不是 ACTIVE、
+                // 读不到 turnBudgetOf，11-30 前这段时间漏掉，被压着的人照满额连动（推演 BattleDecision chainUsed 一直扣着）。
+                // LWCS_TUNE PRESSED_CHAIN false 回旧。
+                windupUsed: Number(node?.state?.windupUsed || 0) +
+                  (root.__LWCS_TUNE__?.PRESSED_CHAIN !== false && node.nodeKind === 'ACTIVE' && node.actionRole === 'ACTIVE' ? naturalActionBudget - turnBudgetOf(actor, node) : 0),
+                chainDepth: Number(node?.state?.chainDepth || 0),
                 ...(node?.state?.breakoutOnly === true ? { breakout: true } : {}),
                 chainLink: node.actionRole === 'ACTIVE' && (node.nodeKind === 'ACTIVE' || node.grantType === 'CONTINUOUS_ACTION' || node?.state?.controlFollowUp === true),
                 ...(node?.state?.controlFollowUp === true ? { freeWindup: true } : {}),

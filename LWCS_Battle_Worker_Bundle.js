@@ -1,6 +1,6 @@
 /* 此文件由 Build_Runtime_Bundles.cjs 生成，禁止直接编辑。 */
 ;
-/* sources-sha256: MVU_Skill_Runtime.js:5a1ec2ce3d4e7c41910227a9a0083769dc2fd7630e176abf9fde2cf8e41c50ba|MVU_Schema_Runtime.js:4e60282bc555f86cdb7d5e58db8c3d1065fa3658d690792eeb62254b34ac44a7|BattlePreview_Module.js:ebabf15906f87ad49372c4d2479a95b0c183331e3d2fc9a3b820f168f3a49865|BehaviorDecisionPipeline_Module.js:c5bf45e392869a6ab1e0f7c46d9b3277f1517f3e7f090e7fdd8f58a360cb47f7|BattleDecision_Module.js:cf57ad6fc3a82fe0aa30a533a20db204407d9603b24c980de4c7913e0e631edd|BattleRuntime_Module.js:306e5043889cc101b88df515ee9ba0d4dafdc027a981ae7b9442087300ae55f3 */
+/* sources-sha256: MVU_Skill_Runtime.js:5a1ec2ce3d4e7c41910227a9a0083769dc2fd7630e176abf9fde2cf8e41c50ba|MVU_Schema_Runtime.js:294a58f8ee231d35b19c83deaec6ef08c0840d6aa390c95e2b35bac5c0dfeaaa|BattlePreview_Module.js:ebabf15906f87ad49372c4d2479a95b0c183331e3d2fc9a3b820f168f3a49865|BehaviorDecisionPipeline_Module.js:c5bf45e392869a6ab1e0f7c46d9b3277f1517f3e7f090e7fdd8f58a360cb47f7|BattleDecision_Module.js:b160a25f16d94643dd098b089171e7408ea941964c4f20304a6a573cc65e540d|BattleRuntime_Module.js:a5b2a1285f1b0ecd2eed44ab12c155bebe61b952fc9f046621df3d76c9aa548b */
 ;
 /* source: MVU_Skill_Runtime.js */
 // 从 MVU.js 机械拆分：技能机制注册表、技能生成、COST、预算、技能编译、基础属性与派生结算。
@@ -34735,6 +34735,13 @@ function 规范化Schema根转换_V1(data = {}, 选项 = {}) {
           delete c.属性.状态效果['禁魔领域'];
         }
 
+        if (c.状态.存活 !== false) {
+          const 伤势好转 = 结算伤势自愈_ACU(c, lastTick, currentTick);
+          if (伤势好转.length) {
+            if (data.sys.系统播报 === '初始化' || !data.sys.系统播报) data.sys.系统播报 = '';
+            data.sys.系统播报 += ` [伤势好转] ${charName || '角色'}：${伤势好转.join('、')}。`;
+          }
+        }
         if (c.状态.存活 && getComputedWoundLevelFromStat(c.属性) !== '濒死') {
           if (daysPassed > 0) {
             const 城市档位信息 = 判定城市规模档位_ACU(c);
@@ -38081,6 +38088,33 @@ function 规范化动态地点Schema_V1(地点数据) {
             });
             return 地点数据;
 
+}
+
+/* 伤势自愈（用户 2026-11-30 定 B）：存档 状态.受伤部位 随时间结算好转——轻 / 中 满 3 天（432 tick）消掉；重 满 30 天（4320 tick）降成轻，
+   从降级那刻再计 3 天；断肢不自愈。计时tick / 计时程度 由这里写：没有（旧档、AI 刚写的）或程度与 计时程度 对不上（AI 改过、战斗里加重或治好过）
+   就从这次结算的起点（上次结算 tick）重新计，以 AI 写的程度为准。返回好转的条目文字（系统播报用）。LWCS_TUNE INJURY_SELF_HEAL false 关。 */
+const 伤势自愈时长_ACU = Object.freeze({ 轻: 432, 中: 432, 重: 4320 });
+function 结算伤势自愈_ACU(角色 = {}, 起点tick = 0, 当前tick = 0) {
+  if (globalThis.__LWCS_TUNE__?.INJURY_SELF_HEAL === false) return [];
+  const 档案 = 角色?.状态?.受伤部位;
+  if (!档案 || typeof 档案 !== 'object' || Array.isArray(档案)) return [];
+  const 好转 = [];
+  for (const [部位, 条目] of Object.entries(档案)) {
+    if (!条目 || typeof 条目 !== 'object' || Array.isArray(条目)) continue;
+    let 程度 = String(条目.程度 || '轻').trim() || '轻';
+    let 起算 = Number(条目.计时tick);
+    if (!(Number.isFinite(起算) && 起算 >= 0) || String(条目.计时程度 || '') !== 程度) 起算 = 起点tick;
+    const 原程度 = 程度;
+    while (伤势自愈时长_ACU[程度] && 当前tick - 起算 >= 伤势自愈时长_ACU[程度]) {
+      起算 += 伤势自愈时长_ACU[程度];
+      程度 = 程度 === '重' ? '轻' : '';
+      if (!程度) break;
+    }
+    if (!程度) { delete 档案[部位]; 好转.push(`${部位}${原程度 === '中' ? '伤' : 原程度 + '伤'}痊愈`); continue; }
+    档案[部位] = { ...条目, 程度, 计时tick: 起算, 计时程度: 程度 };
+    if (程度 !== 原程度) 好转.push(`${部位}重伤好转为轻伤`);
+  }
+  return 好转;
 }
 
 function 克隆普通数据_V1(值, 兜底 = null) {
@@ -81925,6 +81959,19 @@ function conditionSubject(condition = {}, actor = {}, target = {}, context = {})
           skillName: sourceSkillName,
         });
         return;
+      }
+      // 只有免伤的魂技（用户 11-30 定 C8 改法表第 2 行）：主动不列；应对时来招估计 ≥ 生命上限 20% 才列。0.15 底座下一下多 <5%，
+      // 挡一下不值一次行动（新底座 118 局 3v3：主动 0 / 98、应对 2 / 47 选用）。只认所有效果都是 规则防御·免伤 的魂技，带别的效果照常列。
+      // LWCS_TUNE PURE_BLOCK_GATE false 回旧；门槛 PURE_BLOCK_MIN_INCOMING（默认 0.2）。
+      if (root.__LWCS_TUNE__?.PURE_BLOCK_GATE !== false && opportunityRole !== 'ASSIST' && !forcedSkill && skill._效果数组.every(effect =>
+        String(effect?.原型 || '').trim() === '规则防御' && String(effect?.规则 || effect?.防御对象 || '').trim() === '免伤')) {
+        const source = reactionOnly ? findUnitInWorld(worldSnapshot, String(input.actionOpportunity?.sourceActorId || '')) : null;
+        const incoming = source && input.actionOpportunity?.incomingAction
+          ? (Number(preview.incomingMoveDamage(source, input.actionOpportunity.incomingAction, actor, worldSnapshot)) || 0) / Math.max(1, preview.readHpMax(actor)) : 0;
+        if (!reactionOnly || incoming < Number(root.__LWCS_TUNE__?.PURE_BLOCK_MIN_INCOMING ?? 0.2)) {
+          recordRejected({ actionKind: 'RELEASE_SKILL', sourceActionId: `${actorId}:skill:${sourceSkillId}`, rejectionCode: 'PURE_BLOCK_NOT_WORTH', skillId: sourceSkillId, skillName: sourceSkillName });
+          return;
+        }
       }
       if (skill?.__mechanismGrantReactionOnly === true && !reactionOnly) {
         recordRejected({
@@ -145013,7 +145060,12 @@ function conditionSubject(condition = {}, actor = {}, target = {}, context = {})
                 // before this action, the links so far and whether this action is a link at all (a natural action or a link of one).
                 // Until 11-14 it carried none of them and the judge asked for nodeKind ACTIVE, which a settlement never is: no chain
                 // was ever offered.
-                windupUsed: Number(node?.state?.windupUsed || 0), chainDepth: Number(node?.state?.chainDepth || 0),
+                // 压制：自然主动机会开头被占掉的时间（pressedTurn）也算这回合用掉的。连动在结算节点判，那里 nodeKind 不是 ACTIVE、
+                // 读不到 turnBudgetOf，11-30 前这段时间漏掉，被压着的人照满额连动（推演 BattleDecision chainUsed 一直扣着）。
+                // LWCS_TUNE PRESSED_CHAIN false 回旧。
+                windupUsed: Number(node?.state?.windupUsed || 0) +
+                  (root.__LWCS_TUNE__?.PRESSED_CHAIN !== false && node.nodeKind === 'ACTIVE' && node.actionRole === 'ACTIVE' ? naturalActionBudget - turnBudgetOf(actor, node) : 0),
+                chainDepth: Number(node?.state?.chainDepth || 0),
                 ...(node?.state?.breakoutOnly === true ? { breakout: true } : {}),
                 chainLink: node.actionRole === 'ACTIVE' && (node.nodeKind === 'ACTIVE' || node.grantType === 'CONTINUOUS_ACTION' || node?.state?.controlFollowUp === true),
                 ...(node?.state?.controlFollowUp === true ? { freeWindup: true } : {}),

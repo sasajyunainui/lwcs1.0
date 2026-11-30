@@ -1,6 +1,6 @@
 /* 此文件由 Build_Runtime_Bundles.cjs 生成，禁止直接编辑。 */
 ;
-/* sources-sha256: LWCS_Location_Path.js:d483d4dfbbe0ae338fc379acba9fb7b6a2cdeedb16573650dd58930ab08dd205|TradeUI_Module.js:c0421946e544aa53bc6035e4787ae28e391fa0281d47dd971eb0fb8a879ede74|ProfessionUI_Module.js:ba25aa1b65bb9da7020e3730ee57b7ecb92d06cdad338293cb5cb43ccb541afa|CompetitionPrivilegeUI_Module.js:8f21922d81f3b5b5de09a7e109ed8ad2978495b3910d5a2fb57274736174eca2|BattlePreview_Module.js:ebabf15906f87ad49372c4d2479a95b0c183331e3d2fc9a3b820f168f3a49865|BehaviorDecisionPipeline_Module.js:c5bf45e392869a6ab1e0f7c46d9b3277f1517f3e7f090e7fdd8f58a360cb47f7|BattleDecision_Module.js:cf57ad6fc3a82fe0aa30a533a20db204407d9603b24c980de4c7913e0e631edd|BattleRuntime_Module.js:306e5043889cc101b88df515ee9ba0d4dafdc027a981ae7b9442087300ae55f3|BattleReport_Module.js:17594cde2fb2243773f64c01349a96b33544ef1ac38e539afcd1ab88a58c2422|BattleUI_Module.js:41958cb7ae1c6c79bd8b78ec83a90a82c4519940c36b41b7741fddbd2cae4a61 */
+/* sources-sha256: LWCS_Location_Path.js:d483d4dfbbe0ae338fc379acba9fb7b6a2cdeedb16573650dd58930ab08dd205|TradeUI_Module.js:c0421946e544aa53bc6035e4787ae28e391fa0281d47dd971eb0fb8a879ede74|ProfessionUI_Module.js:ba25aa1b65bb9da7020e3730ee57b7ecb92d06cdad338293cb5cb43ccb541afa|CompetitionPrivilegeUI_Module.js:8f21922d81f3b5b5de09a7e109ed8ad2978495b3910d5a2fb57274736174eca2|BattlePreview_Module.js:ebabf15906f87ad49372c4d2479a95b0c183331e3d2fc9a3b820f168f3a49865|BehaviorDecisionPipeline_Module.js:c5bf45e392869a6ab1e0f7c46d9b3277f1517f3e7f090e7fdd8f58a360cb47f7|BattleDecision_Module.js:b160a25f16d94643dd098b089171e7408ea941964c4f20304a6a573cc65e540d|BattleRuntime_Module.js:a5b2a1285f1b0ecd2eed44ab12c155bebe61b952fc9f046621df3d76c9aa548b|BattleReport_Module.js:17594cde2fb2243773f64c01349a96b33544ef1ac38e539afcd1ab88a58c2422|BattleUI_Module.js:41958cb7ae1c6c79bd8b78ec83a90a82c4519940c36b41b7741fddbd2cae4a61 */
 ;
 /* source: LWCS_Location_Path.js */
 /* LWCS 地点路径：存档地点树的共用解析（交易模块、桥接、座舱共用） */
@@ -50456,6 +50456,19 @@ function conditionSubject(condition = {}, actor = {}, target = {}, context = {})
           skillName: sourceSkillName,
         });
         return;
+      }
+      // 只有免伤的魂技（用户 11-30 定 C8 改法表第 2 行）：主动不列；应对时来招估计 ≥ 生命上限 20% 才列。0.15 底座下一下多 <5%，
+      // 挡一下不值一次行动（新底座 118 局 3v3：主动 0 / 98、应对 2 / 47 选用）。只认所有效果都是 规则防御·免伤 的魂技，带别的效果照常列。
+      // LWCS_TUNE PURE_BLOCK_GATE false 回旧；门槛 PURE_BLOCK_MIN_INCOMING（默认 0.2）。
+      if (root.__LWCS_TUNE__?.PURE_BLOCK_GATE !== false && opportunityRole !== 'ASSIST' && !forcedSkill && skill._效果数组.every(effect =>
+        String(effect?.原型 || '').trim() === '规则防御' && String(effect?.规则 || effect?.防御对象 || '').trim() === '免伤')) {
+        const source = reactionOnly ? findUnitInWorld(worldSnapshot, String(input.actionOpportunity?.sourceActorId || '')) : null;
+        const incoming = source && input.actionOpportunity?.incomingAction
+          ? (Number(preview.incomingMoveDamage(source, input.actionOpportunity.incomingAction, actor, worldSnapshot)) || 0) / Math.max(1, preview.readHpMax(actor)) : 0;
+        if (!reactionOnly || incoming < Number(root.__LWCS_TUNE__?.PURE_BLOCK_MIN_INCOMING ?? 0.2)) {
+          recordRejected({ actionKind: 'RELEASE_SKILL', sourceActionId: `${actorId}:skill:${sourceSkillId}`, rejectionCode: 'PURE_BLOCK_NOT_WORTH', skillId: sourceSkillId, skillName: sourceSkillName });
+          return;
+        }
       }
       if (skill?.__mechanismGrantReactionOnly === true && !reactionOnly) {
         recordRejected({
@@ -113544,7 +113557,12 @@ function conditionSubject(condition = {}, actor = {}, target = {}, context = {})
                 // before this action, the links so far and whether this action is a link at all (a natural action or a link of one).
                 // Until 11-14 it carried none of them and the judge asked for nodeKind ACTIVE, which a settlement never is: no chain
                 // was ever offered.
-                windupUsed: Number(node?.state?.windupUsed || 0), chainDepth: Number(node?.state?.chainDepth || 0),
+                // 压制：自然主动机会开头被占掉的时间（pressedTurn）也算这回合用掉的。连动在结算节点判，那里 nodeKind 不是 ACTIVE、
+                // 读不到 turnBudgetOf，11-30 前这段时间漏掉，被压着的人照满额连动（推演 BattleDecision chainUsed 一直扣着）。
+                // LWCS_TUNE PRESSED_CHAIN false 回旧。
+                windupUsed: Number(node?.state?.windupUsed || 0) +
+                  (root.__LWCS_TUNE__?.PRESSED_CHAIN !== false && node.nodeKind === 'ACTIVE' && node.actionRole === 'ACTIVE' ? naturalActionBudget - turnBudgetOf(actor, node) : 0),
+                chainDepth: Number(node?.state?.chainDepth || 0),
                 ...(node?.state?.breakoutOnly === true ? { breakout: true } : {}),
                 chainLink: node.actionRole === 'ACTIVE' && (node.nodeKind === 'ACTIVE' || node.grantType === 'CONTINUOUS_ACTION' || node?.state?.controlFollowUp === true),
                 ...(node?.state?.controlFollowUp === true ? { freeWindup: true } : {}),
