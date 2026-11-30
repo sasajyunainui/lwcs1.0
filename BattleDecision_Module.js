@@ -39322,6 +39322,9 @@
     if (isElementAccumSkill(declaration.skill)) return null;
     const world = request.visibleWorld, actor = findUnitInWorld(world, request.actorId);
     if (!actor) return null;
+    // 对轰输了也不是没效果：来招按 (来招 − 自己那招) ÷ 来招 的余威落下（BattlePreview clashOutcome inScale），减掉的那份在估值里算；
+    // 结算预演里输的迎击只剩自己的消耗（11-30 z53h-on2：对轰魂技候选 84% 被剪成 NO_EFFECT_ACTION、普攻对轰不受这条规则），不按无效果剪。
+    if (result && String(declaration?.engagement?.mode || '').toUpperCase() === 'CLASH') return null;
     if (result) {
       const actorId = preview.unitId(actor);
       return (result.contributions || []).some(entry => String(entry?.targetId || '') !== actorId ||
