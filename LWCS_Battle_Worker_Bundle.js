@@ -1,6 +1,6 @@
 /* 此文件由 Build_Runtime_Bundles.cjs 生成，禁止直接编辑。 */
 ;
-/* sources-sha256: MVU_Skill_Runtime.js:8b1d05f6eb91c4789c9866ddedee23ee09ebf6b2921ace0fbfab09146ad33e3a|MVU_Schema_Runtime.js:0b7d5d80070d9708d5121a1dc6a010d5881fd134c6a63ebdd0bf0a5233174c3c|BattlePreview_Module.js:3b2cc2fa37b753e7b8e032ea74f46d49eeb5d1cfb37b749c51ab09b2160f11bf|BehaviorDecisionPipeline_Module.js:c5bf45e392869a6ab1e0f7c46d9b3277f1517f3e7f090e7fdd8f58a360cb47f7|BattleDecision_Module.js:a963b2e8f9f9168dcc2142c617de211510f9ca40c255ea7e712f186986c3c26a|BattleRuntime_Module.js:b8a41946808a4eec3c06858308a1b053dbf1b740d1ac04cb9dd74f3d6fc41ef6 */
+/* sources-sha256: MVU_Skill_Runtime.js:8b1d05f6eb91c4789c9866ddedee23ee09ebf6b2921ace0fbfab09146ad33e3a|MVU_Schema_Runtime.js:0b7d5d80070d9708d5121a1dc6a010d5881fd134c6a63ebdd0bf0a5233174c3c|BattlePreview_Module.js:fad26a1bc233e71b8b393a0f74d0e0813fda29ae150b861f004cecdc000ced9b|BehaviorDecisionPipeline_Module.js:c5bf45e392869a6ab1e0f7c46d9b3277f1517f3e7f090e7fdd8f58a360cb47f7|BattleDecision_Module.js:5ad0533967c857e664fc9ff3c73520c3f1f4422b629d9d0c58ee8df7e6236f29|BattleRuntime_Module.js:75691fd08952eac675fa7b037de4f8c259ea7e0a3cf05d27a63995b5b7c1e1e1 */
 ;
 /* source: MVU_Skill_Runtime.js */
 // 从 MVU.js 机械拆分：技能机制注册表、技能生成、COST、预算、技能编译、基础属性与派生结算。
@@ -65197,6 +65197,11 @@ function conditionSubject(condition = {}, actor = {}, target = {}, context = {})
     return cost;
   }
 
+  // 断后：离场者的队友里，正缠着这个敌人、能打的（不含离场者本人、召唤物）。
+  function withdrawalHolders(worldSnapshot = {}, leaverId = '', leaverSide = '', pursuer = {}) {
+    return listUnits(worldSnapshot).filter(entry => entry?.unit && entry.side === leaverSide && unitId(entry.unit) !== leaverId && isBattleCapable(entry.unit) &&
+      unitsLocked(worldSnapshot, pursuer, entry.unit) && !disengageIsSafe(worldSnapshot, pursuer, entry.unit)).map(entry => entry.unit);
+  }
   function buildWithdrawalContest(worldSnapshot = {}, actor = {}) {
     const actorId = unitId(actor);
     const actorSide = sideOf(worldSnapshot, actor);
@@ -65225,6 +65230,10 @@ function conditionSubject(condition = {}, actor = {}, target = {}, context = {})
         entry.side !== actorSide
       )
       .sort((left, right) => {
+        // 断后（Z29，用户 2026-12-01）：正被离场者的队友缠住的敌人排在后面——先由没被缠住的去追；全被缠住时最快的那个也能追，
+        // 但缠着它的人白打它一下（heldBy，BattleRuntime 按脱身追击结算）。
+        const heldDelta = Number(withdrawalHolders(worldSnapshot, actorId, actorSide, left.unit).length > 0) - Number(withdrawalHolders(worldSnapshot, actorId, actorSide, right.unit).length > 0);
+        if (heldDelta) return heldDelta;
         const pressureDelta =
           calculateWithdrawalPressure(
             right.unit,
@@ -65256,6 +65265,8 @@ function conditionSubject(condition = {}, actor = {}, target = {}, context = {})
       visiblePursuerIds,
     );
     const pursuer = visiblePursuers[0]?.unit || null;
+    const heldBy = Object.freeze(pursuer ? withdrawalHolders(worldSnapshot, actorId, actorSide, pursuer).map(unit => String(unitId(unit))) : []);
+    recordPreviewDependency(`opportunity:${actorId}:withdrawal:held-by`, heldBy);
     if (!pursuer) {
       const probabilityGroupKey = `withdrawal:${stableHash({
         actorId,
@@ -65324,6 +65335,7 @@ function conditionSubject(condition = {}, actor = {}, target = {}, context = {})
     return Object.freeze({
       pursuerId: unitId(pursuer),
       visiblePursuerIds,
+      heldBy,
       probabilityGroupKey,
       ...estimate,
       outcomeDistribution: Object.freeze([
@@ -116329,6 +116341,12 @@ function conditionSubject(condition = {}, actor = {}, target = {}, context = {})
     return ids.findIndex((id, other) => other !== row && sides[other] === sides[row] && (hostId ? id === hostId : !!hostName && preview.unitName(units[other]) === hostName));
   };
   // What is left of a unit, a share of its HP maximum: HP and the shield that holds against the enemies it faces.
+  // 已在场的召唤物还留几回合（剩余窗口；不是召唤物、没有期限 = 一直在）。此前只有这一手新召的会到期，已在场的在推演里一直留到最后。
+  const r20SummonLeaves = unit => {
+    if (!preview.isSummonUnit(unit)) return Infinity;
+    const windows = Number(unit.召唤窗口运行态?.remainingWindows ?? unit.__battleRuntime?.summonWindow?.remainingWindows ?? unit.剩余窗口 ?? unit.remainingWindows);
+    return Number.isFinite(windows) && windows > 0 ? windows : Infinity;
+  };
   const r20Left = (unit, known, foes = null) => (Math.max(0, preview.readHp(unit) - r20Floor(unit)) + r20Shield(unit, foes)) / Math.max(1, preview.readHpMax(unit));
   // A unit's stamina, a share of its maximum (null: it has none to run out of). A hit drains it by the HP share it takes,
   // healing gives none back, and an exhausted unit is out (W8, W14) — so it runs beside the HP in the race. For both sides
@@ -116413,6 +116431,22 @@ function conditionSubject(condition = {}, actor = {}, target = {}, context = {})
   // 接战链 阶段 2d (方案 §11.5): the price depends only on the answering unit, the move and the attacker, so it is kept for
   // the decision (the units are the decision's own snapshots; a new decision has new ones): by unit, attacker and the
   // move's skill (or its kind). A declaration carrying its own resourceCosts is priced afresh.
+  // 资源的影子价（RESOURCE_SHADOW，ML3 ③ 12-01；0 = 旧的一口价）：推演本身几乎不算花资源的代价（不花时与花时的推演差 中位 0.0000、p90 0.03，
+  // 256 个候选），单价 R20_RESOURCE_PRICE 是唯一的代价项，但对谁都一样：终局魂力 召唤系中位 0.87、食物 0.79、精神 0.76 用不完，强攻 / 防御 / 敏攻 /
+  // 控制 / 治疗 0.10～0.18 见底。改按「这一池这场会不会用到见底」定价：能撑的回合 T = ln(剩 ÷ 0.1) ÷ λ，λ =（ln(1 ÷ 剩) + 0.25）÷（已打回合 + 2），
+  // 见底的可能 1 ÷（1 + T ÷ 8）——70～89 级 3v3 40 局 3365 次决策对终局魂力 < 15%：Brier 0.148（常数 0.215），均值 0.35 对 0.31。× 2.9 使平均单价不变。
+  const R20_RESOURCE_SHADOW = Math.max(0, Number(root.__LWCS_TUNE__?.RESOURCE_SHADOW ?? 2.9));
+  function r20ResourceShadow(unit, resource) {
+    if (!(R20_RESOURCE_SHADOW > 0) || !unit) return 1;
+    const max = preview.readResourceMax(unit, resource);
+    if (!(max > 0)) return 1;
+    const left = clamp(preview.readResource(unit, resource) / max, 0.01, 1);
+    const rate = (Math.log(1 / left) + 0.25) / (Math.max(0, (Number(r20Round) || 1) - 1) + 2.5);
+    const lasts = left <= 0.1 ? 0 : Math.log(left / 0.1) / rate;
+    return R20_RESOURCE_SHADOW / (1 + lasts / 8);
+  }
+  // 势均力敌时少收试探溢价和亮底牌的代价（PROBE_TENSION，12-01 用户「势均力敌或决定性时刻肯开真身，碾压局和切磋不开」；0 = 旧）：乘 1 − 它 × 4p(1 − p)，p = 自估胜率；切磋不减。
+  const R20_PROBE_TENSION = clamp(Number(root.__LWCS_TUNE__?.PROBE_TENSION ?? 0.6), 0, 1);
   const r20AnswerPrices = new WeakMap();
   function r20AnswerPrice(unit, attacker, declaration = {}) {
     const cacheable = unit && typeof unit === 'object' && attacker && typeof attacker === 'object' && !declaration?.resourceCosts;
@@ -116472,7 +116506,7 @@ function conditionSubject(condition = {}, actor = {}, target = {}, context = {})
       }
       cut = Math.max(0, before - Math.min(hp, stamina));
     }
-    return { ...shares, cut, price: R20_RESOURCE_PRICE * (shares.sp + shares.men + shares.vit) + cut };
+    return { ...shares, cut, price: R20_RESOURCE_PRICE * ((shares.sp > 0 ? shares.sp * r20ResourceShadow(unit, '魂力') : 0) + (shares.men > 0 ? shares.men * r20ResourceShadow(unit, '精神力') : 0) + shares.vit) + cut };
   }
   // 接战链 阶段二 (BattlePreview clashOutcome / preemptTiming; BattleDecision engagementCandidates): what `unit` could
   // meet `attacker`'s hit with — `strike`, the whole damage on the attacker of its strongest move it can release within
@@ -117924,6 +117958,7 @@ function conditionSubject(condition = {}, actor = {}, target = {}, context = {})
     const muIn = new Array(count).fill(0), healIn = new Array(count).fill(0), vrIn = new Array(count).fill(0), debt = new Array(count).fill(0);
     const varIn = new Array(count).fill(0), surv = new Array(count).fill(1), fellAt = new Array(count).fill(null), stamFell = new Array(count).fill(false);
     const spreadOf = new Array(count).fill(null);
+    const multi = count > 2, SPILL_MIN = 0.05;
     // 推演本身的误差（FALL_MODEL_CV κ）：累计承受的均值有相对误差 κ（信念、对方选招），整段相关，方差加 (κ·均值)²。11-25 实测 κ 0 / 0.3 / 0.6 / 1.0 / 1.5，
     // 推演时间 4 的倒下 Brier 对手 0.183 / 0.183 / 0.173 / 0.163 / 0.175，1.0 时推演给 0.7～0.98 的几档与实际对齐，1.5 起偏保守 → 默认 1.0。
     const modelCv2 = Number(root.__LWCS_TUNE__?.FALL_MODEL_CV ?? 1) ** 2;
@@ -118094,7 +118129,7 @@ function conditionSubject(condition = {}, actor = {}, target = {}, context = {})
     };
     const observedRef = plan?.base || facts, observedRows = r20ObservedStrikes(observedRef), observedOwn = observedRef.sides?.[observedRef.actorRow];
     const observedRatio = (unit, target) => observedRows && target < (observedRef.sides?.length || 0) && observedRef.sides[target] === observedOwn ? Number(observedRows[unit] ?? 1) || 1 : 1;
-    const leaves = plan?.leaves || null, held = plan?.baseCount ?? count, changed = plan?.changed || null;
+    const leaves = plan?.leaves || facts.summonLeaves || plan?.base?.summonLeaves || null, held = plan?.baseCount ?? count, changed = plan?.changed || null;
     // expired: the cells once a paid release lapses; cuts: stamina cuts put off until then ({ row, at, factor }).
     const expired = plan?.expired || null, cuts = plan?.cuts || null, cutDone = cuts ? cuts.map(() => false) : null;
     // busy[u]: rounds u spends charging; strikes: what a charge lands when it is released ({ from, to, at, delta }, by
@@ -118865,6 +118900,42 @@ function conditionSubject(condition = {}, actor = {}, target = {}, context = {})
             drain: r20LedgerNum(drain && drain[unit] > 0 ? landed[unit] * drain[unit] * facts.hpMax[target] / facts.hpMax[unit] : 0) });
           if (srcHit) srcHit[unit][3] += taken + openTaken + (facts.reflect?.[target] > 0 ? (strike + more) * facts.reflect[target] * facts.hpMax[target] / facts.hpMax[unit] : 0);
           takenBy[unit] = taken;
+          // 打穿了的人不再独占全队的出手（Z65，ML3 12-01）：平均已打穿的人按存活概率 surv 留在场上，瞄着它的人照旧整下打它——那一份是「它还没倒」的条件下的
+          // 累计承受（倒下概率要用）；它已经倒了的 1 − surv 那份，出手的人实际会换人打：按集火排序依次改打下一个，份额逐个乘 1 − surv。改前 40 局 3v3 主推演里
+          // 27% 的伤害流落在已倒的份额上、47.5% 打在平均剩余 0 的人身上。同局配对（选择不变、只换推演）胜率误差 0.1756 → 0.1732，和下面召唤物两处一起 → 0.1623。
+          if (multi && surv[target] < 1 - SPILL_MIN) {
+            let rest = 1 - surv[target];
+            const tried = new Set([target, aimAt]);
+            while (rest > SPILL_MIN) {
+              let next = -1;
+              for (let aim = 0; aim < count; aim += 1) {
+                if (sides[aim] === sides[unit] || !(left[aim] > 1e-9) || !inRole(aim) || tried.has(aim) || tried.has(struck(aim))) continue;
+                if (reach && reach[unit] && !reach[unit].has(aim)) continue;
+                if (next < 0 || rankOf[aim] > rankOf[next]) next = aim;
+              }
+              if (next < 0) break;
+              const other = struck(next);
+              tried.add(next); tried.add(other);
+              const factor = perStrike * offMul[unit] * defMul[other] * rest, view = cells(unit, other);
+              const base = view.out[unit][other] * takes(view, other, unit) * observedRatio(unit, other) * factor;
+              if (base > 0) {
+                const trial = open(other), moreHere = Math.max(0, trial.more) * factor, takenHere = trial.taken * offMul[other] * defMul[unit] * surv[other] * perStrike * rest;
+                if (observedStrikes || base + moreHere > takenHere) {
+                  const amount = base + moreHere, p = clamp(hitRate[unit] * spreadLand(unit, other) * rest, 0.005, 1), n = Math.max(1, countOf[unit]);
+                  spreadOf[unit] ??= r20HitSpread(rateUnits?.[unit]);
+                  dealt[other] += amount; varIn[other] += amount * amount * Math.max(0, 1 + spreadOf[unit] - p) / (p * n); hits[other] += rest;
+                  if (srcHit) srcHit[other][srcOf(unit)] += amount;
+                  if (rest > 0.5) aimed[unit] = other;
+                  const openHere = acting(other) && view.openBack ? (Number(view.openBack[other]?.[unit]) || 0) * (1 - heldHard[other]) * perStrike * offMul[other] * defMul[unit] * surv[other] * rest : 0;
+                  dealt[unit] += takenHere + openHere + (facts.reflect?.[other] > 0 ? amount * facts.reflect[other] * facts.hpMax[other] / facts.hpMax[unit] : 0);
+                  if (srcHit) srcHit[unit][3] += takenHere + openHere;
+                  if (drain && drain[unit] > 0) mended[unit] += amount * drain[unit] * facts.hpMax[other] / facts.hpMax[unit];
+                  if (lgStep) (lgStep.u[unit].spill ||= []).push({ target: lgId(other), rest: r20LedgerNum(rest), amount: r20LedgerNum(amount) });
+                }
+              }
+              rest *= 1 - surv[other];
+            }
+          }
           // 开发钩子（对账）：推演每一步谁打谁、落下多少、自己挨回多少（按步，未乘步长）。
           root.__LWCS_DECISION_DEBUG__?.onRaceHit?.({ unit, target, ward, strike, more, taken, openTaken, time });
         }
@@ -119098,7 +119169,8 @@ function conditionSubject(condition = {}, actor = {}, target = {}, context = {})
         const down = {};
         for (let unit = 0; unit < count; unit += 1) {
           const fall = oddsAt(unit, time).fall;
-          down[sides[unit]] = (down[sides[unit]] ?? 1) * fall;
+          // 一边全倒只看本人：召唤物跟着主人走，不算「还有人站着」（此前连乘进去，带召唤物的一边推演里几乎倒不完）。
+          if (!(host && host[unit] >= 0)) down[sides[unit]] = (down[sides[unit]] ?? 1) * fall;
           surv[unit] = left[unit] > 1e-9 ? 1 - fall : 0;
         }
         const pair = Object.values(down);
@@ -119136,7 +119208,9 @@ function conditionSubject(condition = {}, actor = {}, target = {}, context = {})
       // FALL_DIST：剩下的按期望（还站着的按累计承受的分布，已倒的按倒下时的状态外推到推演结束）。
       const value = oddsAt(unit, time).left;
       if (!(value > 1e-9)) continue;
-      const whole = stam ? Math.min(value, stam[unit] + (sh?.[unit] || 0)) : value;
+      // 召唤物剩下的按它的生命上限占主人的比例计：此前每只都按一个整人（含护盾能到 2.4 份）计，召唤系的局推演差动辄 ±3～7，盖过打倒本人。
+      const share = host && host[unit] >= 0 ? Math.min(1, (Number(facts.hpMax?.[unit]) || 0) / Math.max(1, Number(facts.hpMax?.[host[unit]]) || 1)) : 1;
+      const whole = share * (stam ? Math.min(value, stam[unit] + (sh?.[unit] || 0)) : value);
       score += sides[unit] === own ? whole : -whole;
       if (sides[unit] === own) ownLeft += whole;
     }
@@ -119399,6 +119473,7 @@ function conditionSubject(condition = {}, actor = {}, target = {}, context = {})
       held: units.map(unit => r20Held(unit)),
       heldFixed: units.map(unit => r20Held(unit, true)),
       remaining: units.map((unit, row) => r20Left(unit, sides[row] === request.actorSide, against[sides[row]])),
+      summonLeaves: units.some(unit => preview.isSummonUnit(unit)) ? units.map(unit => r20SummonLeaves(unit)) : null,
       stamina: units.map(unit => r20Stamina(unit)),
       // 护盾与体力一样双方都算（11-22：敌方体力进推演后，敌方「还剩」= min(生命+盾, 体力+盾)，盾只算本方时打在敌盾上的伤害被体力上限吞掉、计 0 分）。
       shieldLeft: units.map((unit, row) => r20Shield(unit, against[sides[row]]) / Math.max(1, preview.readHpMax(unit))),
@@ -119907,6 +119982,7 @@ function conditionSubject(condition = {}, actor = {}, target = {}, context = {})
       }
     }
     const spentBy = { 魂力: 0, 精神力: 0 };
+    let answerPaid = null;
     // 力竭折进推演（r20Race soulFold）：这一手之后各行剩的魂力。
     const soulNow = new Array(table.units.length).fill(null);
     // 对账用（不进估值）: what the sheet read of an answer and of a stance, for checking against what the runtime settles.
@@ -120149,7 +120225,8 @@ function conditionSubject(condition = {}, actor = {}, target = {}, context = {})
       if (dropped.size) added = added.filter(unit => !dropped.has(unit));
     }
     mark('readMs');
-    let { out, support, stop, control, keep, keepBack, answer, answerOpen, openBack, back, acts, turn, host } = table, unitsNow = table.cellUnits || table.units, sidesNow = table.sides, leaves = null;
+    let { out, support, stop, control, keep, keepBack, answer, answerOpen, openBack, back, acts, turn, host } = table, unitsNow = table.cellUnits || table.units, sidesNow = table.sides, leaves = table.summonLeaves ? table.summonLeaves.slice() : null;
+    if (leaves) for (const id of touched) { const row = table.index.get(id), next = row === undefined ? null : findUnitInWorld(after, id); if (next && preview.isSummonUnit(next)) leaves[row] = r20SummonLeaves(next); }
     // The rebuilt rows' cells (each unit as the candidate leaves it, against the rest) on copies of `base`'s, the units
     // `baseUnits` it was read on: the table's cells, and — for a change with no clock (until Infinity) on a field with
     // late cells — the late ones, with the units as the window view leaves them R20_LATE_ROUNDS on (11-14: a change
@@ -120282,7 +120359,7 @@ function conditionSubject(condition = {}, actor = {}, target = {}, context = {})
       acts = acts.concat(added.map(() => true)); turn = turn.concat(added.map(unit => r20Turn(unit)));
       const allIds = table.ids.concat(added.map(unit => preview.unitId(unit)));
       host = host.concat(added.map((unit, extra) => r20HostRow(unit, all, allIds, sidesNow, count + extra)));
-      leaves = new Array(count).fill(Infinity);
+      leaves = leaves || new Array(count).fill(Infinity);
       for (let extra = 0; extra < added.length; extra += 1) {
         const row = count + extra, unit = added[extra], id = preview.unitId(unit);
         const created = (result.contributions || []).find(entry => entry.outcomeKind === 'SUMMON_WINDOW' && String(entry.targetId) === id);
@@ -120604,7 +120681,7 @@ function conditionSubject(condition = {}, actor = {}, target = {}, context = {})
       }
       const staminaMaximum = preview.readResourceMax(actorNext, '体力'), maximum = Math.max(1, preview.readHpMax(actorNext)), shield = preview.readShield(actorNext) / maximum;
       // 接战链 阶段 2c: what the answer costs, priced by the same function the table's expectation of an answer uses.
-      if (actionKind !== 'PASS_OPPORTUNITY') { const paid = r20AnswerPrice(table.units[actorRow], source, declaration || {}); spent += paid.sp + paid.men + paid.vit; }
+      if (actionKind !== 'PASS_OPPORTUNITY') { const paid = r20AnswerPrice(table.units[actorRow], source, declaration || {}); spent += paid.sp + paid.men + paid.vit; answerPaid = paid; }
       const answerCost = ['DEFEND', 'EVADE'].includes(actionKind) && staminaMaximum > 0 && preview.actionStaminaEnabled(table.world)
         ? preview.actionStaminaCost(actorNext, actionKind, source) * (declaration?.retreat === true ? 2 : 1) / staminaMaximum : 0;
       // What of the move lands on the actor, a share of its HP maximum.
@@ -121079,13 +121156,23 @@ function conditionSubject(condition = {}, actor = {}, target = {}, context = {})
       const floor = clamp(Number(priceWin.floor ?? 0.25), 0, 1);
       priceMult *= floor + (1 - floor) * win;
     }
-    const cost = priceMult * R20_RESOURCE_PRICE * (spent * (1 + followBase) + overBudget * followMatches) * (1 + (followCarry ? 0 : R20_PROBE_PREMIUM * unseen)) * (spar ? R20_SPAR_PRICE : 1) *
+    // 影子价：各资源按见底的可能加权；后面还有场次时资源带得走，至少按一口价。
+    const shadowBy = resource => { const value = actorRow !== undefined ? r20ResourceShadow(table.units[actorRow], resource) : 1; return follow ? Math.max(1, value) : value; };
+    const spentPriced = answerPaid ? (answerPaid.sp > 0 ? answerPaid.sp * shadowBy('魂力') : 0) + (answerPaid.men > 0 ? answerPaid.men * shadowBy('精神力') : 0) + answerPaid.vit
+      : (spentBy.魂力 > 0 ? spentBy.魂力 * shadowBy('魂力') : 0) + (spentBy.精神力 > 0 ? spentBy.精神力 * shadowBy('精神力') : 0) + Math.max(0, spent - spentBy.魂力 - spentBy.精神力);
+    // 势均力敌的程度（PROBE_TENSION）：减试探溢价与亮底牌。
+    const probeEase = (() => {
+      if (!(R20_PROBE_TENSION > 0) || spar || !(unseen > 0 || actionKind === 'RELEASE_SKILL') || actorRow === undefined) return 1;
+      const win = clamp(Number(r20ExitOutlook(request, table.units[actorRow] || {})?.win), 0, 1);
+      return Number.isFinite(win) ? 1 - R20_PROBE_TENSION * 4 * win * (1 - win) : 1;
+    })();
+    const cost = priceMult * R20_RESOURCE_PRICE * (spentPriced * (1 + followBase) + overBudget * followMatches) * (1 + (followCarry ? 0 : R20_PROBE_PREMIUM * unseen * probeEase)) * (spar ? R20_SPAR_PRICE : 1) *
       (r20DoomKeeps.get(table)?.[own] ?? 1);
     // 逼对手花资源（用户 11-20「加上」，原作萧萧逼出薛兵的武魂真身）：有队友接着打这个对手（接续）时，这一手让对手花掉的资源
     // 按半份生命计（同认输估值 FOLLOW_RESOURCE_SHARE）。
     const foeDrain = followCarry ? R20_FOE_DRAIN_SHARE * foeSpent : 0;
     // What it gets back is worth what it would have cost — more when it has fights after this one (followKeep).
-    const regen = priceMult * R20_RESOURCE_PRICE * regenGain * (1 + followKeep);
+    const regen = priceMult * R20_RESOURCE_PRICE * regenGain * (regenGain > 0 ? shadowBy('魂力') : 1) * (1 + followKeep);
     // 亮魂环（同上）: any 魂技 lights the rings — the enemy sees how many and how old, and what the spirit does — so against one
     // not yet seen it costs a base share (R20_REVEAL_BASE) of what it stands to gain, more for a bigger card, at most R20_REVEAL_CAP.
     // 试探（用户 2026-11-15「在不清楚对方能力前，最重要的就是试探」「不能过多提高战局中普攻占比」）: a big card (the share of
@@ -121133,7 +121220,7 @@ function conditionSubject(condition = {}, actor = {}, target = {}, context = {})
     }
     const revealWary = Math.min(R20_REVEAL_CAP, revealHalf * wary) * gain, revealLearn = revealHalf * learn * Math.min(gain, learnEdge);
     const reveal = releasing && (unseen > 0 || learn > 0)
-      ? revealScale() * Math.min(R20_REVEAL_CAP * gain, revealWary + revealLearn) : 0;
+      ? probeEase * revealScale() * Math.min(R20_REVEAL_CAP * gain, revealWary + revealLearn) : 0;
     // 信息收益（信息模型 B，用户 2026-11-17 批准；行为检查目录第 57 题「试探：付多少成本去换信息」）: an action that reaches an enemy not
     // yet seen (a hit, a state, a stop) is one more exchange with it — its clarity seen/(seen+2) goes to (seen+1)/(seen+3)
     // (beliefExchangeCounts) — and what is unseen of it weighs that much less on the actor's bigger cards to come: the drop of
@@ -121255,7 +121342,7 @@ function conditionSubject(condition = {}, actor = {}, target = {}, context = {})
         const terminal = r9v2LinearTerminalValue(preview.evaluateBattleObjectivesCompact(objectiveWorld, table.objectives), own);
         add('objective', objective, `权重 ${R20_OBJECTIVE_WEIGHT} ×（终局 ${r20Num(terminal)} + 进展 ${r20Num(objective / R20_OBJECTIVE_WEIGHT + table.objectiveBase - terminal)} − 原有 ${r20Num(table.objectiveBase)}）`);
       }
-      add('cost', -cost, `单价 ${R20_RESOURCE_PRICE} ×（花掉的资源份额 ${r20Num(spent)} ×（1 + ${r20Num(followBase)}）+ 超出本场预算 ${r20Num(overBudget)} × 后续场次 ${r20Num(followMatches)}）×（1 + 试探溢价 ${followCarry ? 0 : R20_PROBE_PREMIUM} × 未看清 ${r20Num(unseen)}）${spar ? ` × 切磋 ${R20_SPAR_PRICE}` : ''}`);
+      add('cost', -cost, `单价 ${R20_RESOURCE_PRICE} ×（花掉的资源份额 ${r20Num(spent)}（按见底的可能折成 ${r20Num(spentPriced)}）×（1 + ${r20Num(followBase)}）+ 超出本场预算 ${r20Num(overBudget)} × 后续场次 ${r20Num(followMatches)}）×（1 + 试探溢价 ${followCarry ? 0 : R20_PROBE_PREMIUM} × 未看清 ${r20Num(unseen)} × 势均力敌 ${r20Num(probeEase)}）${spar ? ` × 切磋 ${R20_SPAR_PRICE}` : ''}`);
       if (foeDrain) add('foeDrain', foeDrain, `接续：逼对手花掉的资源份额 ${r20Num(foeSpent)} × ${R20_FOE_DRAIN_SHARE}`);
       add('regen', regen, `单价 ${R20_RESOURCE_PRICE} × 回复份额 ${r20Num(regenGain)} ×（1 + 后续场次 ${r20Num(followKeep)}）`);
       add('reveal', -reveal, `底牌规模 ${r20Num(reveal ? revealScale() : 0)} × min(${R20_REVEAL_CAP} × 收益 ${r20Num(gain)}, 半基数 ${r20Num(revealHalf)} × 警惕 ${r20Num(wary)} × 收益 + 半基数 × 对方学到 ${r20Num(learn)} × min(收益, 招式优势 ${r20Num(learnEdge)}))`);
@@ -133552,6 +133639,35 @@ function conditionSubject(condition = {}, actor = {}, target = {}, context = {})
   // 伤害改向的实战一侧（BattlePreview redirectDamageShares 只在预演里走；实战命中在这里结算，此前改向在实战里只减了伤、减掉的
   // 那份哪也没去）：这一下落到生命的 dealt 之前，各状态按比例拿走的那份——结算修正 伤害转移 给转移对象、伤害分摊 分给同链伙伴、
   // 伤害转治疗 回成生命，装备吸收（S80-A）扣斗铠 / 机甲的耐久。拿走的总量 = dealt ÷ Π(1−比例) − dealt，按各自比例分。
+  // 脱身追击（交战关系，用户 11-21）：丢下缠斗对手的 leaver 被每个不安全的对手追一下——撤离对追击判定（BattlePreview estimateWithdrawal），追上了白挨一下
+  // 普攻，部分追上挨半下；对手被硬控或在蓄力不追（disengageIsSafe）。撤离时追出去的敌人丢下缠着它的人也走这里（Z29 断后）。
+  function settleDisengageStrikes({ combatData = {}, leaver = {}, opponents = [], actionEvent = {}, actionName = '', tag = 'disengage' } = {}) {
+    const facts = [];
+    for (const pursuer of opponents) {
+      if (!previewRuntime.isBattleCapable(leaver) || previewRuntime.disengageIsSafe(combatData, leaver, pursuer)) continue;
+      const estimate = previewRuntime.estimateWithdrawal(leaver, pursuer), roll = Math.random();
+      const outcome = roll < estimate.successProbability ? 'SUCCESS' : roll < estimate.successProbability + estimate.partialProbability ? 'PARTIAL' : 'FAILURE';
+      if (outcome === 'SUCCESS') continue;
+      const strike = Math.max(0, Number(previewRuntime.incomingMoveDamage(pursuer, { actionKind: 'BASIC_ATTACK', targetIds: [previewRuntime.unitId(leaver)] }, leaver, combatData)) || 0);
+      const beforeHp = previewRuntime.readHp(leaver);
+      const afterHp = writeCombatResource(leaver, 'hp', beforeHp - knockdownHeldLoss(leaver, (outcome === 'PARTIAL' ? 0.5 : 1) * strike, knockdownFloorOf(combatData, leaver)));
+      const appliedDamage = Math.max(0, beforeHp - afterHp);
+      if (!(appliedDamage > 1e-9)) continue;
+      facts.push(writeLedgerEvent(combatData, {
+        eventKind: 'hit_result', round: Number(combatData?.回合 || 0),
+        actorId: previewRuntime.unitId(pursuer), actorName: previewRuntime.unitName(pursuer),
+        targetId: previewRuntime.unitId(leaver), targetName: previewRuntime.unitName(leaver), targetIds: [previewRuntime.unitId(leaver)],
+        actionName: tag === 'disengage' ? '脱身追击' : '断后追击', sourceActionName: actionName, actionType: 'WITHDRAW_PURSUIT', actorControl: 'SYSTEM', actionRole: 'REACTION',
+        actionId: actionEvent.actionId, sourceActionId: actionEvent.actionId, parentNodeId: actionEvent.chainNodeId || '', sourceNodeId: actionEvent.chainNodeId || '',
+        result: 'hit', resultState: 'SUCCESS', actionStatus: 'COMPLETED', primaryOutcome: 'pursuit_damage', appliedDamage, factType: 'DAMAGE',
+        effectPrototype: '撤离追击', sourceEffectId: `${actionEvent.actionId}:${tag}:${previewRuntime.unitId(pursuer)}`, operation: 'DAMAGE',
+        meta: { source: 'structured_runtime', [tag]: true, withdrawalOutcome: outcome, pursuerId: previewRuntime.unitId(pursuer),
+          successProbability: estimate.successProbability, partialProbability: estimate.partialProbability, roll,
+          before: beforeHp, after: afterHp, delta: -appliedDamage, damage: appliedDamage, appliedDamage, directHpDamage: true, sourceActionId: actionEvent.actionId },
+      }));
+    }
+    return facts;
+  }
   // 装备的精神防御的损耗（BattlePreview mentalGuardWear）：一下精神攻击达到防守上限的七成就扣耐久，超过上限魂导器当场打碎（斗铠、机甲只扣耐久）。
   function settleMentalGuardWear({ combatData = {}, target = {}, effect = {}, landed = 0, actionEvent = {}, sourceEffectId = '' } = {}) {
     const worn = previewRuntime.mentalGuardWear?.(target, effect, landed) || [], facts = [];
@@ -136442,6 +136558,11 @@ function conditionSubject(condition = {}, actor = {}, target = {}, context = {})
           roll,
         });
         facts.push(withdrawalEvent);
+        // 断后（Z29）：敌人全被缠住时追出去的那个，缠着它的人白打它一下。
+        if (pursuer && Array.isArray(contest.heldBy) && contest.heldBy.length) {
+          const holders = contest.heldBy.map(id => listCombatUnits(combatData).find(unit => String(previewRuntime.unitId(unit)) === id)).filter(Boolean);
+          facts.push(...settleDisengageStrikes({ combatData, leaver: pursuer, opponents: holders, actionEvent, actionName, tag: 'rearguard' }));
+        }
         // 认输与撤离 (认输与撤离方案-20261113 第 2、3 条): leaving is per unit. The unit that conceded (SURRENDERED, 认输) or got
         // away (WITHDRAWN, 撤离) is off the field with the HP and states it has (BattlePreview hasLeftBattle: no one's
         // target, nothing settled on it at round ends); its teammates fight on, and a side with no one left has lost
@@ -138987,29 +139108,7 @@ function conditionSubject(condition = {}, actor = {}, target = {}, context = {})
       const hostile = listCombatUnits(combatData).some(unit => targetIds.has(String(previewRuntime.unitId(unit))) && inferUnitSide(combatData, unit) !== actorSide);
       const opponents = hostile ? previewRuntime.lockedOpponentsOf(combatData, actor) : [];
       if (opponents.length && !opponents.some(unit => targetIds.has(String(previewRuntime.unitId(unit))))) {
-        for (const pursuer of opponents) {
-          if (!previewRuntime.isBattleCapable(actor) || previewRuntime.disengageIsSafe(combatData, actor, pursuer)) continue;
-          const estimate = previewRuntime.estimateWithdrawal(actor, pursuer), roll = Math.random();
-          const outcome = roll < estimate.successProbability ? 'SUCCESS' : roll < estimate.successProbability + estimate.partialProbability ? 'PARTIAL' : 'FAILURE';
-          if (outcome === 'SUCCESS') continue;
-          const strike = Math.max(0, Number(previewRuntime.incomingMoveDamage(pursuer, { actionKind: 'BASIC_ATTACK', targetIds: [previewRuntime.unitId(actor)] }, actor, combatData)) || 0);
-          const beforeHp = previewRuntime.readHp(actor);
-          const afterHp = writeCombatResource(actor, 'hp', beforeHp - knockdownHeldLoss(actor, (outcome === 'PARTIAL' ? 0.5 : 1) * strike, knockdownFloorOf(combatData, actor)));
-          const appliedDamage = Math.max(0, beforeHp - afterHp);
-          if (!(appliedDamage > 1e-9)) continue;
-          facts.push(writeLedgerEvent(combatData, {
-            eventKind: 'hit_result', round: Number(combatData?.回合 || 0),
-            actorId: previewRuntime.unitId(pursuer), actorName: previewRuntime.unitName(pursuer),
-            targetId: previewRuntime.unitId(actor), targetName: previewRuntime.unitName(actor), targetIds: [previewRuntime.unitId(actor)],
-            actionName: '脱身追击', sourceActionName: actionName, actionType: 'WITHDRAW_PURSUIT', actorControl: 'SYSTEM', actionRole: 'REACTION',
-            actionId: actionEvent.actionId, sourceActionId: actionEvent.actionId, parentNodeId: actionEvent.chainNodeId || '', sourceNodeId: actionEvent.chainNodeId || '',
-            result: 'hit', resultState: 'SUCCESS', actionStatus: 'COMPLETED', primaryOutcome: 'pursuit_damage', appliedDamage, factType: 'DAMAGE',
-            effectPrototype: '撤离追击', sourceEffectId: `${actionEvent.actionId}:disengage:${previewRuntime.unitId(pursuer)}`, operation: 'DAMAGE',
-            meta: { source: 'structured_runtime', disengage: true, withdrawalOutcome: outcome, pursuerId: previewRuntime.unitId(pursuer),
-              successProbability: estimate.successProbability, partialProbability: estimate.partialProbability, roll,
-              before: beforeHp, after: afterHp, delta: -appliedDamage, damage: appliedDamage, appliedDamage, directHpDamage: true, sourceActionId: actionEvent.actionId },
-          }));
-        }
+        facts.push(...settleDisengageStrikes({ combatData, leaver: actor, opponents, actionEvent, actionName }));
       }
     }
     // 夹击（T30，BattlePreview pincerCut）：记下这回合谁挨过谁的近身攻击；同一回合里另一人再近身打它，它闪避更难。每回合开始清空（syncBattlePositions）。
