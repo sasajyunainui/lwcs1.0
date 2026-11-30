@@ -27403,7 +27403,7 @@ function conditionSubject(condition = {}, actor = {}, target = {}, context = {})
   const JOINT_CLASH_MIN_SHARE = Number(root.__LWCS_TUNE__?.JOINT_CLASH_MIN_SHARE ?? 0.15), JOINT_CLASH_SLOTS = 7;
   function jointClashSlots(worldSnapshot = {}, attacker = {}) {
     const side = sideOf(worldSnapshot, attacker);
-    const foes = listUnits(worldSnapshot).filter(unit => unit && !isSummonUnit(unit) && isBattleCapable(unit) && sideOf(worldSnapshot, unit) === side).length;
+    const foes = listUnits(worldSnapshot).filter(entry => entry.side === side && !isSummonUnit(entry.unit) && isBattleCapable(entry.unit)).length;
     return Math.max(0, JOINT_CLASH_SLOTS - Math.max(1, foes) + 2);
   }
   function jointClashOutcome(reactor = {}, reactorDeclaration = null, joiners = [], attacker = {}, incomingDeclaration = null, worldSnapshot = null) {
