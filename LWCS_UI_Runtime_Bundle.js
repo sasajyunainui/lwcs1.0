@@ -1,6 +1,6 @@
 /* 此文件由 Build_Runtime_Bundles.cjs 生成，禁止直接编辑。 */
 ;
-/* sources-sha256: LWCS_Location_Path.js:d483d4dfbbe0ae338fc379acba9fb7b6a2cdeedb16573650dd58930ab08dd205|LWCS_Message_Semantics.js:e5f1994102ba6f4952bcb26b7738625c71017973f2394702fc741fcb512c074a|LWCS_Host_Compatibility.js:79f8a996a913b1ebd6f50fdbd3e11653e67142c69ddfda4e46f8ac55b7e8a608|LWCS_TT_AutoUpdate_Debug.js:eac053d8254946452ab7dd84782ebd3ef6051da9fdd2cbcff5318e5d22f8847e|LWCS_Database_Adapter.js:bd356163d184e6a6190653498cdc4e7f869cc218300cda0b611dfd26ec3c572a|mvu_logic_bridge.js:a1d819b46de4fc6384144e7f285c4b928c3b108f67466613ed55c061e10550db|cockpit/designer-model.js:25f8e3919cd825095f235dc07fff7a4cd3861c048d81f1f6a1c77803c6cfb72f|cockpit/locations.js:643eb8e5b8825c411b5467585e53e126be2f27cd4bf7ce247fe292a085a1ccf7|cockpit/cockpit.js:3918de44bc55238469a281fd0110d658159a97e0dc087f0e5f13c614b414d141|cockpit/pages-role.js:27bf5ed939a8ef0de80a10bb5a6c2114c41cd6f6ce0d8344d37fbfec3b95a0eb|cockpit/designer-sim.js:17f7d4c4048c846074f0ef7c06050b2addd43616466175bd38c370bc00c8dde4|cockpit/designer-ui.js:3186f2fe7ee869fba3ae8c23982d2557a0128152974a1f2763b82690b6be954b|cockpit/pages-ability.js:ea8009c57ae78294a2cd950b702533ac77b0f0c0c8979f0628ac07cf2dcfd710|cockpit/pages-supplies.js:4a0c021d1c0b4e4038dafb49ce66259c6d7230e0ba28cadbb23f833d01b7dfd5|cockpit/pages-map.js:a3cc0f336be9a112c227b6240933b32f12b4dd56fb316bf811fd18adca2d1ea8|cockpit/pages-world.js:14f0089a4d639c1aa625e70295bd5fba84299910f5f7cfe26747547d47adac82|cockpit/pages-terminal.js:8aabecf5ea039b0619e36c13bbb6f2b7b2053e8d730c69cf90b8ff1f6adb6af1|TradeUI_Module.js:c0421946e544aa53bc6035e4787ae28e391fa0281d47dd971eb0fb8a879ede74|ProfessionUI_Module.js:ba25aa1b65bb9da7020e3730ee57b7ecb92d06cdad338293cb5cb43ccb541afa|CompetitionPrivilegeUI_Module.js:8f21922d81f3b5b5de09a7e109ed8ad2978495b3910d5a2fb57274736174eca2|BattlePreview_Module.js:fad26a1bc233e71b8b393a0f74d0e0813fda29ae150b861f004cecdc000ced9b|BehaviorDecisionPipeline_Module.js:c5bf45e392869a6ab1e0f7c46d9b3277f1517f3e7f090e7fdd8f58a360cb47f7|BattleDecision_Module.js:5ad0533967c857e664fc9ff3c73520c3f1f4422b629d9d0c58ee8df7e6236f29|BattleRuntime_Module.js:75691fd08952eac675fa7b037de4f8c259ea7e0a3cf05d27a63995b5b7c1e1e1|BattleReport_Module.js:dc1f9ecc6b402bc2d1b690c7fd1189774a2a46e01e776c3f0c97d938e92d7a54|BattleUI_Module.js:05cbb608858bca66a1997e0267f013131055bc795c313116e289d92d601e35e5|Database_Module.js:8d26f2b0aa9d71f29415d5e2b75dce414eeadb9918d10e36db49d54d6829f60f */
+/* sources-sha256: LWCS_Location_Path.js:d483d4dfbbe0ae338fc379acba9fb7b6a2cdeedb16573650dd58930ab08dd205|LWCS_Message_Semantics.js:e5f1994102ba6f4952bcb26b7738625c71017973f2394702fc741fcb512c074a|LWCS_Host_Compatibility.js:79f8a996a913b1ebd6f50fdbd3e11653e67142c69ddfda4e46f8ac55b7e8a608|LWCS_TT_AutoUpdate_Debug.js:eac053d8254946452ab7dd84782ebd3ef6051da9fdd2cbcff5318e5d22f8847e|LWCS_Database_Adapter.js:bd356163d184e6a6190653498cdc4e7f869cc218300cda0b611dfd26ec3c572a|mvu_logic_bridge.js:a1d819b46de4fc6384144e7f285c4b928c3b108f67466613ed55c061e10550db|cockpit/designer-model.js:25f8e3919cd825095f235dc07fff7a4cd3861c048d81f1f6a1c77803c6cfb72f|cockpit/locations.js:643eb8e5b8825c411b5467585e53e126be2f27cd4bf7ce247fe292a085a1ccf7|cockpit/cockpit.js:3918de44bc55238469a281fd0110d658159a97e0dc087f0e5f13c614b414d141|cockpit/pages-role.js:27bf5ed939a8ef0de80a10bb5a6c2114c41cd6f6ce0d8344d37fbfec3b95a0eb|cockpit/designer-sim.js:17f7d4c4048c846074f0ef7c06050b2addd43616466175bd38c370bc00c8dde4|cockpit/designer-ui.js:3186f2fe7ee869fba3ae8c23982d2557a0128152974a1f2763b82690b6be954b|cockpit/pages-ability.js:ea8009c57ae78294a2cd950b702533ac77b0f0c0c8979f0628ac07cf2dcfd710|cockpit/pages-supplies.js:4a0c021d1c0b4e4038dafb49ce66259c6d7230e0ba28cadbb23f833d01b7dfd5|cockpit/pages-map.js:a3cc0f336be9a112c227b6240933b32f12b4dd56fb316bf811fd18adca2d1ea8|cockpit/pages-world.js:14f0089a4d639c1aa625e70295bd5fba84299910f5f7cfe26747547d47adac82|cockpit/pages-terminal.js:8aabecf5ea039b0619e36c13bbb6f2b7b2053e8d730c69cf90b8ff1f6adb6af1|TradeUI_Module.js:c0421946e544aa53bc6035e4787ae28e391fa0281d47dd971eb0fb8a879ede74|ProfessionUI_Module.js:ba25aa1b65bb9da7020e3730ee57b7ecb92d06cdad338293cb5cb43ccb541afa|CompetitionPrivilegeUI_Module.js:8f21922d81f3b5b5de09a7e109ed8ad2978495b3910d5a2fb57274736174eca2|BattlePreview_Module.js:fad26a1bc233e71b8b393a0f74d0e0813fda29ae150b861f004cecdc000ced9b|BehaviorDecisionPipeline_Module.js:c5bf45e392869a6ab1e0f7c46d9b3277f1517f3e7f090e7fdd8f58a360cb47f7|BattleDecision_Module.js:39942d821a519b11a1dc98e5cc8f646ee6e9bbac3c0d1f134349e2b45df50691|BattleRuntime_Module.js:75691fd08952eac675fa7b037de4f8c259ea7e0a3cf05d27a63995b5b7c1e1e1|BattleReport_Module.js:dc1f9ecc6b402bc2d1b690c7fd1189774a2a46e01e776c3f0c97d938e92d7a54|BattleUI_Module.js:05cbb608858bca66a1997e0267f013131055bc795c313116e289d92d601e35e5|Database_Module.js:8d26f2b0aa9d71f29415d5e2b75dce414eeadb9918d10e36db49d54d6829f60f */
 ;
 /* source: LWCS_Location_Path.js */
 /* LWCS 地点路径：存档地点树的共用解析（交易模块、桥接、座舱共用） */
@@ -141007,6 +141007,7 @@ function conditionSubject(condition = {}, actor = {}, target = {}, context = {})
   // R20_TAIL_EPS 才退场。11-25 实测后默认 "flow"（504 局 1v1 不 FORCE：推演时间 4 的倒下预测 Brier 对手 0.263→0.163、自己 0.200→0.143，
   // 检验题 ✓ 19→28，行为回归无错、≥30 回合 2→0、平局 1→0）。
   const R20_SPREAD_PRIOR = Number(root.__LWCS_TUNE__?.SPREAD_PRIOR ?? 0.3);
+  const R20_UNSEEN_OUT = Math.max(0, Number(root.__LWCS_TUNE__?.UNSEEN_OUT ?? 0.5));
   function r20LnGamma(z) {
     const g = [676.5203681218851, -1259.1392167224028, 771.32342877765313, -176.61502916214059, 12.507343278686905, -0.13857109526572012, 9.9843695780195716e-6, 1.5056327351493116e-7];
     if (z < 0.5) return Math.log(Math.PI / Math.abs(Math.sin(Math.PI * z))) - r20LnGamma(1 - z);
@@ -141223,6 +141224,16 @@ function conditionSubject(condition = {}, actor = {}, target = {}, context = {})
     const varIn = new Array(count).fill(0), surv = new Array(count).fill(1), fellAt = new Array(count).fill(null), stamFell = new Array(count).fill(false);
     const spreadOf = new Array(count).fill(null);
     const multi = count > 2, SPILL_MIN = 0.05;
+    // 没看清的对手看弱了（Z69，12-01）：第 2～3 回合同一个人「对方看它的每下输出」只有自己看的 0.76～0.80（精神 0.59、防御 0.69、元素 0.73），两边都以为自己要赢
+    //（双方自评输率之和 0.75～0.82）、自己这边 5 回合内倒下推演 0.087 对实际 0.166。按没看清的程度把对方的出力加 R20_UNSEEN_OUT：同局配对 38 局 2439 次
+    // 胜率误差 −0.0113（90% −0.0154～−0.0072），倒下误差不变差（自己 5 回合 0.1145 → 0.1138）；按系别分的表（−0.0060）、统一 ×1.2（−0.0085）不如它。召唤物不算。
+    // 只用在团战（本人超过两个）：1v1 第 1 回合反而看强（1.7），第 2～3 回合 0.90，没单独测过。
+    const unseenTeam = sides.filter((side, unit) => !((facts.host || [])[unit] >= 0)).length > 2;
+    const unseenOff = sides.map((side, unit) => {
+      if (!(R20_UNSEEN_OUT > 0) || !unseenTeam || side === own || (facts.host || [])[unit] >= 0) return 1;
+      const who = (facts.cellUnits || facts.units || plan?.base?.units || [])[unit] || plan?.base?.units?.[unit];
+      return who ? 1 + R20_UNSEEN_OUT * (1 - clamp(Number(who.__clarity ?? 1), 0, 1)) : 1;
+    });
     // 推演本身的误差（FALL_MODEL_CV κ）：累计承受的均值有相对误差 κ（信念、对方选招），整段相关，方差加 (κ·均值)²。11-25 实测 κ 0 / 0.3 / 0.6 / 1.0 / 1.5，
     // 推演时间 4 的倒下 Brier 对手 0.183 / 0.183 / 0.173 / 0.163 / 0.175，1.0 时推演给 0.7～0.98 的几档与实际对齐，1.5 起偏保守 → 默认 1.0。
     const modelCv2 = Number(root.__LWCS_TUNE__?.FALL_MODEL_CV ?? 1) ** 2;
@@ -141845,7 +141856,7 @@ function conditionSubject(condition = {}, actor = {}, target = {}, context = {})
         injuryFold?.apply();
         soulFold?.apply(time);
         for (let unit = 0; unit < count; unit += 1) {
-          wearOff[unit] = (injuryFold ? injuryFold.off[unit] : 1) * (soulFold ? soulFold.off[unit] : 1);
+          wearOff[unit] = (injuryFold ? injuryFold.off[unit] : 1) * (soulFold ? soulFold.off[unit] : 1) * unseenOff[unit];
           wearDef[unit] = (injuryFold ? injuryFold.def[unit] : 1) * (soulFold ? soulFold.def[unit] : 1);
           offMul[unit] = wearOff[unit]; defMul[unit] = wearDef[unit];
           worth[unit] *= offMul[unit]; pressed[unit] *= defMul[unit];
