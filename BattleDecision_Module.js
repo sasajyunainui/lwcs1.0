@@ -45131,14 +45131,14 @@
       }
       rows.push({ id: pick.candidate.candidateId, label: r20CandidateLabel(pick.candidate, request.visibleWorld), value: Number(Number(shadow.value).toFixed(4)), terms: trace.terms || [],
         falls: trace.falls || [], ...(trace.branch ? { branch: trace.branch } : {}), counter: trace.counter || 0, unseen: trace.unseen, wary: trace.wary, flow0: trace.flow0 || null, round1: trace.round1 || null, charge: trace.charge || null,
-        ...(trace.hitRun ? { hitRun: trace.hitRun } : {}),
+        ...(trace.hitRun ? { hitRun: trace.hitRun } : {}), ...(trace.preempt ? { preempt: trace.preempt } : {}),
         ...(trace.ledger ? { ledger: trace.ledger } : {}) });
     }
     if (!rows.length) return null;
     // DEBUG：这次决策的账本条目放进 root.__LWCS_DEBUG__.ledger，带 opportunityId（与战斗账本 action_start.meta.opportunityId 相连）。
     const debug = lwcsDebug();
     if (debug) {
-      const picks = rows.map(row => ({ id: row.id, label: row.label, value: row.value, terms: row.terms, race: row.ledger?.runs || [], shadow: row.ledger?.shadow || null, ...(row.hitRun ? { hitRun: row.hitRun } : {}) }));
+      const picks = rows.map(row => ({ id: row.id, label: row.label, value: row.value, terms: row.terms, race: row.ledger?.runs || [], shadow: row.ledger?.shadow || null, ...(row.hitRun ? { hitRun: row.hitRun } : {}), ...(row.preempt ? { preempt: row.preempt } : {}) }));
       // 最外层决策的条目已在（r20LedgerOpen）就挂上去；没有时（不经 provider 的调用）单开一条。
       if (r20LedgerCurrent && providerDepth === 1) Object.assign(r20LedgerCurrent, { picks, drawn: options.drawn === true });
       else (debug.ledger ||= []).push({ opportunityId: String(request.actionOpportunity?.opportunityId || ''), round: Number(request.visibleWorld?.回合 || 0),
@@ -46021,6 +46021,12 @@
       const strikesBack = shieldRow !== undefined || deflect?.failed ? 0 : actionKind === 'DEFEND' ? (preview.guardHolds(weight, share * r20Soak(actorNext)) ? catches : 0)
         : declaration?.concede === true ? 0 : actionKind === 'EVADE' ? (declaration?.retreat === true ? 0 : dodge * catches) : attackerPulls ? 0 : clash ? (clash.answered ? clashConfidence * catches : 0) : engagementMode === 'PREEMPT' ? (preempt + (1 - preempt) * softDeflect) * catches
           : preview.declarationGrantsCounter(declaration || {}) ? 1 : 0;
+      // DEBUG（11-30 晚，检验题 30 抢先核数）：抢先的拆项——挂上并挡住这一下的概率 hold × 时机把握 confidence → 挡住 stop；软控的偏转 / 致盲 / 迟滞；落到身上的份额 share；还手 back。
+      if (trace && engagementMode === 'PREEMPT') {
+        const n4 = value => Number((Number(value) || 0).toFixed(4));
+        trace.preempt = { hold: n4(preview.preemptHoldProbability(source, sourceNext, move)), confidence: n4(confidence), stop: n4(preempt), alive: n4(alive[sourceRow]),
+          soft: soft ? { deflect: n4(soft.deflect), blind: n4(soft.blind), slow: n4(soft.slow) } : null, softDeflect: n4(softDeflect), softBrace: n4(softBrace), share: n4(share), catches: n4(catches), back: n4(strikesBack) };
+      }
       const staminaMaximum = preview.readResourceMax(actorNext, '体力'), maximum = Math.max(1, preview.readHpMax(actorNext)), shield = preview.readShield(actorNext) / maximum;
       // 接战链 阶段 2c: what the answer costs, priced by the same function the table's expectation of an answer uses.
       if (actionKind !== 'PASS_OPPORTUNITY') { const paid = r20AnswerPrice(table.units[actorRow], source, declaration || {}); spent += paid.sp + paid.men + paid.vit; }
