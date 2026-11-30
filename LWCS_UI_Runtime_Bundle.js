@@ -1,6 +1,6 @@
 /* 此文件由 Build_Runtime_Bundles.cjs 生成，禁止直接编辑。 */
 ;
-/* sources-sha256: LWCS_Location_Path.js:d483d4dfbbe0ae338fc379acba9fb7b6a2cdeedb16573650dd58930ab08dd205|LWCS_Message_Semantics.js:e5f1994102ba6f4952bcb26b7738625c71017973f2394702fc741fcb512c074a|LWCS_Host_Compatibility.js:79f8a996a913b1ebd6f50fdbd3e11653e67142c69ddfda4e46f8ac55b7e8a608|LWCS_TT_AutoUpdate_Debug.js:eac053d8254946452ab7dd84782ebd3ef6051da9fdd2cbcff5318e5d22f8847e|LWCS_Database_Adapter.js:bd356163d184e6a6190653498cdc4e7f869cc218300cda0b611dfd26ec3c572a|mvu_logic_bridge.js:a1d819b46de4fc6384144e7f285c4b928c3b108f67466613ed55c061e10550db|cockpit/designer-model.js:25f8e3919cd825095f235dc07fff7a4cd3861c048d81f1f6a1c77803c6cfb72f|cockpit/locations.js:643eb8e5b8825c411b5467585e53e126be2f27cd4bf7ce247fe292a085a1ccf7|cockpit/cockpit.js:3918de44bc55238469a281fd0110d658159a97e0dc087f0e5f13c614b414d141|cockpit/pages-role.js:27bf5ed939a8ef0de80a10bb5a6c2114c41cd6f6ce0d8344d37fbfec3b95a0eb|cockpit/designer-sim.js:17f7d4c4048c846074f0ef7c06050b2addd43616466175bd38c370bc00c8dde4|cockpit/designer-ui.js:3186f2fe7ee869fba3ae8c23982d2557a0128152974a1f2763b82690b6be954b|cockpit/pages-ability.js:ea8009c57ae78294a2cd950b702533ac77b0f0c0c8979f0628ac07cf2dcfd710|cockpit/pages-supplies.js:4a0c021d1c0b4e4038dafb49ce66259c6d7230e0ba28cadbb23f833d01b7dfd5|cockpit/pages-map.js:a3cc0f336be9a112c227b6240933b32f12b4dd56fb316bf811fd18adca2d1ea8|cockpit/pages-world.js:14f0089a4d639c1aa625e70295bd5fba84299910f5f7cfe26747547d47adac82|cockpit/pages-terminal.js:8aabecf5ea039b0619e36c13bbb6f2b7b2053e8d730c69cf90b8ff1f6adb6af1|TradeUI_Module.js:c0421946e544aa53bc6035e4787ae28e391fa0281d47dd971eb0fb8a879ede74|ProfessionUI_Module.js:ba25aa1b65bb9da7020e3730ee57b7ecb92d06cdad338293cb5cb43ccb541afa|CompetitionPrivilegeUI_Module.js:8f21922d81f3b5b5de09a7e109ed8ad2978495b3910d5a2fb57274736174eca2|BattlePreview_Module.js:ec257522718a666d4a91d4babac744b408723d8dd2ae09f2ab4b64b280f193e1|BehaviorDecisionPipeline_Module.js:c5bf45e392869a6ab1e0f7c46d9b3277f1517f3e7f090e7fdd8f58a360cb47f7|BattleDecision_Module.js:a963b2e8f9f9168dcc2142c617de211510f9ca40c255ea7e712f186986c3c26a|BattleRuntime_Module.js:c680f2b2ccc9d0c3d658d138d6c9b257f854f4ca5b294efd3dbeccd9aa4bae5e|BattleReport_Module.js:dc1f9ecc6b402bc2d1b690c7fd1189774a2a46e01e776c3f0c97d938e92d7a54|BattleUI_Module.js:05cbb608858bca66a1997e0267f013131055bc795c313116e289d92d601e35e5|Database_Module.js:8d26f2b0aa9d71f29415d5e2b75dce414eeadb9918d10e36db49d54d6829f60f */
+/* sources-sha256: LWCS_Location_Path.js:d483d4dfbbe0ae338fc379acba9fb7b6a2cdeedb16573650dd58930ab08dd205|LWCS_Message_Semantics.js:e5f1994102ba6f4952bcb26b7738625c71017973f2394702fc741fcb512c074a|LWCS_Host_Compatibility.js:79f8a996a913b1ebd6f50fdbd3e11653e67142c69ddfda4e46f8ac55b7e8a608|LWCS_TT_AutoUpdate_Debug.js:eac053d8254946452ab7dd84782ebd3ef6051da9fdd2cbcff5318e5d22f8847e|LWCS_Database_Adapter.js:bd356163d184e6a6190653498cdc4e7f869cc218300cda0b611dfd26ec3c572a|mvu_logic_bridge.js:a1d819b46de4fc6384144e7f285c4b928c3b108f67466613ed55c061e10550db|cockpit/designer-model.js:25f8e3919cd825095f235dc07fff7a4cd3861c048d81f1f6a1c77803c6cfb72f|cockpit/locations.js:643eb8e5b8825c411b5467585e53e126be2f27cd4bf7ce247fe292a085a1ccf7|cockpit/cockpit.js:3918de44bc55238469a281fd0110d658159a97e0dc087f0e5f13c614b414d141|cockpit/pages-role.js:27bf5ed939a8ef0de80a10bb5a6c2114c41cd6f6ce0d8344d37fbfec3b95a0eb|cockpit/designer-sim.js:17f7d4c4048c846074f0ef7c06050b2addd43616466175bd38c370bc00c8dde4|cockpit/designer-ui.js:3186f2fe7ee869fba3ae8c23982d2557a0128152974a1f2763b82690b6be954b|cockpit/pages-ability.js:ea8009c57ae78294a2cd950b702533ac77b0f0c0c8979f0628ac07cf2dcfd710|cockpit/pages-supplies.js:4a0c021d1c0b4e4038dafb49ce66259c6d7230e0ba28cadbb23f833d01b7dfd5|cockpit/pages-map.js:a3cc0f336be9a112c227b6240933b32f12b4dd56fb316bf811fd18adca2d1ea8|cockpit/pages-world.js:14f0089a4d639c1aa625e70295bd5fba84299910f5f7cfe26747547d47adac82|cockpit/pages-terminal.js:8aabecf5ea039b0619e36c13bbb6f2b7b2053e8d730c69cf90b8ff1f6adb6af1|TradeUI_Module.js:c0421946e544aa53bc6035e4787ae28e391fa0281d47dd971eb0fb8a879ede74|ProfessionUI_Module.js:ba25aa1b65bb9da7020e3730ee57b7ecb92d06cdad338293cb5cb43ccb541afa|CompetitionPrivilegeUI_Module.js:8f21922d81f3b5b5de09a7e109ed8ad2978495b3910d5a2fb57274736174eca2|BattlePreview_Module.js:3b2cc2fa37b753e7b8e032ea74f46d49eeb5d1cfb37b749c51ab09b2160f11bf|BehaviorDecisionPipeline_Module.js:c5bf45e392869a6ab1e0f7c46d9b3277f1517f3e7f090e7fdd8f58a360cb47f7|BattleDecision_Module.js:a963b2e8f9f9168dcc2142c617de211510f9ca40c255ea7e712f186986c3c26a|BattleRuntime_Module.js:b8a41946808a4eec3c06858308a1b053dbf1b740d1ac04cb9dd74f3d6fc41ef6|BattleReport_Module.js:dc1f9ecc6b402bc2d1b690c7fd1189774a2a46e01e776c3f0c97d938e92d7a54|BattleUI_Module.js:05cbb608858bca66a1997e0267f013131055bc795c313116e289d92d601e35e5|Database_Module.js:8d26f2b0aa9d71f29415d5e2b75dce414eeadb9918d10e36db49d54d6829f60f */
 ;
 /* source: LWCS_Location_Path.js */
 /* LWCS 地点路径：存档地点树的共用解析（交易模块、桥接、座舱共用） */
@@ -65044,6 +65044,7 @@ window.mountProfessionUI = function(containerElement, snapshot, options = {}) {
       incomingDamageMultiplier,
       outgoingDamageLimited: Object.freeze(outgoingDamageLimited),
       incomingDamageLimited: Object.freeze(incomingDamageLimited),
+      mentalGuards: mentalGuardsOf(unit),
       outgoingHitAdjustment,
       outgoingArmorPenRatio,
       incomingDefenseStripRatio,
@@ -65089,7 +65090,8 @@ window.mountProfessionUI = function(containerElement, snapshot, options = {}) {
       Object.is(left.incomingAvoidanceAdjustment, right.incomingAvoidanceAdjustment) &&
       Object.is(left.incomingAttackOpening, right.incomingAttackOpening) &&
       outgoingDamageLimitedEqual &&
-      incomingDamageLimitedEqual;
+      incomingDamageLimitedEqual &&
+      (left.mentalGuards === right.mentalGuards || (left.mentalGuards?.length || 0) === 0 && (right.mentalGuards?.length || 0) === 0);
   }
 
   function buildMechanicalProjectionContextEntries(
@@ -69273,7 +69275,10 @@ window.mountProfessionUI = function(containerElement, snapshot, options = {}) {
     // 属性相生相克（T28, elementDamageProfile）.
     const elementProfile = elementDamageProfile(effect, actor, target);
     const normalizedActionMultiplier = Math.max(0, Number(actionDamageMultiplier ?? 1)) * detonationDamageMultiplier(effect, target) * (elementProfile ? elementProfile.multiplier : 1);
-    const rawDamage = Math.max(0, baseRawDamage * normalizedActionMultiplier);
+    const plainDamage = Math.max(0, baseRawDamage * normalizedActionMultiplier);
+    // 装备的精神防御（armourMentalGuard）：每段单独挡。
+    const mentalGuards = damageClass === 'MENTAL' && plainDamage > 0 && mentalGuardApplies(effect) ? targetProfile?.mentalGuards || mentalGuardsOf(target) : MENTAL_GUARD_NONE;
+    const rawDamage = mentalGuards.length ? mentalGuardLeft(mentalGuards, plainDamage / segments) * segments : plainDamage;
     const modifierAttribution = modifierAttributionEnabled
       ? buildDamageModifierAttribution({
           actor,
@@ -69292,7 +69297,7 @@ window.mountProfessionUI = function(containerElement, snapshot, options = {}) {
           limitedOutgoingMultiplier,
           limitedIncomingMultiplier,
           actionDamageMultiplier: normalizedActionMultiplier,
-          rawDamage,
+          rawDamage: plainDamage,
         })
       : Object.freeze([]);
     return Object.freeze({
@@ -70631,7 +70636,9 @@ window.mountProfessionUI = function(containerElement, snapshot, options = {}) {
     if (
       String(effect?.原型 || '').trim() === '结算修正' &&
       String(effect?.结算 || '').trim() === '受到伤害' &&
-      String(effect?.目标 || '自身').trim() === '自身'
+      String(effect?.目标 || '自身').trim() === '自身' &&
+      // 精神防护魂导器（soulToolMentalGuard）常驻按防守上限挡，不再走每次受击的那份减伤。
+      !(Number(effect?.__魂导器等级) > 0 && limitedAttackTypes(effect?.限定攻击类型).length === 1 && limitedAttackTypes(effect?.限定攻击类型)[0] === '精神攻击')
     ) return '受击前';
     return '';
   }
@@ -71716,6 +71723,63 @@ function conditionSubject(condition = {}, actor = {}, target = {}, context = {})
     return /神/.test(text) ? 5 : /红/.test(text) ? 4 : /黑/.test(text) ? 3 : /紫/.test(text) ? 2 : 1;
   }
   const armourAbsorbRatio = (slot, item) => Math.min(4, armourGrade(slot, item)) * 0.1;
+  /* 装备的精神防御（用户 2026-12-01：「防精神力攻击非常重要的就是魂导器等装备。斗铠的头盔/黑级以上机甲也可以增加精神防御效果……要让和这些装备/道具的适配级别的
+     同级别精神系的精神攻击魂技也能造成一定的伤害才行，但是只防御由精神力驱动的直接攻击，不影响精神力驱动的控制等其他魂技」「道具超过防守上限会被打碎，
+     达到防守上限的7成以上的攻击会削弱道具耐久」）：
+     来源三种——释放了的斗铠（头盔部件还在）、释放了的黑级以上机甲、装配着的精神防护魂导器（装备技能里被动的「受到伤害 −X% 限定精神攻击」）。
+     每个来源：一下精神攻击挡掉 ratio × min(这一下, 防守上限)，上限 = 适配等级标准生命 × MENTAL_GUARD_CAP；几件一起最多挡 MENTAL_GUARD_TOTAL，
+     所以同级精神系的精神攻击照样打得进来（同级中位约标准生命 0.17、p90 0.27～0.47，lwcs-runs/effects/mental-hit-size.mjs）。
+     只管精神攻击的伤害结算（分段按每段算），不管状态、减益，也不管控制附带的精神损耗。损耗见 BattleRuntime settleMentalGuardWear：
+     一下达到上限的 MENTAL_GUARD_WEAR_FROM 就按挡掉的量扣耐久，超过上限魂导器当场打碎（斗铠、机甲不当场碎，只多扣）。
+     适配等级：斗铠 等效等级（缺省穿戴者等级）、机甲 黑 75 / 红 89 / 神 99、魂导器 对应等级。 */
+  const MENTAL_GUARD_SHARE = Object.freeze({ 斗铠: Object.freeze([0, 0.10, 0.15, 0.20, 0.25]), 机甲: Object.freeze([0, 0, 0, 0.15, 0.20, 0.25]) });
+  const MENTAL_GUARD_MECHA_LEVEL = Object.freeze([0, 0, 0, 75, 89, 99]);
+  const MENTAL_GUARD_CAP = 0.4, MENTAL_GUARD_WEAR_FROM = 0.7, MENTAL_GUARD_TOTAL = 0.5, MENTAL_GUARD_NONE = Object.freeze([]);
+  function armourMentalGuard(unit = {}, slot = '', item = {}) {
+    const grade = armourGrade(slot, item), shares = MENTAL_GUARD_SHARE[slot] || MENTAL_GUARD_NONE, ratio = Number(shares[Math.min(grade, shares.length - 1)]) || 0;
+    if (!(ratio > 0)) return null;
+    // 头盔：部件表里有头盔且没坏；没有部件记录的（整套旧档）按齐全算。
+    const parts = slot === '斗铠' && item?.部件 && typeof item.部件 === 'object' && Object.keys(item.部件).length ? item.部件 : null;
+    if (parts && (!parts.头盔 || /损毁|破损|无/.test(String(parts.头盔.状态 || '')))) return null;
+    const level = slot === '机甲' ? MENTAL_GUARD_MECHA_LEVEL[grade]
+      : Math.floor(Number(item?._属性加成?.等效等级) || Number(unit?.属性?.等级 ?? unit?.等级 ?? unit?.level) || 1);
+    return { ratio, level };
+  }
+  // 装配的魂导器的一条被动是不是精神防护（BattleRuntime syncEquipmentPassiveRuntime 用）：只限定精神攻击的受到伤害降低。
+  function soulToolMentalGuard(effect = {}, source = {}) {
+    const slot = String(source?.来源槽位 || '').trim();
+    if (!slot.startsWith('魂导器.') || String(effect?.原型 || '').trim() !== '结算修正' || String(effect?.结算 || '').trim() !== '受到伤害') return null;
+    const types = limitedAttackTypes(effect?.限定攻击类型), ratio = -parseSignedValue(effect?.数值, 1), level = Number(effect?.__魂导器等级) || 0;
+    if (types.length !== 1 || types[0] !== '精神攻击' || !(ratio > 0) || !(level > 0)) return null;
+    return { ratio: Math.min(MENTAL_GUARD_TOTAL, ratio), level, key: `魂导器:${slot.slice('魂导器.'.length)}` };
+  }
+  const mentalGuardCap = level => MENTAL_GUARD_CAP * (Number(typeof root.__LWCS_GET_BASE_STATS__ === 'function' ? levelBaseStats(Math.max(1, Number(level) || 1))?.vit_max : 0) || 0);
+  const mentalGuardApplies = effect => String(effect?.原型 || '伤害结算').trim() === '伤害结算' && effect?.来源 !== MENTAL_WEAR_STATE;
+  const mentalGuardShare = guard => Math.max(0, Number(guard?.ratio) || 0) * Math.max(0, Number(guard?.factor ?? 1) || 0);
+  function mentalGuardsOf(unit = {}) {
+    const guards = stateEntries(unit, 'INCOMING_DAMAGE').map(([, state]) => state?.__精神防护).filter(guard => mentalGuardShare(guard) > 0);
+    return guards.length ? guards : MENTAL_GUARD_NONE;
+  }
+  // 一下精神攻击 hit 挡完剩多少。
+  function mentalGuardLeft(guards, hit) {
+    let left = hit;
+    for (const guard of guards) left -= mentalGuardShare(guard) * Math.min(left, mentalGuardCap(guard.level));
+    return Math.max(left, hit * (1 - MENTAL_GUARD_TOTAL));
+  }
+  // 挡过以后落下的一下（landed，应对减过的）反推挡之前多大，以及每件要扣多少耐久、碎不碎（实战用）。
+  function mentalGuardWear(unit = {}, effect = {}, landed = 0) {
+    if (!(landed > 0) || classifyDamageType(effect?.伤害类型) !== 'MENTAL' || !mentalGuardApplies(effect)) return MENTAL_GUARD_NONE;
+    const entries = Object.entries(unit?.状态效果 || {}).filter(([, state]) => mentalGuardShare(state?.__精神防护) > 0);
+    if (!entries.length) return MENTAL_GUARD_NONE;
+    const guards = entries.map(([, state]) => state.__精神防护);
+    let low = landed, high = landed / (1 - MENTAL_GUARD_TOTAL) + 1;
+    for (let step = 0; step < 40; step += 1) { const middle = (low + high) / 2; if (mentalGuardLeft(guards, middle) < landed) low = middle; else high = middle; }
+    return entries.map(([stateKey, state]) => {
+      const guard = state.__精神防护, cap = mentalGuardCap(guard.level);
+      if (!(cap > 0) || high < cap * MENTAL_GUARD_WEAR_FROM) return null;
+      return { stateKey, guard, hit: high, cap, broken: high > cap, wear: mentalGuardShare(guard) * high };
+    }).filter(Boolean);
+  }
   const armourReleaseWindup = (slot, item) => (slot === '斗铠' ? armourGrade(slot, item) >= 2 : armourGrade(slot, item) >= 5) ? 10 : 20;
   function armourDurabilityMax(unit = {}, slot = '', item = {}) {
     const declared = Number(item?.耐久上限);
@@ -71740,17 +71804,17 @@ function conditionSubject(condition = {}, actor = {}, target = {}, context = {})
     const max = Math.max(1, Number(state.__装备耐久上限) || 1);
     const factor = durability <= 0 ? 0 : durability / max < 0.5 ? 0.5 : 1;
     const ratio = Math.max(0, Number(state.__装备吸收比例) || 0) * factor;
-    return { ...state, __装备耐久: Math.max(0, durability),
+    return { ...state, __装备耐久: Math.max(0, durability), ...(state.__精神防护 ? { __精神防护: { ...state.__精神防护, factor } } : {}),
       面板固定修正: Object.fromEntries(Object.entries(state.__装备加成 || {}).map(([key, value]) => [key, Math.round(Number(value) * factor)])),
       战斗效果: { ...(state.战斗效果 || {}), received_damage_mult: Math.max(0, 1 - ratio), damage_redirect: ratio > 0 ? [{ kind: 'absorb', ratio }] : [] } };
   }
   function armourReleaseEffect(unit = {}, slot = '', item = wornArmour(unit, slot)) {
     const max = armourDurabilityMax(unit, slot, item), durability = armourDurability(unit, slot, item);
     const factor = durability <= 0 ? 0 : durability / max < 0.5 ? 0.5 : 1;
-    const bonus = wornEquipmentPanelBonus(unit, slot), ratio = armourAbsorbRatio(slot, item);
+    const bonus = wornEquipmentPanelBonus(unit, slot), ratio = armourAbsorbRatio(slot, item), guard = armourMentalGuard(unit, slot, item);
     return { 原型: '结算修正', 目标: '自身', 结算: '装备吸收', 数值: `-${Math.round(ratio * factor * 100)}%`, 持续回合: ARMOUR_LASTING_ROUNDS, 生效方式: '独立生效',
       状态: `${slot}释放`, 面板固定修正: Object.fromEntries(Object.entries(bonus).map(([key, value]) => [key, Math.round(value * factor)])),
-      __装备释放: slot, __装备耐久: durability, __装备耐久上限: max, __装备吸收比例: ratio, __装备加成: { ...bonus } };
+      __装备释放: slot, __装备耐久: durability, __装备耐久上限: max, __装备吸收比例: ratio, __装备加成: { ...bonus }, ...(guard ? { __精神防护: { ...guard, factor } } : {}) };
   }
   // What a battle's round start puts on: the 未释放 state of each worn 斗铠 / 机甲 that lacks it (a release cancels it).
   function armourUnreleasedStates(unit = {}) {
@@ -73366,7 +73430,7 @@ function conditionSubject(condition = {}, actor = {}, target = {}, context = {})
     const added = [];
     if (main) added.push({ 原型: '伤害结算', ...carry(main), 伤害类型: '精神攻击', 威力倍率: plan.power, 结算标签: '标准伤害' });
     if (lasting) {
-      const strike = { 原型: '伤害结算', 目标: lasting.目标 ?? '单体', 伤害类型: '精神攻击', 威力倍率: plan.dot,
+      const strike = { 原型: '伤害结算', 目标: lasting.目标 ?? '单体', 伤害类型: '精神攻击', 威力倍率: plan.dot, 来源: MENTAL_WEAR_STATE,
         ...(lasting.对应等级 !== undefined ? { 对应等级: lasting.对应等级 } : {}) };
       const targets = knownTargets || (Array.isArray(declaration?.targetIds) ? declaration.targetIds : []).map(id => findUnit(world || {}, String(id))).filter(unit => unit && unit !== actor);
       const shares = Object.fromEntries(targets.map(unit => [unitId(unit), Math.round(clamp(calculateBaseDamage(strike, actor, unit, null,
@@ -75144,7 +75208,7 @@ function conditionSubject(condition = {}, actor = {}, target = {}, context = {})
       面板修改比例: deriveStatePanelRatios(effect),
       面板固定修正: cloneValue(effect?.面板固定修正 || {}),
       ...(effect?.__装备释放 ? { __装备释放: effect.__装备释放, __装备耐久: Number(effect.__装备耐久) || 0, __装备耐久上限: Number(effect.__装备耐久上限) || 1,
-        __装备吸收比例: Number(effect.__装备吸收比例) || 0, __装备加成: cloneValue(effect.__装备加成 || {}) } : {}),
+        __装备吸收比例: Number(effect.__装备吸收比例) || 0, __装备加成: cloneValue(effect.__装备加成 || {}), ...(effect.__精神防护 ? { __精神防护: cloneValue(effect.__精神防护) } : {}) } : {}),
     };
     if (existingEntry && String(effect?.原型 || '').trim() === '状态施加') {
       const merged = root.__LWCS_BATTLE_RUNTIME__.mergeRuntimeCondition(existingEntry[1], nextState, effect);
@@ -89753,6 +89817,8 @@ function conditionSubject(condition = {}, actor = {}, target = {}, context = {})
     soulExhaustState,
     armourReleaseState,
     armourStateAtDurability,
+    soulToolMentalGuard,
+    mentalGuardWear,
     armourDurabilityMax,
     settlementLinkPartners,
     damageTransferReceiver,
@@ -151068,6 +151134,10 @@ function conditionSubject(condition = {}, actor = {}, target = {}, context = {})
       const stateKey = `__equipment_passive__${previewRuntime.stableHash({ source, effect })}`;
       const stateName = `装备被动:${String(source.来源物品 || '').trim()}:${String(source.技能名 || '被动技能').trim()}`;
       const panel = equipmentPassivePanel(effect);
+      // 精神防护魂导器（BattlePreview soulToolMentalGuard）：按防守上限挡，不走普通的限定减伤。
+      const mentalGuard = previewRuntime.soulToolMentalGuard?.(effect, source) || null;
+      const passiveCombat = equipmentPassiveCombatEffect(effect, source);
+      if (mentalGuard) delete passiveCombat.damage_reduction_limited;
       activeStateKeys.add(stateKey);
       unit.状态效果[stateKey] = {
         ...effect,
@@ -151076,7 +151146,8 @@ function conditionSubject(condition = {}, actor = {}, target = {}, context = {})
         类型: String(effect.类型 || 'buff').trim() || 'buff',
         duration: 1000000,
         持续回合: 1000000,
-        战斗效果: equipmentPassiveCombatEffect(effect, source),
+        战斗效果: passiveCombat,
+        ...(mentalGuard ? { __精神防护: { ...mentalGuard, factor: 1 } } : {}),
         面板修改比例: panel.ratio,
         面板固定修正: panel.fixed,
         __equipmentSourceItem: String(source.来源物品 || '').trim(),
@@ -156745,6 +156816,34 @@ function conditionSubject(condition = {}, actor = {}, target = {}, context = {})
   // 伤害改向的实战一侧（BattlePreview redirectDamageShares 只在预演里走；实战命中在这里结算，此前改向在实战里只减了伤、减掉的
   // 那份哪也没去）：这一下落到生命的 dealt 之前，各状态按比例拿走的那份——结算修正 伤害转移 给转移对象、伤害分摊 分给同链伙伴、
   // 伤害转治疗 回成生命，装备吸收（S80-A）扣斗铠 / 机甲的耐久。拿走的总量 = dealt ÷ Π(1−比例) − dealt，按各自比例分。
+  // 装备的精神防御的损耗（BattlePreview mentalGuardWear）：一下精神攻击达到防守上限的七成就扣耐久，超过上限魂导器当场打碎（斗铠、机甲只扣耐久）。
+  function settleMentalGuardWear({ combatData = {}, target = {}, effect = {}, landed = 0, actionEvent = {}, sourceEffectId = '' } = {}) {
+    const worn = previewRuntime.mentalGuardWear?.(target, effect, landed) || [], facts = [];
+    worn.forEach(({ stateKey, guard, hit, cap, broken, wear }) => {
+      const state = target.状态效果?.[stateKey];
+      if (!state) return;
+      const base = { eventKind: 'resource_change', round: Number(combatData?.回合 || 0), actorId: previewRuntime.unitId(target), actorName: previewRuntime.unitName(target),
+        targetId: previewRuntime.unitId(target), targetName: previewRuntime.unitName(target), actorControl: 'SYSTEM', actionRole: 'STATE_TICK',
+        sourceActionId: String(actionEvent?.actionId || ''), result: 'loss', resultState: 'LOSS', primaryOutcome: 'resource_reduced', operation: 'REDUCE', allowImplicitActionSource: true };
+      if (guard.key) {
+        const drained = previewRuntime.drainSoulToolGear?.(combatData, { holderId: previewRuntime.unitId(target), key: guard.key }, broken ? Number.MAX_SAFE_INTEGER : wear);
+        if (!drained) return;
+        if (drained.scrapped) syncEquipmentPassiveRuntime(target, Number(combatData?.当前世界tick ?? combatData?.当前tick ?? 0), { rebuildFinal: true });
+        facts.push(writeLedgerEvent(combatData, { ...base, actionName: drained.gear.name, actionType: 'soul_tool_wear', ruleCode: drained.scrapped ? 'SOUL_TOOL_SCRAPPED' : 'SOUL_TOOL_WEAR',
+          meta: { source: 'soul_tool_wear', cause: 'mental_guard', gearName: drained.gear.name, gearKey: drained.gear.key, overflow: wear, hit, guardCap: cap,
+            durabilityBefore: drained.before, durabilityAfter: drained.after, durabilityMax: drained.durability, scrapped: drained.scrapped, sourceEffectId, auditOnly: !drained.scrapped } }));
+        return;
+      }
+      if (!state.__装备释放) return;
+      const before = Math.max(0, Number(state.__装备耐久) || 0), after = Math.max(0, before - wear);
+      target.状态效果[stateKey] = previewRuntime.armourStateAtDurability(state, after);
+      target.final = buildCombatFinalStats(target);
+      facts.push(writeLedgerEvent(combatData, { ...base, actionName: String(state.状态 || state.__装备释放), actionType: 'armour_absorb', ruleCode: 'ARMOUR_ABSORB',
+        meta: { source: 'armour_absorb', cause: 'mental_guard', slot: state.__装备释放, stateKey, absorbed: wear, hit, guardCap: cap, durabilityBefore: before, durabilityAfter: after,
+          durabilityMax: Number(state.__装备耐久上限) || 0, sourceEffectId, auditOnly: true } }));
+    });
+    return facts;
+  }
   function applyRuntimeDamageRedirects({ combatData = {}, actor = {}, target = {}, dealt = 0, action = {}, actionEvent = {}, actionRole = 'ACTIVE', facts = [], sourceEffectId = '' } = {}) {
     const redirects = Object.entries(target?.状态效果 || {}).flatMap(([key, state]) =>
       (Array.isArray(state?.战斗效果?.damage_redirect) ? state.战斗效果.damage_redirect : []).map(entry => ({ entry, state, key })));
@@ -160920,6 +161019,7 @@ function conditionSubject(condition = {}, actor = {}, target = {}, context = {})
               shieldBefore + hpDamageLimit,
               settledSegmentDamage,
             ));
+            facts.push(...settleMentalGuardWear({ combatData, target, effect, landed: settledSegmentDamage, actionEvent, sourceEffectId }));
             // 魂导器展开的护盾（用户 2026-11-24 选甲）：挡在护盾以内的伤害不伤魂导器；这一下把它打穿时，穿过去的那部分照常打到人，
             // 同时按同样的量扣魂导器耐久，归零即报废（BattlePreview drainSoulToolGear）。
             const toolShieldSources = Object.fromEntries(Object.entries(target?.状态效果 || {})
