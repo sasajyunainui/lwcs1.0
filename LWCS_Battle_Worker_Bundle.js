@@ -1,6 +1,6 @@
 /* 此文件由 Build_Runtime_Bundles.cjs 生成，禁止直接编辑。 */
 ;
-/* sources-sha256: MVU_Skill_Runtime.js:82ded4a7199c688b7d15f8dafa721a232d4553ccf755fce9e43fa260cbf3398d|MVU_Schema_Runtime.js:0b7d5d80070d9708d5121a1dc6a010d5881fd134c6a63ebdd0bf0a5233174c3c|BattlePreview_Module.js:748196a7ca9693fe5dbe2164de2b85228ba730735b0e32759ec80951256728c7|BehaviorDecisionPipeline_Module.js:c5bf45e392869a6ab1e0f7c46d9b3277f1517f3e7f090e7fdd8f58a360cb47f7|BattleDecision_Module.js:a963b2e8f9f9168dcc2142c617de211510f9ca40c255ea7e712f186986c3c26a|BattleRuntime_Module.js:c680f2b2ccc9d0c3d658d138d6c9b257f854f4ca5b294efd3dbeccd9aa4bae5e */
+/* sources-sha256: MVU_Skill_Runtime.js:f783d2060ce9bb44f86c2db38b359ab2a9db15c18ceb04e345fecbf1d14a81ad|MVU_Schema_Runtime.js:0b7d5d80070d9708d5121a1dc6a010d5881fd134c6a63ebdd0bf0a5233174c3c|BattlePreview_Module.js:ec257522718a666d4a91d4babac744b408723d8dd2ae09f2ab4b64b280f193e1|BehaviorDecisionPipeline_Module.js:c5bf45e392869a6ab1e0f7c46d9b3277f1517f3e7f090e7fdd8f58a360cb47f7|BattleDecision_Module.js:a963b2e8f9f9168dcc2142c617de211510f9ca40c255ea7e712f186986c3c26a|BattleRuntime_Module.js:c680f2b2ccc9d0c3d658d138d6c9b257f854f4ca5b294efd3dbeccd9aa4bae5e */
 ;
 /* source: MVU_Skill_Runtime.js */
 // 从 MVU.js 机械拆分：技能机制注册表、技能生成、COST、预算、技能编译、基础属性与派生结算。
@@ -21154,6 +21154,17 @@ function 转译状态转移描述_V1(效果 = {}, 附加 = '') {
   return `若${来源}存在${状态文本}，则将${来源}的${状态文本}转移给${去向}${数量文本}${附加}`;
 }
 
+// 对敌的软控与减益（不含让人停手的硬控、持续伤害），与 BattlePreview controlDriveKey 同一范围。
+function 对敌软控减益_V1(效果 = {}) {
+  const 原型 = String(效果?.原型 || '').trim(), 状态 = String(效果?.状态 || '').trim();
+  if (/自身|己方|友方/.test(String(效果?.目标 || ''))) return false;
+  if (原型 === '决策干扰') return true;
+  if (原型 === '状态施加') return 状态施加是否负面语义_V1(状态) === true && !/眩晕|冻结|沉睡|星光停滞|中毒|流血|灼烧|冻伤|持续创伤/.test(状态);
+  if (原型 === '判定修正') return 判定修正是否增益语义_V1(效果) === false;
+  if (原型 === '结算修正') return 结算修正是否增益语义_V1(效果) === false;
+  return 原型 === '属性修正' && /^s*-/.test(String(效果?.数值 ?? ''));
+}
+
 function 转译状态移除附加语义_V1(效果 = {}, 深度 = 0) {
   const 片段 = [];
   const 通用 = 转译技能结构附加语义_V1({ ...效果, 驱动属性: undefined, 影响方向: undefined }, 深度);
@@ -21193,7 +21204,9 @@ function 转译技能结构附加语义_V1(效果 = {}, 深度 = 0) {
   if (限定探查者) 片段.push(`限定探查者:${限定探查者}`);
   if (触发消耗) 片段.push(`触发消耗:${触发消耗}`);
   // 驱动属性 × 影响方向（11-15 战斗侧已生效）：写进描述，例如「按魂力上限强弱影响效果强度」。
-  if (驱动属性 && 驱动属性 !== '无' && 影响方向) 片段.push(`按${驱动属性}强弱影响${影响方向}`);
+  // 软控和减益写着魂力上限的，强度比的是双方精神力（Z62-2，BattlePreview controlDriveKey），描述照实写。
+  const 显示驱动 = 驱动属性 === '魂力上限' && 对敌软控减益_V1(效果) ? '精神力上限' : 驱动属性;
+  if (驱动属性 && 驱动属性 !== '无' && 影响方向) 片段.push(`按${显示驱动}强弱影响${影响方向}`);
   // 护盾的限定来源（单位来源或环境来源）：只挡这类攻击者。
   const 护盾限定来源 = 原型 === '护盾变化' ? 格式化技能结构转译字段_V1(效果?.限定来源, '') : '';
   if (护盾限定来源) 片段.push(`只挡来自${护盾限定来源}的攻击`);
@@ -45515,9 +45528,21 @@ try {
     const stops = deriveStateCombatEffect(effect) || {};
     return stops.cannot_act === true || stops.skip_turn === true;
   }
+  // 持续伤害（流血、中毒、灼烧、冻伤、持续创伤）单独成招的（Z62-3，用户 11-30「可以」）：是身上的伤，不是精神类减益，和硬控一样按驱动属性分——
+  // 精神力驱动的按精神类，其余按物理远程（能闪、能防、给应对）。
+  function periodicDamageEffect(effect = {}) {
+    return String(effect?.原型 || '').trim() === '状态施加' && /中毒|流血|灼烧|冻伤|持续创伤/.test(String(effect?.状态 || ''));
+  }
   function controlMoveClass(effect = {}) {
     if (!effect || String(effect?.原型 || '').trim() === '伤害结算' || effectTargetsAllies(effect)) return null;
-    return hardControlEffect(effect) && String(effect?.驱动属性 || '').trim() !== '精神力上限' ? 'RANGED' : 'MENTAL';
+    return (hardControlEffect(effect) || periodicDamageEffect(effect)) && String(effect?.驱动属性 || '').trim() !== '精神力上限' ? 'RANGED' : 'MENTAL';
+  }
+  // 软控和减益的强度比双方精神力（Z62-2，用户 11-30「可以」，接 11-25「软控也直接按照精神驱动那套设定」：此前只有命中与应对按精神类，强度还比魂力上限，
+  // 同级一样、精神力高也不少吃）。只改对敌、按精神类判、写着魂力上限驱动的控制与减益；吸取、驱散、击退这类照各自写的驱动属性。
+  const MENTAL_STRENGTH_PROTOTYPES = new Set(['状态施加', '判定修正', '决策干扰', '属性修正', '结算修正']);
+  function controlDriveKey(effect = {}) {
+    const key = DRIVE_ATTRIBUTE_KEYS[String(effect?.驱动属性 || '').trim()];
+    return key === 'sp_max' && MENTAL_STRENGTH_PROTOTYPES.has(String(effect?.原型 || '').trim()) && controlMoveClass(effect) === 'MENTAL' ? 'men_max' : key;
   }
   // 这一手给不给对方应对机会、按哪条效果给（BattleRuntime 开应对机会与推演压制起点共用）：普攻与带伤害的按伤害效果；不带伤害的，对敌主效果
   // （第一条）是物理硬控的也给（controlMoveClass RANGED）；精神类（含软控、减益）不给。不给就没有接招，也不占对方时间（BattleRuntime 占用只在应对时记）。
@@ -50557,7 +50582,7 @@ function conditionSubject(condition = {}, actor = {}, target = {}, context = {})
     return Number(base?.[key]) || 0;
   }
   function driveRatio(actor = null, target = null, effect = {}, selfOnly = false) {
-    const key = DRIVE_ATTRIBUTE_KEYS[String(effect?.驱动属性 || '').trim()];
+    const key = controlDriveKey(effect);
     if (!key || !actor || typeof actor !== 'object') return null;
     // 魂导器的效果（MVU 换算魂导器效果_V1 记 __魂导器等级）：施法方属性取这一级的标准值，对自己的效果比的也是这一级。
     const toolLevel = Number(effect?.__魂导器等级) > 0 ? Number(effect.__魂导器等级) : 0;
@@ -66205,6 +66230,7 @@ function conditionSubject(condition = {}, actor = {}, target = {}, context = {})
     basicSoulCost,
     basicSoulReady,
     controlMoveClass,
+    controlDriveKey,
     answeredMoveEffects,
     resolveTargets,
     collectEffects,
