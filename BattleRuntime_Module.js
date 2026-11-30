@@ -19667,6 +19667,30 @@
           const grantId = `${window.windowId}:${Number(combatData.回合 || 0)}:autonomous-window`;
           consumeSummonWindow(combatData, actor, '自主行动窗口耗尽', grantId);
         };
+        // 等待连携（Z26）：排到队友那次自然机会之后；行动机会的编号换新（同一编号不能入队两次），压制占用跟着走。
+        const requeueForAlly = (actor, node, opportunity, declaration) => {
+          const round = Number(combatData?.回合 || 0), ally = listCombatUnits(combatData).find(unit => isUnitIdentityMatch(unit, declaration.waitFor.unitId));
+          const theirs = ally?.__battleRuntime?.naturalOpportunity;
+          if (!opportunity || !theirs || Number(theirs.round) !== round || String(theirs.status || '') !== 'PENDING' || !(Number(theirs.sequence) > Number(node.actorTurnSequence))) return false;
+          const grantId = `wait:${String(node.grantId || '')}`, opportunityId = `wait:${String(node.opportunityId || node.grantId || '')}`;
+          const runtime = actor.__battleRuntime && typeof actor.__battleRuntime === 'object' ? actor.__battleRuntime : {};
+          actor.__battleRuntime = { ...runtime, waited: { round }, waiting: { round, for: previewRuntime.unitId(ally), targetId: String(declaration.waitPlan?.targetId || ''), skillId: String(declaration.waitPlan?.skillId || ''), gain: Math.max(0, Number(declaration.waitPlan?.gain) || 0) },
+            ...(runtime.pressedTurn && String(runtime.pressedTurn.grantId || '') === String(node.grantId || '') ? { pressedTurn: { ...runtime.pressedTurn, grantId } } : {}),
+            naturalOpportunity: { ...opportunity, grantId, opportunityId, status: 'PENDING', consumedByActionId: '' } };
+          writeLedgerEvent(combatData, {
+            eventKind: 'tempo_transfer', round, actorId: previewRuntime.unitId(actor), actorName: previewRuntime.unitName(actor),
+            targetId: previewRuntime.unitId(ally), targetName: previewRuntime.unitName(ally),
+            actionName: '等待配合', actionType: 'wait_for_ally', actorControl: node.actorControl, actionRole: 'ACTIVE',
+            opportunityId: String(node.opportunityId || node.grantId || '').trim(), grantId: String(node.grantId || '').trim(),
+            result: 'waiting', resultState: 'SUCCESS', ruleCode: 'WAIT_FOR_ALLY',
+            meta: { source: 'structured_shadow', waitFor: { ...cloneValue(declaration.waitFor), ...cloneValue(declaration.waitPlan || {}) }, reasonText: `等${previewRuntime.unitName(ally)}先出手` },
+          });
+          queue.enqueue({ actorEntry: node.actorEntry, actorControl: node.actorControl, actorTurnSequence: Number(theirs.sequence) + 0.5, parentActionSequence: 0, phasePriority: 40,
+            grantId, opportunityId, opportunitySequence: node.opportunitySequence, nodeKind: 'ACTIVE', actionRole: node.actionRole, grantType: 'NATURAL_ACTION', sourceActorId: '',
+            state: { ...(node.state || {}), waited: true } });
+          queue.recordTrace('EXECUTED', node, { result: 'waiting', reason: 'WAIT_FOR_ALLY' });
+          return true;
+        };
         const handleLostDecisionNode = (decisionResult, currentNode) => {
           if (decisionResult?.selected?.declaration || !decisionResult?.lostOpportunity?.reasonCode) return false;
           if (currentNode.actionRole === 'ASSIST' && currentNode.actorEntry?.char?.召唤键) {
@@ -21118,6 +21142,8 @@
                 continue;
               }
             }
+            // 等待连携（Z26）：这次主动机会排到队友出手之后（同一回合、每回合一次）；等的时候照常应对，被控住 / 被压得丢行动照现有规则。
+            if (node.nodeKind === 'ACTIVE' && declaration?.waitFor?.unitId && node.state?.waited !== true && requeueForAlly(actor, node, naturalOpportunity, declaration)) continue;
             const declarationTargetIds = Array.isArray(declaration?.targetIds) ? declaration.targetIds : [];
             // A fusion skill whose partner cannot take part when its charge starts or when it is released fizzles in place.
             const fizzleFusion = (reasonCode, reasonText, detail = '') => {

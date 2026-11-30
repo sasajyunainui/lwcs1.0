@@ -7069,6 +7069,21 @@
     });
   }
 
+  // 等待连携（Z26，纪要第十一节用户 A）：轮到自己的主动机会先不出手，排到队友出手之后马上行动，同一回合、每回合一次；只等队友、不等敌人。
+  // 能等谁：自己是排队的自然机会、没等过、没在蓄力 / 积蓄 / 冥想 / 融合；队友这回合还没轮到、能行动、没在蓄力、也不在等别人。
+  const WAIT_FOR_ALLY = () => Number(root.__LWCS_TUNE__?.WAIT_FOR_ALLY ?? 0) > 0, WAIT_ALLIES_MAX = 3;
+  function waitableAllies(worldSnapshot, actor, allies = []) {
+    if (!WAIT_FOR_ALLY() || !actor || actor.蓄力技能) return [];
+    const round = Number(worldSnapshot?.回合 || 0), mine = actor.__battleRuntime?.naturalOpportunity;
+    if (!mine || Number(mine.round) !== round || Number(actor.__battleRuntime?.waited?.round || 0) === round || preview.elementAccumOf?.(actor) ||
+      actor.状态效果?.[preview.MEDITATION_KEY] || preview.fusionChargeHost?.(worldSnapshot, actor)) return [];
+    return allies.filter(unit => {
+      const theirs = unit?.__battleRuntime?.naturalOpportunity;
+      return theirs && Number(theirs.round) === round && String(theirs.status || '') === 'PENDING' && Number(theirs.sequence) > Number(mine.sequence) &&
+        !preview.isSummonUnit(unit) && !unit.蓄力技能 && Number(unit.__battleRuntime?.waiting?.round || 0) !== round && !unit.状态效果?.[preview.MEDITATION_KEY] &&
+        preview.isBattleCapable(unit) && !hasActionCancellation(unit) && !preview.fusionChargeHost?.(worldSnapshot, unit);
+    }).sort((left, right) => Number(left.__battleRuntime.naturalOpportunity.sequence) - Number(right.__battleRuntime.naturalOpportunity.sequence)).slice(0, WAIT_ALLIES_MAX);
+  }
   function defensiveDeclaration(actorId, actionKind) {
     return { actionId: `${actorId}:${actionKind}`, actorId, actionKind, targetIds: [actorId] };
   }
@@ -7711,6 +7726,10 @@
       declaration: { actionId: `${actorId}:GUARD:${preview.unitId(entry.unit)}`, actorId, actionKind: 'GUARD', targetIds: [preview.unitId(entry.unit)] } }));
     else if (!forcedSkill && !reactionOnly && !counterOnly && allies.length && input.actionOpportunity?.interceptThreat === true) {
       allies.forEach(entry => candidates.push({ candidateId: `${actorId}:GUARD:${preview.unitId(entry.unit)}`, declaration: { actionId: `${actorId}:GUARD:${preview.unitId(entry.unit)}`, actorId, actionKind: 'GUARD', targetIds: [preview.unitId(entry.unit)] } }));
+    }
+    if (guardOffered) for (const ally of waitableAllies(worldSnapshot, actor, allies.map(entry => entry.unit))) {
+      const allyId = preview.unitId(ally);
+      candidates.push({ candidateId: `${actorId}:WAIT:${allyId}`, declaration: { ...defensiveDeclaration(actorId, 'PASS_OPPORTUNITY'), actionId: `${actorId}:WAIT:${allyId}`, waitFor: { unitId: allyId } } });
     }
     if (!forcedSkill && !reactionOnly && !counterOnly && input.beliefState?.observationGranted === true && Number(input.beliefState?.confidence || 0) < 1) {
       candidates.push({ candidateId: `${actorId}:OBSERVE`, declaration: defensiveDeclaration(actorId, 'OBSERVE') });
@@ -41410,6 +41429,15 @@
     }
     return assist || table.assist;
   }
+  // 这一招的魂力、精神力还付得起几次（维持一项改变的次数，同格子 r20Cell 的口径）；看不见费用的算付得起。
+  function r20SkillUses(unit, startupCosts, partners = null) {
+    const costs = r9v2LinearCapacityCostVector(unit, startupCosts);
+    if (!costs.valid) return Infinity;
+    const pool = [unit, ...(partners || [])].map(member => r20CapacityResources(member));
+    let uses = Infinity;
+    for (const key of ['sp', 'men']) if (costs[key] > 0) uses = Math.min(uses, Math.floor(pool.reduce((sum, member) => sum + (Number(member[key]) || 0), 0) / costs[key] + 1e-9));
+    return uses;
+  }
   function r20Assists(table, request, context, rows = null) {
     const { cellUnits: units, sides, ids, world } = table, count = units.length, tick = Number(world?.当前世界tick ?? world?.当前tick ?? 0);
     const brings = row => Math.max(0, ...table.out[row], ...table.support[row]);
@@ -41499,11 +41527,11 @@
       if (!table.acts[row] || hasStateFlag(unit, 'silence') || preview.isSummonSkillDisabled(unit)) continue;
       const all = affordablePreparedSkills(unit), own = r20Usable(unit, all), shown = all.length ? null : r20Shown(unit), options = [];
       // A fusion's change (r20Fusion) is kept up by its partners' actions too (crew, r20Race); a once-only one keeps nothing up.
-      let crew = null;
+      let crew = null, uses = Infinity;
       const add = (kind, parts, rounds, chance, names, skill, extra = null) => {
         if (!parts.length) return;
         const size = parts.reduce((sum, part) => sum + Math.abs(part.off - 1) + Math.abs(part.def - 1) + Math.abs(part.tick) + (part.extra > 0 ? part.extra / Math.max(1e-6, brings(row)) : 0), 0) * chance;
-        const option = { kind, skill, parts: Object.freeze(parts), pace: 1 / Math.max(1, rounds), chance, size, names: Object.freeze(names) };
+        const option = { kind, skill, parts: Object.freeze(parts), pace: 1 / Math.max(1, rounds), chance, size, names: Object.freeze(names), ...(uses < Infinity ? { uses, rounds: Math.max(1, rounds) } : {}) };
         if (extra?.food) {
           const held = r20FoodOption({ ...option, food: { ...extra.food, rounds: Math.max(1, rounds), chance } }, extra.food.held);
           if (held) options.push(held);
@@ -41522,6 +41550,7 @@
             crew = Object.freeze(fusion.partners.map(partner => preview.unitId(partner)));
           }
         }
+        uses = shown ? Infinity : r20SkillUses(unit, entry.startupCosts, crew && entry.fusionMetadata ? r20Fusion(unit, entry.skill, entry.startupCosts, world)?.partners : null);
         const skill = shown ? entry : entry.skill, profile = targetProfile(skill);
         // ANY_SINGLE goes the way its effects do (BattlePreview statePolarity): a buff on an ally, a debuff on an enemy.
         const polarity = profile === 'ANY_SINGLE' ? (Array.isArray(skill?._效果数组) ? skill._效果数组 : []).reduce((sum, effect) => sum + Math.sign(Number(preview.statePolarity(effect)) || 0), 0) : 0;
@@ -41585,7 +41614,7 @@
       // 造物（Z44-1 方案 C，用户 11-29「现在就做」）：推演原先只读技能不读道具——食物系不带伤害那份 0.39，推演里维持仅 0.014。
       // 造物魂技按产物的使用效果读成给队友（含自己）的持续改变：产物递给打得最多的队友、当场吃（ML2，不占吃的人的窗口），不另扣吃的人；有存货的那几次
       // 只要递的时间。背包里别人做好的食物（制作者ID）持有者也能这样喂：数量 × 持续回合撑不满推演回合的，按比例折生效概率（r20FoodOption）。
-      crew = null;
+      crew = null; uses = Infinity;
       const madeIds = new Set(), stockUse = r20ActionShare(unit, preview.DELIVERY_WINDUP);
       const bag = shown ? [] : collectInventory(unit);
       for (const entry of shown || own) {
@@ -43539,7 +43568,7 @@
     // it gains, under the changes kept up on it this step (r20Assists); a unit beyond the table's (a summon a candidate
     // brought) has none of its own.
     // summonOut[u]: what the summons u keeps calling land a round on the enemy its side turns on (r20Assists extra).
-    const assist = facts.assist || null, keptFree = new Array(count).fill(false), offMul = new Array(count).fill(1), defMul = new Array(count).fill(1), tickAdd = new Array(count).fill(0), summonOut = new Array(count).fill(0);
+        const assist = facts.assist || null, keptFree = new Array(count).fill(false), offMul = new Array(count).fill(1), defMul = new Array(count).fill(1), tickAdd = new Array(count).fill(0), summonOut = new Array(count).fill(0);
     let released = 0;
     const horizon = Math.max(1, Math.min(R20_RACE_ROUNDS, Number(facts.horizon) || R20_RACE_ROUNDS)), tick = facts.tick || null, tickRounds = facts.tickRounds || null;
     const dealt = new Array(count), mended = new Array(count), hits = new Array(count), worth = new Array(count), pressed = new Array(count);
@@ -43552,6 +43581,12 @@
       }
       return info;
     };
+    // 付得起的份额（ML4 12-01）：这一项还付得起 uses 次、每次管 rounds 回合，撑不满推演的按比例折（效果与占用的行动一起折）；看不见费用的（对手）按
+    // R20_HORIZON 次折。此前维持不管付不付得起，治疗系的推演里 12 回合白给自己挂回复。38 局 3v3 同局重算胜率误差 −0.0029（90% −0.0049～−0.0009），
+    // 和「只挡同名改变」一起 −0.0039（−0.0075～−0.0002）；推演里回血封顶从这一手之后的剩余改成满血没变准（+0.0004、合起来 +0.0013），没改。
+    const seerSide = base.actorRow >= 0 ? sides[base.actorRow] : own;
+    const affordOf = (option, side) => option.uses !== undefined ? Math.min(1, option.uses * option.rounds / horizon)
+      : side !== seerSide && !option.food && !option.hosted ? Math.min(1, R20_HORIZON / Math.max(1e-6, option.pace) / horizon) : 1;
     // latent[u]: what u brings once it acts again — the same cells, read whether or not it acts this step (held, charging, idle).
     const latent = new Array(count);
     let time = 0;
@@ -44008,7 +44043,9 @@
             for (let to = self ? unit : 0, last = self ? unit : count - 1; to <= last; to += 1) {
               if (!(left[to] > 1e-9) || (!self && (sides[to] === mine) !== ally)) continue;
               // The candidate's own lasting change on that unit is in its cells already, and so is a state of the change it still has up.
-              if (changed && changed[to] && until && time < until[to]) continue;
+              // 只挡候选挂上的同名改变（它已在格子里）：此前只要那人被候选改过（出手者花了资源也算、一直算到推演结束），谁都不能再给他挂任何持续效果——
+              // 治疗系让过的推演里每回合白给自己挂一次回复，真去治人反而没了（ML4 12-01：3v3-2247-o2 R4 让过 −0.15、给强攻治疗 −2.37）。
+              if (changed && changed[to] && until && time < until[to] && facts.laid?.[to] && (!option.names.length || option.names.some(name => facts.laid[to][name] > time + 1e-9))) continue;
               // 压缩 takes rounds off states only while they are up.
               if (info.up && !((info.up[to] || 0) > time + 1e-9)) continue;
               let gain = 0;
@@ -44025,27 +44062,28 @@
                   gain += (1 - part.off) * worth[at] / Math.max(1e-6, brings[side] || 0) + (turnedOn ? part.def - 1 : 0) - Math.min(0, part.tick) / ownOut;
                 }
               }
-              gain = gain * option.chance - Math.min(paid, pressEff[unit]) * (1 - heldShare[unit]) * surv[unit] * (burst ? burst[unit] : 1) * worth[unit] / ownOut - option.pace * crewWorth / ownOut;
+              const able = affordOf(option, mine);
+              gain = gain * option.chance * able - able * Math.min(paid, pressEff[unit]) * (1 - heldShare[unit]) * surv[unit] * (burst ? burst[unit] : 1) * worth[unit] / ownOut - able * option.pace * crewWorth / ownOut;
               if ((info.ends[to] || 0) > time + 1e-9) up = Math.max(up, gain);
               else if (gain > best) { best = gain; pick = [option, to, crew]; }
             }
           }
           // In its side's hits (the scale of worth).
           if (!pick) { if (up > 0) { worth[unit] += up * ownOut; kept = true; if (lgStep) (lgStep.keepUp ||= []).push({ unit: lgId(unit), already: r20LedgerNum(up) }); } continue; }
-          const [option, to, crew] = pick;
+          const [option, to, crew] = pick, able = affordOf(option, mine), chanceNow = option.chance * able;
           // DEBUG：这一步替谁维持哪项持续效果 / 召唤（名字、对谁、增益、占的行动份额、生效概率、各部分的攻 / 防倍率、跳血、召唤出力）。
           if (lgStep) (lgStep.keepUp ||= []).push({ unit: lgId(unit), names: option.names, kind: option.kind, skill: option.skill, to: lgId(to), crew: crew.map(lgId), gain: r20LedgerNum(best),
             pace: r20LedgerNum(option.pace), ...(spare > 0 ? { spare: r20LedgerNum(spare), paid: r20LedgerNum(Math.max(0, option.pace - spare)) } : {}), chance: r20LedgerNum(option.chance), parts: option.parts.map(part => ({ self: !!part.self, off: r20LedgerNum(part.off), def: r20LedgerNum(part.def),
               tick: r20LedgerNum(part.tick), extra: r20LedgerNum(part.extra) })) });
-          pace[unit] = Math.max(0, option.pace - spare);
+          pace[unit] = Math.max(0, option.pace - spare) * able;
           keptFree[unit] = true;
-          for (const row of crew) pace[row] = Math.min(1, pace[row] + option.pace);
+          for (const row of crew) pace[row] = Math.min(1, pace[row] + option.pace * able);
           if (paceWhy) { paceWhy[unit] = 9; for (const row of crew) paceWhy[row] ||= 9; }
           for (const part of option.parts) {
             const at = part.self ? unit : to;
-            offMul[at] *= 1 + (part.off - 1) * option.chance; defMul[at] *= 1 + (part.def - 1) * option.chance;
-            tickAdd[at] += part.tick * option.chance;
-            if (part.extra > 0) summonOut[unit] += part.extra * option.chance;
+            offMul[at] *= 1 + (part.off - 1) * chanceNow; defMul[at] *= 1 + (part.def - 1) * chanceNow;
+            tickAdd[at] += part.tick * chanceNow;
+            if (part.extra > 0) summonOut[unit] += part.extra * chanceNow;
           }
           worth[unit] += best * ownOut;
           kept = true;
@@ -45268,6 +45306,136 @@
     return changed ? { ...world, 参战者: teams } : world;
   }
   const r20ActorReleasedRequests = new WeakMap();
+  // 等待连携的估值（Z26）：a* = 自己现在最好的对敌一手；队友 X 有能让它更值的一手（控住 / 削弱 a* 的目标、给自己增益）。把 X 那一手预演在前面的世界里
+  // 另建一张推演表，在那张表上推演 a*，和「现在就打、X 照常」比：
+  //   好处 = R(X 先、a* 后) − R(a* 现在) − max(0, X 那一手本来就值的份)；X 真会做的概率 p = σ((R(X 先、a* 后) − R(a* 现在)) ÷ R20_WAIT_HEAT)；
+  //   晚出手的代价 = 推演里自己这一下从现在挪到 X 之后（中间的敌人先动）的差。V(等) = V(a*) + p × 好处 + 代价。没有手定加项。
+  // 性能：先按表里的格子粗估（控住 = 整下 × 对方应对挡掉的份额；增益 / 减益 = 维持选项的攻 / 防倍率），只精算最好的 R20_WAIT_EXACT 对。
+  const R20_WAIT_HEAT = 0.1, R20_WAIT_EXACT = 2, R20_WAIT_SCREEN = 0.02, r20WaitPlans = new WeakMap();
+  const r20SkillName = skill => String(skill?.魂技名 || skill?.name || skill?.技能名称 || '').trim();
+  function r20ProjectDeclared(request, world, actorId, declaration) {
+    const revisions = { projectionObjectRevisions: new WeakMap() }, worldRevision = r9v2ProjectionObjectRevision(revisions, world);
+    return preview.projectConditionedAction({ worldSnapshot: world, actorId, worldRevision, snapshotRevision: worldRevision,
+      actionFingerprint: r9v2ProjectionObjectRevision(revisions, declaration), __preparedDecisionWorld: true, beliefState: request.beliefState, battleIntent: request.battleIntent,
+      actionOpportunity: { role: 'ACTIVE' }, skipCooperativeSummons: true, declaration, buildOperationGraph: false, captureDependencies: false });
+  }
+  // 一手让 target 挡不住的程度：硬控 = 1，不能应对 / 降反应 / 降闪避按幅度，乘生效概率（同 r20Control 的口径）。
+  function r20OpensTarget(caster, target, skill) {
+    let best = 0;
+    for (const effect of preview.collectEffects(skill)) {
+      if (!['状态施加', '决策干扰', '判定修正'].includes(effect?.原型) || /自身|友方|己方/.test(String(effect?.目标 || '')) || preview.negativeEffectIsImmune(target, effect)) continue;
+      const stops = preview.stateCombatEffectView(effect) || {}, hard = effect.原型 === '状态施加' && (stops.cannot_act === true || stops.skip_turn === true);
+      const open = hard || stops.cannot_react === true ? 1 : clamp(Math.max(Number(stops.reaction_penalty) || 0, Number(stops.dodge_penalty) || 0), 0, 1);
+      if (!(open > 0)) continue;
+      const chance = clamp(preview.normalizeEffectProbability(effect.触发概率, 1) * preview.stateApplicationProbabilityMultiplier(target, effect) * (hard ? 1 - preview.struggleChance(target, caster, effect) : 1), 0, 1);
+      best = Math.max(best, open * chance);
+    }
+    return best;
+  }
+  // 一手之后推演的绝对值（shadow 的 race 是和现局的差，不同的表之间要加回现局）。
+  function r20AbsoluteRace(request, result, candidate, own) {
+    const shadow = r20ShadowCore(request, result, candidate, null);
+    return shadow ? Number(shadow.race) + Number(r20Facts(request).score[own] || 0) : NaN;
+  }
+  function r20WaitValues(request, waitingIds, candidateIds, frozenById, values, illegal) {
+    const out = new Map(), own = request.actorSide, actorId = String(request.actorId);
+    const branches = r20BranchesOf(request);
+    const rq = branches?.length ? branches.reduce((best, branch) => (branch.weight > best.weight ? branch : best)).request : request;
+    const branching = r20Branching;
+    r20Branching = true;
+    try {
+      const table = r20Facts(rq), world = table.world, me = table.index.get(actorId);
+      if (me === undefined) return out;
+      const actor = table.units[me], context = r9v2LinearCapacityProjectionContext(world, table.contexts), budget = Number(preview.CONTINUOUS_ACTION_BUDGET || 40);
+      // 自己的对敌一手：表里这一招对目标的整下 share。
+      const strikes = [];
+      for (const id of candidateIds) {
+        const declaration = frozenById.get(id)?.declaration || {}, kind = String(declaration.actionKind || '').toUpperCase(), value = values.get(id);
+        if (!['BASIC_ATTACK', 'RELEASE_SKILL'].includes(kind) || illegal.has(id) || !Number.isFinite(value) || declaration.hitAndRun || declaration.feintStrike || declaration.flank) continue;
+        const rows = (declaration.targetIds || []).map(target => table.index.get(String(target))).filter(row => row !== undefined && table.sides[row] !== own && table.alive[row] > 0);
+        if (!rows.length || (Number(declaration.skill?.前摇 ?? declaration.skill?.cast_time) || 0) > budget) continue;
+        const row = rows[0], share = cachedBaseActionValue(actor, table.units[row], kind, kind === 'BASIC_ATTACK' ? null : declaration.skill, context, world) / 100;
+        if (share > 0) strikes.push({ id, declaration, row, share: Math.min(share, table.remaining[row]), value });
+      }
+      if (!strikes.length) return out;
+      const pairs = [];
+      for (const waitId of waitingIds) {
+        const allyId = String(frozenById.get(waitId).declaration.waitFor.unitId), allyRow = table.index.get(allyId);
+        if (allyRow === undefined || !(table.alive[allyRow] > 0) || !table.pending[allyRow]) continue;
+        const ally = table.units[allyRow], options = table.assist?.[allyRow] || [];
+        for (const { skill, startupCosts, fusionMetadata } of affordablePreparedSkills(ally)) {
+          if (fusionMetadata || (Number(skill?.前摇 ?? skill?.cast_time) || 0) > budget) continue;
+          const profile = targetProfile(skill), id = skillId(skill), friendly = profile.startsWith('FRIENDLY_');
+          const kept = options.filter(option => option.skill === id && !option.food && (friendly ? option.kind === 'ally' : option.kind === 'enemy'));
+          const most = read => Math.max(0, ...kept.map(option => option.parts.reduce((best, part) => (part.self ? best : Math.max(best, read(part) - 1)), 0) * option.chance));
+          for (const strike of strikes) {
+            let gain = 0;
+            if (friendly) gain = strike.share * most(part => part.off);
+            else if (profile.startsWith('HOSTILE_') || profile === 'ANY_SINGLE') gain = strike.share * ((1 - (Number(table.keep[strike.row]?.[me]) || 0)) * r20OpensTarget(ally, table.units[strike.row], skill) + most(part => part.def));
+            // 排序按「这一手加上连携后」比，光比连携大小会挑中本来就不值的一手。
+            if (gain > R20_WAIT_SCREEN) pairs.push({ waitId, allyId, allyRow, skill, startupCosts, profile, friendly, strike, gain, rank: strike.value + gain });
+          }
+        }
+      }
+      if (!pairs.length) { r20LedgerNote('等待连携', { strikes: strikes.length, pairs: 0 }); return out; }
+      pairs.sort((left, right) => right.rank - left.rank);
+      const seen = new Set(), exact = [];
+      for (const pair of pairs) {
+        const key = [pair.allyId, skillId(pair.skill), pair.friendly ? '' : pair.strike.row].join('|');
+        if (seen.has(key)) continue;
+        seen.add(key); exact.push(pair);
+        if (exact.length >= R20_WAIT_EXACT) break;
+      }
+      const passId = candidateIds.find(id => String(frozenById.get(id)?.declaration?.actionKind || '').toUpperCase() === 'PASS_OPPORTUNITY' && !frozenById.get(id)?.declaration?.waitFor);
+      const passOf = (request0, world0) => passId ? r20AbsoluteRace(request0, { afterSnapshot: world0, contributions: [] }, frozenById.get(passId), own) : NaN;
+      const nowRace = new Map();
+      let pass0;
+      for (const pair of exact) {
+        const { strike, skill, allyId, allyRow } = pair, ally = table.units[allyRow];
+        const sets = expandMixedScopePrimaryTargetSets(skill, pair.profile, enumerateTargetSets(world, ally, pair.profile, rq.beliefState || {}, skill), world, ally);
+        const wanted = pair.friendly ? actorId : String(table.ids[strike.row]), targets = sets.find(list => list.map(String).includes(wanted));
+        if (!targets) continue;
+        const use = { actionId: `${allyId}:wait-use:${skillId(skill)}`, actorId: allyId, actionKind: 'RELEASE_SKILL', targetIds: targets, skill, resourceCosts: pair.startupCosts };
+        const first = r20ProjectDeclared(rq, world, allyId, use).afterSnapshot;
+        if (!first || !findUnitInWorld(first, actorId)) continue;
+        const next = { ...rq, visibleWorld: first, actionOpportunity: { ...(rq.actionOpportunity || {}), pendingNaturalActorIds: table.ids.filter((id, row) => table.pending[row] && id !== allyId) } };
+        const candidate = frozenById.get(strike.id);
+        if (!nowRace.has(strike.id)) nowRace.set(strike.id, r20AbsoluteRace(rq, r20ProjectDeclared(rq, world, actorId, strike.declaration), candidate, own));
+        const now = nowRace.get(strike.id), after = r20AbsoluteRace(next, r20ProjectDeclared(next, first, actorId, strike.declaration), candidate, own);
+        if (pass0 === undefined) pass0 = passOf(rq, world);
+        const pass1 = passOf(next, first);
+        const joint = after - now, alone = Math.max(0, pass1 - pass0), gain = joint - alone;
+        r20LedgerNote('等待连携', { by: allyId, use: r20SkillName(skill), strike: strike.id, pairs: pairs.length, screen: r20LedgerNum(pair.gain), now: r20LedgerNum(now), after: r20LedgerNum(after), pass0: r20LedgerNum(pass0), pass1: r20LedgerNum(pass1) });
+        if (!Number.isFinite(gain)) continue;
+        if (!(gain > 1e-6)) continue;
+        const chance = 1 / (1 + Math.exp(-clamp(joint / R20_WAIT_HEAT, -30, 30)));
+        const order = table.ids.map((id, row) => row).filter(row => table.alive[row] > 0 && (row === me || table.pending[row])).sort((left, right) => table.turn[left] - table.turn[right]);
+        const standing = table.ids.reduce((sum, id, row) => sum + (table.alive[row] > 0 ? 1 : 0), 0), later = Math.max(0, order.indexOf(allyRow) - order.indexOf(me));
+        const at = clamp(later / Math.max(1, standing), 0, 0.95), plain = { ...table, actorRow: -1 }, zeros = table.ids.map(() => 0), moved = zeros.map((value, row) => (row === me ? at : 0));
+        const delay = Math.min(0, r20Race(table, own, { base: plain, idle: moved, strikeAt: moved }) - r20Race(table, own, { base: plain, idle: zeros, strikeAt: zeros }));
+        const value = strike.value + chance * gain + delay, known = out.get(pair.waitId);
+        if (known && known.value >= value) continue;
+        out.set(pair.waitId, { value, plan: { targetId: wanted, skillId: skillId(skill), skillName: r20SkillName(skill), strikeId: strike.id, gain },
+          parts: { strike: r20LedgerNum(strike.value), joint: r20LedgerNum(joint), alone: r20LedgerNum(alone), gain: r20LedgerNum(gain), chance: r20LedgerNum(chance), delay: r20LedgerNum(delay), screen: r20LedgerNum(pair.gain), use: r20SkillName(skill), by: allyId } });
+      }
+      return out;
+    } finally { r20Branching = branching; r20World = request.visibleWorld; }
+  }
+  // 队友在等自己（Z26）：等的那一手（同一招、打 / 给到它要的人）加上它算出的连携得失。
+  function r20AwaitedGains(request, candidateIds, frozenById) {
+    if (String(request.actionOpportunity?.role || 'ACTIVE').toUpperCase() !== 'ACTIVE') return [];
+    const round = Number(request.visibleWorld?.回合 || 0), gains = [];
+    for (const { unit, side } of preview.listUnits(request.visibleWorld)) {
+      const waiting = unit?.__battleRuntime?.waiting;
+      if (side !== request.actorSide || !waiting || Number(waiting.round) !== round || String(waiting.for) !== String(request.actorId) || !(Number(waiting.gain) > 0)) continue;
+      for (const id of candidateIds) {
+        const declaration = frozenById.get(id)?.declaration || {};
+        if (String(declaration.actionKind || '').toUpperCase() === 'RELEASE_SKILL' && skillId(declaration.skill || {}) === waiting.skillId &&
+          (declaration.targetIds || []).map(String).includes(String(waiting.targetId))) gains.push([id, Number(waiting.gain)]);
+      }
+    }
+    return gains;
+  }
   function r20ActorReleasedRequest(request) {
     let released = r20ActorReleasedRequests.get(request);
     if (!released) {
@@ -45353,6 +45521,7 @@
     const revive = table.revive.slice(), drain = table.drain.slice(), strikes = table.strikes ? table.strikes.map(strike => ({ ...strike })) : [];
     const stamina = table.stamina.slice(), shieldLeft = (table.shieldLeft || []).slice();
     let busy = table.busy ? table.busy.slice() : null;
+    const laid = new Array(count).fill(null);
     const until = new Array(count).fill(Infinity), untilFixed = new Array(count).fill(Infinity), tick = table.tick.slice(), tickRounds = table.tickRounds.slice(), reflect = table.reflect.slice(), hpMax = table.hpMax.slice();
     const rebuilt = [], hushed = {}, expiring = [], cuts = [];
     let added = [];
@@ -45405,6 +45574,7 @@
       // Its controls as the candidate leaves them: lifted (a cleanse), laid (a stun) or as they were.
       denied[row] = r20Held(next); deniedFixed[row] = r20Held(next, true);
       let changed = Object.keys(priorStates).some(key => !Object.hasOwn(nextStates, key)), lasting = 0, lastingFixed = 0;
+      const laidHere = {};
       const onceDodges = [];
       // 这一回合还剩多少（之后还要出手的人 ÷ 活着的人），给当回合新挂上的状态（见下）；至少多出一丝，让行动者下一次出手还在里面。
       const freshRest = (r20FreshRest ??= (() => {
@@ -45434,6 +45604,8 @@
           if (once?.dodge) onceDodges.push([key, stateLasts]);
         }
         lasting = Math.max(lasting, stateLasts);
+        const laidName = String(state?.状态 || state?.状态名称 || '').trim();
+        if (laidName) laidHere[laidName] = Math.max(laidHere[laidName] || 0, stateLasts);
         // 受击解除（K61）：解不掉的状态撑多久（心神控制与冻结挨打就解，见 race 的 untilFixed）。
         if (!R20_WAKE_STATES.test(String(state?.状态 || state?.状态名称 || key))) lastingFixed = Math.max(lastingFixed, stateLasts);
         // A side effect that kills when it comes due (致死献祭 at the round end or when the state ends).
@@ -45449,6 +45621,7 @@
           seen += 1;
         } else changed = true;
       }
+      if (Object.keys(laidHere).length) laid[row] = laidHere;
       // A release with an upkeep lasts only as long as what is left pays for it (BattleRuntime settleSustainAtRoundEnd).
       // Its states are cut to that too, so the late cells (a 体力 band moved for good by the payment, 11-14: 武魂真身 at
       // 31% 魂力 cut the stamina below the 10% line and its +111% read as lasting the race) lose them when it is lifted.
@@ -46310,7 +46483,7 @@
     // 造物存货（ML2）：这一手之后包里多 / 少的那份进推演的维持选项，不再另加手定的 stock。
     const assistAfter = actorRow !== undefined ? r20AssistAfter(table, candidate, actorRow) : table.assist;
     if (assistAfter !== table.assist) seen += 1;
-    const facts = { assist: assistAfter, cover, sides: sidesNow, out, support, stop, control, keep, keepBack, answer, answerOpen, openBack, back, turn, host, remaining, stamina, shieldLeft, alive, guard, revive, drain, tick, tickRounds, reflect, hpMax, horizon: table.horizon, late: lateCells,
+    const facts = { assist: assistAfter, laid, cover, sides: sidesNow, out, support, stop, control, keep, keepBack, answer, answerOpen, openBack, back, turn, host, remaining, stamina, shieldLeft, alive, guard, revive, drain, tick, tickRounds, reflect, hpMax, horizon: table.horizon, late: lateCells,
       ...(openHit ? { openHit } : {}), ...(killNote ? { killNote } : {}), ...r20Locks(after, unitsNow, rebuilt.map(([row]) => row), table) };
     const changed = new Array(count).fill(false);
     for (const [row] of rebuilt) if (!unchangedRows.has(row)) changed[row] = true;
@@ -48474,7 +48647,7 @@
     const passBaseline = () => {
       if (passValue !== undefined) return passValue;
       const passId = candidateIds.find(id => String(frozenById.get(id)?.declaration?.actionKind || '').trim().toUpperCase() === 'PASS_OPPORTUNITY' &&
-        !illegalTargetCandidateIds.has(id));
+        !frozenById.get(id)?.declaration?.waitFor && !illegalTargetCandidateIds.has(id));
       const pass = passId ? r20Shadow(request, previewResultsById[passId], frozenById.get(passId)) : null;
       return (passValue = Number(pass?.value || 0));
     };
@@ -48521,7 +48694,7 @@
     const variantOf = candidateId => {
       const declaration = frozenById.get(candidateId)?.declaration || {};
       return declaration.bait === true || declaration.deflect === true || !!declaration.feintStrike || !!declaration.flank || !!declaration.humanShield || declaration.retreat === true || declaration.hitAndRun === true ||
-        !!declaration.throwWeapon || declaration.recallStrike === true;
+        !!declaration.throwWeapon || declaration.recallStrike === true || !!declaration.waitFor;
     };
     const holdOf = candidateId => {
       const candidate = frozenById.get(candidateId);
@@ -48542,7 +48715,25 @@
       stays.sort((a, b) => b.value - a.value);
       r20StayWins.set(request, { pick: { win: stays[0].win, rawLose: stays[0].rawLose }, top: stays.slice(0, 3).map(stay => stay.rawLose) });
     }
-    for (const candidateId of candidateIds) if (!values.has(candidateId)) values.set(candidateId, valueOf(candidateId));
+    const waitingIds = candidateIds.filter(id => frozenById.get(id)?.declaration?.waitFor);
+    for (const candidateId of candidateIds) if (!values.has(candidateId) && !waitingIds.includes(candidateId)) values.set(candidateId, valueOf(candidateId));
+    // 等待连携（Z26）：有队友在等自己时，它等的那一手加上推演算出的连携得失；自己等队友的候选最后估（要用别的候选的估值）。
+    for (const [candidateId, gain] of r20AwaitedGains(request, candidateIds, frozenById)) {
+      if (!Number.isFinite(values.get(candidateId))) continue;
+      values.set(candidateId, values.get(candidateId) + gain);
+      const record = r20LedgerCurrent?.candidates?.[candidateId];
+      if (record) { record.value = r20LedgerNum(values.get(candidateId)); record.parts = { ...(record.parts || {}), combo: r20LedgerNum(gain) }; }
+    }
+    if (waitingIds.length) {
+      const waits = r20WaitValues(request, waitingIds, candidateIds, frozenById, values, illegalTargetCandidateIds);
+      const floor = Math.min(0, ...[...values.values()].filter(value => Number.isFinite(value))) - 1;
+      for (const candidateId of waitingIds) {
+        const wait = waits.get(candidateId);
+        values.set(candidateId, wait ? wait.value : floor);
+        if (wait) r20WaitPlans.set(frozenById.get(candidateId), wait.plan);
+        ledgerCandidate(candidateId, wait ? { value: r20LedgerNum(wait.value), parts: wait.parts } : { value: null, why: '等队友没有好处（见 Z26）' });
+      }
+    }
     // 单场比赛的应对时认输（r20ConcedeAllowed）：不许时排到最后（估值记为其余候选最低以下）。
     if (candidateIds.some(conceding) && !r20ConcedeAllowed(request)) {
       const floor = Math.min(...[...values.entries()].filter(([id, value]) => !conceding(id) && Number.isFinite(value)).map(([, value]) => value)) - 1;
@@ -49127,9 +49318,12 @@
     const spiritFirst = providerDepth === 1 && !lockedChoice && r20SpiritFirstApplies(request, frozenById.get(selectedId))
       ? r20Shadow(request, (valuationPreviewResultsById || previewResultsById)?.[selectedId], frozenById.get(selectedId))?.spiritFirst === true : false;
     const releaseGuardFlag = !!(guardRelease && guardRelease.release > guardRelease.keep + 1e-6);
+    // 等待连携（Z26）：等的是哪一手、推演算出的连携得失跟着声明走，队友的决策读它（r20AwaitedGains）。
+    const waitPlan = frozenById.get(selectedId)?.declaration?.waitFor ? r20WaitPlans.get(frozenById.get(selectedId)) || null : null;
     const selectedRecord = Object.freeze({
       ...selected,
-      ...(releaseGuardFlag || spiritFirst ? { declaration: Object.freeze({ ...(selected.declaration || {}), ...(releaseGuardFlag ? { releaseGuard: true } : {}), ...(spiritFirst ? { releaseSpirit: true } : {}) }) } : {}),
+      ...(releaseGuardFlag || spiritFirst || waitPlan ? { declaration: Object.freeze({ ...(selected.declaration || {}), ...(releaseGuardFlag ? { releaseGuard: true } : {}), ...(spiritFirst ? { releaseSpirit: true } : {}),
+        ...(waitPlan ? { waitPlan: Object.freeze({ ...waitPlan }) } : {}) }) } : {}),
       ...(counterOpportunity ? { counterDeclineFallback: counterDeclineFlag } : {}),
       actionFamily: actionFamilyOf(frozenById.get(selectedId) || selected),
       selectedActionName: String(
@@ -49224,7 +49418,7 @@
       const drawn = Boolean(bestId) && bestId !== selectedId && valued[bestId] !== undefined;
       const runnerId = drawn ? bestId : candidateAudit.find(row => row.candidateId !== selectedId && valued[row.candidateId] &&
         !hardExclusionAudit.some(entry => entry.candidateId === row.candidateId))?.candidateId;
-      const passId = [...frozenById.keys()].find(id => String(frozenById.get(id)?.declaration?.actionKind || '').trim().toUpperCase() === 'PASS_OPPORTUNITY');
+      const passId = [...frozenById.keys()].find(id => String(frozenById.get(id)?.declaration?.actionKind || '').trim().toUpperCase() === 'PASS_OPPORTUNITY' && !frozenById.get(id)?.declaration?.waitFor);
       let passValue;
       const passBase = () => passValue ?? (passValue = passId && valued[passId] ? Number(r20Shadow(request, valued[passId], frozenById.get(passId))?.value || 0) : 0);
       try {
@@ -49526,8 +49720,8 @@
     }
     const expectedFingerprint = request.candidateFingerprintMap[selectedCandidateId];
     // 守护放手（releaseGuard，r20GuardReleaseValue）是选定后附上的执行标记，不属于候选本身，不进指纹。
-    const { releaseGuard: _releaseGuard, releaseSpirit: _releaseSpirit, ...fingerprintDeclaration } = selectedDeclaration;
-    if (declarationFingerprint(selectedDeclaration.releaseGuard === true || selectedDeclaration.releaseSpirit === true ? fingerprintDeclaration : selectedDeclaration) !== expectedFingerprint) {
+    const { releaseGuard: _releaseGuard, releaseSpirit: _releaseSpirit, waitPlan: _waitPlan, ...fingerprintDeclaration } = selectedDeclaration;
+    if (declarationFingerprint(selectedDeclaration.releaseGuard === true || selectedDeclaration.releaseSpirit === true || selectedDeclaration.waitPlan ? fingerprintDeclaration : selectedDeclaration) !== expectedFingerprint) {
       throw new Error('DECLARATION_FINGERPRINT_MISMATCH');
     }
     return Object.freeze({
