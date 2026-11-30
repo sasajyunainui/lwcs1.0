@@ -11754,7 +11754,13 @@
       if (['DEFEND', 'EVADE', 'PASS_OPPORTUNITY'].includes(actionKind)) actor.__battleRuntime.passiveStreak = Math.max(0, Number(actor.__battleRuntime.passiveStreak || 0)) + 1;
       else if (['BASIC_ATTACK', 'RELEASE_SKILL', 'USE_ITEM'].includes(actionKind)) actor.__battleRuntime.passiveStreak = 0;
     }
-    const useEffects = previewRuntime.inventoryUseEffects(actor, declaration, combatData, declaration?.skill?._效果数组);
+    // 背包存货喂队友（ML2，BattlePreview deliveryAccess）：这一手只是递东西，效果由吃的人用的时候结算（下面 settleDeliveredEats）。
+    const deliveredUse = actionKind === 'USE_ITEM' && previewRuntime.deliveryEaters(declaration).length > 0;
+    const deliveredEats = [], deliveryServed = new Set();
+    // 吃的人这一手之前身上的状态（第一份还在不在，见 BattlePreview deliveredEatDeclaration）。
+    const eatersBefore = new Map(previewRuntime.deliveryEaters(declaration).map(id => [id, listCombatUnits(combatData).find(unit => previewRuntime.unitId(unit) === id)])
+      .filter(([, unit]) => unit).map(([id, unit]) => [id, { 状态效果: cloneValue(unit.状态效果 || {}) }]));
+    const useEffects = deliveredUse ? [] : previewRuntime.inventoryUseEffects(actor, declaration, combatData, declaration?.skill?._效果数组);
     const explicitEffects = previewRuntime.withMentalWear(actor, declaration, previewRuntime.withStrengthKnockback(actor, declaration, previewRuntime.releaseSkillEffects(actor, declaration,
       Array.isArray(useEffects) ? useEffects.filter(effect => effect && typeof effect === 'object') : [], actionRole), combatData), combatData);
     if (declaration?.skill?.__mechanismGrantTemporarySkill === true) {
@@ -12263,8 +12269,8 @@
     });
     economicInventory.hasGrants = grantedEffects.length > 0;
     economicInventory.hasEquipmentEffects = equipmentPassiveEffectHashes.size > 0;
-    if (!effects.length && actionKind !== 'EQUIP') throw new Error('battle_structured_effects_missing');
-    if (actionKind === 'USE_ITEM') {
+    if (!effects.length && actionKind !== 'EQUIP' && !deliveredUse) throw new Error('battle_structured_effects_missing');
+    if (actionKind === 'USE_ITEM' && !deliveredUse) {
       const inventoryItem = previewRuntime.findInventoryEntry(actor, declaration);
       const quantityBefore = Math.max(0, previewRuntime.inventoryItemQuantity(inventoryItem));
       if (!previewRuntime.inventoryItemAvailable(inventoryItem, combatData, actor)) {
@@ -12306,6 +12312,7 @@
             quantityBefore,
             remainingQuantity,
             consumerResourcesBefore,
+            ...(declaration?.deliveredEat === true ? { deliveredEat: true, deliveredBy: String(declaration.deliveredBy || '') } : {}),
           },
         }, inventoryBefore));
       } else {
@@ -12632,10 +12639,8 @@
         const product = previewRuntime.creationProductIdentity(declaration?.skill, previewRuntime.unitId(actor), actionName || '未命名造物', effect);
         const createdName = product.name;
         const quantity = Math.max(1, Math.floor(Number(effect?.数量 || 1)) || 1);
-        const recipientId = String(
-          declaration?.creationRecipientId ||
-          previewRuntime.unitId(actor),
-        ).trim();
+        // 分发与当场吃（ML2，BattlePreview creationShares）：当场吃的人各一份，其余给收件人。
+        previewRuntime.creationShares(declaration, previewRuntime.unitId(actor), quantity, product.id, effect.使用效果, deliveryServed).forEach(({ recipientId, quantity, eat }) => {
         const recipient = listPrimaryCombatUnits(combatData).find(unit =>
           isUnitIdentityMatch(unit, recipientId)
         );
@@ -12648,6 +12653,7 @@
           throw new Error(`battle_structured_creation_recipient_invalid:${recipientId || 'missing'}`);
         }
         if (!recipient.背包 || typeof recipient.背包 !== 'object' || Array.isArray(recipient.背包)) recipient.背包 = {};
+        if (eat) deliveredEats.push({ eaterId: previewRuntime.unitId(recipient), assetId: product.id, had: !!recipient.背包[product.id] });
         const existing = recipient.背包[product.id] && typeof recipient.背包[product.id] === 'object'
           ? recipient.背包[product.id]
           : {};
@@ -12704,12 +12710,14 @@
             quantity,
             quantityAfter: previewRuntime.inventoryItemQuantity(recipient.背包[product.id]),
             ...(createdStock.批次 ? { 有效期至tick: createdStock.批次[createdStock.批次.length - 1].有效期至tick } : {}),
+            ...(eat ? { deliveredEat: true } : {}),
           },
         }, inventoryBefore));
         if (isPrimaryEffect) {
           primaryResolutionByTarget.set(previewRuntime.unitId(recipient), true);
           primaryOutcomeByTarget.set(previewRuntime.unitId(recipient), 'HIT');
         }
+        });
         return;
       }
       const targets = conditionTargets;
@@ -14618,6 +14626,8 @@
         });
       });
     });
+    // 分发与当场吃（ML2）：产物到了手里立刻用一份，不占吃的人的窗口；吃不了的（被缠斗、被控）留在他背包里。嵌套结算的事实最后并进来。
+    const deliveredEatFacts = input?.voidEffects === true ? [] : settleDeliveredEats({ combatData, actor, declaration, actionEvent, actionName, actorControl, deliveredUse, deliveredEats, eatersBefore, facts });
     // 位移重做: what the attack was waiting for has happened — the units it rolled against lose their one-shot dodge (瞬移's 95%,
     // 脱离's +50%), the attacker its one-shot hit bonus and the reaction cut it laid on its targets. A state laid by this very
     // action is not spent by it.
@@ -15086,7 +15096,49 @@
     }
     // 接战链 阶段三: a referee's guard covered this action's hit only.
     if (refereeGuards.length) facts.push(...clearRefereeGuards(combatData, refereeGuards));
+    facts.push(...deliveredEatFacts);
     return finishStructuredDeclaration(context, facts, 'RESOLVED');
+  }
+
+  // 分发与当场吃（ML2，规则见 BattlePreview deliveryAccess）：背包存货喂队友先把一份移进对方背包；记一条分发事实；
+  // 每个吃的人就地用自己背包里那一份（完整的使用物品结算：数量 −1、第二份减半与反噬、条件分支按吃的人）。返回嵌套结算的事实。
+  function settleDeliveredEats({ combatData, actor, declaration, actionEvent, actionName, actorControl, deliveredUse, deliveredEats, eatersBefore, facts }) {
+    const unitOf = id => listCombatUnits(combatData).find(unit => previewRuntime.unitId(unit) === id) || null;
+    const tick = combatData?.当前世界tick ?? combatData?.当前tick ?? 0;
+    if (deliveredUse) previewRuntime.deliveryEaters(declaration).forEach(eaterId => {
+      const eater = unitOf(eaterId), held = previewRuntime.findInventoryEntry(actor, declaration);
+      if (!eater || !previewRuntime.inventoryItemAvailable(held, combatData, actor) || !previewRuntime.deliveryAccess(combatData, actor, eater).deliver) return;
+      const assetId = String(declaration?.irreversibleAsset?.assetId || held.id || '').trim(), portion = cloneValue(held);
+      const had = !!previewRuntime.findInventoryEntry(eater, { irreversibleAsset: { assetId } });
+      previewRuntime.consumeInventoryItem(held);
+      previewRuntime.receiveInventoryPortion(eater, assetId, portion, tick);
+      deliveredEats.push({ eaterId, assetId, had });
+    });
+    const handed = [...new Set([...deliveredEats.map(entry => entry.eaterId),
+      ...(String(declaration?.actionKind || '') === 'RELEASE_SKILL' && declaration?.creationRecipientId ? [String(declaration.creationRecipientId).trim()] : [])])]
+      .filter(id => id && id !== previewRuntime.unitId(actor)).map(unitOf).filter(Boolean);
+    if (handed.length) facts.push(writeMechanicEvent(combatData, { eventKind: 'item_delivery', actionName: actionName || '分发', actionRole: String(actionEvent?.actionRole || 'ACTIVE'), actorControl: String(actorControl || 'AI'),
+      actorId: previewRuntime.unitId(actor), actorName: previewRuntime.unitName(actor), targetId: previewRuntime.unitId(handed[0]), targetName: previewRuntime.unitName(handed[0]), targetIds: handed.map(previewRuntime.unitId),
+      actionId: actionEvent.actionId, sourceActionId: actionEvent.actionId, parentNodeId: actionEvent.chainNodeId || '', sourceNodeId: actionEvent.chainNodeId || '', result: 'delivered',
+      meta: { fromStock: deliveredUse === true, windup: Number(declaration?.deliveryWindup || 0), eatIds: deliveredEats.map(entry => entry.eaterId),
+        crossIds: handed.filter(unit => previewRuntime.unitPosition(unit) !== previewRuntime.unitPosition(actor)).map(previewRuntime.unitId) } }));
+    const eatFacts = [];
+    deliveredEats.forEach(({ eaterId, assetId, had }, index) => {
+      const eater = unitOf(eaterId), access = eater ? previewRuntime.deliveryAccess(combatData, actor, eater) : { eat: false };
+      const eatDeclaration = access.eat ? previewRuntime.deliveredEatDeclaration(combatData, eater, assetId, `${actionEvent.actionId}:eat:${index}`, eatersBefore?.get(eaterId)) : null;
+      if (!eatDeclaration) return;
+      eatDeclaration.deliveredBy = previewRuntime.unitId(actor);
+      const eatContext = beginStructuredDeclaration({ combatData, declaration: eatDeclaration, actionRole: 'REACTION', actorControl: 'AI', sourceActionId: actionEvent.actionId,
+        parentNodeId: actionEvent.chainNodeId || '', reactionNodeId: actionEvent.chainNodeId || '' });
+      eatContext.actionEvent.meta.deliveredEat = true;
+      eatContext.actionEvent.meta.deliveredBy = previewRuntime.unitId(actor);
+      const eaten = executeStructuredDeclaration({ combatData, declaration: eatDeclaration, actionContext: eatContext });
+      eatFacts.push(...(Array.isArray(eaten?.facts) ? eaten.facts : []));
+      // 只为这一口才有的条目吃完就去掉。
+      const left = had ? null : previewRuntime.findInventoryEntry(eater, { irreversibleAsset: { assetId } });
+      if (left && !(previewRuntime.inventoryItemQuantity(left) > 0)) Object.keys(eater.背包 || {}).forEach(key => { if (eater.背包[key] === left) delete eater.背包[key]; });
+    });
+    return eatFacts;
   }
 
   function auditStructuredCommitCoverage() {
@@ -15507,6 +15559,8 @@
     const kind = String(actionKind || '').toUpperCase();
     if (kind === 'BASIC_ATTACK') return 'd';
     if (kind === 'GUARD') return 'a';
+    // 造物递给队友 / 喂队友（ML2）：给队友。
+    if ([...previewRuntime.deliveryEaters(declaration), String(declaration?.creationRecipientId || '').trim()].some(id => id && id !== previewRuntime.unitId(actor))) return 'a';
     if (kind !== 'RELEASE_SKILL') return ['USE_ITEM', 'EQUIP'].includes(kind) ? 's' : 'w';
     const side = inferUnitSide(combatData, actor);
     const targets = (Array.isArray(declaration?.targetIds) ? declaration.targetIds : []).map(id => listCombatUnits(combatData).find(unit => isUnitIdentityMatch(unit, id))).filter(Boolean);
@@ -20770,6 +20824,7 @@
                   forcedSkill: chargedSkill,
                   forcedTargetIds,
                   forcedCreationRecipientId: storedCharge.creationRecipientId || '',
+                  ...(storedCharge.delivery ? { forcedDelivery: cloneValue(storedCharge.delivery) } : {}),
                   forcedChargeRelease: true,
                   ...(holdAllowed ? { chargeHoldAllowed: true } : {}),
                 });
@@ -20845,7 +20900,8 @@
                   ...cooperativeOptions,
                   ...(storedCharge ? { forcedSkill: cloneValue(storedCharge.skill || storedCharge),
                     forcedTargetIds: Array.isArray(storedCharge.targetIds) ? storedCharge.targetIds : [],
-                    forcedCreationRecipientId: storedCharge.creationRecipientId || '', forcedChargeRelease: true } : {}),
+                    forcedCreationRecipientId: storedCharge.creationRecipientId || '', ...(storedCharge.delivery ? { forcedDelivery: cloneValue(storedCharge.delivery) } : {}),
+                    forcedChargeRelease: true } : {}),
                 });
               } catch (error) {
                 if (error?.code !== 'BATTLE_DECISION_CANDIDATE_POOL_EMPTY' || error.actorId !== previewRuntime.unitId(actor) || error.actionRole !== 'ASSIST') throw error;
@@ -21107,6 +21163,8 @@
               const { advanceWindup, ...close } = declaration;
               declaration = close;
             } else if (previewRuntime.withAdvanceWindup) declaration = previewRuntime.withAdvanceWindup(combatData, actor, declaration);
+            // 分发（ML2）：递给别人的前摇。
+            declaration = previewRuntime.withDeliveryWindup(combatData, actor, declaration);
             // 虚招（T32, BattlePreview feintStrikeFooled）: the target sees through it or not, rolled now (BattleDecision feintSeeThroughChance,
             // the feints so far counted with 佯装蓄力 in 佯装记录); the decision carried the chance, the settlement the roll.
             if (declaration?.feintStrike && typeof declaration.feintStrike === 'object' && declaration.feintStrike.rolled !== true) {
@@ -21184,6 +21242,7 @@
                 total_cast_time: castTime,
                 targetIds: cloneValue(declaration.targetIds || []),
                 ...(declaration.creationRecipientId ? { creationRecipientId: String(declaration.creationRecipientId).trim() } : {}),
+                ...(previewRuntime.deliveryEaters(declaration).length ? { delivery: cloneValue(declaration.delivery) } : {}),
                 actionName,
                 sourceActionId: chargeStart.actionId || chargeStart.eventId || '',
                 sourceNodeId: chargeStart.chainNodeId || '',
@@ -23320,11 +23379,17 @@
           return;
         }
         if (fact.eventKind === 'item_consume') {
-          push(`${actor}使用【${action}】`);
+          push(`${actor}${eventById.get(String(fact?.factId || '').trim())?.meta?.deliveredEat === true ? '当场用下' : '使用'}【${action}】`);
+          return;
+        }
+        if (fact.eventKind === 'item_delivery') {
+          if (eventById.get(String(fact?.factId || '').trim())?.meta?.fromStock === true) push(`${actor}把【${action}】递给${target}`);
           return;
         }
         if (fact.eventKind === 'create') {
-          push(`${actor}通过【${action}】完成造物`);
+          // 分发（ML2）：递给别人的写明给谁。
+          const given = target && target !== actor;
+          push(`${actor}通过【${action}】完成造物${given ? (eventById.get(String(fact?.factId || '').trim())?.meta?.deliveredEat === true ? `，递给${target}` : `，交给${target}收好`) : ''}`);
           return;
         }
         if (fact.eventKind === 'effect_resolved' && fact.effectSummary) {

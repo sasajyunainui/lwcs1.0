@@ -2099,7 +2099,10 @@ class BattleUIComponent {
               : declaration.skill && typeof declaration.skill === 'object' ? declaration.skill : {};
             const baseDisplayName = String(skill?.魂技名 || skill?.name || skill?.技能名称 || meta.name).trim() || meta.name;
             // 绕后（T30）: its own entry beside the plain strike.
-            const displayName = `${declaration.ringLabel ? `${baseDisplayName}·${declaration.ringLabel}` : baseDisplayName}${declaration.flank === true ? '·绕后' : ''}`;
+            // 造物（ML2）：当场吃、递给队友当场吃各自一条，选目标就是选给谁；留着的选目标就是选谁收着。
+            const eaterCount = BATTLE_PREVIEW.deliveryEaters(declaration).length;
+            const deliveryTag = !eaterCount ? '' : eaterCount > 1 ? '·一起用' : actionKind === 'USE_ITEM' ? '·递给队友' : '·当场用';
+            const displayName = `${declaration.ringLabel ? `${baseDisplayName}·${declaration.ringLabel}` : baseDisplayName}${declaration.flank === true ? '·绕后' : ''}${deliveryTag}`;
             const sourceContext = actionKind === 'RELEASE_SKILL' ? 读取战斗来源类别上下文(skill, meta.category) : { 来源类别: meta.category, 来源明细: meta.category };
             const identity = actionKind === 'RELEASE_SKILL'
               ? `${String(skill?.id || skill?.技能ID || skill?.魂技ID || baseDisplayName).trim()}:${String(declaration.ringId || '').trim()}`
@@ -2110,8 +2113,8 @@ class BattleUIComponent {
                   : actionKind === 'DEFEND' && declaration.deflect === true ? 'DEFLECT'
                     : actionKind === 'DEFEND' && declaration.bait === true ? 'BAIT'
                     : actionKind === 'DEFEND' && declaration.humanShield ? `SHIELD:${String(declaration.humanShield.unitId || '')}` : actionKind;
-            const groupKey = `${actionKind}:${identity}:${BATTLE_PREVIEW.stableHash(skill?._效果数组 || [])}${declaration.flank === true ? ':flank' : ''}`;
-            const targetNames = (Array.isArray(declaration.targetIds) ? declaration.targetIds : []).map(unitNameById).filter(Boolean);
+            const groupKey = `${actionKind}:${identity}:${deliveryTag ? '' : BATTLE_PREVIEW.stableHash(skill?._效果数组 || [])}${declaration.flank === true ? ':flank' : ''}${deliveryTag}`;
+            const targetNames = 读取动作对象Id(declaration).map(unitNameById).filter(Boolean);
             let action = grouped.get(groupKey);
             if (!action) {
               const costs = declaration.resourceCosts && typeof declaration.resourceCosts === 'object' ? declaration.resourceCosts : {};
@@ -2127,7 +2130,7 @@ class BattleUIComponent {
                     );
               const costInvalid = actionKind === 'RELEASE_SKILL' && /^不可用：/.test(costText);
               action = {
-                id: `decision_${BATTLE_PREVIEW.stableHash(declaration.flank === true ? { actionKind, identity, flank: true } : { actionKind, identity }).slice(0, 16)}`,
+                id: `decision_${BATTLE_PREVIEW.stableHash(declaration.flank === true ? { actionKind, identity, flank: true } : deliveryTag ? { actionKind, identity, deliveryTag } : { actionKind, identity }).slice(0, 16)}`,
                 type: meta.type,
                 action_type: meta.actionType,
                 actionKind,
@@ -2158,7 +2161,7 @@ class BattleUIComponent {
           return [...grouped.values()].map(action => {
             action.target_name = action.target_names[0] || '';
             action.declaration = action.declarations.find(declaration => {
-              const names = (Array.isArray(declaration.targetIds) ? declaration.targetIds : []).map(unitNameById);
+              const names = 读取动作对象Id(declaration).map(unitNameById);
               return names.includes(action.target_name);
             }) || action.declarations[0] || null;
             return action;
@@ -2545,7 +2548,7 @@ class BattleUIComponent {
           动作.target_name = 安全目标名;
           if (Array.isArray(动作.declarations) && 动作.declarations.length) {
             动作.declaration = 动作.declarations.find(declaration =>
-              (Array.isArray(declaration?.targetIds) ? declaration.targetIds : []).some(targetId => {
+              读取动作对象Id(declaration).some(targetId => {
                 const unit = BATTLE_PREVIEW.findUnit(状态.combatData || {}, targetId);
                 return String(BATTLE_PREVIEW.unitName(unit) || targetId || '').trim() === 安全目标名;
               }),
@@ -2867,7 +2870,7 @@ class BattleUIComponent {
           const explicitName = String(action?.target_name || '').trim();
           if (explicitName) return explicitName;
           const declaration = action?.declaration && typeof action.declaration === 'object' ? action.declaration : null;
-          const targetId = Array.isArray(declaration?.targetIds) ? declaration.targetIds[0] : '';
+          const targetId = 读取动作对象Id(declaration || {})[0] || '';
           if (targetId) {
             const unit = BATTLE_PREVIEW.findUnit(combatData, targetId);
             return String(BATTLE_PREVIEW.unitName(unit) || targetId).trim();
@@ -3098,6 +3101,14 @@ class BattleUIComponent {
           定位技能悬浮(触发节点);
         }
 
+        // 这一手是给谁的（ML2）：造物与喂队友按当场用的人 / 收着的人，其余按目标。
+        function 读取动作对象Id(declaration = {}) {
+          const eaters = BATTLE_PREVIEW.deliveryEaters(declaration);
+          if (eaters.length) return eaters;
+          if (String(declaration?.actionKind || '') === 'RELEASE_SKILL' && String(declaration?.creationRecipientId || '').trim()) return [String(declaration.creationRecipientId).trim()];
+          return Array.isArray(declaration?.targetIds) ? declaration.targetIds : [];
+        }
+
         function 读取动作目标候选(action = {}, state = {}) {
           const combatData = state.combatData || {};
           const playerTeam = (combatData?.参战者?.team_player || []).filter(unit => unit && isCombatUnitAlive(unit));
@@ -3131,7 +3142,7 @@ class BattleUIComponent {
           action.target_name = 读取战斗单位名(matched || candidates[0]);
           if (Array.isArray(action.declarations) && action.declarations.length) {
             action.declaration = action.declarations.find(declaration =>
-              (Array.isArray(declaration?.targetIds) ? declaration.targetIds : []).some(targetId => {
+              读取动作对象Id(declaration).some(targetId => {
                 const unit = BATTLE_PREVIEW.findUnit(state.combatData || {}, targetId);
                 return String(BATTLE_PREVIEW.unitName(unit) || targetId || '').trim() === action.target_name;
               }),

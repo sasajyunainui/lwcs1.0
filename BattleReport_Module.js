@@ -1910,10 +1910,19 @@
     if (kind === 'create' || kind === 'item_created') {
       const itemName = playerSafeText(event?.createdName || meta?.createdName || meta?.productId || event?.itemName || action || '物品', directory);
       const count = Math.max(1, number(event?.count ?? event?.quantity ?? meta?.count ?? meta?.quantity, 1));
-      return `${actor}制作${count}份【${itemName}】并收入库存`;
+      // 分发与当场吃（ML2）：做好当场用掉的、交给队友的，和收进自己背包的分开写。
+      const toOther = target && target !== actor;
+      return meta?.deliveredEat === true
+        ? `${actor}制作${count}份【${itemName}】${toOther ? `递给${target}` : ''}`
+        : `${actor}制作${count}份【${itemName}】${toOther ? `交给${target}收好` : '并收入库存'}`;
+    }
+    if (kind === 'item_delivery') {
+      const names = (Array.isArray(event?.targetIds) ? event.targetIds : []).map(id => publicEntityName(directory, text(id), '')).filter(Boolean);
+      return meta?.fromStock === true && names.length ? `${actor}把背包里的【${playerSafeText(action, directory)}】递给${names.join('、')}` : '';
     }
     if (kind === 'item_consume' || kind === 'item_used') {
       const itemName = playerSafeText(event?.itemName || meta?.itemName || action, directory);
+      if (meta?.deliveredEat === true) return `${actor}当场用下【${itemName}】`;
       return `${actor}使用【${itemName}】${target && target !== actor ? `作用于${target}` : ''}`;
     }
     if (kind === 'pass' && text(event?.actionType).toUpperCase() === 'WITHDRAW') {
@@ -3864,7 +3873,8 @@
   function publicCandidate(candidate = {}, directory = new Map()) {
     const declaration = candidate?.declaration || {};
     const isCounterDecline = candidate?.counterDeclineFallback === true;
-    const displayTargetIds = text(declaration?.creationRecipientId)
+    const eaterIds = Array.isArray(declaration?.delivery?.eat) ? declaration.delivery.eat : [];
+    const displayTargetIds = eaterIds.length ? unique(eaterIds) : text(declaration?.creationRecipientId)
       ? [declaration.creationRecipientId]
       : unique(candidate?.targetIds || declaration?.targetIds || []);
     const rawActionName = text(
