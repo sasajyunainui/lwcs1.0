@@ -1,6 +1,6 @@
 /* 此文件由 Build_Runtime_Bundles.cjs 生成，禁止直接编辑。 */
 ;
-/* sources-sha256: MVU_Skill_Runtime.js:0997808c6665265a743f3b8c18463e002857af850fbc1043d9e171aba59d3a3b|MVU_Schema_Runtime.js:294a58f8ee231d35b19c83deaec6ef08c0840d6aa390c95e2b35bac5c0dfeaaa|BattlePreview_Module.js:400f3be268b4fe78ddbacd56c4c1382dc0311a827c892b9e291e7bc734ed9acc|BehaviorDecisionPipeline_Module.js:c5bf45e392869a6ab1e0f7c46d9b3277f1517f3e7f090e7fdd8f58a360cb47f7|BattleDecision_Module.js:7bda15a42d9f24c8a3a3d265c68329d80890c237ab50c3c49d886a89e20b1335|BattleRuntime_Module.js:a5b2a1285f1b0ecd2eed44ab12c155bebe61b952fc9f046621df3d76c9aa548b */
+/* sources-sha256: MVU_Skill_Runtime.js:0997808c6665265a743f3b8c18463e002857af850fbc1043d9e171aba59d3a3b|MVU_Schema_Runtime.js:294a58f8ee231d35b19c83deaec6ef08c0840d6aa390c95e2b35bac5c0dfeaaa|BattlePreview_Module.js:400f3be268b4fe78ddbacd56c4c1382dc0311a827c892b9e291e7bc734ed9acc|BehaviorDecisionPipeline_Module.js:c5bf45e392869a6ab1e0f7c46d9b3277f1517f3e7f090e7fdd8f58a360cb47f7|BattleDecision_Module.js:f1d01c2e68ec86c3b467b8dd68b7b36b1de157c3517c60eadfe6403489918ba2|BattleRuntime_Module.js:a5b2a1285f1b0ecd2eed44ab12c155bebe61b952fc9f046621df3d76c9aa548b */
 ;
 /* source: MVU_Skill_Runtime.js */
 // 从 MVU.js 机械拆分：技能机制注册表、技能生成、COST、预算、技能编译、基础属性与派生结算。
@@ -113687,6 +113687,9 @@ function conditionSubject(condition = {}, actor = {}, target = {}, context = {})
     if (isElementAccumSkill(declaration.skill)) return null;
     const world = request.visibleWorld, actor = findUnitInWorld(world, request.actorId);
     if (!actor) return null;
+    // 对轰输了也不是没效果：来招按 (来招 − 自己那招) ÷ 来招 的余威落下（BattlePreview clashOutcome inScale），减掉的那份在估值里算；
+    // 结算预演里输的迎击只剩自己的消耗（11-30 z53h-on2：对轰魂技候选 84% 被剪成 NO_EFFECT_ACTION、普攻对轰不受这条规则），不按无效果剪。
+    if (result && String(declaration?.engagement?.mode || '').toUpperCase() === 'CLASH') return null;
     if (result) {
       const actorId = preview.unitId(actor);
       return (result.contributions || []).some(entry => String(entry?.targetId || '') !== actorId ||
