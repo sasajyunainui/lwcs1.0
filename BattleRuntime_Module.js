@@ -11450,7 +11450,7 @@
         result: 'spent', meta: { elementAccum: { phase: 'spent', how: String(declaration.skill.元素积蓄), role: actionRole,
           before: spent ? cloneValue(spent) : null, triggeringEventId: String(actionEvent?.eventId || '') } } });
     }
-    if (!stateTick && actionRole === 'ACTIVE' && root.__LWCS_TUNE__?.LOG_AT_COMMIT !== false) recordActiveActionLogs(combatData, actor, declaration, actionKind);
+    if (!stateTick && actionRole === 'ACTIVE') recordActiveActionLogs(combatData, actor, declaration, actionKind);
     return {
       combatData,
       declaration,
@@ -11654,9 +11654,8 @@
     return { actionEvent, facts: facts.filter(Boolean), actor, target: primaryTarget, terminal };
   }
 
-  // 公开出手记录（attackLog / intentLog / moveLog / turnLog / dealtLog / pressLog / lastTarget）：宣告确定时就记（11-25 最差 3 局对账：此前在结算里记，
+  // 公开出手记录（attackLog / intentLog / moveLog / turnLog / dealtLog / pressLog）：宣告确定时就记（11-25 最差 3 局对账：此前在结算里记，
   // 被抢先、收招打断的主动行动主结算取消，一条都不留——推演按这些记录估进攻率、每回合出手次数、魂技占比、观察到的伤害与压制，全漏掉对抗最激烈的那几下）。
-  // LOG_AT_COMMIT false 回旧（结算时记）。
   function recordActiveActionLogs(combatData, actor, declaration, actionKind) {
     if (!actor) return;
     actor.__battleRuntime = actor.__battleRuntime && typeof actor.__battleRuntime === 'object' ? actor.__battleRuntime : {};
@@ -11700,9 +11699,6 @@
     // 压制记录（11-25 推演对账：推演自己按公式估每一下占对方多少时间，与实际差在打完就走、威胁口径、出什么招）：最近 6 次对敌出手各占了对方
     // 多少时间（recordPressure 加到最后一格；打完就走、没被接的为 0）。公开可见，推演 r20PressPerHit。
     if (hostile) actor.__battleRuntime.pressLog = [...(Array.isArray(actor.__battleRuntime.pressLog) ? actor.__battleRuntime.pressLog : []), 0].slice(-6);
-    // 最近一次宣告的单体对敌目标（公开可见，推演 RACE_STICKY 续打用）。
-    const declaredTargets = Array.isArray(declaration?.targetIds) ? declaration.targetIds : [];
-    if (hostile && declaredTargets.length === 1) actor.__battleRuntime.lastTarget = String(declaredTargets[0]);
   }
   function executeStructuredDeclaration(input = {}) {
     const context = input?.actionContext && typeof input.actionContext === 'object'
@@ -11757,7 +11753,6 @@
       actor.__battleRuntime = actor.__battleRuntime && typeof actor.__battleRuntime === 'object' ? actor.__battleRuntime : {};
       if (['DEFEND', 'EVADE', 'PASS_OPPORTUNITY'].includes(actionKind)) actor.__battleRuntime.passiveStreak = Math.max(0, Number(actor.__battleRuntime.passiveStreak || 0)) + 1;
       else if (['BASIC_ATTACK', 'RELEASE_SKILL', 'USE_ITEM'].includes(actionKind)) actor.__battleRuntime.passiveStreak = 0;
-      if (root.__LWCS_TUNE__?.LOG_AT_COMMIT === false) recordActiveActionLogs(combatData, actor, declaration, actionKind);
     }
     const useEffects = previewRuntime.inventoryUseEffects(actor, declaration, combatData, declaration?.skill?._效果数组);
     const explicitEffects = previewRuntime.withMentalWear(actor, declaration, previewRuntime.withStrengthKnockback(actor, declaration, previewRuntime.releaseSkillEffects(actor, declaration,
@@ -13571,8 +13566,8 @@
                 defenseMultiplier: reactionDamageMultiplier,
                 // 落下比例（破防按它判，BattlePreview GUARD_BREAK_LANDED）：应对减伤、护盾、减伤状态之后落到身上的 ÷ 这一段整招（不受剩余血量截断）。
                 // 整招已乘过目标的减伤状态（targetMultiplier），所以比例里再乘一次，只算减、不算增（增伤不算多落下）。
-                ...(previewRuntime.GUARD_BREAK_LANDED ? { landedShare: Math.max(0, Math.min(1, (settledSegmentDamage - Number(shieldResult.absorbed || 0)) / Math.max(1e-9, segmentDamage))) *
-                  Math.max(0, Math.min(1, Number(actualDamageBasis.operands.targetMultiplier ?? 1) * Number(actualDamageBasis.formulaTrace?.limitedIncomingMultiplier ?? 1))) } : {}),
+                landedShare: Math.max(0, Math.min(1, (settledSegmentDamage - Number(shieldResult.absorbed || 0)) / Math.max(1e-9, segmentDamage))) *
+                  Math.max(0, Math.min(1, Number(actualDamageBasis.operands.targetMultiplier ?? 1) * Number(actualDamageBasis.formulaTrace?.limitedIncomingMultiplier ?? 1))),
                 defenseDamageDelta: segmentDamageBeforeReaction - settledSegmentDamage,
                 hpLimitReduction: Math.max(0, settledSegmentDamage - incomingDamage) + deathSavePreventedDamage,
                 ...(deathSave ? { deathSavePreventedDamage, deathSaveStateName: structuredStateIdentity(deathSave.stateKey, deathSave.state),
@@ -14695,7 +14690,7 @@
     }
     // 交战关系（缠斗，用户 11-21）：主动出手打别人、打的目标里没有自己的缠斗对手，每个不安全的对手追击一下——撤离对追击判定
     // （BattlePreview estimateWithdrawal），追上了白挨对手一下普攻，部分追上挨半下；对手被硬控或正在蓄力不追（disengageIsSafe）。
-    if (previewRuntime.lockedOpponentsOf && root.__LWCS_TUNE__?.ENGAGE !== false && String(actionEvent?.actionRole || 'ACTIVE') === 'ACTIVE' && ['BASIC_ATTACK', 'RELEASE_SKILL'].includes(String(declaration?.actionKind || '').toUpperCase()) &&
+    if (previewRuntime.lockedOpponentsOf && String(actionEvent?.actionRole || 'ACTIVE') === 'ACTIVE' && ['BASIC_ATTACK', 'RELEASE_SKILL'].includes(String(declaration?.actionKind || '').toUpperCase()) &&
       previewRuntime.isBattleCapable(actor)) {
       const targetIds = new Set((Array.isArray(declaration?.targetIds) ? declaration.targetIds : []).map(String));
       const actorSide = inferUnitSide(combatData, actor);
@@ -14739,10 +14734,10 @@
         if (declaration?.hitAndRun !== true) recordEngagement(combatData, actor, unit);
       });
     }
-    // 打完就走走不走得掉（HIT_RUN_ESCAPE，用户 11-27「打完就走是想走就能走吗？」→ 按敏捷比判，与撤离被追击、脱身追击同一个 estimateWithdrawal；11-28 起默认开，false = 原样想走就走）：
+    // 打完就走走不走得掉（HIT_RUN_ESCAPE，用户 11-27「打完就走是想走就能走吗？」→ 按敏捷比判，与撤离被追击、脱身追击同一个 estimateWithdrawal；11-28）：
     // 被打的人（第一个目标）追——走掉：退回后排；半走掉：退回后排、挨他半下普攻；走不掉：留在面前、和他缠在一起、挨他一下普攻。他被硬控、在蓄力或倒下时走得掉（disengageIsSafe）。
     let hitRunOutcome = 'SUCCESS', hitRunEscape = null;
-    if (root.__LWCS_TUNE__?.HIT_RUN_ESCAPE !== false && declaration?.hitAndRun === true && previewRuntime.declarationDamageClass?.(declaration) === 'MELEE' && structuredActorPhysicallyAlive(actor)) {
+    if (declaration?.hitAndRun === true && previewRuntime.declarationDamageClass?.(declaration) === 'MELEE' && structuredActorPhysicallyAlive(actor)) {
       const pursuerId = String((Array.isArray(declaration?.targetIds) ? declaration.targetIds : [])[0] || '');
       const pursuer = pursuerId ? listCombatUnits(combatData).find(unit => String(previewRuntime.unitId(unit)) === pursuerId) : null;
       if (pursuer && previewRuntime.isBattleCapable(pursuer) && !previewRuntime.disengageIsSafe(combatData, actor, pursuer)) {
@@ -14777,7 +14772,7 @@
         }
       }
     }
-    // 打完就走（BattlePreview HIT_RUN_*，用户 11-24）：近身出手后同一次行动退回后排（HIT_RUN_ESCAPE 默认开：走不掉的留在面前）。
+    // 打完就走（BattlePreview HIT_RUN_*，用户 11-24）：近身出手后同一次行动退回后排（走不掉的留在面前）。
     if (declaration?.hitAndRun === true && hitRunOutcome !== 'FAILURE' && previewRuntime.declarationDamageClass?.(declaration) === 'MELEE' && previewRuntime.setUnitPosition &&
       structuredActorPhysicallyAlive(actor) && previewRuntime.setUnitPosition(actor, previewRuntime.POSITION_BACK)) {
       facts.push(writeMechanicEvent(combatData, { eventKind: 'position_shift', actionName: '打完就走', actionRole: String(actionEvent?.actionRole || 'ACTIVE'), actorControl: String(actionEvent?.actorControl || 'AI'),
@@ -15626,7 +15621,6 @@
   // 的话是可以一回合救多人的，救援的前提是判定这一击会导致生命低于10%，被救的人出局"；"裁判需要接入游戏吧，而且不止是赶不赶得上，
   // 还要看实力够不够，可以说裁判就是一个中立的负责护卫行动的角色，可以用魂技护卫，可以抵挡，也可以救走"；"没有填裁判就是没有裁判";
   // 接战链改造方案-20261112 §3; the rules are BattlePreview's, refereeTiming and after).
-  //
   // prepareBattleReferee: combatData.裁判 as a whole character — a role (the save's character by its name through
   // `resolveCharacter`, or a unit given whole), merged as a fighter is (mergeBattleParticipant); or only a level ({ 名称,
   // 等级 }): the base panel of that level (__LWCS_GET_BASE_STATS__, HP at the 体力 maximum as a generated role has it) and no
@@ -15993,9 +15987,9 @@
 
   // 多人合力对轰（Z46-合力，用户 11-29 拍板）：目标对轰单体来招时可同时出招的队友——门槛同援护（同阵营、非召唤、能应对、不蓄力、不是融合蓄力宿主、
   // 没破防、没被攻击者以外的人缠住、来得及：interceptWindupBudget ≥ 0），但不按系别排除辅助类（合力是出招，不是拿身体挡）。
-  // 谁加入、出哪一招由决策层定（BattleDecision chooseClashJoiners）；出力门槛、人数上限在 BattlePreview jointClashOutcome。JOINT_CLASH false 关。
+  // 谁加入、出哪一招由决策层定（BattleDecision chooseClashJoiners）；出力门槛、人数上限在 BattlePreview jointClashOutcome。
   function chooseStructuredClashJoiners(combatData = {}, attacker = {}, incomingDeclaration = {}, reactor = {}, reactorDeclaration = {}) {
-    if (root.__LWCS_TUNE__?.JOINT_CLASH === false || typeof decisionRuntime?.chooseClashJoiners !== 'function' || !previewRuntime.jointClashOutcome) return [];
+    if (typeof decisionRuntime?.chooseClashJoiners !== 'function' || !previewRuntime.jointClashOutcome) return [];
     const targets = (Array.isArray(incomingDeclaration?.targetIds) ? incomingDeclaration.targetIds : []).map(id => String(id || '').trim()).filter(Boolean);
     if (targets.length !== 1 || !isUnitIdentityMatch(reactor, targets[0])) return [];
     const round = Number(combatData?.回合 || 0), side = inferUnitSide(combatData, reactor);
@@ -20442,7 +20436,6 @@
               const guardObjective = breakEffect && /GUARD_BROKEN|破防/.test(JSON.stringify(combatData?.胜负条件 || {}));
               // 落下比例（GUARD_BREAK_LANDED）：这一招对每个目标，各段按整招加权；没命中、裁判挡下的段按 0。
               const landedShareOf = struck => {
-                if (!previewRuntime.GUARD_BREAK_LANDED) return undefined;
                 let full = 0, landedSum = 0;
                 for (const fact of settlement.facts || []) {
                   if (fact?.eventKind !== 'hit_result' || !(Number(fact?.meta?.rawDamage) > 0) || !isUnitIdentityMatch(struck, fact?.targetId || fact?.targetName || '')) continue;
@@ -20471,7 +20464,7 @@
                 if (!landed) continue;
                 if (!previewRuntime.guardBreaks(actor, breakEffect, struck, defended, { landedShare: landedShareOf(struck) })) continue;
                 previewRuntime.setGuardBroken(struck, guardRound, settlement.actionEvent?.actionId || '');
-                if (previewRuntime.GUARD_BREAK_TRACE) writeMechanicEvent(combatData, { eventKind: 'runtime_trace', round: guardRound, actionName: '破防', actionType: 'guard_break',
+                writeMechanicEvent(combatData, { eventKind: 'runtime_trace', round: guardRound, actionName: '破防', actionType: 'guard_break',
                   actorId: previewRuntime.unitId(actor), actorName: previewRuntime.unitName(actor), targetId: previewRuntime.unitId(struck), targetName: previewRuntime.unitName(struck),
                   sourceActionId: String(settlement.actionEvent?.actionId || '').trim(), result: 'broken',
                   meta: { traceType: 'guard_break', answered, landedShare: landedShareOf(struck) ?? null,
@@ -21411,9 +21404,8 @@
                 // was ever offered.
                 // 压制：自然主动机会开头被占掉的时间（pressedTurn）也算这回合用掉的。连动在结算节点判，那里 nodeKind 不是 ACTIVE、
                 // 读不到 turnBudgetOf，11-30 前这段时间漏掉，被压着的人照满额连动（推演 BattleDecision chainUsed 一直扣着）。
-                // LWCS_TUNE PRESSED_CHAIN false 回旧。
                 windupUsed: Number(node?.state?.windupUsed || 0) +
-                  (root.__LWCS_TUNE__?.PRESSED_CHAIN !== false && node.nodeKind === 'ACTIVE' && node.actionRole === 'ACTIVE' ? naturalActionBudget - turnBudgetOf(actor, node) : 0),
+                  (node.nodeKind === 'ACTIVE' && node.actionRole === 'ACTIVE' ? naturalActionBudget - turnBudgetOf(actor, node) : 0),
                 chainDepth: Number(node?.state?.chainDepth || 0),
                 ...(node?.state?.breakoutOnly === true ? { breakout: true } : {}),
                 chainLink: node.actionRole === 'ACTIVE' && (node.nodeKind === 'ACTIVE' || node.grantType === 'CONTINUOUS_ACTION' || node?.state?.controlFollowUp === true),

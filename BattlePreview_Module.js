@@ -2093,10 +2093,8 @@
   const GUARD_BREAK_RATIO = 2, GUARD_BREAK_DEFENDED_RATIO = 2.5;
   // 破防按落下的比例（用户 11-29「前提是被直接打中，或者说经过削减后，伤害的削减百分比 × 力量依然＞防御 2 倍」）：options.landedShare 给了就按
   // 力量 × 落下比例 > 防御 × GUARD_BREAK_RATIO（防御动作的 2.5 不再用，防御的减伤已在落下比例里）；没给（打之前的预估、只硬接、胜负条件接近度）照旧。
-  // 落下比例 = 扣掉应对减伤 / 减伤状态 / 护盾后落到身上的 ÷ 整招（不受剩余血量截断）。默认开（用户 11-29「做」），GUARD_BREAK_LANDED false 关回旧线。
-  const GUARD_BREAK_LANDED = root.__LWCS_TUNE__?.GUARD_BREAK_LANDED !== false;
-  // 破防事件（统计用，11-29）：破防写一条 runtime_trace（GUARD_BREAK_LANDED 开时写；关时 GUARD_BREAK_TRACE true 也写）。
-  const GUARD_BREAK_TRACE = GUARD_BREAK_LANDED || root.__LWCS_TUNE__?.GUARD_BREAK_TRACE === true;
+  // 落下比例 = 扣掉应对减伤 / 减伤状态 / 护盾后落到身上的 ÷ 整招（不受剩余血量截断）。默认开（用户 11-29「做」）。
+  // 破防事件（统计用，11-29）：破防写一条 runtime_trace。
   // 削弱防御（用户 11-17「霍雨浩当时是连用三招，其实是类似于削弱对方防御能力的」）: what of the target's defence a 防御剥夺 / 精神抗性剥夺
   // takes away does not stand against the break either (its panel cuts — 虚弱 — are in its stat already), nor what the attacker's
   // 防御穿透 gets past.
@@ -2134,7 +2132,7 @@
     // The attacker's own 防御穿透 (armor_pen) gets past that much of it too.
     const pen = mental ? 0 : clamp(Object.entries(attacker?.状态效果 || {}).filter(lasting).reduce((sum, [, state]) => sum + Math.max(0, Number(state?.战斗效果?.armor_pen || 0)), 0), 0, 0.95);
     const stat = options?.nextRound === true ? combatStatAfterRound : readCombatStat;
-    const landedShare = GUARD_BREAK_LANDED && Number.isFinite(options?.landedShare) ? clamp(options.landedShare, 0, 1) : null;
+    const landedShare = Number.isFinite(options?.landedShare) ? clamp(options.landedShare, 0, 1) : null;
     return stat(attacker, mental ? 'men' : 'str') * (landedShare === null ? 1 : landedShare) / (Math.max(1, stat(target, mental ? 'men' : 'def')) * (1 - strip) * (1 - pen) *
       (landedShare === null && defended ? GUARD_BREAK_DEFENDED_RATIO : GUARD_BREAK_RATIO));
   }
@@ -4673,10 +4671,8 @@
   // 继续不划算（得失为负）、又来得及收手就收：需要的时间 = 一记普攻的前摇 ×（出手者有效敏捷 ÷ 迎击者有效敏捷）——同应对认输的
   // 收手（concedeHoldsBack），不限近身——短于这一招的前摇才收得住。收住按前摇已过的比例（need ÷ windup）付消耗。改打另一人留到后面（要给新目标重开应对窗口）。
   // 返回 null：不是对轰、或不是能比的伤害招。
-  // 校准入口（root.__LWCS_TUNE__.PULL_BACK = false 关掉收招与改向），默认开。
-  const PULL_BACK_ON = root.__LWCS_TUNE__?.PULL_BACK !== false;
   function pullBackChoice(attacker = {}, incoming = null, reactor = {}, reactorDeclaration = null, worldSnapshot = null) {
-    if (!PULL_BACK_ON || !incoming || !reactorDeclaration) return null;
+    if (!incoming || !reactorDeclaration) return null;
     const clash = clashOutcome(reactor, reactorDeclaration, attacker, incoming, worldSnapshot);
     if (!clash) return null;
     const dealt = Math.max(0, Number(clash.theirs) || 0) * Math.max(0, Number(clash.inScale) || 0);
@@ -4949,8 +4945,8 @@
     const success = rules.concede ? 1 : clamp(Number(contest?.successProbability ?? 1), 0, 1);
     const pursuit = rules.concede ? 0 : Math.max(0, Number(contest?.expectedPursuitDamage || 0)) / Math.max(1, readHpMax(actor));
     // 追击挨的伤势战后代价（Z47-2b，11-30）：留下那支在推演估值里扣了 injuryAfter，离场被追击挨的这几下此前没计（略偏向离场）。
-    // 判定次数按 INJURY_STEP 刻度（期望写法 pursuit ÷ 0.2）+ 单下过 INJURY_BIG_HIT 再判一次；切磋不留战后伤（A1）为 0。LWCS_TUNE EXIT_PURSUIT_INJURY false 关。
-    const pursuitInjury = pursuit > 0 && injuryEnabled() && rules.spar !== true && root.__LWCS_TUNE__?.EXIT_PURSUIT_INJURY !== false
+    // 判定次数按 INJURY_STEP 刻度（期望写法 pursuit ÷ 0.2）+ 单下过 INJURY_BIG_HIT 再判一次；切磋不留战后伤（A1）为 0。
+    const pursuitInjury = pursuit > 0 && injuryEnabled() && rules.spar !== true
       ? (pursuit / INJURY_STEP + (pursuit > INJURY_BIG_HIT ? 1 : 0)) * injuryAfterPerCheck(actor) : 0;
     // 没亮武魂不认输（T24 11-18；记忆「撤退 = 胜率严重不足」）: the outlook pictures the actor as it stands, and one with its 武魂
     // still unreleased fights at half panel with none of its 武魂 skills — its chance read so is not its chance. Releasing takes
@@ -7097,8 +7093,8 @@
   // Until 11-15 the two were one formula, one dodge, one window, one price.
   // 近身攻击的攻（用户 11-29「伤害公式应该要保持通用」「将敏捷也引入伤害公式」）：力量 × (1 − MELEE_AGILITY_SHARE) ＋ 敏捷折算（敏捷 × 本级标准力量 ÷ 本级标准敏捷）
   // × MELEE_AGILITY_SHARE，各系同一公式；破防、硬接、卸力仍看力量。真实伤害的攻（同日「真实伤害改成按魂力」）：魂力折算（同远程的魂力那一份，不含力量）。
-  // LWCS_TUNE：MELEE_AGILITY_SHARE 0 = 旧（只看力量），TRUE_DAMAGE_BY_SOUL false = 旧（看力量）。
-  const MELEE_AGILITY_SHARE = clamp(Number(root.__LWCS_TUNE__?.MELEE_AGILITY_SHARE ?? 0.25), 0, 1), TRUE_DAMAGE_BY_SOUL = root.__LWCS_TUNE__?.TRUE_DAMAGE_BY_SOUL !== false;
+  // LWCS_TUNE：MELEE_AGILITY_SHARE 0 = 旧（只看力量）。
+  const MELEE_AGILITY_SHARE = clamp(Number(root.__LWCS_TUNE__?.MELEE_AGILITY_SHARE ?? 0.25), 0, 1);
   // 近身魂技的攻（用户 11-29「嗯，可以改」；11-15「近身伤害靠力量+魂力」）：MELEE_SKILL_PHYSICAL_SHARE × 近身攻击 ＋ 其余 × 魂力折算，各系同一公式；普攻只看近身攻击。
   // LWCS_TUNE MELEE_SKILL_PHYSICAL_SHARE 1 = 旧（魂技同普攻）。
   const MELEE_SKILL_PHYSICAL_SHARE = clamp(Number(root.__LWCS_TUNE__?.MELEE_SKILL_PHYSICAL_SHARE ?? 0.3), 0, 1);
@@ -7115,8 +7111,7 @@
   // 远程的攻只看魂力（用户 11-29「远程不看力量吗」；11-15「远程应该主要靠魂力」，旧值 0.3）。LWCS_TUNE RANGED_STRENGTH_SHARE 0.3 = 旧。
   // 魂力折算的基准：本级标准力量 ÷ 本级标准魂力，再乘本级「典型强攻近身攻击 ÷ 魂力折算」（SOUL_ATTACK_LEVEL_RATIO）。等级把魂力涨得远快于力量，
   // 除以本级标准后这份成长被抹掉，而力量另有训练和魂骨（45 级 1.1 倍、95 级 1.5 倍），魂力那份越到高级越弱；乘回来后各级魂力与近身同步。
-  // 道具（对应等级）和召唤物没有训练成长，不乘。LWCS_TUNE SOUL_ATTACK_LEVEL false 关。测量：lwcs-runs/soulk.mjs（强攻、均衡倾向 10 人的中位）；100 级以上标准力量一跳 2.45 倍而训练不跟着涨，强攻 20 人中位 0.93～0.98（soulk100.mjs，原取 1.2 时远程、魂力招在百级以上高出近身约三成）。
-  const SOUL_ATTACK_LEVEL = root.__LWCS_TUNE__?.SOUL_ATTACK_LEVEL !== false;
+  // 道具（对应等级）和召唤物没有训练成长，不乘。测量：lwcs-runs/soulk.mjs（强攻、均衡倾向 10 人的中位）；100 级以上标准力量一跳 2.45 倍而训练不跟着涨，强攻 20 人中位 0.93～0.98（soulk100.mjs，原取 1.2 时远程、魂力招在百级以上高出近身约三成）。
   const SOUL_ATTACK_LEVEL_RATIO = Object.freeze([[10, 1], [20, 1.03], [30, 1.06], [40, 1.09], [50, 1.12], [60, 1.18], [70, 1.24], [80, 1.32], [90, 1.42], [95, 1.53], [99, 1.6], [100, 0.93], [130, 0.98]]);
   function soulAttackLevelRatio(level = 1) {
     const rows = SOUL_ATTACK_LEVEL_RATIO, index = rows.findIndex(([at]) => at >= level);
@@ -7184,7 +7179,7 @@
     const base = typeof root.__LWCS_GET_BASE_STATS__ === 'function' ? levelBaseStats(level) : null;
     const scale = Number(base?.str) > 0 && Number(base?.sp_max) > 0 ? Number(base.str) / Number(base.sp_max) : 0;
     if (!(scale > 0) || !(soulMax > 0)) return strength;
-    return share * strength + (1 - share) * soulMax * scale * (grown && SOUL_ATTACK_LEVEL && !isSummonUnit(actor) ? soulAttackLevelRatio(level) : 1);
+    return share * strength + (1 - share) * soulMax * scale * (grown && !isSummonUnit(actor) ? soulAttackLevelRatio(level) : 1);
   }
   // 精神攻击的攻（W10，用户 11-29「嗯，一起做吧，数字你自己根据公式再调」）：精神力和力量不同量级（精神系精神力 ÷ 强攻力量 45 级 0.6、75 级 0.3、95 级 1.0、99 级 0.4），
   // 直接当攻击量，精神系魂技打强攻是强攻近身魂技的 0.08～1.55 倍。攻击量 = MENTAL_ATTACK_SCALE × 本级标准力量 × 成长比（SOUL_ATTACK_LEVEL_RATIO）×
@@ -7205,7 +7200,7 @@
     const base = typeof root.__LWCS_GET_BASE_STATS__ === 'function' ? levelBaseStats(level) : null;
     if (!(MENTAL_ATTACK_SCALE > 0) || !(Number(base?.str) > 0) || !(Number(base?.men_max) > 0)) return 1;
     const gap = Math.pow(levelScaleRatio(attacker, target, 'MELEE') / levelScaleRatio(attacker, target, 'MENTAL'), DAMAGE_GAP_EXPONENT - 1);
-    return MENTAL_ATTACK_SCALE * Number(base.str) * (grown && SOUL_ATTACK_LEVEL && !isSummonUnit(attacker) ? soulAttackLevelRatio(level) : 1) /
+    return MENTAL_ATTACK_SCALE * Number(base.str) * (grown && !isSummonUnit(attacker) ? soulAttackLevelRatio(level) : 1) /
       (Number(base.men_max) * typicalMentalRatio(level)) * gap;
   }
   // The 精神力 a ranged strike costs besides its stamina (the level table's 精神力上限 × RANGED_MENTAL_RATE).
@@ -7516,7 +7511,7 @@
     const agilityOfAttack = itemBase ? Number(itemBase.agi) || 0
       : Number.isFinite(Number(actorProfile?.stats?.agi)) ? Number(actorProfile.stats.agi) : readCombatStat(actor, 'agi');
     const attack = damageClass === 'RANGED' ? rangedAttackStat(attacker, panelAttack, soulMaxOfAttack, RANGED_STRENGTH_SHARE, !itemBase)
-      : damageClass === 'TRUE' && TRUE_DAMAGE_BY_SOUL ? rangedAttackStat(attacker, panelAttack, soulMaxOfAttack, 0, !itemBase)
+      : damageClass === 'TRUE' ? rangedAttackStat(attacker, panelAttack, soulMaxOfAttack, 0, !itemBase)
         : damageClass === 'MELEE' ? (basicStrike || MELEE_SKILL_PHYSICAL_SHARE >= 1 ? meleeAttackStat(attacker, panelAttack, agilityOfAttack)
           : rangedAttackStat(attacker, meleeAttackStat(attacker, panelAttack, agilityOfAttack, MELEE_SKILL_AGILITY_SHARE), soulMaxOfAttack, MELEE_SKILL_PHYSICAL_SHARE, !itemBase))
           : panelAttack;
@@ -7773,7 +7768,7 @@
         ),
         modifierAttribution: formula.modifierAttribution,
         // 落下比例要用（GUARD_BREAK_LANDED）：目标的限定减伤，operands 里没有。
-        ...(GUARD_BREAK_LANDED ? { limitedIncomingMultiplier: formula.limitedIncomingMultiplier } : {}),
+        limitedIncomingMultiplier: formula.limitedIncomingMultiplier,
         ...operands,
       }),
     });
@@ -20367,8 +20362,8 @@ function conditionSubject(condition = {}, actor = {}, target = {}, context = {})
       // 持续伤害进单招估值（CELL_DOT，11-24 推演对账：中毒、流血、灼烧、冻伤、持续创伤这类「状态施加」从没进格子，推演里新挂上的持续伤害不存在——
       // 1v1 行动者挂上的持续伤害 推演 0 / 实际 2.3%，挨的 0.3 / 2.2%）：每回合比例（deriveStateCombatEffect dot_damage_ratio，目标生命上限的份额）×
       // 持续回合（至多 CELL_DOT_ROUNDS）× 触发概率 × 挂上的概率（抗性）× 命中；目标身上已有同名状态时只算多出来的回合（同技能不叠加）。
-      // 11-24 定默认开（sq8 同局面 3v3 对手两窗 18.1→20.4 / 实际 26.3；n32d 行为几乎不变）；LWCS_TUNE {"CELL_DOT":false} 关回。
-      if (root.__LWCS_TUNE__?.CELL_DOT !== false && String(effect?.原型 || '').trim() === '状态施加' && target && !/自身|己方|友方/.test(String(effect?.目标 || ''))) {
+      // 11-24 定默认开（sq8 同局面 3v3 对手两窗 18.1→20.4 / 实际 26.3；n32d 行为几乎不变）。
+      if (String(effect?.原型 || '').trim() === '状态施加' && target && !/自身|己方|友方/.test(String(effect?.目标 || ''))) {
         const ratio = Number(stateCombatEffectView(effect)?.dot_damage_ratio) || 0;
         if (ratio > 0 && !negativeEffectIsImmune(target, effect)) {
           const rounds = Math.min(CELL_DOT_ROUNDS, Math.max(1, Number(effect?.持续回合) || 1)), name = String(effect?.状态 || '').trim();
@@ -26505,7 +26500,7 @@ function conditionSubject(condition = {}, actor = {}, target = {}, context = {})
 
   // 11-24 定：质 × 量联合锁定（MENTAL_LOCK_JOINT，有效精神力 = 上限^0.5 × 当前^0.5），比值 0.6 次方，夹 0.25～1.65；锁定进命中 0.15（MENTAL_LOCK_HIT）。
   const MENTAL_LOCK_EXP = Number(root.__LWCS_TUNE__?.MENTAL_LOCK_EXP ?? 0.6), MENTAL_LOCK_FLOOR = Number(root.__LWCS_TUNE__?.MENTAL_LOCK_FLOOR ?? 0.25), MENTAL_LOCK_CAP = Number(root.__LWCS_TUNE__?.MENTAL_LOCK_CAP ?? 1.65);
-  const MENTAL_LOCK_JOINT = root.__LWCS_TUNE__?.MENTAL_LOCK_JOINT !== false, MENTAL_LOCK_QTY = clamp(Number(root.__LWCS_TUNE__?.MENTAL_LOCK_QTY ?? 0.5), 0, 1);
+  const MENTAL_LOCK_QTY = clamp(Number(root.__LWCS_TUNE__?.MENTAL_LOCK_QTY ?? 0.5), 0, 1);
   // 锁定进命中判定（MENTAL_LOCK_HIT，用户 2026-11-24：锁定只进闪避应对时整场几乎不动——命中判定只看敏捷）：命中 += MENTAL_LOCK_HIT ×
   // ln(出手者有效精神力 ÷ 目标有效精神力)，夹 ±MENTAL_LOCK_HIT_CAP；有效精神力 = 上限^(1 − MENTAL_LOCK_QTY) × 当前^MENTAL_LOCK_QTY（质 × 量）。
   // 任一方没有精神力上限（召唤物、造物）不算。11-24 定 0.15（tune-002）。
@@ -26566,9 +26561,7 @@ function conditionSubject(condition = {}, actor = {}, target = {}, context = {})
     const effectiveSpirit = (current, maximum) => Math.pow(Math.max(1, maximum), 1 - MENTAL_LOCK_QTY) * Math.pow(Math.max(1, Math.min(current, maximum)), MENTAL_LOCK_QTY);
     const resourcePressure = clamp(
       // 精神力锁定（用户 2026-11-24「加强一点精神力锁定的作用」）：双方精神力之比的次方 MENTAL_LOCK_EXP（提议 0.6）、夹 MENTAL_LOCK_FLOOR～CAP（提议 0.25～2），11-24 定 0.6、0.25～1.65（上限 2 对照 J5C 无差别）。
-      MENTAL_LOCK_JOINT
-        ? Math.pow(effectiveSpirit(spirit, spiritMax) / effectiveSpirit(opposingSpirit, readResourceMax(opponent, '精神力')), MENTAL_LOCK_EXP)
-        : Math.pow(Math.max(0.01, spirit / Math.max(1, opposingSpirit)), MENTAL_LOCK_EXP) * (0.45 + 0.55 * spiritRatio),
+      Math.pow(effectiveSpirit(spirit, spiritMax) / effectiveSpirit(opposingSpirit, readResourceMax(opponent, '精神力')), MENTAL_LOCK_EXP),
       MENTAL_LOCK_FLOOR,
       MENTAL_LOCK_CAP,
     );
@@ -27722,8 +27715,6 @@ function conditionSubject(condition = {}, actor = {}, target = {}, context = {})
     attackOpeningStrength,
     setAttackOpening,
     guardBreaks,
-    GUARD_BREAK_LANDED,
-    GUARD_BREAK_TRACE,
     guardBreakJudgement,
     guardBrokenOf,
     setGuardBroken,
