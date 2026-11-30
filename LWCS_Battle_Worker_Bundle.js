@@ -1,6 +1,6 @@
 /* 此文件由 Build_Runtime_Bundles.cjs 生成，禁止直接编辑。 */
 ;
-/* sources-sha256: MVU_Skill_Runtime.js:cfe74de67222280a422ef78e2a001c3b875c131e86e678f36abd0695ce208cc9|MVU_Schema_Runtime.js:294a58f8ee231d35b19c83deaec6ef08c0840d6aa390c95e2b35bac5c0dfeaaa|BattlePreview_Module.js:922e48d25c6973e50ff57bf0655634e12e2503a9cb315131d59d584c7a6086ad|BehaviorDecisionPipeline_Module.js:c5bf45e392869a6ab1e0f7c46d9b3277f1517f3e7f090e7fdd8f58a360cb47f7|BattleDecision_Module.js:7bda15a42d9f24c8a3a3d265c68329d80890c237ab50c3c49d886a89e20b1335|BattleRuntime_Module.js:a5b2a1285f1b0ecd2eed44ab12c155bebe61b952fc9f046621df3d76c9aa548b */
+/* sources-sha256: MVU_Skill_Runtime.js:0997808c6665265a743f3b8c18463e002857af850fbc1043d9e171aba59d3a3b|MVU_Schema_Runtime.js:294a58f8ee231d35b19c83deaec6ef08c0840d6aa390c95e2b35bac5c0dfeaaa|BattlePreview_Module.js:400f3be268b4fe78ddbacd56c4c1382dc0311a827c892b9e291e7bc734ed9acc|BehaviorDecisionPipeline_Module.js:c5bf45e392869a6ab1e0f7c46d9b3277f1517f3e7f090e7fdd8f58a360cb47f7|BattleDecision_Module.js:7bda15a42d9f24c8a3a3d265c68329d80890c237ab50c3c49d886a89e20b1335|BattleRuntime_Module.js:a5b2a1285f1b0ecd2eed44ab12c155bebe61b952fc9f046621df3d76c9aa548b */
 ;
 /* source: MVU_Skill_Runtime.js */
 // 从 MVU.js 机械拆分：技能机制注册表、技能生成、COST、预算、技能编译、基础属性与派生结算。
@@ -6273,7 +6273,8 @@ if (typeof globalThis !== 'undefined') {
     运转代价能量反推乘积_V1,
     获取单位COST_V1,
     换算持续伤害每回合比例_V1,
-    读取持续伤害显示数值_V1,
+    换算持续恢复每回合比例_V1,
+    读取持续状态显示数值_V1,
     读取技能百分比百分点_V1,
     读取技能比例值_V1,
     读取技能绝对数值_V1,
@@ -16897,7 +16898,7 @@ function 换算持续伤害每回合比例_V1(效果 = {}, 份额 = 持续伤害
   const 状态名 = String(效果?.状态 || 效果?.状态名称 || '').trim();
   const 状态 = 持续伤害状态表_V1.find(项 => 状态名.includes(项));
   if (!状态) return 0;
-  const 百分点 = Math.abs(Number(主数值百分点 ?? 读取技能百分比百分点_V1(效果?.数值)) || 0);
+  const 百分点 = Math.min(100, Math.abs(Number(主数值百分点 ?? 读取技能百分比百分点_V1(效果?.数值)) || 0));
   if (!(百分点 > 0)) return 0;
   const 持续 = Math.max(1, Number(效果?.持续回合 ?? 效果?.duration) || 1);
   const 触发概率 = Math.max(0.05, 解析技能触发概率_V1(效果?.触发概率) ?? 1);
@@ -16906,10 +16907,22 @@ function 换算持续伤害每回合比例_V1(效果 = {}, 份额 = 持续伤害
   const 威力比 = 威力 <= 100 ? 威力 / 100 : Math.pow(威力 / 100, 0.25);
   return 份额 * 威力比 * (持续伤害目标系数_V1[String(效果?.目标 || '').trim()] ?? 1) / 触发概率 / 持续;
 }
-// 显示用：五种持续伤害写每回合实际掉的生命（预算数值换算后），其余状态照写主数值。
-function 读取持续伤害显示数值_V1(效果 = {}, 兜底 = '') {
-  const 比例 = 换算持续伤害每回合比例_V1(效果);
-  return 比例 > 0 ? `-${Number((比例 * 100).toFixed(比例 < 0.01 ? 2 : 1))}%` : 兜底;
+// 持续恢复每回合回多少生命上限（用户 2026-11-30「持续恢复按你的推荐来」，同持续伤害的口径：同预算 ≈ 一次性恢复、可略高一点）：主数值按 COST 表计价
+// （单价 × 每回合 % × 持续系数），同价的一次性生命恢复（资源变化·生命）是 COST ÷ 单价，总量 = 它的 1.1 倍 ÷ 持续回合；不超过主数值本身。计价与生成不动。
+var 持续恢复同价倍数_V1 = 1.1;
+function 换算持续恢复每回合比例_V1(效果 = {}, 主数值百分点 = null) {
+  if (String(效果?.状态 || 效果?.状态名称 || '').trim() !== '持续恢复') return 0;
+  const 百分点 = Math.min(100, Math.abs(Number(主数值百分点 ?? 读取技能百分比百分点_V1(效果?.数值)) || 0));
+  if (!(百分点 > 0)) return 0;
+  const 持续 = Math.max(1, Number(效果?.持续回合 ?? 效果?.duration) || 1);
+  const 单价比 = Number(SKILL_UNIT_COST_TABLE_V1.状态施加.持续恢复.数值) / Number(SKILL_UNIT_COST_TABLE_V1.资源变化.生命.正向);
+  return Math.min(百分点, 持续恢复同价倍数_V1 * 百分点 * 单价比 * 读取技能效果持续系数_V1({ 持续回合: 持续 }) / 持续) / 100;
+}
+// 显示用：持续伤害、持续恢复写每回合实际的生命变化（预算数值换算后），其余状态照写主数值。
+function 读取持续状态显示数值_V1(效果 = {}, 兜底 = '') {
+  const 伤害 = 换算持续伤害每回合比例_V1(效果), 恢复 = 伤害 > 0 ? 0 : 换算持续恢复每回合比例_V1(效果);
+  const 比例 = 伤害 || 恢复;
+  return 比例 > 0 ? `${伤害 > 0 ? '-' : '+'}${Number((比例 * 100).toFixed(比例 < 0.01 ? 2 : 1))}%` : 兜底;
 }
 
 function 计算状态施加COST_V1(效果 = {}, 状态配置 = {}, 目标系数 = 1, 目标信息 = {}, 持续系数 = 1) {
@@ -20989,7 +21002,7 @@ function 转译技能比例描述_V1(值, 兜底 = '') {
 
 function 转译状态施加数值说明_V1(状态 = '', 效果 = {}) {
   const 状态名 = String(状态 || '').trim();
-  const 数值 = 读取持续伤害显示数值_V1({ ...效果, 状态: 状态名 }, 格式化技能结构数值_V1(效果?.数值, ''));
+  const 数值 = 读取持续状态显示数值_V1({ ...效果, 状态: 状态名 }, 格式化技能结构数值_V1(效果?.数值, ''));
   const 副数值 = 格式化技能结构数值_V1(效果?.副数值, '');
   const 去正号 = 文本 => String(文本 || '').replace(/^\+/, '');
   const 表 = {
@@ -50013,6 +50026,11 @@ function conditionSubject(condition = {}, actor = {}, target = {}, context = {})
   // 持续伤害每回合比例（用户 2026-11-30「相同的预算，持续伤害应该和一次性伤害差不多，可以略高一点」）：换算式在 MVU_Skill_Runtime
   // 换算持续伤害每回合比例_V1（COST 表在那边），份额跟伤害总系数走；DOT_SCALE 总倍数，默认 1（2026-11-30）。
   const DOT_BUDGET_SHARE = 0.64 * DAMAGE_FORMULA_SCALE * Number(root.__LWCS_TUNE__?.DOT_SCALE ?? 1);
+  function hotTickRatio(effect, magnitude) {
+    const convert = root.__LWCS_SKILL_COST_HELPERS_V1__?.换算持续恢复每回合比例_V1;
+    if (typeof convert !== 'function') throw new Error('battle_preview_skill_semantic_helpers_missing');
+    return convert(effect, magnitude * 100);
+  }
   function dotTickRatio(effect, magnitude) {
     const convert = root.__LWCS_SKILL_COST_HELPERS_V1__?.换算持续伤害每回合比例_V1;
     if (typeof convert !== 'function') throw new Error('battle_preview_skill_semantic_helpers_missing');
@@ -50276,7 +50294,9 @@ function conditionSubject(condition = {}, actor = {}, target = {}, context = {})
       }
     }
     if (/持续恢复|再生|愈合|生命恢复/.test(state)) {
-      combatEffect.hot_heal_ratio = Math.max(Number(combatEffect.hot_heal_ratio || 0), magnitude);
+      // 「持续恢复」按同预算的一次性恢复折算（MVU_Skill_Runtime 换算持续恢复每回合比例_V1）；已挂上的照挂上时的值。
+      const laid = Number(combatEffect.hot_heal_ratio || 0);
+      combatEffect.hot_heal_ratio = state === '持续恢复' ? (laid > 0 ? laid : magnitude > 0 ? hotTickRatio(effect, magnitude) : 0) : Math.max(laid, magnitude);
     }
     // 护卫: what it does is in resolveTargets (the guard takes the single-target hits); the mark itself carries no reduction now.
     if (state === '护卫') combatEffect.guarded = true;
