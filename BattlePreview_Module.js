@@ -4903,6 +4903,10 @@
     const left = ((escapes ? 1 : -1) + others * worth(without)) / (others + 1) + followLeft;
     const success = rules.concede ? 1 : clamp(Number(contest?.successProbability ?? 1), 0, 1);
     const pursuit = rules.concede ? 0 : Math.max(0, Number(contest?.expectedPursuitDamage || 0)) / Math.max(1, readHpMax(actor));
+    // 追击挨的伤势战后代价（Z47-2b，11-30）：留下那支在推演估值里扣了 injuryAfter，离场被追击挨的这几下此前没计（略偏向离场）。
+    // 判定次数按 INJURY_STEP 刻度（期望写法 pursuit ÷ 0.2）+ 单下过 INJURY_BIG_HIT 再判一次；切磋不留战后伤（A1）为 0。LWCS_TUNE EXIT_PURSUIT_INJURY false 关。
+    const pursuitInjury = pursuit > 0 && injuryEnabled() && rules.spar !== true && root.__LWCS_TUNE__?.EXIT_PURSUIT_INJURY !== false
+      ? (pursuit / INJURY_STEP + (pursuit > INJURY_BIG_HIT ? 1 : 0)) * injuryAfterPerCheck(actor) : 0;
     // 没亮武魂不认输（T24 11-18；记忆「撤退 = 胜率严重不足」）: the outlook pictures the actor as it stands, and one with its 武魂
     // still unreleased fights at half panel with none of its 武魂 skills — its chance read so is not its chance. Releasing takes
     // no action of the turn, so it releases first and weighs leaving after (a side out to get away excepted: it flees as it is).
@@ -4911,7 +4915,7 @@
     const unopened = !escapes && spiritReleaseOptions(actor).length > 0 && actor?.__battleRuntime?.spiritHidden !== true &&
       !Object.values(actor?.状态效果 || {}).some(state => state?.战斗效果?.cannot_act === true || state?.战斗效果?.skip_turn === true);
     return Object.freeze({ kind: rules.exit, fate, win: outlook.win, lose: outlook.lose, withoutWin: without.win, withoutLose: without.lose,
-      others, stay, left, escapes, success, pursuit, unopened, ...(follow ? { followStay, followLeft } : {}), delta: unopened ? -1 : success * (left - stay) - pursuit });
+      others, stay, left, escapes, success, pursuit, pursuitInjury, unopened, ...(follow ? { followStay, followLeft } : {}), delta: unopened ? -1 : success * (left - stay) - pursuit - pursuitInjury });
   }
   // WITHDRAW_SUCCESS (方案第 3 条): a side that got someone away (__battleRuntime.withdrawalSuccessSides) with no one left
   // on the field. `sideKey` PLAYER / ENEMY (or a side key); '' any side.
