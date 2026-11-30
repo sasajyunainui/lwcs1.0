@@ -45037,8 +45037,11 @@
     if (declaration.humanShield) return `人盾·${world ? r20UnitLabel(world, String(declaration.humanShield.unitId || '')) : String(declaration.humanShield.unitId || '').split(':').pop()}`;
     const label = kind === 'EQUIP' && declaration.releaseSlot ? (declaration.releaseSlot === '武魂' ? '开武魂' : /^砸(?:装备)?·/.test(String(declaration.releaseSlot)) ? name || '砸控制物' : String(declaration.releaseSlot))
       : declaration.concede === true ? '认输' : kind === 'DEFEND' && declaration.deflect === true ? '卸力' : kind === 'EVADE' && declaration.retreat === true ? '后撤闪避' : name || R20_KIND_LABELS[kind] || kind;
-    const targets = (Array.isArray(declaration.targetIds) ? declaration.targetIds : []).map(String)
+    // 造物（ML2）：当场谁用、交给谁留着。
+    const eaters = preview.deliveryEaters(declaration), keeper = kind === 'RELEASE_SKILL' && !eaters.length ? String(declaration.creationRecipientId || '') : '';
+    const targets = (eaters.length ? eaters : keeper ? [keeper] : Array.isArray(declaration.targetIds) ? declaration.targetIds : []).map(String)
       .filter(id => id && id !== String(declaration.actorId || '')).map(id => world ? r20UnitLabel(world, id) : id.split(':').pop());
+    if (eaters.length || keeper) return `${label}${!eaters.length ? (targets.length ? `·交给${targets.join('、')}留着` : '·留着') : targets.length ? `·递给${targets.join('、')}当场用` : '·当场用'}`;
     return `${mode ? `${mode}·` : ''}${label}${targets.length ? `→${targets.join('、')}` : ''}`;
   }
   // 推演类意图按自估胜算分档（第 5 步：胜算一成上下还写「扩大推演优势」不对）。
@@ -45050,6 +45053,7 @@
     if (kind === 'WITHDRAW' || row.terms?.some(term => term.k === 'leave' && term.v > 0 && kind !== 'OBSERVE')) return '离场';
     if (kind === 'FEINT') return '骗招';
     if (kind === 'GUARD') return '护住队友';
+    if (preview.deliveryEaters(declaration).some(id => id !== String(request.actorId || ''))) return '给队友补给';
     if (role === 'REACTION') return declaration.engagement?.mode === 'CLASH' ? '对轰' : declaration.engagement?.mode === 'PREEMPT' ? '抢先打断'
       : kind === 'DEFEND' && declaration.humanShield ? '拿人挡这一击' : kind === 'DEFEND' && declaration.deflect === true ? '卸开这一击' : declaration.concede === true ? '喊认输' : kind === 'DEFEND' ? '防住这一击' : kind === 'EVADE' && declaration.retreat === true ? '闪开并退到后排' : kind === 'EVADE' ? '躲开这一击' : kind === 'PASS_OPPORTUNITY' ? '硬吃这一击、省下应对' : '以魂技应对';
     if (role === 'COUNTER') return '反击';
