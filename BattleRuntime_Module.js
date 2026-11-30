@@ -9306,6 +9306,35 @@
   // 伤害改向的实战一侧（BattlePreview redirectDamageShares 只在预演里走；实战命中在这里结算，此前改向在实战里只减了伤、减掉的
   // 那份哪也没去）：这一下落到生命的 dealt 之前，各状态按比例拿走的那份——结算修正 伤害转移 给转移对象、伤害分摊 分给同链伙伴、
   // 伤害转治疗 回成生命，装备吸收（S80-A）扣斗铠 / 机甲的耐久。拿走的总量 = dealt ÷ Π(1−比例) − dealt，按各自比例分。
+  // 脱身追击（交战关系，用户 11-21）：丢下缠斗对手的 leaver 被每个不安全的对手追一下——撤离对追击判定（BattlePreview estimateWithdrawal），追上了白挨一下
+  // 普攻，部分追上挨半下；对手被硬控或在蓄力不追（disengageIsSafe）。撤离时追出去的敌人丢下缠着它的人也走这里（Z29 断后）。
+  function settleDisengageStrikes({ combatData = {}, leaver = {}, opponents = [], actionEvent = {}, actionName = '', tag = 'disengage' } = {}) {
+    const facts = [];
+    for (const pursuer of opponents) {
+      if (!previewRuntime.isBattleCapable(leaver) || previewRuntime.disengageIsSafe(combatData, leaver, pursuer)) continue;
+      const estimate = previewRuntime.estimateWithdrawal(leaver, pursuer), roll = Math.random();
+      const outcome = roll < estimate.successProbability ? 'SUCCESS' : roll < estimate.successProbability + estimate.partialProbability ? 'PARTIAL' : 'FAILURE';
+      if (outcome === 'SUCCESS') continue;
+      const strike = Math.max(0, Number(previewRuntime.incomingMoveDamage(pursuer, { actionKind: 'BASIC_ATTACK', targetIds: [previewRuntime.unitId(leaver)] }, leaver, combatData)) || 0);
+      const beforeHp = previewRuntime.readHp(leaver);
+      const afterHp = writeCombatResource(leaver, 'hp', beforeHp - knockdownHeldLoss(leaver, (outcome === 'PARTIAL' ? 0.5 : 1) * strike, knockdownFloorOf(combatData, leaver)));
+      const appliedDamage = Math.max(0, beforeHp - afterHp);
+      if (!(appliedDamage > 1e-9)) continue;
+      facts.push(writeLedgerEvent(combatData, {
+        eventKind: 'hit_result', round: Number(combatData?.回合 || 0),
+        actorId: previewRuntime.unitId(pursuer), actorName: previewRuntime.unitName(pursuer),
+        targetId: previewRuntime.unitId(leaver), targetName: previewRuntime.unitName(leaver), targetIds: [previewRuntime.unitId(leaver)],
+        actionName: tag === 'disengage' ? '脱身追击' : '断后追击', sourceActionName: actionName, actionType: 'WITHDRAW_PURSUIT', actorControl: 'SYSTEM', actionRole: 'REACTION',
+        actionId: actionEvent.actionId, sourceActionId: actionEvent.actionId, parentNodeId: actionEvent.chainNodeId || '', sourceNodeId: actionEvent.chainNodeId || '',
+        result: 'hit', resultState: 'SUCCESS', actionStatus: 'COMPLETED', primaryOutcome: 'pursuit_damage', appliedDamage, factType: 'DAMAGE',
+        effectPrototype: '撤离追击', sourceEffectId: `${actionEvent.actionId}:${tag}:${previewRuntime.unitId(pursuer)}`, operation: 'DAMAGE',
+        meta: { source: 'structured_runtime', [tag]: true, withdrawalOutcome: outcome, pursuerId: previewRuntime.unitId(pursuer),
+          successProbability: estimate.successProbability, partialProbability: estimate.partialProbability, roll,
+          before: beforeHp, after: afterHp, delta: -appliedDamage, damage: appliedDamage, appliedDamage, directHpDamage: true, sourceActionId: actionEvent.actionId },
+      }));
+    }
+    return facts;
+  }
   // 装备的精神防御的损耗（BattlePreview mentalGuardWear）：一下精神攻击达到防守上限的七成就扣耐久，超过上限魂导器当场打碎（斗铠、机甲只扣耐久）。
   function settleMentalGuardWear({ combatData = {}, target = {}, effect = {}, landed = 0, actionEvent = {}, sourceEffectId = '' } = {}) {
     const worn = previewRuntime.mentalGuardWear?.(target, effect, landed) || [], facts = [];
@@ -12196,6 +12225,11 @@
           roll,
         });
         facts.push(withdrawalEvent);
+        // 断后（Z29）：敌人全被缠住时追出去的那个，缠着它的人白打它一下。
+        if (pursuer && Array.isArray(contest.heldBy) && contest.heldBy.length) {
+          const holders = contest.heldBy.map(id => listCombatUnits(combatData).find(unit => String(previewRuntime.unitId(unit)) === id)).filter(Boolean);
+          facts.push(...settleDisengageStrikes({ combatData, leaver: pursuer, opponents: holders, actionEvent, actionName, tag: 'rearguard' }));
+        }
         // 认输与撤离 (认输与撤离方案-20261113 第 2、3 条): leaving is per unit. The unit that conceded (SURRENDERED, 认输) or got
         // away (WITHDRAWN, 撤离) is off the field with the HP and states it has (BattlePreview hasLeftBattle: no one's
         // target, nothing settled on it at round ends); its teammates fight on, and a side with no one left has lost
@@ -14741,29 +14775,7 @@
       const hostile = listCombatUnits(combatData).some(unit => targetIds.has(String(previewRuntime.unitId(unit))) && inferUnitSide(combatData, unit) !== actorSide);
       const opponents = hostile ? previewRuntime.lockedOpponentsOf(combatData, actor) : [];
       if (opponents.length && !opponents.some(unit => targetIds.has(String(previewRuntime.unitId(unit))))) {
-        for (const pursuer of opponents) {
-          if (!previewRuntime.isBattleCapable(actor) || previewRuntime.disengageIsSafe(combatData, actor, pursuer)) continue;
-          const estimate = previewRuntime.estimateWithdrawal(actor, pursuer), roll = Math.random();
-          const outcome = roll < estimate.successProbability ? 'SUCCESS' : roll < estimate.successProbability + estimate.partialProbability ? 'PARTIAL' : 'FAILURE';
-          if (outcome === 'SUCCESS') continue;
-          const strike = Math.max(0, Number(previewRuntime.incomingMoveDamage(pursuer, { actionKind: 'BASIC_ATTACK', targetIds: [previewRuntime.unitId(actor)] }, actor, combatData)) || 0);
-          const beforeHp = previewRuntime.readHp(actor);
-          const afterHp = writeCombatResource(actor, 'hp', beforeHp - knockdownHeldLoss(actor, (outcome === 'PARTIAL' ? 0.5 : 1) * strike, knockdownFloorOf(combatData, actor)));
-          const appliedDamage = Math.max(0, beforeHp - afterHp);
-          if (!(appliedDamage > 1e-9)) continue;
-          facts.push(writeLedgerEvent(combatData, {
-            eventKind: 'hit_result', round: Number(combatData?.回合 || 0),
-            actorId: previewRuntime.unitId(pursuer), actorName: previewRuntime.unitName(pursuer),
-            targetId: previewRuntime.unitId(actor), targetName: previewRuntime.unitName(actor), targetIds: [previewRuntime.unitId(actor)],
-            actionName: '脱身追击', sourceActionName: actionName, actionType: 'WITHDRAW_PURSUIT', actorControl: 'SYSTEM', actionRole: 'REACTION',
-            actionId: actionEvent.actionId, sourceActionId: actionEvent.actionId, parentNodeId: actionEvent.chainNodeId || '', sourceNodeId: actionEvent.chainNodeId || '',
-            result: 'hit', resultState: 'SUCCESS', actionStatus: 'COMPLETED', primaryOutcome: 'pursuit_damage', appliedDamage, factType: 'DAMAGE',
-            effectPrototype: '撤离追击', sourceEffectId: `${actionEvent.actionId}:disengage:${previewRuntime.unitId(pursuer)}`, operation: 'DAMAGE',
-            meta: { source: 'structured_runtime', disengage: true, withdrawalOutcome: outcome, pursuerId: previewRuntime.unitId(pursuer),
-              successProbability: estimate.successProbability, partialProbability: estimate.partialProbability, roll,
-              before: beforeHp, after: afterHp, delta: -appliedDamage, damage: appliedDamage, appliedDamage, directHpDamage: true, sourceActionId: actionEvent.actionId },
-          }));
-        }
+        facts.push(...settleDisengageStrikes({ combatData, leaver: actor, opponents, actionEvent, actionName }));
       }
     }
     // 夹击（T30，BattlePreview pincerCut）：记下这回合谁挨过谁的近身攻击；同一回合里另一人再近身打它，它闪避更难。每回合开始清空（syncBattlePositions）。

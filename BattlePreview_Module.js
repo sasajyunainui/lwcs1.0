@@ -26888,6 +26888,11 @@ function conditionSubject(condition = {}, actor = {}, target = {}, context = {})
     return cost;
   }
 
+  // 断后：离场者的队友里，正缠着这个敌人、能打的（不含离场者本人、召唤物）。
+  function withdrawalHolders(worldSnapshot = {}, leaverId = '', leaverSide = '', pursuer = {}) {
+    return listUnits(worldSnapshot).filter(entry => entry?.unit && entry.side === leaverSide && unitId(entry.unit) !== leaverId && isBattleCapable(entry.unit) &&
+      unitsLocked(worldSnapshot, pursuer, entry.unit) && !disengageIsSafe(worldSnapshot, pursuer, entry.unit)).map(entry => entry.unit);
+  }
   function buildWithdrawalContest(worldSnapshot = {}, actor = {}) {
     const actorId = unitId(actor);
     const actorSide = sideOf(worldSnapshot, actor);
@@ -26916,6 +26921,10 @@ function conditionSubject(condition = {}, actor = {}, target = {}, context = {})
         entry.side !== actorSide
       )
       .sort((left, right) => {
+        // 断后（Z29，用户 2026-12-01）：正被离场者的队友缠住的敌人排在后面——先由没被缠住的去追；全被缠住时最快的那个也能追，
+        // 但缠着它的人白打它一下（heldBy，BattleRuntime 按脱身追击结算）。
+        const heldDelta = Number(withdrawalHolders(worldSnapshot, actorId, actorSide, left.unit).length > 0) - Number(withdrawalHolders(worldSnapshot, actorId, actorSide, right.unit).length > 0);
+        if (heldDelta) return heldDelta;
         const pressureDelta =
           calculateWithdrawalPressure(
             right.unit,
@@ -26947,6 +26956,8 @@ function conditionSubject(condition = {}, actor = {}, target = {}, context = {})
       visiblePursuerIds,
     );
     const pursuer = visiblePursuers[0]?.unit || null;
+    const heldBy = Object.freeze(pursuer ? withdrawalHolders(worldSnapshot, actorId, actorSide, pursuer).map(unit => String(unitId(unit))) : []);
+    recordPreviewDependency(`opportunity:${actorId}:withdrawal:held-by`, heldBy);
     if (!pursuer) {
       const probabilityGroupKey = `withdrawal:${stableHash({
         actorId,
@@ -27015,6 +27026,7 @@ function conditionSubject(condition = {}, actor = {}, target = {}, context = {})
     return Object.freeze({
       pursuerId: unitId(pursuer),
       visiblePursuerIds,
+      heldBy,
       probabilityGroupKey,
       ...estimate,
       outcomeDistribution: Object.freeze([
