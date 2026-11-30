@@ -42702,6 +42702,8 @@
   const R20_RACE_ROUNDS = 12, R20_WIN_VALUE = 1;
   // 输定时仍护身（Z48 B，r20ShadowCore doomGuard）：输面从 R20_GUARD_DOOM_FROM 起线性加满，系数 R20_GUARD_DOOM_SHARE（实测定）。
   const R20_GUARD_DOOM_FROM = 0.9, R20_GUARD_DOOM_SHARE = 0.1;
+  // 这一下自己掉多少的系数（11-30 C，SELF_GUARD）：0 = 旧的 doomGuard。实测定。
+  const R20_SELF_GUARD = 0;
   const R20_RACE_WIN = Number(root.__LWCS_TUNE__?.RACE_WIN ?? 2 * R20_WIN_VALUE), R20_RACE_DISCOUNT = Number(root.__LWCS_TUNE__?.RACE_DISCOUNT ?? 0.85);
   // 蓄力中挨打转去应对的份额（r20Shadow 蓄力 holds）。起始值，实测校准。
   const R20_CHARGE_ABANDON = Number(root.__LWCS_TUNE__?.CHARGE_ABANDON ?? 0.5);
@@ -46136,7 +46138,14 @@
     const leaving = declaration?.concede === true || ['WITHDRAW', 'TRUCE'].includes(actionKind);
     const doomShare = Math.max(0, Number(root.__LWCS_TUNE__?.DOOM_GUARD ?? R20_GUARD_DOOM_SHARE));
     const doomed = doomShare > 0 && !leaving && actorRow !== undefined && raceChances && r20ExitOpen(table.world) ? clamp((Number(raceChances.lose) - R20_GUARD_DOOM_FROM) / (1 - R20_GUARD_DOOM_FROM), 0, 1) : 0;
-    const doomGuard = doomed > 0 ? R20_WIN_VALUE * doomShare * doomed * ((Number(remaining[actorRow]) || 0) - (Number(table.remaining[actorRow]) || 0)) : 0;
+    // 这一下自己掉多少（用户 11-30 定 C，Z46-饱和）：不随胜负饱和消失——一直加「这一手前后行动者剩余的变化 × SELF_GUARD」，取代上面按输面
+    // 门槛起作用的 doomGuard（团战阶段校准输面封顶 0.886，够不着 0.9）。场合同 doomGuard：只在当下能退场（切磋、比赛、可撤离实战）时；
+    // 退不了场（生死斗等）照旧拼死（DOOM_SPEND）。离场候选不计。新底座 3v3 118 局：重击应对 48% 在已判输时，最好的防御只比让过高 0.002。
+    // LWCS_TUNE SELF_GUARD（系数，默认 R20_SELF_GUARD；0 = 回到 doomGuard）。
+    const selfShare = Math.max(0, Number(root.__LWCS_TUNE__?.SELF_GUARD ?? R20_SELF_GUARD));
+    const selfDelta = (Number(remaining[actorRow]) || 0) - (Number(table.remaining[actorRow]) || 0);
+    const selfGuard = selfShare > 0 && !leaving && actorRow !== undefined && r20ExitOpen(table.world) ? R20_WIN_VALUE * selfShare * selfDelta : 0;
+    const doomGuard = selfShare > 0 ? selfGuard : doomed > 0 ? R20_WIN_VALUE * doomShare * doomed * selfDelta : 0;
     // 伤势的战后代价（Z47 第二期 A，用户 11-29「按草案做」）：推演到结束时己方（含队友，不含召唤物）每人预期判定次数（r20Race injuryChecks，含这一手的）
     // × 每判一次的预期战后代价（BattlePreview injuryAfterPerCheck：受伤概率 × 部位再升一级的单价 轻 0.05 / 重 0.20 / 断肢 0.60，同 postBattleCostShare
     // 「自己 = 1」的尺度）× 场合（切磋 0：不留战后伤，用户 11-30；比赛 / 实战 / 生死斗 1）。不算给敌方造成的。用途：输定且能退场时保住自己有价值（还手硬吃根因之一）。
