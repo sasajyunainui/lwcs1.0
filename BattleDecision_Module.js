@@ -41084,7 +41084,11 @@
     let held = 0;
     for (const state of stateEntries(unit)) {
       if (!root.__LWCS_BATTLE_RUNTIME__.structuredControlConsumesActiveOpportunity(state) || state?.__回合末解除 === true) continue;
-      held = Math.max(held, clamp(Number(state.__previewApplicationProbability ?? 1), 0, 1) * Math.max(1, Number(state.duration ?? state.持续回合) || 1));
+      // 挣脱（K61，11-30）：同 r20Control 以后再控的写法，拘束 / 眩晕按 1 − struggleChance 折（运行时每到被控者的回合先挣脱一次）。
+      // 此前这一手刚挂上的控制不折挣脱，推演里被控者整段打不回（真打出却没记打回：精神 57%、元素 41%，对手侧 5%）。LWCS_TUNE HELD_STRUGGLE true 开。
+      const caster = root.__LWCS_TUNE__?.HELD_STRUGGLE === true && r20World && state.来源ID ? findUnitInWorld(r20World, state.来源ID) : null;
+      const hold = caster ? 1 - clamp(Number(preview.struggleChance(unit, caster, state)) || 0, 0, 1) : 1;
+      held = Math.max(held, clamp(Number(state.__previewApplicationProbability ?? 1), 0, 1) * Math.max(1, Number(state.duration ?? state.持续回合) || 1) * hold);
     }
     return held;
   }
