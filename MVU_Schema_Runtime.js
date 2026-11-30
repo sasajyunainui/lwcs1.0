@@ -5515,6 +5515,7 @@ function 规范化Schema根转换_V1(data = {}, 选项 = {}) {
         const 倍率 = TypeMultipliers[取角色主武魂系别_V1(角色数据)] || TypeMultipliers['强攻系'];
         系别倍率 = Number(倍率?.vit_max || 1);
       }
+      系别倍率 = Math.max(系别倍率, Number(读取本命反哺倍率_V1(角色数据)?.vit_max) || 0);
       const 底子波动 = Math.max(0.1, Number(属性.底子波动 || 1));
       let 体力上限 =
         Math.floor(Number(基础属性.vit_max || 0) * Math.max(0.1, 系别倍率 || 1) * 底子波动) +
@@ -5940,6 +5941,7 @@ function 规范化Schema根转换_V1(data = {}, 选项 = {}) {
         const 倍率 = TypeMultipliers[取角色主武魂系别_V1(角色数据)] || TypeMultipliers['强攻系'];
         系别倍率 = Number(倍率?.men_max || 1);
       }
+      系别倍率 = Math.max(系别倍率, Number(读取本命反哺倍率_V1(角色数据)?.men_max) || 0);
       const 底子波动 = Math.max(0.1, Number(属性.底子波动 || 1));
       let 精神力上限 = Math.floor(
         (Math.floor(Number(基础属性.men_max || 0) * Math.max(0.1, 系别倍率 || 1) * 底子波动) +
@@ -8929,6 +8931,9 @@ function 规范化角色Schema_V1(char) {
     } else {
       maxTypeMult = { ...(TypeMultipliers[取角色主武魂系别_V1(char)] || TypeMultipliers['强攻系']) };
     }
+    // 本命召唤兽反哺（Z63，读取本命反哺倍率_V1）：逐项取大，魂力不动。
+    const 本命反哺 = 读取本命反哺倍率_V1(char);
+    if (本命反哺) for (const 键 of Object.keys(本命反哺)) maxTypeMult[键] = Math.max(maxTypeMult[键], 本命反哺[键]);
     const typeMult = maxTypeMult;
     const hiddenVar = char.属性.底子波动;
     const 自然魂力基准 = Math.floor(base.sp_max * typeMult.sp_max * hiddenVar);
