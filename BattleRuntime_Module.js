@@ -3624,6 +3624,10 @@
       const stateKey = `__equipment_passive__${previewRuntime.stableHash({ source, effect })}`;
       const stateName = `装备被动:${String(source.来源物品 || '').trim()}:${String(source.技能名 || '被动技能').trim()}`;
       const panel = equipmentPassivePanel(effect);
+      // 精神防护魂导器（BattlePreview soulToolMentalGuard）：按防守上限挡，不走普通的限定减伤。
+      const mentalGuard = previewRuntime.soulToolMentalGuard?.(effect, source) || null;
+      const passiveCombat = equipmentPassiveCombatEffect(effect, source);
+      if (mentalGuard) delete passiveCombat.damage_reduction_limited;
       activeStateKeys.add(stateKey);
       unit.状态效果[stateKey] = {
         ...effect,
@@ -3632,7 +3636,8 @@
         类型: String(effect.类型 || 'buff').trim() || 'buff',
         duration: 1000000,
         持续回合: 1000000,
-        战斗效果: equipmentPassiveCombatEffect(effect, source),
+        战斗效果: passiveCombat,
+        ...(mentalGuard ? { __精神防护: { ...mentalGuard, factor: 1 } } : {}),
         面板修改比例: panel.ratio,
         面板固定修正: panel.fixed,
         __equipmentSourceItem: String(source.来源物品 || '').trim(),
@@ -9301,6 +9306,34 @@
   // 伤害改向的实战一侧（BattlePreview redirectDamageShares 只在预演里走；实战命中在这里结算，此前改向在实战里只减了伤、减掉的
   // 那份哪也没去）：这一下落到生命的 dealt 之前，各状态按比例拿走的那份——结算修正 伤害转移 给转移对象、伤害分摊 分给同链伙伴、
   // 伤害转治疗 回成生命，装备吸收（S80-A）扣斗铠 / 机甲的耐久。拿走的总量 = dealt ÷ Π(1−比例) − dealt，按各自比例分。
+  // 装备的精神防御的损耗（BattlePreview mentalGuardWear）：一下精神攻击达到防守上限的七成就扣耐久，超过上限魂导器当场打碎（斗铠、机甲只扣耐久）。
+  function settleMentalGuardWear({ combatData = {}, target = {}, effect = {}, landed = 0, actionEvent = {}, sourceEffectId = '' } = {}) {
+    const worn = previewRuntime.mentalGuardWear?.(target, effect, landed) || [], facts = [];
+    worn.forEach(({ stateKey, guard, hit, cap, broken, wear }) => {
+      const state = target.状态效果?.[stateKey];
+      if (!state) return;
+      const base = { eventKind: 'resource_change', round: Number(combatData?.回合 || 0), actorId: previewRuntime.unitId(target), actorName: previewRuntime.unitName(target),
+        targetId: previewRuntime.unitId(target), targetName: previewRuntime.unitName(target), actorControl: 'SYSTEM', actionRole: 'STATE_TICK',
+        sourceActionId: String(actionEvent?.actionId || ''), result: 'loss', resultState: 'LOSS', primaryOutcome: 'resource_reduced', operation: 'REDUCE', allowImplicitActionSource: true };
+      if (guard.key) {
+        const drained = previewRuntime.drainSoulToolGear?.(combatData, { holderId: previewRuntime.unitId(target), key: guard.key }, broken ? Number.MAX_SAFE_INTEGER : wear);
+        if (!drained) return;
+        if (drained.scrapped) syncEquipmentPassiveRuntime(target, Number(combatData?.当前世界tick ?? combatData?.当前tick ?? 0), { rebuildFinal: true });
+        facts.push(writeLedgerEvent(combatData, { ...base, actionName: drained.gear.name, actionType: 'soul_tool_wear', ruleCode: drained.scrapped ? 'SOUL_TOOL_SCRAPPED' : 'SOUL_TOOL_WEAR',
+          meta: { source: 'soul_tool_wear', cause: 'mental_guard', gearName: drained.gear.name, gearKey: drained.gear.key, overflow: wear, hit, guardCap: cap,
+            durabilityBefore: drained.before, durabilityAfter: drained.after, durabilityMax: drained.durability, scrapped: drained.scrapped, sourceEffectId, auditOnly: !drained.scrapped } }));
+        return;
+      }
+      if (!state.__装备释放) return;
+      const before = Math.max(0, Number(state.__装备耐久) || 0), after = Math.max(0, before - wear);
+      target.状态效果[stateKey] = previewRuntime.armourStateAtDurability(state, after);
+      target.final = buildCombatFinalStats(target);
+      facts.push(writeLedgerEvent(combatData, { ...base, actionName: String(state.状态 || state.__装备释放), actionType: 'armour_absorb', ruleCode: 'ARMOUR_ABSORB',
+        meta: { source: 'armour_absorb', cause: 'mental_guard', slot: state.__装备释放, stateKey, absorbed: wear, hit, guardCap: cap, durabilityBefore: before, durabilityAfter: after,
+          durabilityMax: Number(state.__装备耐久上限) || 0, sourceEffectId, auditOnly: true } }));
+    });
+    return facts;
+  }
   function applyRuntimeDamageRedirects({ combatData = {}, actor = {}, target = {}, dealt = 0, action = {}, actionEvent = {}, actionRole = 'ACTIVE', facts = [], sourceEffectId = '' } = {}) {
     const redirects = Object.entries(target?.状态效果 || {}).flatMap(([key, state]) =>
       (Array.isArray(state?.战斗效果?.damage_redirect) ? state.战斗效果.damage_redirect : []).map(entry => ({ entry, state, key })));
@@ -13476,6 +13509,7 @@
               shieldBefore + hpDamageLimit,
               settledSegmentDamage,
             ));
+            facts.push(...settleMentalGuardWear({ combatData, target, effect, landed: settledSegmentDamage, actionEvent, sourceEffectId }));
             // 魂导器展开的护盾（用户 2026-11-24 选甲）：挡在护盾以内的伤害不伤魂导器；这一下把它打穿时，穿过去的那部分照常打到人，
             // 同时按同样的量扣魂导器耐久，归零即报废（BattlePreview drainSoulToolGear）。
             const toolShieldSources = Object.fromEntries(Object.entries(target?.状态效果 || {})

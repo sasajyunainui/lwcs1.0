@@ -3471,6 +3471,7 @@
       incomingDamageMultiplier,
       outgoingDamageLimited: Object.freeze(outgoingDamageLimited),
       incomingDamageLimited: Object.freeze(incomingDamageLimited),
+      mentalGuards: mentalGuardsOf(unit),
       outgoingHitAdjustment,
       outgoingArmorPenRatio,
       incomingDefenseStripRatio,
@@ -3516,7 +3517,8 @@
       Object.is(left.incomingAvoidanceAdjustment, right.incomingAvoidanceAdjustment) &&
       Object.is(left.incomingAttackOpening, right.incomingAttackOpening) &&
       outgoingDamageLimitedEqual &&
-      incomingDamageLimitedEqual;
+      incomingDamageLimitedEqual &&
+      (left.mentalGuards === right.mentalGuards || (left.mentalGuards?.length || 0) === 0 && (right.mentalGuards?.length || 0) === 0);
   }
 
   function buildMechanicalProjectionContextEntries(
@@ -7700,7 +7702,10 @@
     // 属性相生相克（T28, elementDamageProfile）.
     const elementProfile = elementDamageProfile(effect, actor, target);
     const normalizedActionMultiplier = Math.max(0, Number(actionDamageMultiplier ?? 1)) * detonationDamageMultiplier(effect, target) * (elementProfile ? elementProfile.multiplier : 1);
-    const rawDamage = Math.max(0, baseRawDamage * normalizedActionMultiplier);
+    const plainDamage = Math.max(0, baseRawDamage * normalizedActionMultiplier);
+    // 装备的精神防御（armourMentalGuard）：每段单独挡。
+    const mentalGuards = damageClass === 'MENTAL' && plainDamage > 0 && mentalGuardApplies(effect) ? targetProfile?.mentalGuards || mentalGuardsOf(target) : MENTAL_GUARD_NONE;
+    const rawDamage = mentalGuards.length ? mentalGuardLeft(mentalGuards, plainDamage / segments) * segments : plainDamage;
     const modifierAttribution = modifierAttributionEnabled
       ? buildDamageModifierAttribution({
           actor,
@@ -7719,7 +7724,7 @@
           limitedOutgoingMultiplier,
           limitedIncomingMultiplier,
           actionDamageMultiplier: normalizedActionMultiplier,
-          rawDamage,
+          rawDamage: plainDamage,
         })
       : Object.freeze([]);
     return Object.freeze({
@@ -9058,7 +9063,9 @@
     if (
       String(effect?.原型 || '').trim() === '结算修正' &&
       String(effect?.结算 || '').trim() === '受到伤害' &&
-      String(effect?.目标 || '自身').trim() === '自身'
+      String(effect?.目标 || '自身').trim() === '自身' &&
+      // 精神防护魂导器（soulToolMentalGuard）常驻按防守上限挡，不再走每次受击的那份减伤。
+      !(Number(effect?.__魂导器等级) > 0 && limitedAttackTypes(effect?.限定攻击类型).length === 1 && limitedAttackTypes(effect?.限定攻击类型)[0] === '精神攻击')
     ) return '受击前';
     return '';
   }
@@ -10143,6 +10150,63 @@ function conditionSubject(condition = {}, actor = {}, target = {}, context = {})
     return /神/.test(text) ? 5 : /红/.test(text) ? 4 : /黑/.test(text) ? 3 : /紫/.test(text) ? 2 : 1;
   }
   const armourAbsorbRatio = (slot, item) => Math.min(4, armourGrade(slot, item)) * 0.1;
+  /* 装备的精神防御（用户 2026-12-01：「防精神力攻击非常重要的就是魂导器等装备。斗铠的头盔/黑级以上机甲也可以增加精神防御效果……要让和这些装备/道具的适配级别的
+     同级别精神系的精神攻击魂技也能造成一定的伤害才行，但是只防御由精神力驱动的直接攻击，不影响精神力驱动的控制等其他魂技」「道具超过防守上限会被打碎，
+     达到防守上限的7成以上的攻击会削弱道具耐久」）：
+     来源三种——释放了的斗铠（头盔部件还在）、释放了的黑级以上机甲、装配着的精神防护魂导器（装备技能里被动的「受到伤害 −X% 限定精神攻击」）。
+     每个来源：一下精神攻击挡掉 ratio × min(这一下, 防守上限)，上限 = 适配等级标准生命 × MENTAL_GUARD_CAP；几件一起最多挡 MENTAL_GUARD_TOTAL，
+     所以同级精神系的精神攻击照样打得进来（同级中位约标准生命 0.17、p90 0.27～0.47，lwcs-runs/effects/mental-hit-size.mjs）。
+     只管精神攻击的伤害结算（分段按每段算），不管状态、减益，也不管控制附带的精神损耗。损耗见 BattleRuntime settleMentalGuardWear：
+     一下达到上限的 MENTAL_GUARD_WEAR_FROM 就按挡掉的量扣耐久，超过上限魂导器当场打碎（斗铠、机甲不当场碎，只多扣）。
+     适配等级：斗铠 等效等级（缺省穿戴者等级）、机甲 黑 75 / 红 89 / 神 99、魂导器 对应等级。 */
+  const MENTAL_GUARD_SHARE = Object.freeze({ 斗铠: Object.freeze([0, 0.10, 0.15, 0.20, 0.25]), 机甲: Object.freeze([0, 0, 0, 0.15, 0.20, 0.25]) });
+  const MENTAL_GUARD_MECHA_LEVEL = Object.freeze([0, 0, 0, 75, 89, 99]);
+  const MENTAL_GUARD_CAP = 0.4, MENTAL_GUARD_WEAR_FROM = 0.7, MENTAL_GUARD_TOTAL = 0.5, MENTAL_GUARD_NONE = Object.freeze([]);
+  function armourMentalGuard(unit = {}, slot = '', item = {}) {
+    const grade = armourGrade(slot, item), shares = MENTAL_GUARD_SHARE[slot] || MENTAL_GUARD_NONE, ratio = Number(shares[Math.min(grade, shares.length - 1)]) || 0;
+    if (!(ratio > 0)) return null;
+    // 头盔：部件表里有头盔且没坏；没有部件记录的（整套旧档）按齐全算。
+    const parts = slot === '斗铠' && item?.部件 && typeof item.部件 === 'object' && Object.keys(item.部件).length ? item.部件 : null;
+    if (parts && (!parts.头盔 || /损毁|破损|无/.test(String(parts.头盔.状态 || '')))) return null;
+    const level = slot === '机甲' ? MENTAL_GUARD_MECHA_LEVEL[grade]
+      : Math.floor(Number(item?._属性加成?.等效等级) || Number(unit?.属性?.等级 ?? unit?.等级 ?? unit?.level) || 1);
+    return { ratio, level };
+  }
+  // 装配的魂导器的一条被动是不是精神防护（BattleRuntime syncEquipmentPassiveRuntime 用）：只限定精神攻击的受到伤害降低。
+  function soulToolMentalGuard(effect = {}, source = {}) {
+    const slot = String(source?.来源槽位 || '').trim();
+    if (!slot.startsWith('魂导器.') || String(effect?.原型 || '').trim() !== '结算修正' || String(effect?.结算 || '').trim() !== '受到伤害') return null;
+    const types = limitedAttackTypes(effect?.限定攻击类型), ratio = -parseSignedValue(effect?.数值, 1), level = Number(effect?.__魂导器等级) || 0;
+    if (types.length !== 1 || types[0] !== '精神攻击' || !(ratio > 0) || !(level > 0)) return null;
+    return { ratio: Math.min(MENTAL_GUARD_TOTAL, ratio), level, key: `魂导器:${slot.slice('魂导器.'.length)}` };
+  }
+  const mentalGuardCap = level => MENTAL_GUARD_CAP * (Number(typeof root.__LWCS_GET_BASE_STATS__ === 'function' ? levelBaseStats(Math.max(1, Number(level) || 1))?.vit_max : 0) || 0);
+  const mentalGuardApplies = effect => String(effect?.原型 || '伤害结算').trim() === '伤害结算' && effect?.来源 !== MENTAL_WEAR_STATE;
+  const mentalGuardShare = guard => Math.max(0, Number(guard?.ratio) || 0) * Math.max(0, Number(guard?.factor ?? 1) || 0);
+  function mentalGuardsOf(unit = {}) {
+    const guards = stateEntries(unit, 'INCOMING_DAMAGE').map(([, state]) => state?.__精神防护).filter(guard => mentalGuardShare(guard) > 0);
+    return guards.length ? guards : MENTAL_GUARD_NONE;
+  }
+  // 一下精神攻击 hit 挡完剩多少。
+  function mentalGuardLeft(guards, hit) {
+    let left = hit;
+    for (const guard of guards) left -= mentalGuardShare(guard) * Math.min(left, mentalGuardCap(guard.level));
+    return Math.max(left, hit * (1 - MENTAL_GUARD_TOTAL));
+  }
+  // 挡过以后落下的一下（landed，应对减过的）反推挡之前多大，以及每件要扣多少耐久、碎不碎（实战用）。
+  function mentalGuardWear(unit = {}, effect = {}, landed = 0) {
+    if (!(landed > 0) || classifyDamageType(effect?.伤害类型) !== 'MENTAL' || !mentalGuardApplies(effect)) return MENTAL_GUARD_NONE;
+    const entries = Object.entries(unit?.状态效果 || {}).filter(([, state]) => mentalGuardShare(state?.__精神防护) > 0);
+    if (!entries.length) return MENTAL_GUARD_NONE;
+    const guards = entries.map(([, state]) => state.__精神防护);
+    let low = landed, high = landed / (1 - MENTAL_GUARD_TOTAL) + 1;
+    for (let step = 0; step < 40; step += 1) { const middle = (low + high) / 2; if (mentalGuardLeft(guards, middle) < landed) low = middle; else high = middle; }
+    return entries.map(([stateKey, state]) => {
+      const guard = state.__精神防护, cap = mentalGuardCap(guard.level);
+      if (!(cap > 0) || high < cap * MENTAL_GUARD_WEAR_FROM) return null;
+      return { stateKey, guard, hit: high, cap, broken: high > cap, wear: mentalGuardShare(guard) * high };
+    }).filter(Boolean);
+  }
   const armourReleaseWindup = (slot, item) => (slot === '斗铠' ? armourGrade(slot, item) >= 2 : armourGrade(slot, item) >= 5) ? 10 : 20;
   function armourDurabilityMax(unit = {}, slot = '', item = {}) {
     const declared = Number(item?.耐久上限);
@@ -10167,17 +10231,17 @@ function conditionSubject(condition = {}, actor = {}, target = {}, context = {})
     const max = Math.max(1, Number(state.__装备耐久上限) || 1);
     const factor = durability <= 0 ? 0 : durability / max < 0.5 ? 0.5 : 1;
     const ratio = Math.max(0, Number(state.__装备吸收比例) || 0) * factor;
-    return { ...state, __装备耐久: Math.max(0, durability),
+    return { ...state, __装备耐久: Math.max(0, durability), ...(state.__精神防护 ? { __精神防护: { ...state.__精神防护, factor } } : {}),
       面板固定修正: Object.fromEntries(Object.entries(state.__装备加成 || {}).map(([key, value]) => [key, Math.round(Number(value) * factor)])),
       战斗效果: { ...(state.战斗效果 || {}), received_damage_mult: Math.max(0, 1 - ratio), damage_redirect: ratio > 0 ? [{ kind: 'absorb', ratio }] : [] } };
   }
   function armourReleaseEffect(unit = {}, slot = '', item = wornArmour(unit, slot)) {
     const max = armourDurabilityMax(unit, slot, item), durability = armourDurability(unit, slot, item);
     const factor = durability <= 0 ? 0 : durability / max < 0.5 ? 0.5 : 1;
-    const bonus = wornEquipmentPanelBonus(unit, slot), ratio = armourAbsorbRatio(slot, item);
+    const bonus = wornEquipmentPanelBonus(unit, slot), ratio = armourAbsorbRatio(slot, item), guard = armourMentalGuard(unit, slot, item);
     return { 原型: '结算修正', 目标: '自身', 结算: '装备吸收', 数值: `-${Math.round(ratio * factor * 100)}%`, 持续回合: ARMOUR_LASTING_ROUNDS, 生效方式: '独立生效',
       状态: `${slot}释放`, 面板固定修正: Object.fromEntries(Object.entries(bonus).map(([key, value]) => [key, Math.round(value * factor)])),
-      __装备释放: slot, __装备耐久: durability, __装备耐久上限: max, __装备吸收比例: ratio, __装备加成: { ...bonus } };
+      __装备释放: slot, __装备耐久: durability, __装备耐久上限: max, __装备吸收比例: ratio, __装备加成: { ...bonus }, ...(guard ? { __精神防护: { ...guard, factor } } : {}) };
   }
   // What a battle's round start puts on: the 未释放 state of each worn 斗铠 / 机甲 that lacks it (a release cancels it).
   function armourUnreleasedStates(unit = {}) {
@@ -11793,7 +11857,7 @@ function conditionSubject(condition = {}, actor = {}, target = {}, context = {})
     const added = [];
     if (main) added.push({ 原型: '伤害结算', ...carry(main), 伤害类型: '精神攻击', 威力倍率: plan.power, 结算标签: '标准伤害' });
     if (lasting) {
-      const strike = { 原型: '伤害结算', 目标: lasting.目标 ?? '单体', 伤害类型: '精神攻击', 威力倍率: plan.dot,
+      const strike = { 原型: '伤害结算', 目标: lasting.目标 ?? '单体', 伤害类型: '精神攻击', 威力倍率: plan.dot, 来源: MENTAL_WEAR_STATE,
         ...(lasting.对应等级 !== undefined ? { 对应等级: lasting.对应等级 } : {}) };
       const targets = knownTargets || (Array.isArray(declaration?.targetIds) ? declaration.targetIds : []).map(id => findUnit(world || {}, String(id))).filter(unit => unit && unit !== actor);
       const shares = Object.fromEntries(targets.map(unit => [unitId(unit), Math.round(clamp(calculateBaseDamage(strike, actor, unit, null,
@@ -13571,7 +13635,7 @@ function conditionSubject(condition = {}, actor = {}, target = {}, context = {})
       面板修改比例: deriveStatePanelRatios(effect),
       面板固定修正: cloneValue(effect?.面板固定修正 || {}),
       ...(effect?.__装备释放 ? { __装备释放: effect.__装备释放, __装备耐久: Number(effect.__装备耐久) || 0, __装备耐久上限: Number(effect.__装备耐久上限) || 1,
-        __装备吸收比例: Number(effect.__装备吸收比例) || 0, __装备加成: cloneValue(effect.__装备加成 || {}) } : {}),
+        __装备吸收比例: Number(effect.__装备吸收比例) || 0, __装备加成: cloneValue(effect.__装备加成 || {}), ...(effect.__精神防护 ? { __精神防护: cloneValue(effect.__精神防护) } : {}) } : {}),
     };
     if (existingEntry && String(effect?.原型 || '').trim() === '状态施加') {
       const merged = root.__LWCS_BATTLE_RUNTIME__.mergeRuntimeCondition(existingEntry[1], nextState, effect);
@@ -28180,6 +28244,8 @@ function conditionSubject(condition = {}, actor = {}, target = {}, context = {})
     soulExhaustState,
     armourReleaseState,
     armourStateAtDurability,
+    soulToolMentalGuard,
+    mentalGuardWear,
     armourDurabilityMax,
     settlementLinkPartners,
     damageTransferReceiver,
