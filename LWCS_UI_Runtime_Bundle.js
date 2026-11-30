@@ -1,6 +1,6 @@
 /* 此文件由 Build_Runtime_Bundles.cjs 生成，禁止直接编辑。 */
 ;
-/* sources-sha256: LWCS_Location_Path.js:d483d4dfbbe0ae338fc379acba9fb7b6a2cdeedb16573650dd58930ab08dd205|LWCS_Message_Semantics.js:e5f1994102ba6f4952bcb26b7738625c71017973f2394702fc741fcb512c074a|LWCS_Host_Compatibility.js:79f8a996a913b1ebd6f50fdbd3e11653e67142c69ddfda4e46f8ac55b7e8a608|LWCS_TT_AutoUpdate_Debug.js:eac053d8254946452ab7dd84782ebd3ef6051da9fdd2cbcff5318e5d22f8847e|LWCS_Database_Adapter.js:bd356163d184e6a6190653498cdc4e7f869cc218300cda0b611dfd26ec3c572a|mvu_logic_bridge.js:78e19aa2d875c19cd16757eb18aea57dadd106c8fde90271520410f4af2fe81f|cockpit/designer-model.js:2c9a7f9138937b4a78da5dd15b0ab3133d92f557760e2adc85d078199717a447|cockpit/locations.js:643eb8e5b8825c411b5467585e53e126be2f27cd4bf7ce247fe292a085a1ccf7|cockpit/cockpit.js:3918de44bc55238469a281fd0110d658159a97e0dc087f0e5f13c614b414d141|cockpit/pages-role.js:27bf5ed939a8ef0de80a10bb5a6c2114c41cd6f6ce0d8344d37fbfec3b95a0eb|cockpit/designer-sim.js:17f7d4c4048c846074f0ef7c06050b2addd43616466175bd38c370bc00c8dde4|cockpit/designer-ui.js:3186f2fe7ee869fba3ae8c23982d2557a0128152974a1f2763b82690b6be954b|cockpit/pages-ability.js:ea8009c57ae78294a2cd950b702533ac77b0f0c0c8979f0628ac07cf2dcfd710|cockpit/pages-supplies.js:4a0c021d1c0b4e4038dafb49ce66259c6d7230e0ba28cadbb23f833d01b7dfd5|cockpit/pages-map.js:a3cc0f336be9a112c227b6240933b32f12b4dd56fb316bf811fd18adca2d1ea8|cockpit/pages-world.js:14f0089a4d639c1aa625e70295bd5fba84299910f5f7cfe26747547d47adac82|cockpit/pages-terminal.js:8aabecf5ea039b0619e36c13bbb6f2b7b2053e8d730c69cf90b8ff1f6adb6af1|TradeUI_Module.js:c0421946e544aa53bc6035e4787ae28e391fa0281d47dd971eb0fb8a879ede74|ProfessionUI_Module.js:ba25aa1b65bb9da7020e3730ee57b7ecb92d06cdad338293cb5cb43ccb541afa|CompetitionPrivilegeUI_Module.js:8f21922d81f3b5b5de09a7e109ed8ad2978495b3910d5a2fb57274736174eca2|BattlePreview_Module.js:ec257522718a666d4a91d4babac744b408723d8dd2ae09f2ab4b64b280f193e1|BehaviorDecisionPipeline_Module.js:c5bf45e392869a6ab1e0f7c46d9b3277f1517f3e7f090e7fdd8f58a360cb47f7|BattleDecision_Module.js:a963b2e8f9f9168dcc2142c617de211510f9ca40c255ea7e712f186986c3c26a|BattleRuntime_Module.js:c680f2b2ccc9d0c3d658d138d6c9b257f854f4ca5b294efd3dbeccd9aa4bae5e|BattleReport_Module.js:dc1f9ecc6b402bc2d1b690c7fd1189774a2a46e01e776c3f0c97d938e92d7a54|BattleUI_Module.js:05cbb608858bca66a1997e0267f013131055bc795c313116e289d92d601e35e5|Database_Module.js:8d26f2b0aa9d71f29415d5e2b75dce414eeadb9918d10e36db49d54d6829f60f */
+/* sources-sha256: LWCS_Location_Path.js:d483d4dfbbe0ae338fc379acba9fb7b6a2cdeedb16573650dd58930ab08dd205|LWCS_Message_Semantics.js:e5f1994102ba6f4952bcb26b7738625c71017973f2394702fc741fcb512c074a|LWCS_Host_Compatibility.js:79f8a996a913b1ebd6f50fdbd3e11653e67142c69ddfda4e46f8ac55b7e8a608|LWCS_TT_AutoUpdate_Debug.js:eac053d8254946452ab7dd84782ebd3ef6051da9fdd2cbcff5318e5d22f8847e|LWCS_Database_Adapter.js:bd356163d184e6a6190653498cdc4e7f869cc218300cda0b611dfd26ec3c572a|mvu_logic_bridge.js:a1d819b46de4fc6384144e7f285c4b928c3b108f67466613ed55c061e10550db|cockpit/designer-model.js:25f8e3919cd825095f235dc07fff7a4cd3861c048d81f1f6a1c77803c6cfb72f|cockpit/locations.js:643eb8e5b8825c411b5467585e53e126be2f27cd4bf7ce247fe292a085a1ccf7|cockpit/cockpit.js:3918de44bc55238469a281fd0110d658159a97e0dc087f0e5f13c614b414d141|cockpit/pages-role.js:27bf5ed939a8ef0de80a10bb5a6c2114c41cd6f6ce0d8344d37fbfec3b95a0eb|cockpit/designer-sim.js:17f7d4c4048c846074f0ef7c06050b2addd43616466175bd38c370bc00c8dde4|cockpit/designer-ui.js:3186f2fe7ee869fba3ae8c23982d2557a0128152974a1f2763b82690b6be954b|cockpit/pages-ability.js:ea8009c57ae78294a2cd950b702533ac77b0f0c0c8979f0628ac07cf2dcfd710|cockpit/pages-supplies.js:4a0c021d1c0b4e4038dafb49ce66259c6d7230e0ba28cadbb23f833d01b7dfd5|cockpit/pages-map.js:a3cc0f336be9a112c227b6240933b32f12b4dd56fb316bf811fd18adca2d1ea8|cockpit/pages-world.js:14f0089a4d639c1aa625e70295bd5fba84299910f5f7cfe26747547d47adac82|cockpit/pages-terminal.js:8aabecf5ea039b0619e36c13bbb6f2b7b2053e8d730c69cf90b8ff1f6adb6af1|TradeUI_Module.js:c0421946e544aa53bc6035e4787ae28e391fa0281d47dd971eb0fb8a879ede74|ProfessionUI_Module.js:ba25aa1b65bb9da7020e3730ee57b7ecb92d06cdad338293cb5cb43ccb541afa|CompetitionPrivilegeUI_Module.js:8f21922d81f3b5b5de09a7e109ed8ad2978495b3910d5a2fb57274736174eca2|BattlePreview_Module.js:ec257522718a666d4a91d4babac744b408723d8dd2ae09f2ab4b64b280f193e1|BehaviorDecisionPipeline_Module.js:c5bf45e392869a6ab1e0f7c46d9b3277f1517f3e7f090e7fdd8f58a360cb47f7|BattleDecision_Module.js:a963b2e8f9f9168dcc2142c617de211510f9ca40c255ea7e712f186986c3c26a|BattleRuntime_Module.js:c680f2b2ccc9d0c3d658d138d6c9b257f854f4ca5b294efd3dbeccd9aa4bae5e|BattleReport_Module.js:dc1f9ecc6b402bc2d1b690c7fd1189774a2a46e01e776c3f0c97d938e92d7a54|BattleUI_Module.js:05cbb608858bca66a1997e0267f013131055bc795c313116e289d92d601e35e5|Database_Module.js:8d26f2b0aa9d71f29415d5e2b75dce414eeadb9918d10e36db49d54d6829f60f */
 ;
 /* source: LWCS_Location_Path.js */
 /* LWCS 地点路径：存档地点树的共用解析（交易模块、桥接、座舱共用） */
@@ -15445,6 +15445,7 @@
         '免伤',
         '霸体',
         '免死/锁血',
+        '精神防护',
         '无敌金身',
         '伤害反射',
         '伤害转移',
@@ -20795,6 +20796,12 @@
           createSkillDesignerNumberParam('duration', '持续回合', '2', '1'),
           createSkillDesignerSelectParam('immuneLevel', '免控级别', SKILL_DESIGNER_PARAM_IMMUNE_LEVEL_OPTIONS),
           createSkillDesignerNumberParam('reduceRatio', '额外减伤', '0.2'),
+        ];
+      case '精神防护':
+        return [
+          createSkillDesignerNumberParam('reduceRatio', '精神减伤', '0.35'),
+          createSkillDesignerNumberParam('abnormalResistance', '异常抗性', '0.25'),
+          createSkillDesignerNumberParam('duration', '持续回合', '2', '1'),
         ];
       case '免死/锁血':
         return [
@@ -37303,6 +37310,7 @@ ${播报文本}
         '免伤',
         '霸体',
         '免死/锁血',
+        '精神防护',
         '无敌金身',
         '伤害反射',
         '伤害转移',
@@ -43762,6 +43770,12 @@ ${播报文本}
           createSkillDesignerNumberParam('duration', '持续回合', '2', '1'),
           createSkillDesignerSelectParam('immuneLevel', '免控级别', SKILL_DESIGNER_PARAM_IMMUNE_LEVEL_OPTIONS),
           createSkillDesignerNumberParam('reduceRatio', '额外减伤', '0.2'),
+        ];
+      case '精神防护':
+        return [
+          createSkillDesignerNumberParam('reduceRatio', '精神减伤', '0.35'),
+          createSkillDesignerNumberParam('abnormalResistance', '异常抗性', '0.25'),
+          createSkillDesignerNumberParam('duration', '持续回合', '2', '1'),
         ];
       case '免死/锁血':
         return [

@@ -1,6 +1,6 @@
 /* 此文件由 Build_Runtime_Bundles.cjs 生成，禁止直接编辑。 */
 ;
-/* sources-sha256: MVU_Skill_Runtime.js:c99e3026673aa3b51866c0cc114828f5f2556591fc2f02f2af0fd9778ac13f79|MVU_Schema_Runtime.js:0b7d5d80070d9708d5121a1dc6a010d5881fd134c6a63ebdd0bf0a5233174c3c|BattlePreview_Module.js:ec257522718a666d4a91d4babac744b408723d8dd2ae09f2ab4b64b280f193e1|BehaviorDecisionPipeline_Module.js:c5bf45e392869a6ab1e0f7c46d9b3277f1517f3e7f090e7fdd8f58a360cb47f7|BattleDecision_Module.js:a963b2e8f9f9168dcc2142c617de211510f9ca40c255ea7e712f186986c3c26a|BattleRuntime_Module.js:c680f2b2ccc9d0c3d658d138d6c9b257f854f4ca5b294efd3dbeccd9aa4bae5e */
+/* sources-sha256: MVU_Skill_Runtime.js:8b1d05f6eb91c4789c9866ddedee23ee09ebf6b2921ace0fbfab09146ad33e3a|MVU_Schema_Runtime.js:0b7d5d80070d9708d5121a1dc6a010d5881fd134c6a63ebdd0bf0a5233174c3c|BattlePreview_Module.js:ec257522718a666d4a91d4babac744b408723d8dd2ae09f2ab4b64b280f193e1|BehaviorDecisionPipeline_Module.js:c5bf45e392869a6ab1e0f7c46d9b3277f1517f3e7f090e7fdd8f58a360cb47f7|BattleDecision_Module.js:a963b2e8f9f9168dcc2142c617de211510f9ca40c255ea7e712f186986c3c26a|BattleRuntime_Module.js:c680f2b2ccc9d0c3d658d138d6c9b257f854f4ca5b294efd3dbeccd9aa4bae5e */
 ;
 /* source: MVU_Skill_Runtime.js */
 // 从 MVU.js 机械拆分：技能机制注册表、技能生成、COST、预算、技能编译、基础属性与派生结算。
@@ -3307,7 +3307,7 @@ var SKILL_MAIN_MECHANIC_POOL_V1 = {
   },
   防御类: {
     desc: '以承伤、生存、防反、免疫类效果为核心结果的技能骨架',
-    children: ['护盾', '承伤修正', '免伤', '霸体', '免死/锁血'],
+    children: ['护盾', '承伤修正', '免伤', '霸体', '免死/锁血', '精神防护'],
   },
   回复类: {
     desc: '以恢复当前生命、魂力、精神力或清除异常为核心结果的技能骨架',
@@ -3453,7 +3453,7 @@ var SKILL_ARCHETYPE_POOL_V1 = {
   控制类: ['硬控', '软控', '迟缓', '节奏打断'],
   削弱类: ['单属性削弱', '多属性削弱', '禁疗', '消耗', '前摇', '掌控压制', '元素封禁'],
   增益类: ['单属性增益', '多属性增益', '全属性增益', '威力增幅', '技能效果增幅', '消耗', '前摇', '掌控提升', '速度提升', '修炼增益'],
-  防御类: ['护盾', '承伤修正', '免伤', '霸体', '免死/锁血', '无敌金身', '伤害反射', '伤害转移', '伤害分摊', '消耗分摊'],
+  防御类: ['护盾', '承伤修正', '免伤', '霸体', '免死/锁血', '精神防护', '无敌金身', '伤害反射', '伤害转移', '伤害分摊', '消耗分摊'],
   回复类: ['生命恢复', '体力恢复', '魂力恢复', '精神恢复', '持续恢复', '净化/解控', '伤势治疗'],
   '感知/认知类': ['感知干扰', '标记锁定', '共享视野', '幻境', '催眠', '认知扭曲'],
   位移类: ['自身位移', '强制位移', '位移交换', '追击位移', '脱离位移'],
@@ -4007,6 +4007,20 @@ var SKILL_MECHANISM_META_V1 = (() => {
       num('duration', '持续回合', '2', '1'),
       select('immuneLevel', '免控级别', 'IMMUNE_LEVEL'),
       num('reduceRatio', '额外减伤', '0.2'),
+    ],
+  });
+  // 精神类防御（Z62-1，用户 2026-11-30「防御系按概率生成高品质的精神类防御技能」）：只减精神攻击的伤害，并降低被施加负面状态的概率。
+  register('精神防护', {
+    说明: '守护心神：降低受到的精神攻击伤害，并降低被施加负面状态的概率。',
+    可主机制: true,
+    目标语义: '可赋予',
+    摘要提示: { skillType: '防御', mainType: '防御类', defenseNature: '精神防护', effectMode: '持续' },
+    designerMainHint: '防御类',
+    designerSubHint: '精神防护',
+    设计台参数定义: [
+      num('reduceRatio', '精神减伤', '0.35'),
+      num('abnormalResistance', '异常抗性', '0.25'),
+      num('duration', '持续回合', '2', '1'),
     ],
   });
   register(['免死', '免死/锁血'], {
@@ -4973,6 +4987,7 @@ var SKILL_MECHANISM_NAME_TO_PROTOTYPES_V1 = Object.freeze({
   护盾: [原型编译条目('护盾变化')],
   小护盾: [原型编译条目('护盾变化')],
   承伤修正: [原型编译条目('结算修正', { 结算: '受到伤害', 数值: '-20%' })],
+  精神防护: [原型编译条目('结算修正', { 结算: '受到伤害', 数值: '-20%', 限定攻击类型: ['精神攻击'] }), 原型编译条目('状态施加', { 状态: '异常抗性' })],
   免伤: [原型编译条目('规则防御', { 规则: '免伤' })],
   霸体: [原型编译条目('状态施加', { 状态: '霸体' })],
   免死: [原型编译条目('规则防御', { 规则: '免死' })],
@@ -7195,8 +7210,10 @@ function buildDefenseArchetypeWeightedTableByContext(grade, type = '强攻系', 
   };
   let table = (baseTables[tableGrade] || baseTables.B).map(item => ({ ...item }));
   const pick = byGrade => byGrade[tableGrade];
+  // 精神防护只给防御系排权重（A 起，见 技能机制最低品质_V1）；其余系别按未配置机制的 1 计，属于低概率变异。
+  if (type === '防御系' && ['A', 'S'].includes(tableGrade)) table.push({ value: '精神防护', weight: 1 });
   const preferences = {
-    防御系: [['无敌金身', pick({ C: 2, B: 3, A: 4, S: 6 }) || 3], ['伤害反射', pick({ C: 12, B: 15, A: 20, S: 26 }) || 15],
+    防御系: [['精神防护', pick({ A: 12, S: 14 }) || 0], ['无敌金身', pick({ C: 2, B: 3, A: 4, S: 6 }) || 3], ['伤害反射', pick({ C: 12, B: 15, A: 20, S: 26 }) || 15],
       ['伤害分摊', pick({ C: 4, B: 5, A: 6, S: 8 }) || 5], ['消耗分摊', pick({ C: 3, B: 4, A: 5, S: 7 }) || 4]],
     敏攻系: [['无敌金身', pick({ C: 16, B: 24, A: 34, S: 45 }) || 24], ['免伤', pick({ C: 24, B: 34, A: 44, S: 56 }) || 34]],
     强攻系: [['无敌金身', pick({ C: 8, B: 12, A: 18, S: 24 }) || 12], ['伤害反射', pick({ C: 10, B: 16, A: 24, S: 32 }) || 16]],
@@ -10398,6 +10415,7 @@ var 自动生成被动主机制候选集合_V1 = new Set([
   '免伤',
   '霸体',
   '免死/锁血',
+  '精神防护',
   '无敌金身',
   '伤害反射',
   '伤害分摊',
@@ -26621,6 +26639,7 @@ var 技能机制最低品质_V1 = Object.freeze({
   修炼增益: 'A',
   护盾: 'D',
   承伤修正: 'D',
+  精神防护: 'A',
   免伤: 'F',
   霸体: 'C',
   免死: 'C',
