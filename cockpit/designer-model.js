@@ -542,6 +542,7 @@
         '免伤',
         '霸体',
         '免死/锁血',
+        '精神防护',
         '无敌金身',
         '伤害反射',
         '伤害转移',
@@ -7001,6 +7002,12 @@
           createSkillDesignerNumberParam('duration', '持续回合', '2', '1'),
           createSkillDesignerSelectParam('immuneLevel', '免控级别', SKILL_DESIGNER_PARAM_IMMUNE_LEVEL_OPTIONS),
           createSkillDesignerNumberParam('reduceRatio', '额外减伤', '0.2'),
+        ];
+      case '精神防护':
+        return [
+          createSkillDesignerNumberParam('reduceRatio', '精神减伤', '0.35'),
+          createSkillDesignerNumberParam('abnormalResistance', '异常抗性', '0.25'),
+          createSkillDesignerNumberParam('duration', '持续回合', '2', '1'),
         ];
       case '免死/锁血':
         return [
