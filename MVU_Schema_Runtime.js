@@ -6426,6 +6426,13 @@ function 规范化Schema根转换_V1(data = {}, 选项 = {}) {
           delete c.属性.状态效果['禁魔领域'];
         }
 
+        if (c.状态.存活 !== false) {
+          const 伤势好转 = 结算伤势自愈_ACU(c, lastTick, currentTick);
+          if (伤势好转.length) {
+            if (data.sys.系统播报 === '初始化' || !data.sys.系统播报) data.sys.系统播报 = '';
+            data.sys.系统播报 += ` [伤势好转] ${charName || '角色'}：${伤势好转.join('、')}。`;
+          }
+        }
         if (c.状态.存活 && getComputedWoundLevelFromStat(c.属性) !== '濒死') {
           if (daysPassed > 0) {
             const 城市档位信息 = 判定城市规模档位_ACU(c);
@@ -9772,6 +9779,33 @@ function 规范化动态地点Schema_V1(地点数据) {
             });
             return 地点数据;
 
+}
+
+/* 伤势自愈（用户 2026-11-30 定 B）：存档 状态.受伤部位 随时间结算好转——轻 / 中 满 3 天（432 tick）消掉；重 满 30 天（4320 tick）降成轻，
+   从降级那刻再计 3 天；断肢不自愈。计时tick / 计时程度 由这里写：没有（旧档、AI 刚写的）或程度与 计时程度 对不上（AI 改过、战斗里加重或治好过）
+   就从这次结算的起点（上次结算 tick）重新计，以 AI 写的程度为准。返回好转的条目文字（系统播报用）。LWCS_TUNE INJURY_SELF_HEAL false 关。 */
+const 伤势自愈时长_ACU = Object.freeze({ 轻: 432, 中: 432, 重: 4320 });
+function 结算伤势自愈_ACU(角色 = {}, 起点tick = 0, 当前tick = 0) {
+  if (globalThis.__LWCS_TUNE__?.INJURY_SELF_HEAL === false) return [];
+  const 档案 = 角色?.状态?.受伤部位;
+  if (!档案 || typeof 档案 !== 'object' || Array.isArray(档案)) return [];
+  const 好转 = [];
+  for (const [部位, 条目] of Object.entries(档案)) {
+    if (!条目 || typeof 条目 !== 'object' || Array.isArray(条目)) continue;
+    let 程度 = String(条目.程度 || '轻').trim() || '轻';
+    let 起算 = Number(条目.计时tick);
+    if (!(Number.isFinite(起算) && 起算 >= 0) || String(条目.计时程度 || '') !== 程度) 起算 = 起点tick;
+    const 原程度 = 程度;
+    while (伤势自愈时长_ACU[程度] && 当前tick - 起算 >= 伤势自愈时长_ACU[程度]) {
+      起算 += 伤势自愈时长_ACU[程度];
+      程度 = 程度 === '重' ? '轻' : '';
+      if (!程度) break;
+    }
+    if (!程度) { delete 档案[部位]; 好转.push(`${部位}${原程度 === '中' ? '伤' : 原程度 + '伤'}痊愈`); continue; }
+    档案[部位] = { ...条目, 程度, 计时tick: 起算, 计时程度: 程度 };
+    if (程度 !== 原程度) 好转.push(`${部位}重伤好转为轻伤`);
+  }
+  return 好转;
 }
 
 function 克隆普通数据_V1(值, 兜底 = null) {

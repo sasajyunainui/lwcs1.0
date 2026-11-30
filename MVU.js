@@ -750,6 +750,9 @@ const CharacterSchema = z
               .object({
                 程度: z.enum(['轻', '中', '重', '断肢']).prefault('轻'),
                 描述: z.string().prefault(''),
+                // 自愈计时（系统写，用户 2026-11-30 定 B）：这一级从哪个 tick 起算、起算时的程度；-1 或程度对不上 = 下次时间结算起重新计。
+                计时tick: z.coerce.number().prefault(-1),
+                计时程度: z.string().prefault(''),
               })
               .prefault({}),
           )
