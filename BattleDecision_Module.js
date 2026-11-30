@@ -7776,6 +7776,19 @@
         });
         return;
       }
+      // 只有免伤的魂技（用户 11-30 定 C8 改法表第 2 行）：主动不列；应对时来招估计 ≥ 生命上限 20% 才列。0.15 底座下一下多 <5%，
+      // 挡一下不值一次行动（新底座 118 局 3v3：主动 0 / 98、应对 2 / 47 选用）。只认所有效果都是 规则防御·免伤 的魂技，带别的效果照常列。
+      // LWCS_TUNE PURE_BLOCK_GATE false 回旧；门槛 PURE_BLOCK_MIN_INCOMING（默认 0.2）。
+      if (root.__LWCS_TUNE__?.PURE_BLOCK_GATE !== false && opportunityRole !== 'ASSIST' && !forcedSkill && skill._效果数组.every(effect =>
+        String(effect?.原型 || '').trim() === '规则防御' && String(effect?.规则 || effect?.防御对象 || '').trim() === '免伤')) {
+        const source = reactionOnly ? findUnitInWorld(worldSnapshot, String(input.actionOpportunity?.sourceActorId || '')) : null;
+        const incoming = source && input.actionOpportunity?.incomingAction
+          ? (Number(preview.incomingMoveDamage(source, input.actionOpportunity.incomingAction, actor, worldSnapshot)) || 0) / Math.max(1, preview.readHpMax(actor)) : 0;
+        if (!reactionOnly || incoming < Number(root.__LWCS_TUNE__?.PURE_BLOCK_MIN_INCOMING ?? 0.2)) {
+          recordRejected({ actionKind: 'RELEASE_SKILL', sourceActionId: `${actorId}:skill:${sourceSkillId}`, rejectionCode: 'PURE_BLOCK_NOT_WORTH', skillId: sourceSkillId, skillName: sourceSkillName });
+          return;
+        }
+      }
       if (skill?.__mechanismGrantReactionOnly === true && !reactionOnly) {
         recordRejected({
           actionKind: 'RELEASE_SKILL',
