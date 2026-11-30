@@ -1362,6 +1362,13 @@
     return result;
   }
 
+  // 性能（11-30）：推演建表、重算格子时读的都是这次决策自己的快照单位，同一个单位的面板、资源、状态列表一次建表里要读几百遍。
+  // BattleDecision 建表时开一份 readMemoStore（单位 → 读数），登记表里与候选重算的单位；开着的时候下面几个只看单位自己的读数
+  // 对登记过的单位只算一次，没登记的（预演里还会改的）照旧现算；抓依赖（activePreviewDependencyCapture）时不用。
+  let readMemoStore = null;
+  function enterReadMemo(store) { const before = readMemoStore; readMemoStore = store || null; return before; }
+  function registerReadMemo(store, units) { for (const unit of units) if (unit && typeof unit === 'object' && !store.has(unit)) store.set(unit, { stats: null, maxima: null, pools: null }); }
+  const readMemoOf = unit => (readMemoStore !== null && !activePreviewDependencyCapture && unit !== null && typeof unit === 'object' ? readMemoStore.get(unit) : undefined);
   function unitId(unit = {}) {
     if (unit && typeof unit === 'object') {
       const cached = unitIdCache.get(unit);
@@ -1458,8 +1465,11 @@
   }
 
   function readHpMax(unit = {}) {
+    const memo = readMemoOf(unit);
+    if (memo !== undefined && memo.hpMax !== undefined) return memo.hpMax;
     // D3（用户 2026-11-09）：属性修正·生命上限作用在生命上限自己这一项，不再写到体力上限上。
     const value = addPanelModifiers(unit, readBaseHpMax(unit), 'hp_max');
+    if (memo !== undefined) memo.hpMax = value;
     if (activePreviewDependencyCapture) {
       recordPreviewDependency(`unit:${unitId(unit)}:baseMaxHp`, value);
     }
@@ -1714,6 +1724,8 @@
   }
 
   function readResourceMax(unit = {}, resource = '') {
+    const memo = readMemoOf(unit);
+    if (memo !== undefined && memo.maxima !== null && memo.maxima[resource] !== undefined) return memo.maxima[resource];
     const key = resourceStorageKey(resource);
     let value;
     if (key === 'men') {
@@ -1735,6 +1747,7 @@
     if (activePreviewDependencyCapture) {
       recordPreviewDependency(`unit:${unitId(unit)}:resourceMax:${resource}`, value);
     }
+    if (memo !== undefined) (memo.maxima ||= {})[resource] = value;
     return value;
   }
 
@@ -1871,6 +1884,8 @@
   }
 
   function readResource(unit = {}, resource = '') {
+    const memo = readMemoOf(unit);
+    if (memo !== undefined && memo.pools !== null && memo.pools[resource] !== undefined) return memo.pools[resource];
     const key = resourceStorageKey(resource);
     let value;
     if (key === 'men') {
@@ -1897,6 +1912,7 @@
     if (activePreviewDependencyCapture) {
       recordPreviewDependency(`unit:${unitId(unit)}:resource:${resource}`, value);
     }
+    if (memo !== undefined) (memo.pools ||= {})[resource] = value;
     return value;
   }
 
@@ -1996,7 +2012,7 @@
     GUARD_PLAIN_SHARE = Number(root.__LWCS_TUNE__?.GUARD_PLAIN_SHARE ?? 0.6),
     BASIC_PLAIN_SHARE = Number(root.__LWCS_TUNE__?.BASIC_PLAIN_SHARE ?? 0.6), BASIC_SOUL_COST_SHARE = 0.5, BASIC_SOUL_MAX_SHARE = 0.005;
   function basicSoulCost(unit = {}, kind = 'BASIC_ATTACK') {
-    const ringOne = typeof root.__LWCS_GET_BASE_STATS__ === 'function' ? Number(root.__LWCS_GET_BASE_STATS__(11)?.sp_max) * 0.5 || 0 : 0;
+    const ringOne = typeof root.__LWCS_GET_BASE_STATS__ === 'function' ? Number(levelBaseStats(11)?.sp_max) * 0.5 || 0 : 0;
     const cost = BASIC_SOUL_COST_SHARE * ringOne + BASIC_SOUL_MAX_SHARE * Math.max(0, Number(readResourceMax(unit, '魂力')) || 0);
     return String(kind).toUpperCase() === 'EVADE' ? cost / 2 : cost;
   }
@@ -2208,11 +2224,21 @@
     return opening > 0 ? 1 - (1 - probability) * (1 - ATTACK_OPENING_MISS_CUT * opening) : probability;
   }
 
+  // 性能（11-30）：等级基准只取决于等级，MVU_Skill_Runtime getBaseStats 每次返回浅拷贝（防调用方改缓存），伤害公式里一下要查好几次——
+  // 这里按等级留一份只读的（换了 __LWCS_GET_BASE_STATS__ 就重来）。只给战斗里只读的地方用。
+  let levelBaseStatsSource = null, levelBaseStatsCache = new Map();
+  function levelBaseStats(level) {
+    const source = root.__LWCS_GET_BASE_STATS__;
+    if (source !== levelBaseStatsSource) { levelBaseStatsSource = source; levelBaseStatsCache = new Map(); }
+    let stats = levelBaseStatsCache.get(level);
+    if (stats === undefined) { stats = source(level); levelBaseStatsCache.set(level, stats && typeof stats === 'object' ? Object.freeze(stats) : stats); }
+    return stats;
+  }
   // The stamina benchmark of the actor's level (the base table's stamina maximum). A host without the base table falls
   // back to the battle-start stamina maximum.
   function staminaBenchmark(actor = {}) {
     const level = Number(actor?.属性?.等级 ?? actor?.等级 ?? actor?.level ?? actor?.final?.等级 ?? 0);
-    const base = typeof root.__LWCS_GET_BASE_STATS__ === 'function' && level > 0 ? Number(root.__LWCS_GET_BASE_STATS__(level)?.vit_max) : NaN;
+    const base = typeof root.__LWCS_GET_BASE_STATS__ === 'function' && level > 0 ? Number(levelBaseStats(level)?.vit_max) : NaN;
     if (Number.isFinite(base) && base > 0) return base;
     const recordedMaximum = Number(actor?.__battleRuntime?.panelStats?.vit_max);
     return Number.isFinite(recordedMaximum) && recordedMaximum > 0 ? recordedMaximum : readResourceMax(actor, '体力');
@@ -2224,9 +2250,14 @@
   // takes 15; defending, evading and passing end a turn and take none.
   // 普攻前摇 20 → 10（用户 2026-11-14：原作普攻快、魂技要准备；检验题里原作开场普攻 25%、AI 7%）。
   const BASIC_ATTACK_WINDUP = 10, ITEM_USE_WINDUP = 15, CONTINUOUS_ACTION_BUDGET = 40;
+  // 性能（11-30）：探针技能共用一份冻结对象——每次新造一个，技能上的缓存（效果收集、自身驱动）全部落空，占 3v3 决策耗时 17%。
+  const BASIC_WINDUP_PROBE = Object.freeze({ 前摇: BASIC_ATTACK_WINDUP, _效果数组: Object.freeze([Object.freeze({ 原型: '伤害结算', 目标: '单体', 威力倍率: 50, 伤害类型: '近身攻击', 攻击段数: 1 })]) });
   function basicAttackWindup(actor = {}) {
-    const probe = { 前摇: BASIC_ATTACK_WINDUP, _效果数组: [{ 原型: '伤害结算', 目标: '单体', 威力倍率: 50, 伤害类型: '近身攻击', 攻击段数: 1 }] };
-    return Math.max(0, Number(applySkillSettlementModifiers(actor, probe).skill.前摇 ?? BASIC_ATTACK_WINDUP));
+    const memo = readMemoOf(actor);
+    if (memo !== undefined && memo.basicWindup !== undefined) return memo.basicWindup;
+    const windup = Math.max(0, Number(applySkillSettlementModifiers(actor, BASIC_WINDUP_PROBE).skill.前摇 ?? BASIC_ATTACK_WINDUP));
+    if (memo !== undefined) memo.basicWindup = windup;
+    return windup;
   }
   // options.travel === false：不含突进的赶路时间（蓄力判定用——赶路不让一记近身攻击变成蓄力）。
   // 守护者出了这一招之后还能拦下多少（持续守护，见 resolveTargets）：1 − 前摇 ÷ 一回合可用时间。
@@ -3075,14 +3106,23 @@
     return final;
   }
 
+  const COMBAT_STAT_ALIASES = Object.freeze({
+    str: ['str', '力量', '攻击'],
+    def: ['def', '防御'],
+    agi: ['agi', '敏捷'],
+    men: ['men_max', '精神力上限', '精神力'],
+  });
   function readCombatStat(unit = {}, key = '') {
-    const aliases = {
-      str: ['str', '力量', '攻击'],
-      def: ['def', '防御'],
-      agi: ['agi', '敏捷'],
-      men: ['men_max', '精神力上限', '精神力'],
-    };
-    const keys = aliases[key] || [key];
+    const memo = readMemoOf(unit);
+    if (memo !== undefined) {
+      const stats = memo.stats ||= {};
+      const known = stats[key];
+      return known !== undefined ? known : (stats[key] = readCombatStatUncached(unit, key));
+    }
+    return readCombatStatUncached(unit, key);
+  }
+  function readCombatStatUncached(unit, key) {
+    const keys = COMBAT_STAT_ALIASES[key] || [key];
     const finalStats = unit?.final && typeof unit.final === 'object' ? unit.final : null;
     if (finalStats) {
       for (const alias of keys) {
@@ -4165,6 +4205,11 @@
   }
 
   function naturalActionOrderProfile(unit = {}) {
+    const memo = readMemoOf(unit);
+    if (memo === undefined) return naturalActionOrderProfileUncached(unit);
+    return memo.order !== undefined ? memo.order : (memo.order = naturalActionOrderProfileUncached(unit));
+  }
+  function naturalActionOrderProfileUncached(unit) {
     const typePriority = { 辅助系: 1, 控制系: 2, 敏攻系: 2, 强攻系: 2, 精神系: 2, 元素系: 2, 防御系: 3, 治疗系: 3, 食物系: 3 };
     const type = String(unit?.type || unit?.系别 || unit?.属性?.系别 || '').trim();
     const baseAgility = Math.max(0, readCombatStat(unit, 'agi'));
@@ -5076,6 +5121,11 @@
   }
 
   function readIncapacityReason(unit = {}) {
+    const memo = readMemoOf(unit);
+    if (memo === undefined) return readIncapacityReasonUncached(unit);
+    return memo.incapacity !== undefined ? memo.incapacity : (memo.incapacity = readIncapacityReasonUncached(unit));
+  }
+  function readIncapacityReasonUncached(unit) {
     if (isDead(unit)) return 'DEAD';
     const runtimeReason = String(unit?.__战斗失能原因 || '').trim();
     if (runtimeReason) return runtimeReason;
@@ -7051,7 +7101,7 @@
   function meleeAttackStat(actor = {}, strength = 0, agility = 0, agilityShare = MELEE_AGILITY_SHARE) {
     if (!(agilityShare > 0) || !(agility > 0)) return strength;
     const level = unitLevelOf(actor);
-    const base = typeof root.__LWCS_GET_BASE_STATS__ === 'function' ? root.__LWCS_GET_BASE_STATS__(level) : null;
+    const base = typeof root.__LWCS_GET_BASE_STATS__ === 'function' ? levelBaseStats(level) : null;
     const scale = Number(base?.str) > 0 && Number(base?.agi) > 0 ? Number(base.str) / Number(base.agi) : 0;
     return scale > 0 ? (1 - agilityShare) * strength + agilityShare * agility * scale : strength;
   }
@@ -7118,7 +7168,7 @@
   // 魂力 put on the 力量 scale of the unit's level (the level table's 力量 ÷ 魂力上限).
   function rangedAttackStat(actor = {}, strength = 0, soulMax = 0, share = RANGED_STRENGTH_SHARE, grown = true) {
     const level = unitLevelOf(actor);
-    const base = typeof root.__LWCS_GET_BASE_STATS__ === 'function' ? root.__LWCS_GET_BASE_STATS__(level) : null;
+    const base = typeof root.__LWCS_GET_BASE_STATS__ === 'function' ? levelBaseStats(level) : null;
     const scale = Number(base?.str) > 0 && Number(base?.sp_max) > 0 ? Number(base.str) / Number(base.sp_max) : 0;
     if (!(scale > 0) || !(soulMax > 0)) return strength;
     return share * strength + (1 - share) * soulMax * scale * (grown && SOUL_ATTACK_LEVEL && !isSummonUnit(actor) ? soulAttackLevelRatio(level) : 1);
@@ -7139,7 +7189,7 @@
   // 精神力 → 攻击量的倍数（与自己的精神力高低无关）。
   function mentalAttackScale(attacker = {}, target = {}, grown = true) {
     const level = unitLevelOf(attacker);
-    const base = typeof root.__LWCS_GET_BASE_STATS__ === 'function' ? root.__LWCS_GET_BASE_STATS__(level) : null;
+    const base = typeof root.__LWCS_GET_BASE_STATS__ === 'function' ? levelBaseStats(level) : null;
     if (!(MENTAL_ATTACK_SCALE > 0) || !(Number(base?.str) > 0) || !(Number(base?.men_max) > 0)) return 1;
     const gap = Math.pow(levelScaleRatio(attacker, target, 'MELEE') / levelScaleRatio(attacker, target, 'MENTAL'), DAMAGE_GAP_EXPONENT - 1);
     return MENTAL_ATTACK_SCALE * Number(base.str) * (grown && SOUL_ATTACK_LEVEL && !isSummonUnit(attacker) ? soulAttackLevelRatio(level) : 1) /
@@ -7148,7 +7198,7 @@
   // The 精神力 a ranged strike costs besides its stamina (the level table's 精神力上限 × RANGED_MENTAL_RATE).
   function rangedActionMentalCost(actor = {}) {
     const level = unitLevelOf(actor);
-    const base = typeof root.__LWCS_GET_BASE_STATS__ === 'function' ? Number(root.__LWCS_GET_BASE_STATS__(level)?.men_max) : NaN;
+    const base = typeof root.__LWCS_GET_BASE_STATS__ === 'function' ? Number(levelBaseStats(level)?.men_max) : NaN;
     const benchmark = Number.isFinite(base) && base > 0 ? base : readResourceMax(actor, '精神力');
     return Math.max(0, benchmark * RANGED_MENTAL_RATE);
   }
@@ -7195,7 +7245,7 @@
     const own = levelOf(actor), their = levelOf(target);
     if (!(own > 0) || !(their > 0) || own === their) return 1;
     const key = damageClass === 'MENTAL' ? 'men_max' : 'str';
-    const mine = Number(root.__LWCS_GET_BASE_STATS__(own)?.[key]), theirs = Number(root.__LWCS_GET_BASE_STATS__(their)?.[key]);
+    const mine = Number(levelBaseStats(own)?.[key]), theirs = Number(levelBaseStats(their)?.[key]);
     return mine > 0 && theirs > 0 ? mine / theirs : 1;
   }
 
@@ -12211,7 +12261,28 @@ function conditionSubject(condition = {}, actor = {}, target = {}, context = {})
     return [...new Set(normalizedElementTokens(value).map(token => ELEMENT_ALIASES[token] || token).filter(token => COUNTER_ELEMENTS.has(token)))];
   }
   // 这一击的元素：效果上的附带属性，再加它所属那招的。
+  // 性能（11-30）：按效果对象记下（附带属性、所属技能换了就重算）；7v7 里每次应对都要问几十遍，切词占一成。
+  const attackElementsCache = new WeakMap();
   function attackElementsOf(effect = {}) {
+    if (!effect || typeof effect !== 'object') return attackElementsUncached(effect);
+    const skill = effect.技能 && typeof effect.技能 === 'object' ? effect.技能 : null, own = effect.附带属性, theirs = skill ? skill.附带属性 : undefined;
+    const cached = attackElementsCache.get(effect);
+    if (cached !== undefined && cached.skill === skill && cached.own === own && cached.theirs === theirs) return cached.list;
+    const list = attackElementsUncached(effect);
+    attackElementsCache.set(effect, { skill, own, theirs, list });
+    return list;
+  }
+  // 技能自己的元素（{ 技能: skill } 的那种问法）：按技能对象记下。
+  const skillElementsCache = new WeakMap();
+  function skillElementsOf(skill) {
+    if (!skill || typeof skill !== 'object') return attackElementsUncached({ 技能: skill });
+    const cached = skillElementsCache.get(skill);
+    if (cached !== undefined && cached.own === skill.附带属性) return cached.list;
+    const list = attackElementsUncached({ 技能: skill });
+    skillElementsCache.set(skill, { own: skill.附带属性, list });
+    return list;
+  }
+  function attackElementsUncached(effect = {}) {
     const skill = effect?.技能 && typeof effect.技能 === 'object' ? effect.技能 : null;
     return counterElementTokens([...(Array.isArray(effect?.附带属性) ? effect.附带属性 : [effect?.附带属性]),
       ...(Array.isArray(skill?.附带属性) ? skill.附带属性 : [skill?.附带属性])]);
@@ -12878,7 +12949,7 @@ function conditionSubject(condition = {}, actor = {}, target = {}, context = {})
     const selfDrive = skillSelfDriveMultipliers(unit, skill);
     costMultiplier *= selfDrive.cost;
     // 五行招内相生（T28, wuxingGeneratorOf）：少付消耗。
-    if (wuxingGeneratorOf(unit, attackElementsOf({ 技能: skill }))) costMultiplier *= WUXING_GENERATION_COST;
+    if (wuxingGeneratorOf(unit, skillElementsOf(skill))) costMultiplier *= WUXING_GENERATION_COST;
     windupMultiplier *= selfDrive.windup;
     if (costSurcharge > 0) {
       costMultiplier *= 1 + costSurcharge;
@@ -13376,6 +13447,11 @@ function conditionSubject(condition = {}, actor = {}, target = {}, context = {})
   }
 
   function collectStateEntries(unit = {}) {
+    const memo = readMemoOf(unit);
+    if (memo === undefined) return collectStateEntriesUncached(unit);
+    return memo.states !== undefined ? memo.states : (memo.states = collectStateEntriesUncached(unit));
+  }
+  function collectStateEntriesUncached(unit) {
     const states = unit?.状态效果 && typeof unit.状态效果 === 'object'
       ? unit.状态效果
       : unit?.属性?.状态效果;
@@ -27639,7 +27715,7 @@ function conditionSubject(condition = {}, actor = {}, target = {}, context = {})
     isAbyssUnit,
     abyssKillingBlow,
     engagementAgilityBounds,
-    basicAttackWindup,
+    basicAttackWindup, enterReadMemo, registerReadMemo, clashWindupBudget, answerOwnWindup, CLASH_LATE_LIMIT,
     CONTINUOUS_ACTION_BUDGET,
     refreshStaminaAdjustedFinal,
     readCombatStat,
