@@ -41852,13 +41852,13 @@
   // 接战链 阶段 2d (方案 §11.5): the price depends only on the answering unit, the move and the attacker, so it is kept for
   // the decision (the units are the decision's own snapshots; a new decision has new ones): by unit, attacker and the
   // move's skill (or its kind). A declaration carrying its own resourceCosts is priced afresh.
-  // 资源的影子价（RESOURCE_SHADOW，ML3 ③ 12-01；0 = 旧的一口价）：推演本身几乎不算花资源的代价（不花时与花时的推演差 中位 0.0000、p90 0.03，
+  // 资源的影子价（RESOURCE_SHADOW，ML3 ③ 12-01；此前一口价）：推演本身几乎不算花资源的代价（不花时与花时的推演差 中位 0.0000、p90 0.03，
   // 256 个候选），单价 R20_RESOURCE_PRICE 是唯一的代价项，但对谁都一样：终局魂力 召唤系中位 0.87、食物 0.79、精神 0.76 用不完，强攻 / 防御 / 敏攻 /
   // 控制 / 治疗 0.10～0.18 见底。改按「这一池这场会不会用到见底」定价：能撑的回合 T = ln(剩 ÷ 0.1) ÷ λ，λ =（ln(1 ÷ 剩) + 0.25）÷（已打回合 + 2），
   // 见底的可能 1 ÷（1 + T ÷ 8）——70～89 级 3v3 40 局 3365 次决策对终局魂力 < 15%：Brier 0.148（常数 0.215），均值 0.35 对 0.31。× 2.9 使平均单价不变。
   const R20_RESOURCE_SHADOW = Math.max(0, Number(root.__LWCS_TUNE__?.RESOURCE_SHADOW ?? 2.9));
   function r20ResourceShadow(unit, resource) {
-    if (!(R20_RESOURCE_SHADOW > 0) || !unit) return 1;
+    if (!unit) return 1;
     const max = preview.readResourceMax(unit, resource);
     if (!(max > 0)) return 1;
     const left = clamp(preview.readResource(unit, resource) / max, 0.01, 1);
@@ -42770,14 +42770,7 @@
      LWCS_TUNE.NECESSITY_DRY=true 只算只报（开发钩子 onNecessityPrune 按规则报剪掉的候选）。
      危险：照估值表的压力，剩下的不到两回合（R20_GUARD_DANGER_ROUNDS）。 */
   const R20_EATERS_KEPT = 3;
-  // 牵制配对（r20Race）：先默认关，测完再定。
-  const R20_PAIRING_ON = root.__LWCS_TUNE__?.PAIRING === true;
-  /* 局部战团（用户 11-22 批准；方案 project-state 局部战团方案-20261122.md 第九、十节；原作七场团战笔记）：推演里「谁缠着谁」跨步保留
-     （bond）——真实缠斗、这个候选打了谁（plan.commit）连成战团；自由人按分工偏好（R20_GROUP_PREFER）挑一个敌人缠上，可以挑已在战团里的
-     （一人顶数人由此而来）；扑后排的近战会被对方自由的拦截者（前排或防御系，不以支援为主）截下。每人这一步能打的（reach）= 缠着的 +
-     落单者（不在战团、它那边也没有自由的拦截者）；远程能打全体（守护照旧转接）。出手价值 latent / worth、承压 pressed、实际打谁都只在
-     reach 里取。开关 LWCS_TUNE.GROUPS，先默认关。 */
-  const R20_GROUPS_ON = root.__LWCS_TUNE__?.GROUPS === true;
+  // 局部战团的挑对手偏好（用户 11-22 批准）：候选剪枝 r20GroupPrune 用；推演里按战团限打谁的那份（GROUPS / PAIRING）做成后没用上，12-01 删。
   const R20_GROUP_PREFER = 1.5;
   const r20RaceRoleCache = new WeakMap();
   function r20RaceRoles(units = [], count = 0) {
@@ -43040,8 +43033,6 @@
   const R20_CHARGE_ABANDON = Number(root.__LWCS_TUNE__?.CHARGE_ABANDON ?? 0.5);
   // 一下打中的概率（r20Race spreadLand），按表缓存：同一张表的单位不变。
   const r20LandCache = new WeakMap();
-  // 对照实验 RESOURCE_PRICE_WIN：每个决策请求的自估胜算只算一次。
-  const r20PriceWinCache = new WeakMap();
   // 进攻倾向（推演—实际对账 11-23）：推演把别人都当每回合进攻，实际对手常在等（1v1 长局控制系推演 96% 实际 21%）→ 双方互等。
   // 按它最近 6 次主动行动里对敌出手的份额折算，先验 R20_ATTACK_PRIOR 次「进攻」（没有记录时按 1）。
   const R20_ATTACK_PRIOR = 2;
@@ -43700,9 +43691,6 @@
     if (lg && soulFold) lg.soulDry = r20LedgerRow(soulFold.dryAt.map(value => Number.isFinite(value) ? value : -1));
     // 受伤与力竭合在一起的倍数（增益那段重乘时除掉它）。
     const wearOff = new Array(count).fill(1), wearDef = new Array(count).fill(1);
-    // 局部战团：跨步保留的「缠着谁」（bond[u] = 敌方行的集合，双向）。
-    const bond = R20_GROUPS_ON && new Set(sides).size === 2 ? Array.from({ length: count }, () => new Set()) : null;
-    const groupUnits = bond ? (facts.units || base.units || []) : null, groupRoles = bond ? r20RaceRoles(groupUnits, count) : null;
     for (let step = 0; step < 64 && time < horizon - 1e-9; step += 1) {
       r20Work.steps += 1;
       // DEBUG：这一步的账——每人打谁、为什么、这一下的系数链；步末补挨的、回复、倒下（decided / winMass / loseMass 是到上一步末已分出的）。
@@ -43861,70 +43849,6 @@
       if (strikes && released < strikes.length) nextChange = Math.min(nextChange, Math.max(strikes[released].at, time + 1e-6));
       // A summon leaves with its host (BattleRuntime refreshSummonMentalLoad).
       if (host) for (let unit = 0; unit < count; unit += 1) if (host[unit] >= 0 && !(left[host[unit]] > 1e-9)) left[unit] = 0;
-      // 局部战团：这一步先更新谁缠着谁、给自由人分配对手，得出每人能打的范围 reach（null：不限）。
-      let reach = null;
-      if (bond) {
-        const alive = unit => left[unit] > 1e-9;
-        for (let unit = 0; unit < count; unit += 1) {
-          if (!alive(unit)) { for (const other of bond[unit]) bond[other].delete(unit); bond[unit].clear(); continue; }
-          for (const other of [...bond[unit]]) if (!alive(other)) bond[unit].delete(other);
-          const locked = facts.locked?.[unit];
-          if (locked) for (const other of locked) if (other < count && alive(other) && sides[other] !== sides[unit]) { bond[unit].add(other); bond[other].add(unit); }
-        }
-        if (step === 0 && plan?.commit && alive(plan.commit.row) && alive(plan.commit.to)) { bond[plan.commit.row].add(plan.commit.to); bond[plan.commit.to].add(plan.commit.row); }
-        const role = groupRoles, ranged = unit => role[unit] === '远程', supportFirst = unit => role[unit] === '支援';
-        const front = unit => groupUnits[unit]?.__battleRuntime?.position !== '后';
-        // 能拦（与 BattleRuntime chooseStructuredInterceptor 同一规则）：空闲（没缠上或只与这个攻击者缠着）、能出手、不蓄力、非辅助治疗食物系、来得及。
-        const interceptMove = R20_ASSUMED_MOVE;
-        const canIntercept = (unit, attacker = -1, target = -1) => alive(unit) && striking(unit) && !supportFirst(unit) && !groupUnits[unit]?.蓄力技能 &&
-          [...bond[unit]].every(other => other === attacker) &&
-          (attacker < 0 || target < 0 || !preview.interceptWindupBudget || Number(preview.interceptWindupBudget(groupUnits[attacker], interceptMove, groupUnits[unit], groupUnits[target])) >= 0);
-        const best = unit => { let most = 0; for (let other = 0; other < count; other += 1) if (sides[other] !== sides[unit] && alive(other)) most = Math.max(most, cells(unit, other).out[unit][other]); return most; };
-        const prefers = (unit, other) => {
-          switch (role[unit]) {
-            case '强攻': return front(other) || /强攻|防御/.test(role[other]);
-            case '敏攻': return !front(other) || /支援|控制/.test(role[other]);
-            case '控制': return /控制|远程|支援/.test(role[other]) || !!groupUnits[other]?.蓄力技能;
-            case '防御': return front(other);
-            default: return false;
-          }
-        };
-        const loners = [];
-        for (let unit = 0; unit < count; unit += 1) if (alive(unit) && striking(unit) && !bond[unit].size && !supportFirst(unit) && !ranged(unit)) loners.push(unit);
-        loners.sort((left, right) => best(right) - best(left));
-        for (const unit of loners) {
-          if (bond[unit].size) continue;
-          let pick = -1, value = 0;
-          for (let other = 0; other < count; other += 1) {
-            if (sides[other] === sides[unit] || !alive(other)) continue;
-            const v = cells(unit, other).out[unit][other] * (prefers(unit, other) ? R20_GROUP_PREFER : 1);
-            if (v > value) { value = v; pick = other; }
-          }
-          if (pick < 0) continue;
-          // 扑后排（或以支援为主的）：对方有自由的拦截者就截下（原作徐笠智截腾腾、乐正宇截腾腾、朱竹清截朱竹云）。
-          let to = pick;
-          if (!front(pick) || supportFirst(pick)) {
-            let guard = -1, most = -1;
-            for (let other = 0; other < count; other += 1) if (other !== pick && sides[other] === sides[pick] && canIntercept(other, unit, pick)) {
-              const v = cells(other, unit).out[other][unit]; if (v > most) { most = v; guard = other; }
-            }
-            if (guard >= 0) to = guard;
-          }
-          bond[unit].add(to); bond[to].add(unit);
-        }
-        // 落单：不在战团里，它那边也没有自由的拦截者。
-        const covered = row => { for (let other = 0; other < count; other += 1) if (other !== row && sides[other] === sides[row] && canIntercept(other)) return true; return false; };
-        const loose = [];
-        for (let other = 0; other < count; other += 1) if (alive(other) && !bond[other].size && !covered(other)) loose.push(other);
-        reach = new Array(count).fill(null);
-        for (let unit = 0; unit < count; unit += 1) {
-          if (!alive(unit) || ranged(unit)) continue;
-          const can = new Set(bond[unit]);
-          for (const other of loose) if (sides[other] !== sides[unit]) can.add(other);
-          reach[unit] = can;
-        }
-      }
-      const reaches = (unit, other) => !reach || !reach[unit] || reach[unit].has(other);
       // What each unit brings in a round, and what its enemies could land on it together.
       // 性能（11-30）：一对单位读哪张格子与先后无关（cells 两个方向同一张），每对只取一次；能不能出手按人先判好。
       for (let unit = 0; unit < count; unit += 1) { upNow[unit] = left[unit] > 1e-9; strikingNow[unit] = striking(unit); }
@@ -43940,8 +43864,8 @@
           seen = true;
           const view = cells(unit, other);
           if (sides[other] === side) { most = Math.max(most, view.support[unit][other]); continue; }
-          if (reaches(unit, other)) most = Math.max(most, view.out[unit][other]);
-          if (strikingNow[other] && reaches(other, unit)) sum += view.out[other][unit] * takes(view, unit, other) * attackRate[other] * surv[other];
+          most = Math.max(most, view.out[unit][other]);
+          if (strikingNow[other]) sum += view.out[other][unit] * takes(view, unit, other) * attackRate[other] * surv[other];
         }
         latent[unit] = most; pressed[unit] = sum;
         if (seen && strikingNow[unit]) worth[unit] = most;
@@ -44131,59 +44055,6 @@
         if (!(by && by.row >= 0 && time < by.until - 1e-9 && left[by.row] > 1e-9 && acting(by.row))) return row;
         if (by.guard && time >= 1 - 1e-9) partialWard[by.row] = row;
         return by.row; };
-      /* 牵制配对（用户 11-22「起码得落单才能集火吧？队友不可能什么都不做看着你被集火吧？」，批了配对模型）：这一步两边腾得出手的人
-         （能出手、没和活着的敌人缠斗、不是以支援为主——对队友的支援格子高于对敌人的输出格子）先一对一互相牵制：按两人之间较大的
-         那一下从大到小配，两人都还没配上才配。配上的人打自己的配对对象；配不上的（人多出来的一边）照旧打集火目标——对面腾得出手的
-         都被牵制住了，那个目标没人来拦，算落单（有人守护的，这一下照旧落到守护者身上，struck）。缠斗中的人照旧（默认打缠斗对手）。
-         补全（用户 11-22「不实际约束那有什么意义呢？」「加上吧」）：
-         · 打谁就和谁缠上（plan.commit，r20Shadow）：这个候选用单体攻击打了一个敌人，行动者就缠上它、一直打到它倒下；它原来的配对
-           对象放了出来，按自由人重新配——「扔下对手去打别人」的代价进了估值，实际选择跟着推演走。
-         · 回援：配完后，对面有没被缠住的人在白打我方、而我方某人的配对对象威胁比他小，就换过来（缠住威胁大的，放出威胁小的）——
-           留出去没人管的总是对面威胁最小的那个（威胁：它对我方任一人的输出格子的最大值）。 */
-      let paired = null;
-      if (R20_PAIRING_ON && sideNames.length === 2) {
-        paired = new Array(count).fill(-1);
-        const commit = plan?.commit && left[plan.commit.row] > 1e-9 && left[plan.commit.to] > 1e-9 ? plan.commit : null;
-        const engagedNow = unit => !!facts.locked?.[unit] && [...facts.locked[unit]].some(row => left[row] > 1e-9);
-        const supportFirst = unit => {
-          let give = 0, hit = 0;
-          for (let other = 0; other < count; other += 1) {
-            if (other === unit || !(left[other] > 1e-9)) continue;
-            if (sides[other] === sides[unit]) give = Math.max(give, cells(unit, other).support[unit][other]);
-            else hit = Math.max(hit, cells(unit, other).out[unit][other]);
-          }
-          return give > hit;
-        };
-        const freeOf = side => { const list = []; for (let unit = 0; unit < count; unit += 1) if (sides[unit] === side && striking(unit) && !engagedNow(unit) && !supportFirst(unit)) list.push(unit); return list; };
-        let one = freeOf(sideNames[0]), two = freeOf(sideNames[1]);
-        // 行动者缠上的目标（这一步它在出手前摇里也算缠着）：它若是自由人，就是行动者的对手、不再和别人配。
-        if (commit) {
-          paired[commit.row] = commit.to;
-          if ([...one, ...two].includes(commit.to)) paired[commit.to] = commit.row;
-          one = one.filter(unit => unit !== commit.row && paired[unit] < 0); two = two.filter(unit => unit !== commit.row && paired[unit] < 0);
-        }
-        if (one.length && two.length) {
-          const pairs = [];
-          for (const a of one) for (const b of two) pairs.push({ a, b, value: Math.max(cells(a, b).out[a][b], cells(b, a).out[b][a]) });
-          pairs.sort((x, y) => y.value - x.value);
-          for (const { a, b } of pairs) if (paired[a] < 0 && paired[b] < 0) { paired[a] = b; paired[b] = a; }
-        }
-        // 回援：一边的自由人配完还有剩（白打对面），对面配上了对、对手威胁比剩下那个小的人换过去。
-        const threat = unit => { let most = 0; for (let other = 0; other < count; other += 1) if (sides[other] !== sides[unit] && left[other] > 1e-9) most = Math.max(most, cells(unit, other).out[unit][other]); return most; };
-        for (const [mine, theirs] of [[one, two], [two, one]]) {
-          const loose = theirs.filter(unit => paired[unit] < 0);
-          if (!loose.length) continue;
-          for (const unit of mine) {
-            const partner = paired[unit];
-            if (partner < 0 || (commit && unit === commit.row)) continue;
-            let pick = -1, most = threat(partner) + 1e-9;
-            for (const other of loose) { const t = threat(other); if (t > most) { most = t; pick = other; } }
-            if (pick < 0) continue;
-            paired[unit] = pick; paired[pick] = unit; paired[partner] = -1;
-            loose.splice(loose.indexOf(pick), 1, partner);
-          }
-        }
-      }
       if (idleWhy) idleWhy.fill(1);
       if (srcHit) for (const row of srcHit) row.fill(0);
       // 对账：已有状态的每回合结算（tick，见上）在清零后补记到「持续」一栏（11-25：此前清零在后，持续一栏永远是 0）。
@@ -44219,24 +44090,6 @@
             if (value > bestValue) { bestValue = value; best = other; }
           }
           if (best >= 0 && !(strike - switchCost(target) > bestValue)) { target = best; strike = bestValue; if (lgStep) lgStep.u[unit].why = '缠斗（打自己缠着的对手）'; }
-        }
-        // 局部战团：打的人不在能打的范围里（集火目标在别的战团、又不落单），改打范围里最划算的。
-        if (reach && reach[unit]) {
-          const redirect = row => { const by = cover?.[row]; return by && by.row >= 0 && time < by.until - 1e-9 && left[by.row] > 1e-9 && acting(by.row) ? by.row : row; };
-          if (!reach[unit].has(target) && ![...reach[unit]].some(row => redirect(row) === target)) {
-            let pick = -1, value = 0;
-            for (const row of reach[unit]) {
-              if (!(left[row] > 1e-9)) continue;
-              const other = struck(row), v = cells(unit, other).out[unit][other] * takes(cells(unit, other), other, unit);
-              if (v > value) { value = v; pick = other; }
-            }
-            if (pick >= 0) { target = pick; strike = value; if (lgStep) lgStep.u[unit].why = '战团（集火目标不在能打的范围）'; }
-          }
-        }
-        if (paired && paired[unit] >= 0 && left[paired[unit]] > 1e-9) {
-          const other = struck(paired[unit]);
-          target = other; strike = cells(unit, other).out[unit][other] * takes(cells(unit, other), other, unit);
-          if (lgStep) lgStep.u[unit].why = '配对';
         }
         const share = free(unit), rawStrike = strike;
         strike *= share * offMul[unit] * defMul[target] * hitRate[unit] * observedRatio(unit, target) * countOf[unit];
@@ -44353,7 +44206,6 @@
               let next = -1;
               for (let aim = 0; aim < count; aim += 1) {
                 if (sides[aim] === sides[unit] || !(left[aim] > 1e-9) || !inRole(aim) || tried.has(aim) || tried.has(struck(aim))) continue;
-                if (reach && reach[unit] && !reach[unit].has(aim)) continue;
                 if (next < 0 || rankOf[aim] > rankOf[next]) next = aim;
               }
               if (next < 0) break;
@@ -46615,10 +46467,7 @@
         if (strikeAt) strikeAt[actorRow] = idle[actorRow];
       }
     }
-    // 牵制配对（r20Race）：主动出手用单体攻击打一个敌人，行动者就缠上它（plan.commit）。
     const declaredNow = candidate?.declaration || {}, commitRow = Array.isArray(declaredNow.targetIds) && declaredNow.targetIds.length === 1 ? table.index.get(String(declaredNow.targetIds[0])) : undefined;
-    const commit = (R20_PAIRING_ON || R20_GROUPS_ON) && idle && commitRow !== undefined && table.sides[commitRow] !== table.sides[actorRow] &&
-      ['BASIC_ATTACK', 'RELEASE_SKILL'].includes(String(declaredNow.actionKind || '').toUpperCase()) ? { row: actorRow, to: commitRow } : null;
     // 使用物品后本回合还能接着动（idle < 1，见上 RACE_CHAIN）：接着那一手照常出手，运行时也记进攻；此前一律按「这一手没打」记，以后份额 0.667 被压制放大
     // （ML0，11-30：吃无用物品对普攻 推演 −0.25 / 实际 +0.14 ± 0.30，中位种子改后 0.25 → −0.07）。接不上的照旧记作没打。
     // 造物同样（ML2）：做完本回合还能接着动的按接着那一手算。
@@ -46655,7 +46504,7 @@
       ? { row: commitRow, actor: actorRow, time: Math.max(0, Number(preview.pressTime?.(table.units[actorRow], declaredNow, table.units[commitRow], table.world)) || 0) } : null;
     // DEBUG：这一手在推演表上改了什么（r20LedgerShadow），随推演账一起记。
     if (trace?.ledger) trace.ledger.shadow = r20LedgerShadow(table, rebuilt, expiring, added, hushed);
-    const plan = { pressSeed, soulNow, denied, deniedFixed, until, untilFixed, base: table, leaves, baseCount: count, changed, busy, strikes: strikes.length ? strikes : null, expired: expiredCells, cuts: cuts.length ? cuts : null, idle, strikeAt, selfRate, selfDamage, ...(selfPress > 0 ? { selfPress: { row: actorRow, time: selfPress, by: pressSourceRow } } : {}), ...(commit ? { commit } : {}), ...(trace ? { falls: [] } : {}), ...(trace?.ledger ? { ledger: trace.ledger, ledgerIds: trace.ledgerIds || null, ledgerCandidate: candidate?.candidateId || '' } : {}),
+    const plan = { pressSeed, soulNow, denied, deniedFixed, until, untilFixed, base: table, leaves, baseCount: count, changed, busy, strikes: strikes.length ? strikes : null, expired: expiredCells, cuts: cuts.length ? cuts : null, idle, strikeAt, selfRate, selfDamage, ...(selfPress > 0 ? { selfPress: { row: actorRow, time: selfPress, by: pressSourceRow } } : {}), ...(trace ? { falls: [] } : {}), ...(trace?.ledger ? { ledger: trace.ledger, ledgerIds: trace.ledgerIds || null, ledgerCandidate: candidate?.candidateId || '' } : {}),
       // 每个候选各自的结局（K10，11-26 外部意见「价值函数要选 A / 选 B 之后各怎样」）：CANDIDATE_OUTCOMES 开时这一手的推演也出 report.outcomes，
       // 下面按各结局的状态（r20OutcomeStates）放进返回的 outcomes。终局价值（K2）接上之前不参与估值，默认关（多算各结局的剩余要花时间）。
       ...(root.__LWCS_TUNE__?.CANDIDATE_OUTCOMES === true ? { report: {} } : {}) };
@@ -46782,18 +46631,6 @@
     // 两种资源各算各的（合在一起算，没用的精神力预算会被挪给魂力）。
     const budgetLeft = followMatches > 0 ? r20MatchBudgetLeft(request, table.units[actorRow], Number(follow.remaining) || 0) : null;
     const overBudget = budgetLeft ? ['魂力', '精神力'].reduce((sum, resource) => sum + Math.max(0, spentBy[resource] - budgetLeft[resource]), 0) : spent;
-    // 对照实验（11-23 用户「先测再定」：强攻、敏攻省着用魂力会不会赢得更多）：LWCS_TUNE.RESOURCE_PRICE_TYPES { 系别: 倍数 } 只放大该系别行动者的单价。
-    const priceTypes = root.__LWCS_TUNE__?.RESOURCE_PRICE_TYPES, actorType = priceTypes ? String(table.units?.[actorRow]?.type || table.units?.[actorRow]?.系别 || '') : '';
-    let priceMult = priceTypes && Number(priceTypes[actorType]) > 0 ? Number(priceTypes[actorType]) : 1;
-    // 同上，看局面（用户 11-23「输局剩这么多魂力……是对局面分析不够」）：LWCS_TUNE.RESOURCE_PRICE_WIN { floor }——省下的资源只有撑过这一战才用得上，
-    // 单价乘 floor + (1 − floor) × 自估胜算（r20ExitOutlook），落后时便宜、敢花。指定了 RESOURCE_PRICE_TYPES 时只对那些系别。
-    const priceWin = root.__LWCS_TUNE__?.RESOURCE_PRICE_WIN;
-    if (priceWin && (!priceTypes || Number(priceTypes[actorType]) > 0) && actorRow !== undefined) {
-      let win = r20PriceWinCache.get(request);
-      if (win === undefined) { win = clamp(Number(r20ExitOutlook(request, table.units[actorRow] || {})?.win), 0, 1); if (!Number.isFinite(win)) win = 0.5; r20PriceWinCache.set(request, win); }
-      const floor = clamp(Number(priceWin.floor ?? 0.25), 0, 1);
-      priceMult *= floor + (1 - floor) * win;
-    }
     // 影子价：各资源按见底的可能加权；后面还有场次时资源带得走，至少按一口价。
     const shadowBy = resource => { const value = actorRow !== undefined ? r20ResourceShadow(table.units[actorRow], resource) : 1; return follow ? Math.max(1, value) : value; };
     const spentPriced = answerPaid ? (answerPaid.sp > 0 ? answerPaid.sp * shadowBy('魂力') : 0) + (answerPaid.men > 0 ? answerPaid.men * shadowBy('精神力') : 0) + answerPaid.vit
@@ -46804,13 +46641,13 @@
       const win = clamp(Number(r20ExitOutlook(request, table.units[actorRow] || {})?.win), 0, 1);
       return Number.isFinite(win) ? 1 - R20_PROBE_TENSION * 4 * win * (1 - win) : 1;
     })();
-    const cost = priceMult * R20_RESOURCE_PRICE * (spentPriced * (1 + followBase) + overBudget * followMatches) * (1 + (followCarry ? 0 : R20_PROBE_PREMIUM * unseen * probeEase)) * (spar ? R20_SPAR_PRICE : 1) *
+    const cost = R20_RESOURCE_PRICE * (spentPriced * (1 + followBase) + overBudget * followMatches) * (1 + (followCarry ? 0 : R20_PROBE_PREMIUM * unseen * probeEase)) * (spar ? R20_SPAR_PRICE : 1) *
       (r20DoomKeeps.get(table)?.[own] ?? 1);
     // 逼对手花资源（用户 11-20「加上」，原作萧萧逼出薛兵的武魂真身）：有队友接着打这个对手（接续）时，这一手让对手花掉的资源
     // 按半份生命计（同认输估值 FOLLOW_RESOURCE_SHARE）。
     const foeDrain = followCarry ? R20_FOE_DRAIN_SHARE * foeSpent : 0;
     // What it gets back is worth what it would have cost — more when it has fights after this one (followKeep).
-    const regen = priceMult * R20_RESOURCE_PRICE * regenGain * (regenGain > 0 ? shadowBy('魂力') : 1) * (1 + followKeep);
+    const regen = R20_RESOURCE_PRICE * regenGain * (regenGain > 0 ? shadowBy('魂力') : 1) * (1 + followKeep);
     // 亮魂环（同上）: any 魂技 lights the rings — the enemy sees how many and how old, and what the spirit does — so against one
     // not yet seen it costs a base share (R20_REVEAL_BASE) of what it stands to gain, more for a bigger card, at most R20_REVEAL_CAP.
     // 试探（用户 2026-11-15「在不清楚对方能力前，最重要的就是试探」「不能过多提高战局中普攻占比」）: a big card (the share of
