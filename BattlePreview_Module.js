@@ -7238,9 +7238,21 @@
     const stops = deriveStateCombatEffect(effect) || {};
     return stops.cannot_act === true || stops.skip_turn === true;
   }
+  // 持续伤害（流血、中毒、灼烧、冻伤、持续创伤）单独成招的（Z62-3，用户 11-30「可以」）：是身上的伤，不是精神类减益，和硬控一样按驱动属性分——
+  // 精神力驱动的按精神类，其余按物理远程（能闪、能防、给应对）。
+  function periodicDamageEffect(effect = {}) {
+    return String(effect?.原型 || '').trim() === '状态施加' && /中毒|流血|灼烧|冻伤|持续创伤/.test(String(effect?.状态 || ''));
+  }
   function controlMoveClass(effect = {}) {
     if (!effect || String(effect?.原型 || '').trim() === '伤害结算' || effectTargetsAllies(effect)) return null;
-    return hardControlEffect(effect) && String(effect?.驱动属性 || '').trim() !== '精神力上限' ? 'RANGED' : 'MENTAL';
+    return (hardControlEffect(effect) || periodicDamageEffect(effect)) && String(effect?.驱动属性 || '').trim() !== '精神力上限' ? 'RANGED' : 'MENTAL';
+  }
+  // 软控和减益的强度比双方精神力（Z62-2，用户 11-30「可以」，接 11-25「软控也直接按照精神驱动那套设定」：此前只有命中与应对按精神类，强度还比魂力上限，
+  // 同级一样、精神力高也不少吃）。只改对敌、按精神类判、写着魂力上限驱动的控制与减益；吸取、驱散、击退这类照各自写的驱动属性。
+  const MENTAL_STRENGTH_PROTOTYPES = new Set(['状态施加', '判定修正', '决策干扰', '属性修正', '结算修正']);
+  function controlDriveKey(effect = {}) {
+    const key = DRIVE_ATTRIBUTE_KEYS[String(effect?.驱动属性 || '').trim()];
+    return key === 'sp_max' && MENTAL_STRENGTH_PROTOTYPES.has(String(effect?.原型 || '').trim()) && controlMoveClass(effect) === 'MENTAL' ? 'men_max' : key;
   }
   // 这一手给不给对方应对机会、按哪条效果给（BattleRuntime 开应对机会与推演压制起点共用）：普攻与带伤害的按伤害效果；不带伤害的，对敌主效果
   // （第一条）是物理硬控的也给（controlMoveClass RANGED）；精神类（含软控、减益）不给。不给就没有接招，也不占对方时间（BattleRuntime 占用只在应对时记）。
@@ -12280,7 +12292,7 @@ function conditionSubject(condition = {}, actor = {}, target = {}, context = {})
     return Number(base?.[key]) || 0;
   }
   function driveRatio(actor = null, target = null, effect = {}, selfOnly = false) {
-    const key = DRIVE_ATTRIBUTE_KEYS[String(effect?.驱动属性 || '').trim()];
+    const key = controlDriveKey(effect);
     if (!key || !actor || typeof actor !== 'object') return null;
     // 魂导器的效果（MVU 换算魂导器效果_V1 记 __魂导器等级）：施法方属性取这一级的标准值，对自己的效果比的也是这一级。
     const toolLevel = Number(effect?.__魂导器等级) > 0 ? Number(effect.__魂导器等级) : 0;
@@ -27928,6 +27940,7 @@ function conditionSubject(condition = {}, actor = {}, target = {}, context = {})
     basicSoulCost,
     basicSoulReady,
     controlMoveClass,
+    controlDriveKey,
     answeredMoveEffects,
     resolveTargets,
     collectEffects,
