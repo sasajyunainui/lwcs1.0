@@ -1,6 +1,6 @@
 /* 此文件由 Build_Runtime_Bundles.cjs 生成，禁止直接编辑。 */
 ;
-/* sources-sha256: MVU_Skill_Runtime.js:0997808c6665265a743f3b8c18463e002857af850fbc1043d9e171aba59d3a3b|MVU_Schema_Runtime.js:294a58f8ee231d35b19c83deaec6ef08c0840d6aa390c95e2b35bac5c0dfeaaa|BattlePreview_Module.js:400f3be268b4fe78ddbacd56c4c1382dc0311a827c892b9e291e7bc734ed9acc|BehaviorDecisionPipeline_Module.js:c5bf45e392869a6ab1e0f7c46d9b3277f1517f3e7f090e7fdd8f58a360cb47f7|BattleDecision_Module.js:f1d01c2e68ec86c3b467b8dd68b7b36b1de157c3517c60eadfe6403489918ba2|BattleRuntime_Module.js:a5b2a1285f1b0ecd2eed44ab12c155bebe61b952fc9f046621df3d76c9aa548b */
+/* sources-sha256: MVU_Skill_Runtime.js:0997808c6665265a743f3b8c18463e002857af850fbc1043d9e171aba59d3a3b|MVU_Schema_Runtime.js:294a58f8ee231d35b19c83deaec6ef08c0840d6aa390c95e2b35bac5c0dfeaaa|BattlePreview_Module.js:400f3be268b4fe78ddbacd56c4c1382dc0311a827c892b9e291e7bc734ed9acc|BehaviorDecisionPipeline_Module.js:c5bf45e392869a6ab1e0f7c46d9b3277f1517f3e7f090e7fdd8f58a360cb47f7|BattleDecision_Module.js:fb6bdf6b53607ecf4bb04c53294ff2eee00398d698b74bd2895ed02df64c1e93|BattleRuntime_Module.js:a5b2a1285f1b0ecd2eed44ab12c155bebe61b952fc9f046621df3d76c9aa548b */
 ;
 /* source: MVU_Skill_Runtime.js */
 // 从 MVU.js 机械拆分：技能机制注册表、技能生成、COST、预算、技能编译、基础属性与派生结算。
@@ -119496,14 +119496,14 @@ function conditionSubject(condition = {}, actor = {}, target = {}, context = {})
       }
       rows.push({ id: pick.candidate.candidateId, label: r20CandidateLabel(pick.candidate, request.visibleWorld), value: Number(Number(shadow.value).toFixed(4)), terms: trace.terms || [],
         falls: trace.falls || [], ...(trace.branch ? { branch: trace.branch } : {}), counter: trace.counter || 0, unseen: trace.unseen, wary: trace.wary, flow0: trace.flow0 || null, round1: trace.round1 || null, charge: trace.charge || null,
-        ...(trace.hitRun ? { hitRun: trace.hitRun } : {}),
+        ...(trace.hitRun ? { hitRun: trace.hitRun } : {}), ...(trace.preempt ? { preempt: trace.preempt } : {}),
         ...(trace.ledger ? { ledger: trace.ledger } : {}) });
     }
     if (!rows.length) return null;
     // DEBUG：这次决策的账本条目放进 root.__LWCS_DEBUG__.ledger，带 opportunityId（与战斗账本 action_start.meta.opportunityId 相连）。
     const debug = lwcsDebug();
     if (debug) {
-      const picks = rows.map(row => ({ id: row.id, label: row.label, value: row.value, terms: row.terms, race: row.ledger?.runs || [], shadow: row.ledger?.shadow || null, ...(row.hitRun ? { hitRun: row.hitRun } : {}) }));
+      const picks = rows.map(row => ({ id: row.id, label: row.label, value: row.value, terms: row.terms, race: row.ledger?.runs || [], shadow: row.ledger?.shadow || null, ...(row.hitRun ? { hitRun: row.hitRun } : {}), ...(row.preempt ? { preempt: row.preempt } : {}) }));
       // 最外层决策的条目已在（r20LedgerOpen）就挂上去；没有时（不经 provider 的调用）单开一条。
       if (r20LedgerCurrent && providerDepth === 1) Object.assign(r20LedgerCurrent, { picks, drawn: options.drawn === true });
       else (debug.ledger ||= []).push({ opportunityId: String(request.actionOpportunity?.opportunityId || ''), round: Number(request.visibleWorld?.回合 || 0),
@@ -120386,6 +120386,12 @@ function conditionSubject(condition = {}, actor = {}, target = {}, context = {})
       const strikesBack = shieldRow !== undefined || deflect?.failed ? 0 : actionKind === 'DEFEND' ? (preview.guardHolds(weight, share * r20Soak(actorNext)) ? catches : 0)
         : declaration?.concede === true ? 0 : actionKind === 'EVADE' ? (declaration?.retreat === true ? 0 : dodge * catches) : attackerPulls ? 0 : clash ? (clash.answered ? clashConfidence * catches : 0) : engagementMode === 'PREEMPT' ? (preempt + (1 - preempt) * softDeflect) * catches
           : preview.declarationGrantsCounter(declaration || {}) ? 1 : 0;
+      // DEBUG（11-30 晚，检验题 30 抢先核数）：抢先的拆项——挂上并挡住这一下的概率 hold × 时机把握 confidence → 挡住 stop；软控的偏转 / 致盲 / 迟滞；落到身上的份额 share；还手 back。
+      if (trace && engagementMode === 'PREEMPT') {
+        const n4 = value => Number((Number(value) || 0).toFixed(4));
+        trace.preempt = { hold: n4(preview.preemptHoldProbability(source, sourceNext, move)), confidence: n4(confidence), stop: n4(preempt), alive: n4(alive[sourceRow]),
+          soft: soft ? { deflect: n4(soft.deflect), blind: n4(soft.blind), slow: n4(soft.slow) } : null, softDeflect: n4(softDeflect), softBrace: n4(softBrace), share: n4(share), catches: n4(catches), back: n4(strikesBack) };
+      }
       const staminaMaximum = preview.readResourceMax(actorNext, '体力'), maximum = Math.max(1, preview.readHpMax(actorNext)), shield = preview.readShield(actorNext) / maximum;
       // 接战链 阶段 2c: what the answer costs, priced by the same function the table's expectation of an answer uses.
       if (actionKind !== 'PASS_OPPORTUNITY') { const paid = r20AnswerPrice(table.units[actorRow], source, declaration || {}); spent += paid.sp + paid.men + paid.vit; }
