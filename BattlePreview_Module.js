@@ -7074,7 +7074,14 @@
     return range.isPercent ? `${scalar}%` : scalar;
   }
 
+  const damageTypeClasses = new Map();
   function classifyDamageType(value = '') {
+    if (typeof value !== 'string') return classifyDamageTypeUncached(value);
+    let known = damageTypeClasses.get(value);
+    if (known === undefined) damageTypeClasses.set(value, known = classifyDamageTypeUncached(value));
+    return known;
+  }
+  function classifyDamageTypeUncached(value) {
     const text = String(value || '').trim();
     if (/真实/.test(text)) return 'TRUE';
     if (/精神/.test(text)) return 'MENTAL';
@@ -7131,13 +7138,19 @@
   const MELEE_DODGE_MULT = Number(root.__LWCS_TUNE__?.MELEE_DODGE_MULT ?? 0.85), AREA_HIT_BONUS = Number(root.__LWCS_TUNE__?.AREA_HIT_BONUS ?? 0);
   // 近身来招的闪避应对另乘 MELEE_REACT_DODGE_MULT（上面「闪避应对也乘」原先没接上，单独成项对照用，默认 1）。
   const MELEE_REACT_DODGE_MULT = Number(root.__LWCS_TUNE__?.MELEE_REACT_DODGE_MULT ?? 1);
+  const strikeClassCache = new WeakMap();
   // The class of a move's strike: its first 伤害结算's (a basic attack carries its own, melee by default); null: no strike.
   function declarationDamageClass(declaration = {}) {
     // 投出武器：投掷与召回时顺势一击按远程（伤害照普攻）。
     if (declaration?.throwWeapon || declaration?.recallStrike === true) return 'RANGED';
     const effects = collectEffects(declaration?.skill || {});
-    const strike = effects.find(effect => String(effect?.原型 || '').trim() === '伤害结算');
-    if (strike) return classifyDamageType(strike?.伤害类型);
+    // 按收集好的效果列表记第一条伤害的类别（列表冻结、随技能效果数组换）。
+    let strikeClass = effects.length ? strikeClassCache.get(effects) : '';
+    if (strikeClass === undefined) {
+      const strike = effects.find(effect => String(effect?.原型 || '').trim() === '伤害结算');
+      strikeClassCache.set(effects, strikeClass = strike ? classifyDamageType(strike?.伤害类型) : '');
+    }
+    if (strikeClass) return strikeClass;
     return String(declaration?.actionKind || '').trim().toUpperCase() === 'BASIC_ATTACK' ? 'MELEE' : null;
   }
   // 控制、减益的类别（用户 11-25「控制减益啥的技能还是和伤害技能一样处理吧」「精神力判定的……和物理的不能一样处理吧」→ 按驱动属性分、精神类
@@ -10098,6 +10111,11 @@ function conditionSubject(condition = {}, actor = {}, target = {}, context = {})
   const SPIRIT_UNRELEASED_KEY = '__auto__:武魂未释放';
   const SPIRIT_SKILL_ROOT = /^(?:第\d+)?武魂|^自创魂技$|^融合技$/;
   function hasMartialSpirit(unit = {}) {
+    const memo = readMemoOf(unit);
+    if (memo === undefined) return hasMartialSpiritUncached(unit);
+    return memo.martial !== undefined ? memo.martial : (memo.martial = hasMartialSpiritUncached(unit));
+  }
+  function hasMartialSpiritUncached(unit) {
     if (!unit || typeof unit !== 'object' || isSummonUnit(unit)) return false;
     if (/魂兽/.test(String(unit?.单位性质 || unit?.身份 || unit?.种族 || unit?.属性?.种族 || ''))) return false;
     return Object.entries(unit).some(([key, value]) => /^第\d+武魂$/.test(key) && value && typeof value === 'object');
@@ -11710,6 +11728,19 @@ function conditionSubject(condition = {}, actor = {}, target = {}, context = {})
     const text = String(effect?.数值 ?? '').trim();
     const strength = /%$/.test(text) ? clamp(parseSignedValue(text, 1), -0.45, 0.45) : 0;
     return (0.75 + distance / 40) * (1 + strength);
+  }
+  // 只读的一份（性能，11-30）：判断能不能打断、干扰、控制多久、每回合掉多少血这些只读不改的地方，同一条效果反复推导——按效果对象记，
+  // 用到的字段换了就重算。要改返回值的地方仍用 deriveStateCombatEffect。
+  const derivedStateEffects = new WeakMap();
+  function stateCombatEffectView(effect) {
+    if (!effect || typeof effect !== 'object') return deriveStateCombatEffect(effect);
+    const cached = derivedStateEffects.get(effect);
+    if (cached !== undefined && cached.state === effect.状态 && cached.name === effect.状态名称 && cached.value === effect.数值 && cached.second === effect.副数值 &&
+      cached.prototype === effect.原型 && cached.raw === (effect.计算层效果 || effect.战斗效果) && cached.target === effect.目标) return cached.combat;
+    const combat = deriveStateCombatEffect(effect);
+    derivedStateEffects.set(effect, { state: effect.状态, name: effect.状态名称, value: effect.数值, second: effect.副数值, prototype: effect.原型,
+      raw: effect.计算层效果 || effect.战斗效果, target: effect.目标, combat });
+    return combat;
   }
   function deriveStateCombatEffect(effect = {}) {
     const state = String(effect?.状态 || effect?.状态名称 || '').trim();
@@ -20319,7 +20350,7 @@ function conditionSubject(condition = {}, actor = {}, target = {}, context = {})
       // 持续回合（至多 CELL_DOT_ROUNDS）× 触发概率 × 挂上的概率（抗性）× 命中；目标身上已有同名状态时只算多出来的回合（同技能不叠加）。
       // 11-24 定默认开（sq8 同局面 3v3 对手两窗 18.1→20.4 / 实际 26.3；n32d 行为几乎不变）；LWCS_TUNE {"CELL_DOT":false} 关回。
       if (root.__LWCS_TUNE__?.CELL_DOT !== false && String(effect?.原型 || '').trim() === '状态施加' && target && !/自身|己方|友方/.test(String(effect?.目标 || ''))) {
-        const ratio = Number(deriveStateCombatEffect(effect)?.dot_damage_ratio) || 0;
+        const ratio = Number(stateCombatEffectView(effect)?.dot_damage_ratio) || 0;
         if (ratio > 0 && !negativeEffectIsImmune(target, effect)) {
           const rounds = Math.min(CELL_DOT_ROUNDS, Math.max(1, Number(effect?.持续回合) || 1)), name = String(effect?.状态 || '').trim();
           const left = Object.values(target?.状态效果 || {}).reduce((most, state) => String(state?.状态 || state?.状态名称 || '').trim() === name
@@ -26470,7 +26501,16 @@ function conditionSubject(condition = {}, actor = {}, target = {}, context = {})
     const own = mentalLockSpirit(actor), other = mentalLockSpirit(target);
     return own > 0 && other > 0 ? clamp(MENTAL_LOCK_HIT * Math.log(own / other), -MENTAL_LOCK_HIT_CAP, MENTAL_LOCK_HIT_CAP) : 0;
   }
+  // 两个登记过的单位之间的反应压力：一对单位对三种来招各算一次应对，压力都一样。
   function calculateWithdrawalPressureDetails(unit = {}, opponent = {}, stance = 'WITHDRAW') {
+    const memo = readMemoOf(unit);
+    if (memo === undefined || readMemoOf(opponent) === undefined) return calculateWithdrawalPressureDetailsUncached(unit, opponent, stance);
+    const byOpponent = memo.pressure ||= new Map();
+    let byStance = byOpponent.get(opponent);
+    if (!byStance) byOpponent.set(opponent, byStance = {});
+    return byStance[stance] || (byStance[stance] = calculateWithdrawalPressureDetailsUncached(unit, opponent, stance));
+  }
+  function calculateWithdrawalPressureDetailsUncached(unit, opponent, stance) {
     const agilityBreakdown = readCombatStatBreakdown(unit, 'agi');
     const agility = agilityBreakdown.value;
     const spirit = readResource(unit, '精神力');
@@ -27421,7 +27461,7 @@ function conditionSubject(condition = {}, actor = {}, target = {}, context = {})
     if (effect?.打断效果 === true && (String(effect?.原型 || '').trim() === '判定修正' ||
       (String(effect?.原型 || '').trim() === '状态施加' && statePolarity(effect) < 0))) return true;
     if (String(effect?.原型 || '').trim() !== '状态施加') return false;
-    return stateBlocksMove(String(effect?.状态 || effect?.状态名称 || '').trim(), deriveStateCombatEffect(effect), incoming);
+    return stateBlocksMove(String(effect?.状态 || effect?.状态名称 || '').trim(), stateCombatEffectView(effect), incoming);
   }
   // 软控抢先 (用户 2026-11-14「软控也能抢先，效果分档」): a state that does not stop the move but gets in its way when it
   // lands before it — 迟缓/减速 slow it, so the answerer braces for it as out of a stance (slow); one that turns its holder's
@@ -27440,7 +27480,7 @@ function conditionSubject(condition = {}, actor = {}, target = {}, context = {})
   function effectDisruptsMove(effect = {}, incoming = null) {
     const prototype = String(effect?.原型 || '').trim();
     if (prototype !== '状态施加' && prototype !== '决策干扰') return null;
-    return stateDisruption(String(effect?.状态 || effect?.状态名称 || effect?.干扰 || '').trim(), deriveStateCombatEffect(effect), incoming);
+    return stateDisruption(String(effect?.状态 || effect?.状态名称 || effect?.干扰 || '').trim(), stateCombatEffectView(effect), incoming);
   }
   function unitStateDisruption(state = {}, incoming = null) {
     return stateDisruption(String(state?.状态 || state?.状态名称 || state?.name || '').trim(),
@@ -27832,7 +27872,7 @@ function conditionSubject(condition = {}, actor = {}, target = {}, context = {})
     mechanicalProjectionProfile,
     evaluateMechanicalBasis,
     evaluateMechanicalBasisRouteScalarColumns,
-    deriveStateCombatEffect,
+    deriveStateCombatEffect, stateCombatEffectView,
     deriveStatePanelRatios,
     // 推演的增益/减益格（BattleDecision r20Imprint）：把一个效果按结算的写法挂到单位视图上、按结算的写法撤掉状态。
     addState,

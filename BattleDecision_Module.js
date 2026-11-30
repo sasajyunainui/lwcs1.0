@@ -5272,11 +5272,17 @@
       )) || '';
   }
 
-  const baseActionRelevantSkillCache = new WeakMap();
+  const baseActionRelevantSkillCache = new WeakMap(), dotSkillCache = new WeakMap();
+  // 带持续伤害类状态施加的技能：按收集好的效果列表记（列表随技能效果数组换）。
+  function skillLaysDot(skill) {
+    const effects = preview.collectEffects(skill);
+    let lays = dotSkillCache.get(effects);
+    if (lays === undefined) dotSkillCache.set(effects, lays = effects.some(effect => String(effect?.原型 || '').trim() === '状态施加' && /中毒|流血|灼烧|冻伤|持续创伤/.test(String(effect?.状态 || ''))));
+    return lays;
+  }
   function skillHasBaseActionValue(skill = {}) {
     // CELL_DOT（BattlePreview calculateBaseActionValue 同名开关）：持续伤害类状态施加也算有单招估值。
-    if (root.__LWCS_TUNE__?.CELL_DOT !== false && preview.collectEffects(skill).some(effect => String(effect?.原型 || '').trim() === '状态施加' &&
-      /中毒|流血|灼烧|冻伤|持续创伤/.test(String(effect?.状态 || '')))) return true;
+    if (root.__LWCS_TUNE__?.CELL_DOT !== false && skillLaysDot(skill)) return true;
     if (skill && typeof skill === 'object' && baseActionRelevantSkillCache.has(skill)) {
       return baseActionRelevantSkillCache.get(skill);
     }
@@ -8372,8 +8378,17 @@
     return Object.freeze(sources.slice(-1));
   }
 
+  const stateFlagCache = new WeakMap();
   function hasStateFlag(unit = {}, flag = '') {
-    return stateEntries(unit).some(state => {
+    const entries = stateEntries(unit);
+    if (!entries.length) return false;
+    // 状态列表（stateEntries）每次决策按单位只取一份、冻结：按列表记各标记。
+    let flags = stateFlagCache.get(entries);
+    if (!flags) stateFlagCache.set(entries, flags = {});
+    return flags[flag] ?? (flags[flag] = stateFlagOf(entries, flag));
+  }
+  function stateFlagOf(entries, flag) {
+    return entries.some(state => {
       const name = String(state?.状态 || state?.状态名称 || '').trim();
       const effects = state?.战斗效果 || {};
       return effects?.[flag] === true || (flag === 'silence' && /沉默|封技/.test(name)) || (flag === 'disarm' && /束手/.test(name));
@@ -41144,7 +41159,7 @@
       for (const effect of preview.collectEffects(skill)) {
         if (!['状态施加', '决策干扰', '判定修正'].includes(effect?.原型) || /自身|友方|己方/.test(String(effect?.目标 || '')) ||
           preview.negativeEffectIsImmune(other, effect)) continue;
-        const stops = preview.deriveStateCombatEffect(effect) || {};
+        const stops = preview.stateCombatEffectView(effect) || {};
         const hard = effect.原型 === '状态施加' && (stops.cannot_act === true || stops.skip_turn === true);
         const astray = clamp(Number(stops.random_target_rate) || 0, 0, 1), miss = clamp(Number(stops.hit_penalty) || 0, 0, 1);
         const share = hard ? 1 : astray + (1 - astray) * miss;
@@ -41631,9 +41646,30 @@
     return travel > 0 ? { ...move, advanceWindup: travel } : incoming;
   };
   // 硬吃还手（BattleDecision 应对候选 trade:basic 的推演版）：来招是留在面前的近身（不知道来招时按普攻），自己没被缴械。
+  // 性能（11-30）：两个登记过的单位之间与来招无关的几项（普攻硬吃还手、平时防御挡多少）按对记在表的作用域里。
+  function r20PairBits(unit, attacker) {
+    const scope = r20Scope && r20Scope.world === r20World ? r20Scope : null;
+    if (!scope || !scope.reads.has(unit) || !scope.reads.has(attacker)) return null;
+    let byAttacker = scope.bits.get(unit);
+    if (!byAttacker) scope.bits.set(unit, byAttacker = new Map());
+    let bits = byAttacker.get(attacker);
+    if (!bits) byAttacker.set(attacker, bits = { trade: null, guard: null, braced: null });
+    return bits;
+  }
+  const r20GuardBase = (unit, attacker, prepared) => {
+    const bits = r20PairBits(unit, attacker);
+    if (!bits) return preview.calculateGuardBaseMultiplier(unit, attacker, prepared);
+    const key = prepared ? 'braced' : 'guard';
+    return bits[key] ?? (bits[key] = preview.calculateGuardBaseMultiplier(unit, attacker, prepared));
+  };
   const r20TradeBasic = (unit, attacker, incoming = null) => {
     const move = incoming || R20_ASSUMED_MOVE;
     if (hasStateFlag(unit, 'disarm') || move?.hitAndRun === true || preview.declarationDamageClass?.(move) !== 'MELEE') return { tradeBasic: 0 };
+    const bits = r20PairBits(unit, attacker);
+    if (!bits) return r20TradeBasicStrike(unit, attacker);
+    return bits.trade || (bits.trade = r20TradeBasicStrike(unit, attacker));
+  };
+  const r20TradeBasicStrike = (unit, attacker) => {
     const declaration = { actorId: preview.unitId(unit), actionKind: 'BASIC_ATTACK', targetIds: [preview.unitId(attacker)], skill: basicAttackSkill(unit) };
     // 打回去的这一下按它打中的概率（11-24 对账：不乘命中时普攻还手占应对 15%，原著攻击还手合计约 10%）。
     const strike = r20HitDamage(unit, declaration, attacker, r20World) *
@@ -41645,7 +41681,7 @@
     // An unseen 控制系's routine preemption (routine_preempt_share); not out of a stance.
     preempt: prepared ? 0 : clamp(Number(unit?.routine_preempt_share) || 0, 0, 1),
     soak: r20Soak(unit),
-    guard: preview.calculateGuardBaseMultiplier(unit, attacker, prepared),
+    guard: r20GuardBase(unit, attacker, prepared),
     // 力竭（BattlePreview soulExhausted）：防御没有轻击优惠。
     ...(preview.soulExhausted?.(unit) ? { exhausted: true, unit } : {}),
     // 卸力（T31）: what a deflection leaves of the hit (the move known, or the assumed basic attack), and the catch off balance.
@@ -42024,7 +42060,7 @@
   }
   // 每种接法这一下的结果分布 outs：[[概率, 留下的份额（同 keep 的单位）], …]，概率合计 1、加权等于 keep（K7a 离线验证用，11-27，外部意见：
   // lands 不是「这一下扣血」的概率——对轰平手原招没落下却吃震伤，防御魂技的盾可以把整击吃掉）。只记录，不影响取舍。
-  const r20Meet = (stand, weight, held = '', follow = null) => {
+  const r20Meet = (stand, weight, held = '', follow = null, light = false) => {
     if (stand.blocked) return { kind: 'NONE', keep: stand.soak, share: 1, lands: 1, defends: false, answer: 0, back: 0, outs: [[1, stand.soak]] };
     const guard = preview.applyGuardWeight(stand.guard, weight, stand.exhausted ? stand.unit : null);
     const options = [
@@ -42088,8 +42124,13 @@
     const scale = Number(weight) > 0 ? Number(weight) : 1, ratioHp = stand.attackerHpMax / stand.hpMax;
     const loss = follow ? option => option.loss ??= option.keep * scale - option.back * ratioHp + (option.price || 0) + follow(option)
       : option => option.keep * scale - option.back * ratioHp + (option.price || 0);
-    let best = options[0];
-    for (const option of options) if (loss(option) < loss(best) - 1e-12 || Math.abs(loss(option) - loss(best)) <= 1e-12 && option.answer > best.answer) best = option;
+    let best = options[0], bestLoss = loss(best);
+    const losses = new Array(options.length);
+    for (let index = 0; index < options.length; index += 1) {
+      const option = options[index], cost = loss(option);
+      losses[index] = cost;
+      if (cost < bestLoss - 1e-12 || Math.abs(cost - bestLoss) <= 1e-12 && option.answer > best.answer) { best = option; bestLoss = cost; }
+    }
     // 开发钩子（对账）：各接法的损失与组成（留下 keep、打回 back、代价 price），只在 meetOptions 打开时附上。
     const meetOptions = root.__LWCS_DECISION_DEBUG__?.meetOptions === true
       ? options.map(option => ({ kind: option.kind, loss: Number(loss(option).toFixed(5)), keep: Number(Number(option.keep).toFixed(4)), back: Number(Number(option.back || 0).toFixed(4)), price: Number(Number(option.price || 0).toFixed(5)), lands: Number(Number(option.lands).toFixed(3)) })) : null;
@@ -42114,10 +42155,10 @@
     for (const kind of observed || []) counts[kind] = (counts[kind] || 0) + 1;
     const byKind = {};
     // 防御类魂技单独对上（运行时 answerLog 记 GUARD_SKILL）；这人眼下没有这类选项时退回防御。GUARD_SKILL_MERGE 恢复并入防御。
-    const merge = root.__LWCS_TUNE__?.GUARD_SKILL_MERGE === true;
-    for (const option of options) {
-      const kind = merge && option.kind === 'GUARD_SKILL' ? 'DEFEND' : option.kind;
-      if (!byKind[kind] || loss(option) < loss(byKind[kind]) - 1e-12) byKind[kind] = option;
+    const merge = root.__LWCS_TUNE__?.GUARD_SKILL_MERGE === true, kindLoss = {};
+    for (let index = 0; index < options.length; index += 1) {
+      const option = options[index], kind = merge && option.kind === 'GUARD_SKILL' ? 'DEFEND' : option.kind;
+      if (!byKind[kind] || losses[index] < kindLoss[kind] - 1e-12) { byKind[kind] = option; kindLoss[kind] = losses[index]; }
     }
     if (!merge) byKind.GUARD_SKILL ||= byKind.DEFEND;
     byKind.TAKE ||= { kind: 'TAKE', keep: stand.soak, share: 1, lands: 1, answer: 0, back: 0, price: 0, outs: [[1, stand.soak]] };
@@ -42130,13 +42171,18 @@
     for (const [kind, count] of Object.entries(counts)) parts.push([byKind[kind] || best, count, kind]);
     const total = parts.reduce((sum, [, weight]) => sum + weight, 0);
     // COUNTER_SCALE：反击概率按各接法分别打折（对轰除外）再混合。
-    const mix = key => parts.reduce((sum, [option, weight]) => sum + (Number(option[key]) || 0) * (key === 'answer' && option.kind !== 'CLASH' ? counterScale : 1) * weight, 0) / total;
+    let mixKeep = 0, mixShare = 0, mixLands = 0, mixAnswer = 0, mixBack = 0, mixDefend = 0;
+    for (const [option, weight] of parts) {
+      mixKeep += (Number(option.keep) || 0) * weight; mixShare += (Number(option.share) || 0) * weight; mixLands += (Number(option.lands) || 0) * weight;
+      mixAnswer += (Number(option.answer) || 0) * (option.kind !== 'CLASH' ? counterScale : 1) * weight; mixBack += (Number(option.back) || 0) * weight;
+      mixDefend += option.kind === 'DEFEND' ? weight : 0;
+    }
     // 结果分布按同一份权重混合（同 keep）。
-    const outs = parts.flatMap(([option, weight]) => (option.outs || [[1, option.keep]]).map(([p, kept]) => [p * weight / total, kept]));
-    const blended = { ...best, keep: mix('keep'), share: mix('share'), lands: mix('lands'), answer: mix('answer'), back: mix('back'), counterScaled: counterScale !== 1,
-      observedMix: true, defendShare: parts.reduce((sum, [option, weight]) => sum + (option.kind === 'DEFEND' ? weight : 0), 0) / total,
+    const outs = light ? [] : parts.flatMap(([option, weight]) => (option.outs || [[1, option.keep]]).map(([p, kept]) => [p * weight / total, kept]));
+    const blended = { ...best, keep: mixKeep / total, share: mixShare / total, lands: mixLands / total, answer: mixAnswer / total, back: mixBack / total, counterScaled: counterScale !== 1,
+      observedMix: true, defendShare: mixDefend / total,
       // 对账用：各接法在混合里的份额（先验那份记在公式首选上）。
-      mixKinds: parts.reduce((acc, [, weight, kind]) => { acc[kind] = (acc[kind] || 0) + weight / total; return acc; }, {}), outs };
+      mixKinds: light ? null : parts.reduce((acc, [, weight, kind]) => { acc[kind] = (acc[kind] || 0) + weight / total; return acc; }, {}), outs };
     if (stand.preempt > 0) { const left = 1 - stand.preempt; return withHabit({ ...blended, keep: blended.keep * left, share: blended.share * left, lands: blended.lands * left, defends: best.kind === 'DEFEND',
       outs: [[stand.preempt, 0], ...outs.map(([p, kept]) => [p * left, kept])], ...(meetOptions ? { meetOptions } : {}) }); }
     return withHabit({ ...blended, defends: best.kind === 'DEFEND', ...(meetOptions ? { meetOptions } : {}) });
@@ -42281,8 +42327,8 @@
       ? String(stance.actionKind || stance.type).trim().toUpperCase() : '';
     const openStand = raw ? { ...(raw.move ? r20PairStand(units[row], units[other], raw.move, !!stanceKind) : stanceKind ? r20PairStand(units[row], units[other], null, true) : stand), theirs: raw.damage,
       incomingRanged: !!raw.move && preview.declarationDamageClass?.(raw.move) === 'RANGED' } : stanceKind ? r20PairStand(units[row], units[other], null, true) : stand;
-    const weight = r20Weight(cells.out[other][row]), struck = r20Meet(stand, r20Weight(cells.back[other][row]));
-    let opening = r20Meet(openStand, weight, stanceKind), mix = null;
+    const light = !lwcsDebug(), weight = r20Weight(cells.out[other][row]), struck = r20Meet(stand, r20Weight(cells.back[other][row]), '', null, light);
+    let opening = r20Meet(openStand, weight, stanceKind, null, light), mix = null;
     // 开局这一下按招式份额接（11-27；用户 11-26「默认对方每次都用最强那一招……怎么又来了？？？」，11-27「你自己判断吧」）：格子 11-24 起按 MOVE_MIX
     // 混了普攻与魂技（r20Cell），这一下的接法却只按来招者整招最强的一招（r20RawHit）——标准 1v1 420 局「推演那一下 ÷ 实际落下」假定来招是魂技 1.30、
     // 是普攻 0.81（tier-2 Y 域 ⑥）。最强一招是魂技时普攻也接一次：留下按两招整招伤害 × 份额加权，还手的机会、打回去的量按份额加权。之后挨的还手
@@ -42293,13 +42339,13 @@
       const basicDamage = r20HitDamage(units[other], basicMove, units[row], r20World);
       const share = r20AnswerSkillShare(units[other], skillMove);
       if (basicDamage > 0 && share < 1 - 1e-9) {
-        const onBasic = r20Meet({ ...r20PairStand(units[row], units[other], basicMove, !!stanceKind), theirs: basicDamage, incomingRanged: preview.declarationDamageClass?.(basicMove) === 'RANGED' }, weight, stanceKind);
+        const onBasic = r20Meet({ ...r20PairStand(units[row], units[other], basicMove, !!stanceKind), theirs: basicDamage, incomingRanged: preview.declarationDamageClass?.(basicMove) === 'RANGED' }, weight, stanceKind, null, light);
         const onSkill = opening, ws = share * raw.damage, wb = (1 - share) * basicDamage;
         // 结果分布也按招式混合（K7a 离线验证用）：相对混合后的整下伤害（ws + wb），加权正好等于混合后的 keep。
         const outsOf = (met, chance, damage) => (met.outs || [[1, met.keep]]).map(([p, kept]) => [p * chance, kept * damage / (ws + wb)]);
         opening = { ...onSkill, keep: (ws * onSkill.keep + wb * onBasic.keep) / (ws + wb),
           answer: share * (Number(onSkill.answer) || 0) + (1 - share) * (Number(onBasic.answer) || 0), back: share * (Number(onSkill.back) || 0) + (1 - share) * (Number(onBasic.back) || 0),
-          outs: [...outsOf(onSkill, share, raw.damage), ...outsOf(onBasic, 1 - share, basicDamage)] };
+          outs: light ? [] : [...outsOf(onSkill, share, raw.damage), ...outsOf(onBasic, 1 - share, basicDamage)] };
         mix = { share, skillDamage: raw.damage, basicDamage, keepSkill: onSkill.keep, keepBasic: onBasic.keep, kindSkill: onSkill.kind, kindBasic: onBasic.kind };
       }
     }
@@ -42340,17 +42386,21 @@
   // were followed by a strike back, and weak units traded blows with strong ones until they were exhausted.)
   const r20StrikeCost = Number(preview.ACTION_STAMINA_RATES?.ATTACK) || 0.025;
   const r20CounterFade = Number(preview.ENGAGEMENT_RULES?.COUNTER_FADE) || 0.7;
-  const r20ChainStrikes = new Array(R20_CHAIN_LIMIT + 1).fill(false);
+  const r20ChainStrikes = new Array(R20_CHAIN_LIMIT + 1).fill(false), r20ChainFade = [], r20ChainPrice = [];
   function r20Exchange(answerTarget, answerAttacker, hitAttacker, hitTarget, openTarget = answerTarget, priorTarget = 0, priorAttacker = 0) {
     // The strike backs the striker of link `depth` has made before it in this exchange; that link's chance given the one
     // before it happened, and its price.
     const made = depth => depth % 2 ? priorTarget + (depth - 1) / 2 : priorAttacker + depth / 2 - 1;
-    const odds = depth => (depth === 1 ? openTarget : depth % 2 ? answerTarget : answerAttacker) * r20CounterFade ** made(depth);
-    const price = depth => r20StrikeCost * preview.counterStaminaFactor(made(depth));
+    // 性能（11-30）：两边都还没还手过时（推演里全是），每一环的衰减与代价只看第几环。
+    const fresh = priorTarget === 0 && priorAttacker === 0;
+    if (fresh && !r20ChainFade.length) for (let depth = 0; depth <= R20_CHAIN_LIMIT; depth += 1) {
+      r20ChainFade.push(depth < 1 ? 1 : r20CounterFade ** made(depth)); r20ChainPrice.push(depth < 1 ? 0 : r20StrikeCost * preview.counterStaminaFactor(made(depth)));
+    }
+    const odds = depth => (depth === 1 ? openTarget : depth % 2 ? answerTarget : answerAttacker) * (fresh ? r20ChainFade[depth] : r20CounterFade ** made(depth));
     // From the last link back: what its striker gains from there on by its best choice (nothing if it lets it end).
     let ahead = 0;
     for (let depth = R20_CHAIN_LIMIT; depth >= 1; depth -= 1) {
-      const value = (depth % 2 ? hitTarget : hitAttacker) - price(depth) - (depth < R20_CHAIN_LIMIT ? odds(depth + 1) : 0) * ahead;
+      const value = (depth % 2 ? hitTarget : hitAttacker) - (fresh ? r20ChainPrice[depth] : r20StrikeCost * preview.counterStaminaFactor(made(depth))) - (depth < R20_CHAIN_LIMIT ? odds(depth + 1) : 0) * ahead;
       r20ChainStrikes[depth] = value > 0;
       ahead = value > 0 ? value : 0;
     }
@@ -43081,6 +43131,51 @@
     }
     return foes ? R20_MENTAL_HIT_SHARE * mental / foes : 0;
   }
+  // 性能（11-30）：受伤、力竭折进推演的那些只看表里单位的数（面板弹性、每次判定的损失、力竭曲线），同一张表的每次推演都一样：按表记一份。
+  const r20RaceStills = new WeakMap();
+  function r20RaceStill(table, landUnits, sides, ruled) {
+    const known = r20RaceStills.get(table);
+    if (known) return known;
+    const count = landUnits.length;
+    const statOf = (row, key) => { const unit = landUnits[row]; return unit ? Math.max(1, Number(preview.readCombatStat(unit, key)) || 1) : 0; };
+    const curveOf = gap => (gap >= 1 ? preview.DAMAGE_CURVE_EXP : preview.DAMAGE_CURVE_EXP_LOW);
+    const offEl = new Array(count).fill(0), defEl = new Array(count).fill(0), able = new Array(count).fill(false);
+    for (let unit = 0; unit < count; unit += 1) {
+      const self = landUnits[unit];
+      if (!self || preview.isSummonUnit(self)) continue;
+      let off = 0, def = 0, foes = 0;
+      for (let other = 0; other < count; other += 1) {
+        if (other === unit || sides[other] === sides[unit] || !landUnits[other]) continue;
+        const gOut = statOf(unit, 'str') / statOf(other, 'def'), gIn = statOf(other, 'str') / statOf(unit, 'def');
+        off += 1 + curveOf(gOut) / (gOut + 1); def += curveOf(gIn) / (gIn + 1); foes += 1;
+      }
+      if (!foes) continue;
+      offEl[unit] = off / foes; defEl[unit] = def / foes; able[unit] = true;
+    }
+    const escalate = root.__LWCS_TUNE__?.INJURY_ESCALATE !== false, injuryRules = preview.battleRules(ruled.world || {});
+    const mentalOf = Array.from({ length: count }, (value, unit) => r20MentalHitShare(landUnits, sides, unit));
+    const lossOf = Array.from({ length: count }, (value, unit) => preview.injuryLossPerCheck(escalate && landUnits[unit] ? landUnits[unit] : null, { mental: mentalOf[unit] }));
+    const outOf = Array.from({ length: count }, (value, unit) => escalate && landUnits[unit] && preview.injuryOutPerCheck ? preview.injuryOutPerCheck(landUnits[unit], { mental: mentalOf[unit], rules: injuryRules }) : 0);
+    const panel = preview.SOUL_EXHAUST_PANEL, curve = gap => { const k = gap >= 1 ? preview.DAMAGE_CURVE_EXP : preview.DAMAGE_CURVE_EXP_LOW; return Math.pow(gap / (gap + 1), k) * Math.pow(2, k - 1); };
+    const soul = new Array(count).fill(null);
+    if (panel && preview.soulExhaustEnabled?.()) for (let unit = 0; unit < count; unit += 1) {
+      const self = landUnits[unit];
+      if (!self || preview.isSummonUnit(self) || preview.soulExhausted(self) || !preview.hasMartialSpirit(self)) continue;
+      const max = preview.readResourceMax(self, '魂力');
+      if (!(max > 0)) continue;
+      const line = preview.basicSoulCost(self, 'DEFEND') / max, start = clamp(preview.readResource(self, '魂力') / max, 0, 1);
+      let off = 0, def = 0, foes = 0;
+      for (let other = 0; other < count; other += 1) {
+        if (other === unit || sides[other] === sides[unit] || !landUnits[other]) continue;
+        const gOut = statOf(unit, 'str') / statOf(other, 'def'), gIn = statOf(other, 'str') / statOf(unit, 'def');
+        off += panel.str * curve(panel.str * gOut) / curve(gOut); def += curve(gIn / panel.def) / curve(gIn); foes += 1;
+      }
+      soul[unit] = { max, line, start, off, def, foes };
+    }
+    const still = { offEl, defEl, able, lossOf, outOf, soul };
+    r20RaceStills.set(table, still);
+    return still;
+  }
   function r20Race(facts, own, plan = null, baseLedger = null) {
     const before = r20EnterScope(r20Scopes.get(plan?.base || facts) || null);
     try { return r20RaceCore(facts, own, plan, baseLedger); } finally { r20LeaveScope(before); }
@@ -43211,6 +43306,7 @@
     const seedOn = !!pressUnits && root.__LWCS_TUNE__?.PRESS_TRANSFER_PARTIAL !== true;
     const pressSeen = new Uint8Array(count), seedBase = seedOn ? Array.from({ length: count }, (value, row) => row < pressRows && pressUnits[row]
       ? Math.max(0, pressBudget - Number(preview.pressedBudget?.(pressUnits[row]) ?? pressBudget)) + (plan?.selfPress?.row === row ? Number(plan.selfPress.time) || 0 : 0) : 0) : null;
+    const upNow = new Array(count).fill(false), strikingNow = new Array(count).fill(false);
     const pressEff = new Array(count).fill(1), besiegedBy = new Array(count).fill(0), lastAimed = new Array(count).fill(-1);
     const pressThreatBase = Number(preview.PRESS_THREAT_BASE) || 0.1;
     const used = new Array(count).fill(0), topBy = new Array(count).fill(-1), topUsed = new Array(count).fill(0), partsBy = Array.from({ length: count }, () => []), distBy = Array.from({ length: count }, () => []),
@@ -43389,30 +43485,13 @@
     const injuryFold = (() => {
       if (!muIn || !preview.injuryEnabled?.() || root.__LWCS_TUNE__?.INJURY_RACE === false || !landUnits) return null;
       const step = preview.INJURY_STEP, chance = Number(preview.injuryChance?.()) || 0.2;
-      const statOf = (row, key) => { const unit = landUnits[row]; return unit ? Math.max(1, Number(preview.readCombatStat(unit, key)) || 1) : 0; };
-      const curveOf = gap => (gap >= 1 ? preview.DAMAGE_CURVE_EXP : preview.DAMAGE_CURVE_EXP_LOW);
-      const offEl = new Array(count).fill(0), defEl = new Array(count).fill(0), able = new Array(count).fill(false);
-      for (let unit = 0; unit < count; unit += 1) {
-        const self = landUnits[unit];
-        if (!self || preview.isSummonUnit(self)) continue;
-        let off = 0, def = 0, foes = 0;
-        for (let other = 0; other < count; other += 1) {
-          if (other === unit || sides[other] === sides[unit] || !landUnits[other]) continue;
-          const gOut = statOf(unit, 'str') / statOf(other, 'def'), gIn = statOf(other, 'str') / statOf(unit, 'def');
-          off += 1 + curveOf(gOut) / (gOut + 1); def += curveOf(gIn) / (gIn + 1); foes += 1;
-        }
-        if (!foes) continue;
-        offEl[unit] = off / foes; defEl[unit] = def / foes; able[unit] = true;
-      }
+      const still = r20RaceStill(landTable, landUnits, sides, plan?.base || facts), wide = (list, fill) => list.length >= count ? list : Array.from({ length: count }, (value, unit) => unit < list.length ? list[unit] : fill);
+      const offEl = wide(still.offEl, 0), defEl = wide(still.defEl, 0), able = wide(still.able, false);
       // 升级风险（11-29 减伤目录 B）：每人按身上已有伤势算一次判定的边际面板损失（BattlePreview injuryLossPerCheck(unit)）与就此出局的概率
       //（injuryOutPerCheck：头部一级再中昏迷、头部 / 躯干二级再中三级）；出局按出力的期望折（推演的倒下判定按生命，出局概率不进胜负，近似）。
       // INJURY_ESCALATE false 回到只算第一级。
-      const escalate = root.__LWCS_TUNE__?.INJURY_ESCALATE !== false;
       // 精神攻击只伤头部（11-30）：各人挨的判定里精神那份按敌方精神系人数占比 × R20_MENTAL_HIT_SHARE；场合规则决定重伤 / 三级的后果。
-      const injuryRules = preview.battleRules((plan?.base || facts).world || {});
-      const mentalOf = Array.from({ length: count }, (value, unit) => r20MentalHitShare(landUnits, sides, unit));
-      const lossOf = Array.from({ length: count }, (value, unit) => preview.injuryLossPerCheck(escalate && landUnits[unit] ? landUnits[unit] : null, { mental: mentalOf[unit] }));
-      const outOf = Array.from({ length: count }, (value, unit) => escalate && landUnits[unit] && preview.injuryOutPerCheck ? preview.injuryOutPerCheck(landUnits[unit], { mental: mentalOf[unit], rules: injuryRules }) : 0);
+      const lossOf = wide(still.lossOf, null), outOf = wide(still.outOf, 0);
       // 眼前这一手的伤势（G1，11-29 减伤手段目录初审：受伤概率 0.2 → 0.5 伤势多近三倍、硬吃还手与防御的比例不动——这一手自己挨的 / 打出去的
       // 判定次数此前不进估值，只有推演里以后的累计按每 20% 一次折算）：开局剩余（plan.base.remaining）到这一手结算后剩余的判定次数——
       // 越过的 20% 刻度 + 单下超 15% 加判（BattlePreview injuryCheckCount，同运行时 settleHitInjuries），这一手各结局（openHit 的概率 × 相对大小）
@@ -43461,28 +43540,19 @@
     // 不再折；没开武魂的（按开了算的推演里会开）照算。解除、闪避、轻击优惠不折。
     const soulFold = (() => {
       if (!preview.soulExhaustEnabled?.() || !landUnits || root.__LWCS_TUNE__?.SOUL_EXHAUST_RACE === false) return null;
-      const panel = preview.SOUL_EXHAUST_PANEL, elapsed = Math.max(0, Number((plan?.base || facts).world?.回合 || 1) - 1) + 0.5;
-      const statOf = (row, key) => Math.max(1, Number(preview.readCombatStat(landUnits[row], key)) || 1);
-      const curve = gap => { const k = gap >= 1 ? preview.DAMAGE_CURVE_EXP : preview.DAMAGE_CURVE_EXP_LOW; return Math.pow(gap / (gap + 1), k) * Math.pow(2, k - 1); };
+      const elapsed = Math.max(0, Number((plan?.base || facts).world?.回合 || 1) - 1) + 0.5;
+      const still = r20RaceStill(landTable, landUnits, sides, plan?.base || facts).soul;
       const offAt = new Array(count).fill(1), defAt = new Array(count).fill(1), dryAt = new Array(count).fill(Infinity);
       let any = false;
       for (let unit = 0; unit < count; unit += 1) {
-        const self = landUnits[unit];
-        if (!self || preview.isSummonUnit(self) || preview.soulExhausted(self) || !preview.hasMartialSpirit(self)) continue;
-        const max = preview.readResourceMax(self, '魂力');
-        if (!(max > 0)) continue;
-        const line = preview.basicSoulCost(self, 'DEFEND') / max, start = clamp(preview.readResource(self, '魂力') / max, 0, 1);
+        const self = still[unit];
+        if (!self) continue;
+        const { max, line, start } = self;
         const now = plan?.soulNow && typeof plan.soulNow[unit] === 'number' ? clamp(plan.soulNow[unit] / max, 0, 1) : start;
         const rate = (Math.log(1 / Math.max(0.01, start)) + 0.5) / (elapsed + 2);
         dryAt[unit] = now <= line ? 0 : Math.log(now / line) / rate;
-        let off = 0, def = 0, foes = 0;
-        for (let other = 0; other < count; other += 1) {
-          if (other === unit || sides[other] === sides[unit] || !landUnits[other]) continue;
-          const gOut = statOf(unit, 'str') / statOf(other, 'def'), gIn = statOf(other, 'str') / statOf(unit, 'def');
-          off += panel.str * curve(panel.str * gOut) / curve(gOut); def += curve(gIn / panel.def) / curve(gIn); foes += 1;
-        }
-        if (!foes || !Number.isFinite(dryAt[unit])) continue;
-        offAt[unit] = off / foes; defAt[unit] = def / foes; any = true;
+        if (!self.foes || !Number.isFinite(dryAt[unit])) continue;
+        offAt[unit] = self.off / self.foes; defAt[unit] = self.def / self.foes; any = true;
       }
       if (!any) return null;
       const off = new Array(count).fill(1), def = new Array(count).fill(1);
@@ -43733,18 +43803,25 @@
       }
       const reaches = (unit, other) => !reach || !reach[unit] || reach[unit].has(other);
       // What each unit brings in a round, and what its enemies could land on it together.
+      // 性能（11-30）：一对单位读哪张格子与先后无关（cells 两个方向同一张），每对只取一次；能不能出手按人先判好。
+      for (let unit = 0; unit < count; unit += 1) { upNow[unit] = left[unit] > 1e-9; strikingNow[unit] = striking(unit); }
       for (let unit = 0; unit < count; unit += 1) {
         worth[unit] = 0; latent[unit] = 0; pressed[unit] = 0; dealt[unit] = 0; mended[unit] = 0; hits[unit] = 0; aimed[unit] = -1; landed[unit] = 0;
         if (varIn) varIn[unit] = 0;
-        if (!(left[unit] > 1e-9)) continue;
+        if (!upNow[unit]) continue;
         if (tick && tick[unit] && !(tickRounds && time >= tickRounds[unit] - 1e-9)) { if (tick[unit] < 0) dealt[unit] -= tick[unit]; else mended[unit] += tick[unit]; }
+        const side = sides[unit];
+        let most = 0, sum = 0, seen = false;
         for (let other = 0; other < count; other += 1) {
-          if (!(left[other] > 1e-9)) continue;
-          if (sides[other] === sides[unit]) { latent[unit] = Math.max(latent[unit], cells(unit, other).support[unit][other]); if (striking(unit)) worth[unit] = latent[unit]; continue; }
-          if (reaches(unit, other)) latent[unit] = Math.max(latent[unit], cells(unit, other).out[unit][other]);
-          if (striking(unit)) worth[unit] = latent[unit];
-          if (striking(other) && reaches(other, unit)) pressed[unit] += cells(other, unit).out[other][unit] * takes(cells(other, unit), unit, other) * attackRate[other] * surv[other];
+          if (!upNow[other]) continue;
+          seen = true;
+          const view = cells(unit, other);
+          if (sides[other] === side) { most = Math.max(most, view.support[unit][other]); continue; }
+          if (reaches(unit, other)) most = Math.max(most, view.out[unit][other]);
+          if (strikingNow[other] && reaches(other, unit)) sum += view.out[other][unit] * takes(view, unit, other) * attackRate[other] * surv[other];
         }
+        latent[unit] = most; pressed[unit] = sum;
+        if (seen && strikingNow[unit]) worth[unit] = most;
       }
       // Z31 方案 A：还藏着武魂的行动者，对手打它按已开的样子（spiritOpen.def），挑目标时它的威胁也按已开（rank 里乘 spiritOpen.threat）
       if (spiritOpen) pressed[spiritOpen.row] *= spiritOpen.def;
@@ -44621,7 +44698,7 @@
   // 与世界有关的（stands / joint / pool / slots）只在 r20World 就是这张表的世界时用。
   const r20Scopes = new WeakMap();
   let r20Scope = null;
-  const r20NewScope = world => ({ world, reads: new WeakMap(), stands: new WeakMap(), hits: new WeakMap(), joint: new WeakMap(), slots: new Map(), pool: null });
+  const r20NewScope = world => ({ world, reads: new WeakMap(), stands: new WeakMap(), hits: new WeakMap(), bits: new WeakMap(), joint: new WeakMap(), slots: new Map(), pool: null });
   function r20EnterScope(scope) { const before = { scope: r20Scope, reads: preview.enterReadMemo(scope ? scope.reads : null) }; r20Scope = scope || null; return before; }
   function r20LeaveScope(before) { r20Scope = before.scope; preview.enterReadMemo(before.reads); }
   function r20Facts(request) {
