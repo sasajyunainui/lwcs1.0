@@ -2642,7 +2642,7 @@
     const 状态名 = normalizeSkillUiText(effect && effect['状态'], '');
     const 填写数值 = normalizeSkillUiText(effect && effect['数值'], 技能设计台状态施加默认数值(状态名));
     // 持续伤害按同预算的一次性伤害折算：摘要写每回合实际掉的生命（MVU_Skill_Runtime 换算持续伤害每回合比例_V1）。
-    const 数值 = 读取COST助手()?.读取持续伤害显示数值_V1?.({ ...effect, 状态: 状态名, 数值: 填写数值 }, 填写数值) ?? 填写数值;
+    const 数值 = 读取COST助手()?.读取持续状态显示数值_V1?.({ ...effect, 状态: 状态名, 数值: 填写数值 }, 填写数值) ?? 填写数值;
     const 副数值 = normalizeSkillUiText(effect && effect['副数值'], 技能设计台状态施加默认副数值(状态名));
     const 触发方式 = normalizeSkillUiText(effect && effect['触发方式'], '立即触发');
     const 延迟回合 = parseSkillDesignerIntegerInputValue(effect && effect['延迟回合'], 1, 1);

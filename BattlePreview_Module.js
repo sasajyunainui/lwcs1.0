@@ -11747,6 +11747,11 @@ function conditionSubject(condition = {}, actor = {}, target = {}, context = {})
   // 持续伤害每回合比例（用户 2026-11-30「相同的预算，持续伤害应该和一次性伤害差不多，可以略高一点」）：换算式在 MVU_Skill_Runtime
   // 换算持续伤害每回合比例_V1（COST 表在那边），份额跟伤害总系数走；DOT_SCALE 总倍数，默认 1（2026-11-30）。
   const DOT_BUDGET_SHARE = 0.64 * DAMAGE_FORMULA_SCALE * Number(root.__LWCS_TUNE__?.DOT_SCALE ?? 1);
+  function hotTickRatio(effect, magnitude) {
+    const convert = root.__LWCS_SKILL_COST_HELPERS_V1__?.换算持续恢复每回合比例_V1;
+    if (typeof convert !== 'function') throw new Error('battle_preview_skill_semantic_helpers_missing');
+    return convert(effect, magnitude * 100);
+  }
   function dotTickRatio(effect, magnitude) {
     const convert = root.__LWCS_SKILL_COST_HELPERS_V1__?.换算持续伤害每回合比例_V1;
     if (typeof convert !== 'function') throw new Error('battle_preview_skill_semantic_helpers_missing');
@@ -12010,7 +12015,9 @@ function conditionSubject(condition = {}, actor = {}, target = {}, context = {})
       }
     }
     if (/持续恢复|再生|愈合|生命恢复/.test(state)) {
-      combatEffect.hot_heal_ratio = Math.max(Number(combatEffect.hot_heal_ratio || 0), magnitude);
+      // 「持续恢复」按同预算的一次性恢复折算（MVU_Skill_Runtime 换算持续恢复每回合比例_V1）；已挂上的照挂上时的值。
+      const laid = Number(combatEffect.hot_heal_ratio || 0);
+      combatEffect.hot_heal_ratio = state === '持续恢复' ? (laid > 0 ? laid : magnitude > 0 ? hotTickRatio(effect, magnitude) : 0) : Math.max(laid, magnitude);
     }
     // 护卫: what it does is in resolveTargets (the guard takes the single-target hits); the mark itself carries no reduction now.
     if (state === '护卫') combatEffect.guarded = true;

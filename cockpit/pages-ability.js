@@ -127,7 +127,7 @@
   const fxOf = e => (FX[e.原型] || (() => ({ icon: 'bolt', title: e.原型 || '效果' })))(e);
   // 数值：伤害结算没有「数值」，给威力倍率（百分比口径，基准 100）与段数
   // 持续伤害的「数值」是投入的预算，写每回合实际掉的生命（MVU_Skill_Runtime 换算持续伤害每回合比例_V1）
-  const fxNum = e => e.原型 === '状态施加' ? window.__LWCS_SKILL_COST_HELPERS_V1__?.读取持续伤害显示数值_V1?.(e, e.数值) ?? e.数值 : e.数值;
+  const fxNum = e => e.原型 === '状态施加' ? window.__LWCS_SKILL_COST_HELPERS_V1__?.读取持续状态显示数值_V1?.(e, e.数值) ?? e.数值 : e.数值;
   const fxVal = (c, e) => !c.blank(e.数值) ? String(fxNum(e)).trim().replace(fxOf(e).mag ? /^[+-]\s*/ : /^$/, '') : e.原型 === '伤害结算' && e.威力倍率 != null ? `${e.威力倍率}%${Number(e.攻击段数) > 1 ? ` × ${e.攻击段数} 段` : ''}` : '';
   // granted：机制授予里的效果，是获得的能力用出去时作用的对象，目标写成「对群体」，免得读成自己吃了减益
   const fxRow = (c, e, granted = false) => {
