@@ -1,6 +1,6 @@
 /* 此文件由 Build_Runtime_Bundles.cjs 生成，禁止直接编辑。 */
 ;
-/* sources-sha256: MVU_Skill_Runtime.js:f783d2060ce9bb44f86c2db38b359ab2a9db15c18ceb04e345fecbf1d14a81ad|MVU_Schema_Runtime.js:0b7d5d80070d9708d5121a1dc6a010d5881fd134c6a63ebdd0bf0a5233174c3c|BattlePreview_Module.js:ec257522718a666d4a91d4babac744b408723d8dd2ae09f2ab4b64b280f193e1|BehaviorDecisionPipeline_Module.js:c5bf45e392869a6ab1e0f7c46d9b3277f1517f3e7f090e7fdd8f58a360cb47f7|BattleDecision_Module.js:a963b2e8f9f9168dcc2142c617de211510f9ca40c255ea7e712f186986c3c26a|BattleRuntime_Module.js:c680f2b2ccc9d0c3d658d138d6c9b257f854f4ca5b294efd3dbeccd9aa4bae5e */
+/* sources-sha256: MVU_Skill_Runtime.js:c99e3026673aa3b51866c0cc114828f5f2556591fc2f02f2af0fd9778ac13f79|MVU_Schema_Runtime.js:0b7d5d80070d9708d5121a1dc6a010d5881fd134c6a63ebdd0bf0a5233174c3c|BattlePreview_Module.js:ec257522718a666d4a91d4babac744b408723d8dd2ae09f2ab4b64b280f193e1|BehaviorDecisionPipeline_Module.js:c5bf45e392869a6ab1e0f7c46d9b3277f1517f3e7f090e7fdd8f58a360cb47f7|BattleDecision_Module.js:a963b2e8f9f9168dcc2142c617de211510f9ca40c255ea7e712f186986c3c26a|BattleRuntime_Module.js:c680f2b2ccc9d0c3d658d138d6c9b257f854f4ca5b294efd3dbeccd9aa4bae5e */
 ;
 /* source: MVU_Skill_Runtime.js */
 // 从 MVU.js 机械拆分：技能机制注册表、技能生成、COST、预算、技能编译、基础属性与派生结算。
@@ -21162,7 +21162,7 @@ function 对敌软控减益_V1(效果 = {}) {
   if (原型 === '状态施加') return 状态施加是否负面语义_V1(状态) === true && !/眩晕|冻结|沉睡|星光停滞|中毒|流血|灼烧|冻伤|持续创伤/.test(状态);
   if (原型 === '判定修正') return 判定修正是否增益语义_V1(效果) === false;
   if (原型 === '结算修正') return 结算修正是否增益语义_V1(效果) === false;
-  return 原型 === '属性修正' && /^s*-/.test(String(效果?.数值 ?? ''));
+  return 原型 === '属性修正' && String(效果?.数值 ?? '').trim().startsWith('-');
 }
 
 function 转译状态移除附加语义_V1(效果 = {}, 深度 = 0) {
