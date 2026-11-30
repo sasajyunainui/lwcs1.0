@@ -1,6 +1,6 @@
 /* 此文件由 Build_Runtime_Bundles.cjs 生成，禁止直接编辑。 */
 ;
-/* sources-sha256: LWCS_Location_Path.js:d483d4dfbbe0ae338fc379acba9fb7b6a2cdeedb16573650dd58930ab08dd205|LWCS_TT_AutoUpdate_Debug.js:eac053d8254946452ab7dd84782ebd3ef6051da9fdd2cbcff5318e5d22f8847e|LibraryData_Runtime.js:192c1279f5d061a84bf963c44af15429e78cc443fe8dc1fa7a3b8f3455aa8327|EraDataRegistry.js:74d280273114bcbb92a05015205f71fd35407f122a8fd4c03d36262bd7b3cc85|EraCurrencyRegistry.js:0f525f04cde0a09165467dfb60a6235d3c6533c0d19cb19042ecec23b0bc29d6|TimelineRuntime.js:bd39c241a145f01e315010128d4924f32f4aacf72dd3f7eec83bce8cd770c7c8|EraRuntime_Integration.js:afa433280c1eb9d514a0efd9d4cd570ea48dae7d6e03bc83f2c43360723ecca2|EraCultivation_Runtime.js:5bd9512ab59721fe7b2ce4f84c6af4f3c52375514db8bab552886b4a207bc129|IntelEvents.js:d208d9f02be49b17373093bc02609b36739ce9556e8cc0763f6e7c55cafe61e6|MVU_Skill_Runtime.js:5a1ec2ce3d4e7c41910227a9a0083769dc2fd7630e176abf9fde2cf8e41c50ba|MVU_Schema_Runtime.js:294a58f8ee231d35b19c83deaec6ef08c0840d6aa390c95e2b35bac5c0dfeaaa|MVU_Competition_Runtime.js:19b01728fafb9359d7e6dc713d3dca2d96a29474fef1b66531b78ce7507376fc|MVU_Runtime_View.js:64b0f4181ee0edafab1dcba813b4cddec2a5258549e33b9c9b8680f520957382 */
+/* sources-sha256: LWCS_Location_Path.js:d483d4dfbbe0ae338fc379acba9fb7b6a2cdeedb16573650dd58930ab08dd205|LWCS_TT_AutoUpdate_Debug.js:eac053d8254946452ab7dd84782ebd3ef6051da9fdd2cbcff5318e5d22f8847e|LibraryData_Runtime.js:192c1279f5d061a84bf963c44af15429e78cc443fe8dc1fa7a3b8f3455aa8327|EraDataRegistry.js:74d280273114bcbb92a05015205f71fd35407f122a8fd4c03d36262bd7b3cc85|EraCurrencyRegistry.js:0f525f04cde0a09165467dfb60a6235d3c6533c0d19cb19042ecec23b0bc29d6|TimelineRuntime.js:bd39c241a145f01e315010128d4924f32f4aacf72dd3f7eec83bce8cd770c7c8|EraRuntime_Integration.js:afa433280c1eb9d514a0efd9d4cd570ea48dae7d6e03bc83f2c43360723ecca2|EraCultivation_Runtime.js:5bd9512ab59721fe7b2ce4f84c6af4f3c52375514db8bab552886b4a207bc129|IntelEvents.js:d208d9f02be49b17373093bc02609b36739ce9556e8cc0763f6e7c55cafe61e6|MVU_Skill_Runtime.js:cfe74de67222280a422ef78e2a001c3b875c131e86e678f36abd0695ce208cc9|MVU_Schema_Runtime.js:294a58f8ee231d35b19c83deaec6ef08c0840d6aa390c95e2b35bac5c0dfeaaa|MVU_Competition_Runtime.js:19b01728fafb9359d7e6dc713d3dca2d96a29474fef1b66531b78ce7507376fc|MVU_Runtime_View.js:64b0f4181ee0edafab1dcba813b4cddec2a5258549e33b9c9b8680f520957382 */
 ;
 /* source: LWCS_Location_Path.js */
 /* LWCS 地点路径：存档地点树的共用解析（交易模块、桥接、座舱共用） */
@@ -10921,6 +10921,8 @@ if (typeof globalThis !== 'undefined') {
     计算运转代价能量_V1,
     运转代价能量反推乘积_V1,
     获取单位COST_V1,
+    换算持续伤害每回合比例_V1,
+    读取持续伤害显示数值_V1,
     读取技能百分比百分点_V1,
     读取技能比例值_V1,
     读取技能绝对数值_V1,
@@ -21532,6 +21534,33 @@ function 读取状态施加数值通道COST_V1(状态配置, 字段名 = '数值
   return Number.isFinite(值) ? 值 : undefined;
 }
 
+// 持续伤害（中毒 / 流血 / 灼烧 / 冻伤 / 持续创伤）每回合掉多少生命上限（用户 2026-11-30「相同的预算，持续伤害应该和一次性伤害差不多，可以略高一点」）：
+// 主数值按 COST 表计价（单价 × 每回合 % × 持续系数 × 触发概率），换成同价一次性伤害的威力（伤害结算威力曲线的反函数；威力 >100 开四次方，
+// 同 BattlePreview calculateBaseDamage），期望总量 = 份额 × 威力比，÷ 触发概率 ÷ 持续回合就是每回合比例。主数值从此只是投入的预算，COST 与生成不动。
+// 份额 0.096 = 0.64 × 伤害总系数 0.15：挂上满额约 12% × 威力比（触发概率 0.8），是同价一次性伤害命中后均值（≥90、70～89 级 3v3 实测约 10.8%）的 1.1 倍。
+// 群体 / 全场的一次性伤害按目标数摊，持续伤害每人同值，另乘系数（群体按 3v3 实测 0.65，全场没有实测）。
+var 持续伤害状态表_V1 = Object.freeze(['中毒', '流血', '灼烧', '冻伤', '持续创伤']);
+var 持续伤害同价份额_V1 = 0.096;
+var 持续伤害目标系数_V1 = Object.freeze({ 群体: 0.65, 全场: 0.6 });
+function 换算持续伤害每回合比例_V1(效果 = {}, 份额 = 持续伤害同价份额_V1, 主数值百分点 = null) {
+  const 状态名 = String(效果?.状态 || 效果?.状态名称 || '').trim();
+  const 状态 = 持续伤害状态表_V1.find(项 => 状态名.includes(项));
+  if (!状态) return 0;
+  const 百分点 = Math.abs(Number(主数值百分点 ?? 读取技能百分比百分点_V1(效果?.数值)) || 0);
+  if (!(百分点 > 0)) return 0;
+  const 持续 = Math.max(1, Number(效果?.持续回合 ?? 效果?.duration) || 1);
+  const 触发概率 = Math.max(0.05, 解析技能触发概率_V1(效果?.触发概率) ?? 1);
+  const COST = 百分点 * Number(SKILL_UNIT_COST_TABLE_V1.状态施加[状态].数值) * 读取技能效果持续系数_V1({ 持续回合: 持续 }) * 触发概率;
+  const 威力 = 70 * Math.pow(COST / 10, Math.log(30) / Math.log(9));
+  const 威力比 = 威力 <= 100 ? 威力 / 100 : Math.pow(威力 / 100, 0.25);
+  return 份额 * 威力比 * (持续伤害目标系数_V1[String(效果?.目标 || '').trim()] ?? 1) / 触发概率 / 持续;
+}
+// 显示用：五种持续伤害写每回合实际掉的生命（预算数值换算后），其余状态照写主数值。
+function 读取持续伤害显示数值_V1(效果 = {}, 兜底 = '') {
+  const 比例 = 换算持续伤害每回合比例_V1(效果);
+  return 比例 > 0 ? `-${Number((比例 * 100).toFixed(比例 < 0.01 ? 2 : 1))}%` : 兜底;
+}
+
 function 计算状态施加COST_V1(效果 = {}, 状态配置 = {}, 目标系数 = 1, 目标信息 = {}, 持续系数 = 1) {
   const 数值文本 = String(效果?.数值 ?? '').trim();
   const 副数值文本 = String(效果?.副数值 ?? '').trim();
@@ -25609,7 +25638,7 @@ function 转译技能比例描述_V1(值, 兜底 = '') {
 
 function 转译状态施加数值说明_V1(状态 = '', 效果 = {}) {
   const 状态名 = String(状态 || '').trim();
-  const 数值 = 格式化技能结构数值_V1(效果?.数值, '');
+  const 数值 = 读取持续伤害显示数值_V1({ ...效果, 状态: 状态名 }, 格式化技能结构数值_V1(效果?.数值, ''));
   const 副数值 = 格式化技能结构数值_V1(效果?.副数值, '');
   const 去正号 = 文本 => String(文本 || '').replace(/^\+/, '');
   const 表 = {

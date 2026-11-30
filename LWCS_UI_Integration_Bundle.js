@@ -1,6 +1,6 @@
 /* 此文件由 Build_Runtime_Bundles.cjs 生成，禁止直接编辑。 */
 ;
-/* sources-sha256: LWCS_Location_Path.js:d483d4dfbbe0ae338fc379acba9fb7b6a2cdeedb16573650dd58930ab08dd205|LWCS_Message_Semantics.js:e5f1994102ba6f4952bcb26b7738625c71017973f2394702fc741fcb512c074a|LWCS_Host_Compatibility.js:79f8a996a913b1ebd6f50fdbd3e11653e67142c69ddfda4e46f8ac55b7e8a608|LWCS_TT_AutoUpdate_Debug.js:eac053d8254946452ab7dd84782ebd3ef6051da9fdd2cbcff5318e5d22f8847e|LWCS_Database_Adapter.js:bd356163d184e6a6190653498cdc4e7f869cc218300cda0b611dfd26ec3c572a|mvu_logic_bridge.js:78e19aa2d875c19cd16757eb18aea57dadd106c8fde90271520410f4af2fe81f|cockpit/designer-model.js:9783561f6130b8bbebf47761ec7345a480a092b76efbdb7a411d2046ff3ab5bb|cockpit/locations.js:643eb8e5b8825c411b5467585e53e126be2f27cd4bf7ce247fe292a085a1ccf7|cockpit/cockpit.js:3918de44bc55238469a281fd0110d658159a97e0dc087f0e5f13c614b414d141|cockpit/pages-role.js:27bf5ed939a8ef0de80a10bb5a6c2114c41cd6f6ce0d8344d37fbfec3b95a0eb|cockpit/designer-sim.js:17f7d4c4048c846074f0ef7c06050b2addd43616466175bd38c370bc00c8dde4|cockpit/designer-ui.js:3186f2fe7ee869fba3ae8c23982d2557a0128152974a1f2763b82690b6be954b|cockpit/pages-ability.js:fa929c9ad3b50a48a4ea988b7c155166e8fa555c996aabea8563bb270bbe8647|cockpit/pages-supplies.js:4a0c021d1c0b4e4038dafb49ce66259c6d7230e0ba28cadbb23f833d01b7dfd5|cockpit/pages-map.js:a3cc0f336be9a112c227b6240933b32f12b4dd56fb316bf811fd18adca2d1ea8|cockpit/pages-world.js:14f0089a4d639c1aa625e70295bd5fba84299910f5f7cfe26747547d47adac82|cockpit/pages-terminal.js:8aabecf5ea039b0619e36c13bbb6f2b7b2053e8d730c69cf90b8ff1f6adb6af1 */
+/* sources-sha256: LWCS_Location_Path.js:d483d4dfbbe0ae338fc379acba9fb7b6a2cdeedb16573650dd58930ab08dd205|LWCS_Message_Semantics.js:e5f1994102ba6f4952bcb26b7738625c71017973f2394702fc741fcb512c074a|LWCS_Host_Compatibility.js:79f8a996a913b1ebd6f50fdbd3e11653e67142c69ddfda4e46f8ac55b7e8a608|LWCS_TT_AutoUpdate_Debug.js:eac053d8254946452ab7dd84782ebd3ef6051da9fdd2cbcff5318e5d22f8847e|LWCS_Database_Adapter.js:bd356163d184e6a6190653498cdc4e7f869cc218300cda0b611dfd26ec3c572a|mvu_logic_bridge.js:78e19aa2d875c19cd16757eb18aea57dadd106c8fde90271520410f4af2fe81f|cockpit/designer-model.js:0c8405922e1e0f81be7cf72d55f478c5860954d96c1558836d9a3b7d900d1ba6|cockpit/locations.js:643eb8e5b8825c411b5467585e53e126be2f27cd4bf7ce247fe292a085a1ccf7|cockpit/cockpit.js:3918de44bc55238469a281fd0110d658159a97e0dc087f0e5f13c614b414d141|cockpit/pages-role.js:27bf5ed939a8ef0de80a10bb5a6c2114c41cd6f6ce0d8344d37fbfec3b95a0eb|cockpit/designer-sim.js:17f7d4c4048c846074f0ef7c06050b2addd43616466175bd38c370bc00c8dde4|cockpit/designer-ui.js:3186f2fe7ee869fba3ae8c23982d2557a0128152974a1f2763b82690b6be954b|cockpit/pages-ability.js:c90bb8bb58e7976f6861d39481165b7860de63bc057658b6d715612896e20287|cockpit/pages-supplies.js:4a0c021d1c0b4e4038dafb49ce66259c6d7230e0ba28cadbb23f833d01b7dfd5|cockpit/pages-map.js:a3cc0f336be9a112c227b6240933b32f12b4dd56fb316bf811fd18adca2d1ea8|cockpit/pages-world.js:14f0089a4d639c1aa625e70295bd5fba84299910f5f7cfe26747547d47adac82|cockpit/pages-terminal.js:8aabecf5ea039b0619e36c13bbb6f2b7b2053e8d730c69cf90b8ff1f6adb6af1 */
 ;
 /* source: LWCS_Location_Path.js */
 /* LWCS 地点路径：存档地点树的共用解析（交易模块、桥接、座舱共用） */
@@ -39401,7 +39401,9 @@ ${播报文本}
   // —— B:19803-19850
   function 技能设计台状态摘要(effect = {}) {
     const 状态名 = normalizeSkillUiText(effect && effect['状态'], '');
-    const 数值 = normalizeSkillUiText(effect && effect['数值'], 技能设计台状态施加默认数值(状态名));
+    const 填写数值 = normalizeSkillUiText(effect && effect['数值'], 技能设计台状态施加默认数值(状态名));
+    // 持续伤害按同预算的一次性伤害折算：摘要写每回合实际掉的生命（MVU_Skill_Runtime 换算持续伤害每回合比例_V1）。
+    const 数值 = 读取COST助手()?.读取持续伤害显示数值_V1?.({ ...effect, 状态: 状态名, 数值: 填写数值 }, 填写数值) ?? 填写数值;
     const 副数值 = normalizeSkillUiText(effect && effect['副数值'], 技能设计台状态施加默认副数值(状态名));
     const 触发方式 = normalizeSkillUiText(effect && effect['触发方式'], '立即触发');
     const 延迟回合 = parseSkillDesignerIntegerInputValue(effect && effect['延迟回合'], 1, 1);
@@ -48263,7 +48265,7 @@ ${播报文本}
     };
     const 刷新状态摘要 = 行 => {
       const 控件 = 行内控件(行, '状态');
-      if (控件 && 行.prototypeSelect.value === '状态施加') 控件.summary = 技能设计台状态摘要({ 状态: 原型行字段值(行, '状态'), 数值: 原型行字段值(行, '数值'), 副数值: 原型行字段值(行, '副数值'), 触发方式: 原型行字段值(行, '触发方式'), 延迟回合: 原型行字段值(行, '延迟回合') });
+      if (控件 && 行.prototypeSelect.value === '状态施加') 控件.summary = 技能设计台状态摘要({ 状态: 原型行字段值(行, '状态'), 数值: 原型行字段值(行, '数值'), 副数值: 原型行字段值(行, '副数值'), 触发方式: 原型行字段值(行, '触发方式'), 延迟回合: 原型行字段值(行, '延迟回合'), 持续回合: 原型行字段值(行, '持续回合'), 触发概率: 原型行字段值(行, '触发概率'), 目标: 原型行字段值(行, '目标') });
     };
     // ≙ syncFusionFields / applyFusionParticipants：按种子重绘参与者行，并以 buildSkillDesignerFormStateFromDraft 结果刷新预览
     const 刷新融合行 = (覆盖 = {}) => {
@@ -48359,7 +48361,7 @@ ${播报文本}
       if (设计台重建字段键.includes(动作.key)) 重建原型行(row);
       if (动作.key === '持续回合') { const 块 = row.fields.find(c => c.kind === 'scaling'); if (块) 同步缩放块(块, row); }
       if (['位移类型', '位移对象', '距离', '数值'].includes(动作.key)) 刷新位移摘要(row);
-      if (['状态', '数值', '副数值', '触发方式', '延迟回合'].includes(动作.key)) 刷新状态摘要(row);
+      if (['状态', '数值', '副数值', '触发方式', '延迟回合', '持续回合', '触发概率', '目标'].includes(动作.key)) 刷新状态摘要(row);
       同步原型行默认驱动判定(row);
       return;
     }
@@ -52742,7 +52744,9 @@ ${播报文本}
   };
   const fxOf = e => (FX[e.原型] || (() => ({ icon: 'bolt', title: e.原型 || '效果' })))(e);
   // 数值：伤害结算没有「数值」，给威力倍率（百分比口径，基准 100）与段数
-  const fxVal = (c, e) => !c.blank(e.数值) ? String(e.数值).trim().replace(fxOf(e).mag ? /^[+-]\s*/ : /^$/, '') : e.原型 === '伤害结算' && e.威力倍率 != null ? `${e.威力倍率}%${Number(e.攻击段数) > 1 ? ` × ${e.攻击段数} 段` : ''}` : '';
+  // 持续伤害的「数值」是投入的预算，写每回合实际掉的生命（MVU_Skill_Runtime 换算持续伤害每回合比例_V1）
+  const fxNum = e => e.原型 === '状态施加' ? window.__LWCS_SKILL_COST_HELPERS_V1__?.读取持续伤害显示数值_V1?.(e, e.数值) ?? e.数值 : e.数值;
+  const fxVal = (c, e) => !c.blank(e.数值) ? String(fxNum(e)).trim().replace(fxOf(e).mag ? /^[+-]\s*/ : /^$/, '') : e.原型 === '伤害结算' && e.威力倍率 != null ? `${e.威力倍率}%${Number(e.攻击段数) > 1 ? ` × ${e.攻击段数} 段` : ''}` : '';
   // granted：机制授予里的效果，是获得的能力用出去时作用的对象，目标写成「对群体」，免得读成自己吃了减益
   const fxRow = (c, e, granted = false) => {
     if (e.原型 === '机制授予') return grantRow(c, e);

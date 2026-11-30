@@ -1,6 +1,6 @@
 /* 此文件由 Build_Runtime_Bundles.cjs 生成，禁止直接编辑。 */
 ;
-/* sources-sha256: MVU_Skill_Runtime.js:5a1ec2ce3d4e7c41910227a9a0083769dc2fd7630e176abf9fde2cf8e41c50ba|MVU_Schema_Runtime.js:294a58f8ee231d35b19c83deaec6ef08c0840d6aa390c95e2b35bac5c0dfeaaa|BattlePreview_Module.js:8faba145fc146ac81220ebe7648728774417c7b37aa61143a33c20c9564fb0df|BehaviorDecisionPipeline_Module.js:c5bf45e392869a6ab1e0f7c46d9b3277f1517f3e7f090e7fdd8f58a360cb47f7|BattleDecision_Module.js:4b28bcaa746f8879d18578fc180ac589ad77b90586185fcf638951b8d7a0a71c|BattleRuntime_Module.js:a5b2a1285f1b0ecd2eed44ab12c155bebe61b952fc9f046621df3d76c9aa548b */
+/* sources-sha256: MVU_Skill_Runtime.js:cfe74de67222280a422ef78e2a001c3b875c131e86e678f36abd0695ce208cc9|MVU_Schema_Runtime.js:294a58f8ee231d35b19c83deaec6ef08c0840d6aa390c95e2b35bac5c0dfeaaa|BattlePreview_Module.js:922e48d25c6973e50ff57bf0655634e12e2503a9cb315131d59d584c7a6086ad|BehaviorDecisionPipeline_Module.js:c5bf45e392869a6ab1e0f7c46d9b3277f1517f3e7f090e7fdd8f58a360cb47f7|BattleDecision_Module.js:7bda15a42d9f24c8a3a3d265c68329d80890c237ab50c3c49d886a89e20b1335|BattleRuntime_Module.js:a5b2a1285f1b0ecd2eed44ab12c155bebe61b952fc9f046621df3d76c9aa548b */
 ;
 /* source: MVU_Skill_Runtime.js */
 // 从 MVU.js 机械拆分：技能机制注册表、技能生成、COST、预算、技能编译、基础属性与派生结算。
@@ -6272,6 +6272,8 @@ if (typeof globalThis !== 'undefined') {
     计算运转代价能量_V1,
     运转代价能量反推乘积_V1,
     获取单位COST_V1,
+    换算持续伤害每回合比例_V1,
+    读取持续伤害显示数值_V1,
     读取技能百分比百分点_V1,
     读取技能比例值_V1,
     读取技能绝对数值_V1,
@@ -16883,6 +16885,33 @@ function 读取状态施加数值通道COST_V1(状态配置, 字段名 = '数值
   return Number.isFinite(值) ? 值 : undefined;
 }
 
+// 持续伤害（中毒 / 流血 / 灼烧 / 冻伤 / 持续创伤）每回合掉多少生命上限（用户 2026-11-30「相同的预算，持续伤害应该和一次性伤害差不多，可以略高一点」）：
+// 主数值按 COST 表计价（单价 × 每回合 % × 持续系数 × 触发概率），换成同价一次性伤害的威力（伤害结算威力曲线的反函数；威力 >100 开四次方，
+// 同 BattlePreview calculateBaseDamage），期望总量 = 份额 × 威力比，÷ 触发概率 ÷ 持续回合就是每回合比例。主数值从此只是投入的预算，COST 与生成不动。
+// 份额 0.096 = 0.64 × 伤害总系数 0.15：挂上满额约 12% × 威力比（触发概率 0.8），是同价一次性伤害命中后均值（≥90、70～89 级 3v3 实测约 10.8%）的 1.1 倍。
+// 群体 / 全场的一次性伤害按目标数摊，持续伤害每人同值，另乘系数（群体按 3v3 实测 0.65，全场没有实测）。
+var 持续伤害状态表_V1 = Object.freeze(['中毒', '流血', '灼烧', '冻伤', '持续创伤']);
+var 持续伤害同价份额_V1 = 0.096;
+var 持续伤害目标系数_V1 = Object.freeze({ 群体: 0.65, 全场: 0.6 });
+function 换算持续伤害每回合比例_V1(效果 = {}, 份额 = 持续伤害同价份额_V1, 主数值百分点 = null) {
+  const 状态名 = String(效果?.状态 || 效果?.状态名称 || '').trim();
+  const 状态 = 持续伤害状态表_V1.find(项 => 状态名.includes(项));
+  if (!状态) return 0;
+  const 百分点 = Math.abs(Number(主数值百分点 ?? 读取技能百分比百分点_V1(效果?.数值)) || 0);
+  if (!(百分点 > 0)) return 0;
+  const 持续 = Math.max(1, Number(效果?.持续回合 ?? 效果?.duration) || 1);
+  const 触发概率 = Math.max(0.05, 解析技能触发概率_V1(效果?.触发概率) ?? 1);
+  const COST = 百分点 * Number(SKILL_UNIT_COST_TABLE_V1.状态施加[状态].数值) * 读取技能效果持续系数_V1({ 持续回合: 持续 }) * 触发概率;
+  const 威力 = 70 * Math.pow(COST / 10, Math.log(30) / Math.log(9));
+  const 威力比 = 威力 <= 100 ? 威力 / 100 : Math.pow(威力 / 100, 0.25);
+  return 份额 * 威力比 * (持续伤害目标系数_V1[String(效果?.目标 || '').trim()] ?? 1) / 触发概率 / 持续;
+}
+// 显示用：五种持续伤害写每回合实际掉的生命（预算数值换算后），其余状态照写主数值。
+function 读取持续伤害显示数值_V1(效果 = {}, 兜底 = '') {
+  const 比例 = 换算持续伤害每回合比例_V1(效果);
+  return 比例 > 0 ? `-${Number((比例 * 100).toFixed(比例 < 0.01 ? 2 : 1))}%` : 兜底;
+}
+
 function 计算状态施加COST_V1(效果 = {}, 状态配置 = {}, 目标系数 = 1, 目标信息 = {}, 持续系数 = 1) {
   const 数值文本 = String(效果?.数值 ?? '').trim();
   const 副数值文本 = String(效果?.副数值 ?? '').trim();
@@ -20960,7 +20989,7 @@ function 转译技能比例描述_V1(值, 兜底 = '') {
 
 function 转译状态施加数值说明_V1(状态 = '', 效果 = {}) {
   const 状态名 = String(状态 || '').trim();
-  const 数值 = 格式化技能结构数值_V1(效果?.数值, '');
+  const 数值 = 读取持续伤害显示数值_V1({ ...效果, 状态: 状态名 }, 格式化技能结构数值_V1(效果?.数值, ''));
   const 副数值 = 格式化技能结构数值_V1(效果?.副数值, '');
   const 去正号 = 文本 => String(文本 || '').replace(/^\+/, '');
   const 表 = {
@@ -49973,11 +50002,21 @@ function conditionSubject(condition = {}, actor = {}, target = {}, context = {})
     if (!effect || typeof effect !== 'object') return deriveStateCombatEffect(effect);
     const cached = derivedStateEffects.get(effect);
     if (cached !== undefined && cached.state === effect.状态 && cached.name === effect.状态名称 && cached.value === effect.数值 && cached.second === effect.副数值 &&
+      cached.rounds === effect.持续回合 && cached.chance === effect.触发概率 &&
       cached.prototype === effect.原型 && cached.raw === (effect.计算层效果 || effect.战斗效果) && cached.target === effect.目标) return cached.combat;
     const combat = deriveStateCombatEffect(effect);
     derivedStateEffects.set(effect, { state: effect.状态, name: effect.状态名称, value: effect.数值, second: effect.副数值, prototype: effect.原型,
+      rounds: effect.持续回合, chance: effect.触发概率,
       raw: effect.计算层效果 || effect.战斗效果, target: effect.目标, combat });
     return combat;
+  }
+  // 持续伤害每回合比例（用户 2026-11-30「相同的预算，持续伤害应该和一次性伤害差不多，可以略高一点」）：换算式在 MVU_Skill_Runtime
+  // 换算持续伤害每回合比例_V1（COST 表在那边），份额跟伤害总系数走；DOT_SCALE 总倍数，默认 1（2026-11-30）。
+  const DOT_BUDGET_SHARE = 0.64 * DAMAGE_FORMULA_SCALE * Number(root.__LWCS_TUNE__?.DOT_SCALE ?? 1);
+  function dotTickRatio(effect, magnitude) {
+    const convert = root.__LWCS_SKILL_COST_HELPERS_V1__?.换算持续伤害每回合比例_V1;
+    if (typeof convert !== 'function') throw new Error('battle_preview_skill_semantic_helpers_missing');
+    return convert(effect, DOT_BUDGET_SHARE, magnitude * 100);
   }
   function deriveStateCombatEffect(effect = {}) {
     const state = String(effect?.状态 || effect?.状态名称 || '').trim();
@@ -50196,7 +50235,9 @@ function conditionSubject(condition = {}, actor = {}, target = {}, context = {})
       );
     }
     if (/中毒|流血|灼烧|冻伤|持续创伤/.test(state)) {
-      combatEffect.dot_damage_ratio = Math.max(Number(combatEffect.dot_damage_ratio || 0), magnitude);
+      // 已经挂上的状态（持续回合在减、触发概率已用掉）照它挂上时的每回合比例，不重算。
+      const laid = Number(combatEffect.dot_damage_ratio || 0);
+      combatEffect.dot_damage_ratio = laid > 0 ? laid : magnitude > 0 ? dotTickRatio(effect, magnitude) : 0;
       // C1（用户 2026-11-09 "先分化效果再放进生成"）：五种持续伤害的副效果按技能描述（转译状态施加数值说明_V1）落地，
       // 原先只结算每回合掉血，副数值一律不读，五种效果完全相同。
       //   中毒 命中率 −5%｜流血 受到伤害 +5%｜灼烧 火元素承伤 +20%｜冻伤 冰元素承伤 +20%｜持续创伤 反应 −5%
@@ -122386,6 +122427,9 @@ function conditionSubject(condition = {}, actor = {}, target = {}, context = {})
     // 提前剪枝（11-23 外部评审建议，实测 3v3 主动候选最多 58% 先预演、后在估值时被剪掉）：只看当前局面的剪枝（简化、分工、必要性、战团）
     // 在预演之前就算，剪掉的候选走「不结算」路径——估值处照旧按同一组规则剪掉，选择不变。
     const earlyPruned = r20EarlyPruned(request, candidateIds);
+    // 蓄满放出时只给蓄着的那一招（可以按目标分几个候选），它这会儿什么也改变不了也照样放出（11-30 3v3-2189-o1：蓄满的召唤已经生不出新的，被判
+    // 无效果〔NO_EFFECT_ACTION〕后没有合法候选，整局报错）：全是强制放出的候选时不按无效果剪。
+    const forcedReleaseOnly = request.frozenCandidates.length > 0 && request.frozenCandidates.every(candidate => /:forced-skill:/.test(String(candidate.candidateId || '')));
     for (const candidate of request.frozenCandidates) {
       if (parallelShare && !r11ParallelPlan.projectAll && !parallelShare.has(candidate.candidateId)) continue;
       const candidatePreparationStartedAt = collectPerformanceBreakdown
@@ -122504,7 +122548,7 @@ function conditionSubject(condition = {}, actor = {}, target = {}, context = {})
       // happened" settlement instead (7v7: 842 of 2360 candidates). searchBounds.excludedPreviews (development) settles it.
       const unsettledPreview = () => Object.freeze({ contributions: Object.freeze([]), afterSnapshot: { ...request.visibleWorld },
         changedUnitIds: Object.freeze([]), scheduledEvents: Object.freeze([]), changedRules: Object.freeze({}) });
-      const worldExclusionCode = hasIllegalSameSideTarget || playerLockedCandidate ? null : r17NoEffectCode(request, declaration);
+      const worldExclusionCode = hasIllegalSameSideTarget || playerLockedCandidate || forcedReleaseOnly ? null : r17NoEffectCode(request, declaration);
       const prunedEarly = !!earlyPruned?.has(candidate.candidateId);
       const settlementSkipped = (hasIllegalSameSideTarget || worldExclusionCode || prunedEarly) && searchBounds?.excludedPreviews !== true;
       let previewResult;
@@ -122639,7 +122683,7 @@ function conditionSubject(condition = {}, actor = {}, target = {}, context = {})
         illegalTargetCandidateIds.add(candidate.candidateId);
       }
       // 提前剪掉的拿的是空结算，不再据此判「无效果」（否则会从「剪掉」变成「非法」）。
-      const noEffectCode = hasIllegalSameSideTarget || playerLockedCandidate ? null : worldExclusionCode || (prunedEarly ? null : r17NoEffectCode(request, declaration, scoringPreviewResult));
+      const noEffectCode = hasIllegalSameSideTarget || playerLockedCandidate || forcedReleaseOnly ? null : worldExclusionCode || (prunedEarly ? null : r17NoEffectCode(request, declaration, scoringPreviewResult));
       if (noEffectCode) {
         bridgeInput.legalityFlags = [...(bridgeInput.legalityFlags || []), noEffectCode];
         illegalTargetCandidateIds.add(candidate.candidateId);

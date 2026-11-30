@@ -1,6 +1,6 @@
 /* 此文件由 Build_Runtime_Bundles.cjs 生成，禁止直接编辑。 */
 ;
-/* sources-sha256: LWCS_Location_Path.js:d483d4dfbbe0ae338fc379acba9fb7b6a2cdeedb16573650dd58930ab08dd205|TradeUI_Module.js:c0421946e544aa53bc6035e4787ae28e391fa0281d47dd971eb0fb8a879ede74|ProfessionUI_Module.js:ba25aa1b65bb9da7020e3730ee57b7ecb92d06cdad338293cb5cb43ccb541afa|CompetitionPrivilegeUI_Module.js:8f21922d81f3b5b5de09a7e109ed8ad2978495b3910d5a2fb57274736174eca2|BattlePreview_Module.js:8faba145fc146ac81220ebe7648728774417c7b37aa61143a33c20c9564fb0df|BehaviorDecisionPipeline_Module.js:c5bf45e392869a6ab1e0f7c46d9b3277f1517f3e7f090e7fdd8f58a360cb47f7|BattleDecision_Module.js:4b28bcaa746f8879d18578fc180ac589ad77b90586185fcf638951b8d7a0a71c|BattleRuntime_Module.js:a5b2a1285f1b0ecd2eed44ab12c155bebe61b952fc9f046621df3d76c9aa548b|BattleReport_Module.js:17594cde2fb2243773f64c01349a96b33544ef1ac38e539afcd1ab88a58c2422|BattleUI_Module.js:41958cb7ae1c6c79bd8b78ec83a90a82c4519940c36b41b7741fddbd2cae4a61 */
+/* sources-sha256: LWCS_Location_Path.js:d483d4dfbbe0ae338fc379acba9fb7b6a2cdeedb16573650dd58930ab08dd205|TradeUI_Module.js:c0421946e544aa53bc6035e4787ae28e391fa0281d47dd971eb0fb8a879ede74|ProfessionUI_Module.js:ba25aa1b65bb9da7020e3730ee57b7ecb92d06cdad338293cb5cb43ccb541afa|CompetitionPrivilegeUI_Module.js:8f21922d81f3b5b5de09a7e109ed8ad2978495b3910d5a2fb57274736174eca2|BattlePreview_Module.js:922e48d25c6973e50ff57bf0655634e12e2503a9cb315131d59d584c7a6086ad|BehaviorDecisionPipeline_Module.js:c5bf45e392869a6ab1e0f7c46d9b3277f1517f3e7f090e7fdd8f58a360cb47f7|BattleDecision_Module.js:7bda15a42d9f24c8a3a3d265c68329d80890c237ab50c3c49d886a89e20b1335|BattleRuntime_Module.js:a5b2a1285f1b0ecd2eed44ab12c155bebe61b952fc9f046621df3d76c9aa548b|BattleReport_Module.js:17594cde2fb2243773f64c01349a96b33544ef1ac38e539afcd1ab88a58c2422|BattleUI_Module.js:41958cb7ae1c6c79bd8b78ec83a90a82c4519940c36b41b7741fddbd2cae4a61 */
 ;
 /* source: LWCS_Location_Path.js */
 /* LWCS 地点路径：存档地点树的共用解析（交易模块、桥接、座舱共用） */
@@ -18470,11 +18470,21 @@ function conditionSubject(condition = {}, actor = {}, target = {}, context = {})
     if (!effect || typeof effect !== 'object') return deriveStateCombatEffect(effect);
     const cached = derivedStateEffects.get(effect);
     if (cached !== undefined && cached.state === effect.状态 && cached.name === effect.状态名称 && cached.value === effect.数值 && cached.second === effect.副数值 &&
+      cached.rounds === effect.持续回合 && cached.chance === effect.触发概率 &&
       cached.prototype === effect.原型 && cached.raw === (effect.计算层效果 || effect.战斗效果) && cached.target === effect.目标) return cached.combat;
     const combat = deriveStateCombatEffect(effect);
     derivedStateEffects.set(effect, { state: effect.状态, name: effect.状态名称, value: effect.数值, second: effect.副数值, prototype: effect.原型,
+      rounds: effect.持续回合, chance: effect.触发概率,
       raw: effect.计算层效果 || effect.战斗效果, target: effect.目标, combat });
     return combat;
+  }
+  // 持续伤害每回合比例（用户 2026-11-30「相同的预算，持续伤害应该和一次性伤害差不多，可以略高一点」）：换算式在 MVU_Skill_Runtime
+  // 换算持续伤害每回合比例_V1（COST 表在那边），份额跟伤害总系数走；DOT_SCALE 总倍数，默认 1（2026-11-30）。
+  const DOT_BUDGET_SHARE = 0.64 * DAMAGE_FORMULA_SCALE * Number(root.__LWCS_TUNE__?.DOT_SCALE ?? 1);
+  function dotTickRatio(effect, magnitude) {
+    const convert = root.__LWCS_SKILL_COST_HELPERS_V1__?.换算持续伤害每回合比例_V1;
+    if (typeof convert !== 'function') throw new Error('battle_preview_skill_semantic_helpers_missing');
+    return convert(effect, DOT_BUDGET_SHARE, magnitude * 100);
   }
   function deriveStateCombatEffect(effect = {}) {
     const state = String(effect?.状态 || effect?.状态名称 || '').trim();
@@ -18693,7 +18703,9 @@ function conditionSubject(condition = {}, actor = {}, target = {}, context = {})
       );
     }
     if (/中毒|流血|灼烧|冻伤|持续创伤/.test(state)) {
-      combatEffect.dot_damage_ratio = Math.max(Number(combatEffect.dot_damage_ratio || 0), magnitude);
+      // 已经挂上的状态（持续回合在减、触发概率已用掉）照它挂上时的每回合比例，不重算。
+      const laid = Number(combatEffect.dot_damage_ratio || 0);
+      combatEffect.dot_damage_ratio = laid > 0 ? laid : magnitude > 0 ? dotTickRatio(effect, magnitude) : 0;
       // C1（用户 2026-11-09 "先分化效果再放进生成"）：五种持续伤害的副效果按技能描述（转译状态施加数值说明_V1）落地，
       // 原先只结算每回合掉血，副数值一律不读，五种效果完全相同。
       //   中毒 命中率 −5%｜流血 受到伤害 +5%｜灼烧 火元素承伤 +20%｜冻伤 冰元素承伤 +20%｜持续创伤 反应 −5%
@@ -90883,6 +90895,9 @@ function conditionSubject(condition = {}, actor = {}, target = {}, context = {})
     // 提前剪枝（11-23 外部评审建议，实测 3v3 主动候选最多 58% 先预演、后在估值时被剪掉）：只看当前局面的剪枝（简化、分工、必要性、战团）
     // 在预演之前就算，剪掉的候选走「不结算」路径——估值处照旧按同一组规则剪掉，选择不变。
     const earlyPruned = r20EarlyPruned(request, candidateIds);
+    // 蓄满放出时只给蓄着的那一招（可以按目标分几个候选），它这会儿什么也改变不了也照样放出（11-30 3v3-2189-o1：蓄满的召唤已经生不出新的，被判
+    // 无效果〔NO_EFFECT_ACTION〕后没有合法候选，整局报错）：全是强制放出的候选时不按无效果剪。
+    const forcedReleaseOnly = request.frozenCandidates.length > 0 && request.frozenCandidates.every(candidate => /:forced-skill:/.test(String(candidate.candidateId || '')));
     for (const candidate of request.frozenCandidates) {
       if (parallelShare && !r11ParallelPlan.projectAll && !parallelShare.has(candidate.candidateId)) continue;
       const candidatePreparationStartedAt = collectPerformanceBreakdown
@@ -91001,7 +91016,7 @@ function conditionSubject(condition = {}, actor = {}, target = {}, context = {})
       // happened" settlement instead (7v7: 842 of 2360 candidates). searchBounds.excludedPreviews (development) settles it.
       const unsettledPreview = () => Object.freeze({ contributions: Object.freeze([]), afterSnapshot: { ...request.visibleWorld },
         changedUnitIds: Object.freeze([]), scheduledEvents: Object.freeze([]), changedRules: Object.freeze({}) });
-      const worldExclusionCode = hasIllegalSameSideTarget || playerLockedCandidate ? null : r17NoEffectCode(request, declaration);
+      const worldExclusionCode = hasIllegalSameSideTarget || playerLockedCandidate || forcedReleaseOnly ? null : r17NoEffectCode(request, declaration);
       const prunedEarly = !!earlyPruned?.has(candidate.candidateId);
       const settlementSkipped = (hasIllegalSameSideTarget || worldExclusionCode || prunedEarly) && searchBounds?.excludedPreviews !== true;
       let previewResult;
@@ -91136,7 +91151,7 @@ function conditionSubject(condition = {}, actor = {}, target = {}, context = {})
         illegalTargetCandidateIds.add(candidate.candidateId);
       }
       // 提前剪掉的拿的是空结算，不再据此判「无效果」（否则会从「剪掉」变成「非法」）。
-      const noEffectCode = hasIllegalSameSideTarget || playerLockedCandidate ? null : worldExclusionCode || (prunedEarly ? null : r17NoEffectCode(request, declaration, scoringPreviewResult));
+      const noEffectCode = hasIllegalSameSideTarget || playerLockedCandidate || forcedReleaseOnly ? null : worldExclusionCode || (prunedEarly ? null : r17NoEffectCode(request, declaration, scoringPreviewResult));
       if (noEffectCode) {
         bridgeInput.legalityFlags = [...(bridgeInput.legalityFlags || []), noEffectCode];
         illegalTargetCandidateIds.add(candidate.candidateId);
