@@ -1,6 +1,6 @@
 /* 此文件由 Build_Runtime_Bundles.cjs 生成，禁止直接编辑。 */
 ;
-/* sources-sha256: LWCS_Location_Path.js:d483d4dfbbe0ae338fc379acba9fb7b6a2cdeedb16573650dd58930ab08dd205|TradeUI_Module.js:c0421946e544aa53bc6035e4787ae28e391fa0281d47dd971eb0fb8a879ede74|ProfessionUI_Module.js:ba25aa1b65bb9da7020e3730ee57b7ecb92d06cdad338293cb5cb43ccb541afa|CompetitionPrivilegeUI_Module.js:8f21922d81f3b5b5de09a7e109ed8ad2978495b3910d5a2fb57274736174eca2|BattlePreview_Module.js:88c9fb5cc66f3879619f5d6bf021208e96387d52b065a4c24655d6218dde9878|BehaviorDecisionPipeline_Module.js:c5bf45e392869a6ab1e0f7c46d9b3277f1517f3e7f090e7fdd8f58a360cb47f7|BattleDecision_Module.js:4b28bcaa746f8879d18578fc180ac589ad77b90586185fcf638951b8d7a0a71c|BattleRuntime_Module.js:a5b2a1285f1b0ecd2eed44ab12c155bebe61b952fc9f046621df3d76c9aa548b|BattleReport_Module.js:17594cde2fb2243773f64c01349a96b33544ef1ac38e539afcd1ab88a58c2422|BattleUI_Module.js:41958cb7ae1c6c79bd8b78ec83a90a82c4519940c36b41b7741fddbd2cae4a61 */
+/* sources-sha256: LWCS_Location_Path.js:d483d4dfbbe0ae338fc379acba9fb7b6a2cdeedb16573650dd58930ab08dd205|TradeUI_Module.js:c0421946e544aa53bc6035e4787ae28e391fa0281d47dd971eb0fb8a879ede74|ProfessionUI_Module.js:ba25aa1b65bb9da7020e3730ee57b7ecb92d06cdad338293cb5cb43ccb541afa|CompetitionPrivilegeUI_Module.js:8f21922d81f3b5b5de09a7e109ed8ad2978495b3910d5a2fb57274736174eca2|BattlePreview_Module.js:8faba145fc146ac81220ebe7648728774417c7b37aa61143a33c20c9564fb0df|BehaviorDecisionPipeline_Module.js:c5bf45e392869a6ab1e0f7c46d9b3277f1517f3e7f090e7fdd8f58a360cb47f7|BattleDecision_Module.js:4b28bcaa746f8879d18578fc180ac589ad77b90586185fcf638951b8d7a0a71c|BattleRuntime_Module.js:a5b2a1285f1b0ecd2eed44ab12c155bebe61b952fc9f046621df3d76c9aa548b|BattleReport_Module.js:17594cde2fb2243773f64c01349a96b33544ef1ac38e539afcd1ab88a58c2422|BattleUI_Module.js:41958cb7ae1c6c79bd8b78ec83a90a82c4519940c36b41b7741fddbd2cae4a61 */
 ;
 /* source: LWCS_Location_Path.js */
 /* LWCS 地点路径：存档地点树的共用解析（交易模块、桥接、座舱共用） */
@@ -34137,7 +34137,7 @@ function conditionSubject(condition = {}, actor = {}, target = {}, context = {})
   const JOINT_CLASH_MIN_SHARE = Number(root.__LWCS_TUNE__?.JOINT_CLASH_MIN_SHARE ?? 0.15), JOINT_CLASH_SLOTS = 7;
   function jointClashSlots(worldSnapshot = {}, attacker = {}) {
     const side = sideOf(worldSnapshot, attacker);
-    const foes = listUnits(worldSnapshot).filter(unit => unit && !isSummonUnit(unit) && isBattleCapable(unit) && sideOf(worldSnapshot, unit) === side).length;
+    const foes = listUnits(worldSnapshot).filter(entry => entry.side === side && !isSummonUnit(entry.unit) && isBattleCapable(entry.unit)).length;
     return Math.max(0, JOINT_CLASH_SLOTS - Math.max(1, foes) + 2);
   }
   function jointClashOutcome(reactor = {}, reactorDeclaration = null, joiners = [], attacker = {}, incomingDeclaration = null, worldSnapshot = null) {
