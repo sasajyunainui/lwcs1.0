@@ -1,6 +1,6 @@
 /* 此文件由 Build_Runtime_Bundles.cjs 生成，禁止直接编辑。 */
 ;
-/* sources-sha256: LWCS_Location_Path.js:d483d4dfbbe0ae338fc379acba9fb7b6a2cdeedb16573650dd58930ab08dd205|TradeUI_Module.js:c0421946e544aa53bc6035e4787ae28e391fa0281d47dd971eb0fb8a879ede74|ProfessionUI_Module.js:ba25aa1b65bb9da7020e3730ee57b7ecb92d06cdad338293cb5cb43ccb541afa|CompetitionPrivilegeUI_Module.js:8f21922d81f3b5b5de09a7e109ed8ad2978495b3910d5a2fb57274736174eca2|BattlePreview_Module.js:748196a7ca9693fe5dbe2164de2b85228ba730735b0e32759ec80951256728c7|BehaviorDecisionPipeline_Module.js:c5bf45e392869a6ab1e0f7c46d9b3277f1517f3e7f090e7fdd8f58a360cb47f7|BattleDecision_Module.js:2a790d70d57dfcbdb71dbf61b9437acb8d54c99be41eb6cbaad93393c16c53f5|BattleRuntime_Module.js:c680f2b2ccc9d0c3d658d138d6c9b257f854f4ca5b294efd3dbeccd9aa4bae5e|BattleReport_Module.js:dc1f9ecc6b402bc2d1b690c7fd1189774a2a46e01e776c3f0c97d938e92d7a54|BattleUI_Module.js:05cbb608858bca66a1997e0267f013131055bc795c313116e289d92d601e35e5 */
+/* sources-sha256: LWCS_Location_Path.js:d483d4dfbbe0ae338fc379acba9fb7b6a2cdeedb16573650dd58930ab08dd205|TradeUI_Module.js:c0421946e544aa53bc6035e4787ae28e391fa0281d47dd971eb0fb8a879ede74|ProfessionUI_Module.js:ba25aa1b65bb9da7020e3730ee57b7ecb92d06cdad338293cb5cb43ccb541afa|CompetitionPrivilegeUI_Module.js:8f21922d81f3b5b5de09a7e109ed8ad2978495b3910d5a2fb57274736174eca2|BattlePreview_Module.js:748196a7ca9693fe5dbe2164de2b85228ba730735b0e32759ec80951256728c7|BehaviorDecisionPipeline_Module.js:c5bf45e392869a6ab1e0f7c46d9b3277f1517f3e7f090e7fdd8f58a360cb47f7|BattleDecision_Module.js:a963b2e8f9f9168dcc2142c617de211510f9ca40c255ea7e712f186986c3c26a|BattleRuntime_Module.js:c680f2b2ccc9d0c3d658d138d6c9b257f854f4ca5b294efd3dbeccd9aa4bae5e|BattleReport_Module.js:dc1f9ecc6b402bc2d1b690c7fd1189774a2a46e01e776c3f0c97d938e92d7a54|BattleUI_Module.js:05cbb608858bca66a1997e0267f013131055bc795c313116e289d92d601e35e5 */
 ;
 /* source: LWCS_Location_Path.js */
 /* LWCS 地点路径：存档地点树的共用解析（交易模块、桥接、座舱共用） */
@@ -87989,8 +87989,11 @@ function conditionSubject(condition = {}, actor = {}, target = {}, context = {})
     if (declaration.humanShield) return `人盾·${world ? r20UnitLabel(world, String(declaration.humanShield.unitId || '')) : String(declaration.humanShield.unitId || '').split(':').pop()}`;
     const label = kind === 'EQUIP' && declaration.releaseSlot ? (declaration.releaseSlot === '武魂' ? '开武魂' : /^砸(?:装备)?·/.test(String(declaration.releaseSlot)) ? name || '砸控制物' : String(declaration.releaseSlot))
       : declaration.concede === true ? '认输' : kind === 'DEFEND' && declaration.deflect === true ? '卸力' : kind === 'EVADE' && declaration.retreat === true ? '后撤闪避' : name || R20_KIND_LABELS[kind] || kind;
-    const targets = (Array.isArray(declaration.targetIds) ? declaration.targetIds : []).map(String)
+    // 造物（ML2）：当场谁用、交给谁留着。
+    const eaters = preview.deliveryEaters(declaration), keeper = kind === 'RELEASE_SKILL' && !eaters.length ? String(declaration.creationRecipientId || '') : '';
+    const targets = (eaters.length ? eaters : keeper ? [keeper] : Array.isArray(declaration.targetIds) ? declaration.targetIds : []).map(String)
       .filter(id => id && id !== String(declaration.actorId || '')).map(id => world ? r20UnitLabel(world, id) : id.split(':').pop());
+    if (eaters.length || keeper) return `${label}${!eaters.length ? (targets.length ? `·交给${targets.join('、')}留着` : '·留着') : targets.length ? `·递给${targets.join('、')}当场用` : '·当场用'}`;
     return `${mode ? `${mode}·` : ''}${label}${targets.length ? `→${targets.join('、')}` : ''}`;
   }
   // 推演类意图按自估胜算分档（第 5 步：胜算一成上下还写「扩大推演优势」不对）。
@@ -88002,6 +88005,7 @@ function conditionSubject(condition = {}, actor = {}, target = {}, context = {})
     if (kind === 'WITHDRAW' || row.terms?.some(term => term.k === 'leave' && term.v > 0 && kind !== 'OBSERVE')) return '离场';
     if (kind === 'FEINT') return '骗招';
     if (kind === 'GUARD') return '护住队友';
+    if (preview.deliveryEaters(declaration).some(id => id !== String(request.actorId || ''))) return '给队友补给';
     if (role === 'REACTION') return declaration.engagement?.mode === 'CLASH' ? '对轰' : declaration.engagement?.mode === 'PREEMPT' ? '抢先打断'
       : kind === 'DEFEND' && declaration.humanShield ? '拿人挡这一击' : kind === 'DEFEND' && declaration.deflect === true ? '卸开这一击' : declaration.concede === true ? '喊认输' : kind === 'DEFEND' ? '防住这一击' : kind === 'EVADE' && declaration.retreat === true ? '闪开并退到后排' : kind === 'EVADE' ? '躲开这一击' : kind === 'PASS_OPPORTUNITY' ? '硬吃这一击、省下应对' : '以魂技应对';
     if (role === 'COUNTER') return '反击';
