@@ -20891,7 +20891,25 @@ function conditionSubject(condition = {}, actor = {}, target = {}, context = {})
 
   // Resolve quantitative release strength once. Stored item recipes and ticks
   // already carry their released strength; independent grants are not this skill.
+  // 附体（Z63，用户 12-01「附体融合应该是魂技，不要固定数值」；原作 钱磊 285 / 364 / 370 章：把召来的兽撞进身体，得到的是那头兽的本事）：召唤生成的行动模式
+  // 写「附体」时不召到场上，按它该有的面板（模板召唤按强度、本命按继承属性比例，都按系别形状分配）加到主人的力量、防御、敏捷上，持续到回合数用完；挨打算主人的。
+  // 数值全由强度 / 继承比例（品质与 COST）来，类型由召唤系别来。展开成属性修正，预演与结算共用（releaseSkillEffects）。
+  function attachEffects(actor, effects) {
+    if (!Array.isArray(effects) || !effects.some(effect => String(effect?.原型 || '').trim() === '召唤生成' && String(effect?.行动模式 || '').trim() === '附体')) return effects;
+    return effects.flatMap(effect => {
+      if (String(effect?.原型 || '').trim() !== '召唤生成' || String(effect?.行动模式 || '').trim() !== '附体') return [effect];
+      const ratio = Math.max(0, Math.min(2, Number(effect.继承属性比例) || 0));
+      const panel = bondedSummonPanel(actor, effect) || templateSummonPanel(actor, effect) ||
+        { str: readCombatStat(actor, 'str') * ratio, def: readCombatStat(actor, 'def') * ratio, agi: readCombatStat(actor, 'agi') * ratio };
+      return [['力量', 'str'], ['防御', 'def'], ['敏捷', 'agi']].filter(([, key]) => Math.floor(panel[key]) >= 1).map(([name, key]) => ({ 原型: '属性修正', 目标: '自身', 属性: name, 数值: `+${Math.floor(panel[key])}`,
+        持续回合: Math.max(1, Math.floor(Number(effect.持续回合) || 1)), 生效方式: String(effect.生效方式 || '独立生效'), ...(effect.触发概率 !== undefined ? { 触发概率: effect.触发概率 } : {}) }));
+    });
+  }
   function releaseSkillEffects(actor, declaration, effects, actionRole) {
+    const released = releaseSkillEffectsOwn(actor, declaration, effects, actionRole);
+    return String(declaration?.actionKind || '').trim().toUpperCase() === 'RELEASE_SKILL' && String(actionRole || declaration?.actionRole || '').trim().toUpperCase() !== 'STATE_TICK' ? attachEffects(actor, released) : released;
+  }
+  function releaseSkillEffectsOwn(actor, declaration, effects, actionRole) {
     if (String(declaration?.actionKind || '').trim().toUpperCase() !== 'RELEASE_SKILL' ||
         String(actionRole || declaration?.actionRole || '').trim().toUpperCase() === 'STATE_TICK') return effects;
     const rules = root.__LWCS_C2_CONSUMER_RULES_V1__;
@@ -27914,7 +27932,7 @@ function conditionSubject(condition = {}, actor = {}, target = {}, context = {})
     inventoryItemAvailable,
     DELIVERY_WINDUP, deliveryEaters, deliveryAccess, withDeliveryWindup, creationEatable, creationShares, deliveredEatDeclaration, receiveInventoryPortion, creationFirstPortionActive,
     inventoryUseEffects,
-    releaseSkillEffects,
+    releaseSkillEffects, attachEffects,
     soulSkillGrowthMultiplier,
     settleInventoryItemUse,
     creationInventoryStock,

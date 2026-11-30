@@ -41339,7 +41339,7 @@
       return views.get(at);
     };
     // The skill's own effects (collectEffects would also list what a grant gives the recipient to use, as if it were on it).
-    (Array.isArray(skill?._效果数组) ? skill._效果数组 : []).forEach((effect, index) => {
+    (Array.isArray(skill?._效果数组) ? preview.attachEffects(units[row], skill._效果数组) : []).forEach((effect, index) => {
       if (!effect || typeof effect !== 'object') return;
       // 状态转移 / 状态交换 (来源 → 去向; 交换 both ways): the states taken off one unit are written on the other.
       if (['状态转移', '状态交换'].includes(String(effect.原型 || '').trim())) {
@@ -41599,7 +41599,7 @@
             }
             // 召唤生成（之后再召）: what its summons bring beside it — each a share (继承属性比例) of the caster's own basic attack, as
             // many as it brings — for the rounds they stay; not while summons of its own still stand (r20Race: hosted).
-            if (prototype === '召唤生成' && kind === 'self') {
+            if (prototype === '召唤生成' && kind === 'self' && String(effect?.行动模式 || '').trim() !== '附体') {
               // 模板召唤（BattlePreview templateSummonPanel，11-26）：份额是锚点面板对主人面板的几何平均之比（按构造约为 强度 × 0.35）；继承型照旧读继承属性比例。
               const template = preview.templateSummonPanel?.(unit, effect) || null;
               const powerOf = (str, def, agi, hp) => Math.pow(Math.max(1, str) * Math.max(1, def) * Math.max(1, agi) * Math.max(1, hp), 1 / 4);

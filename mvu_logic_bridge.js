@@ -13925,7 +13925,7 @@
     体力继承比例: '继承召唤者多少体力',
     魂力继承比例: '继承召唤者多少魂力',
     精神继承比例: '继承召唤者多少精神力',
-    行动模式: '决定协同、护卫或自主行动',
+    行动模式: '决定协同、护卫、自主行动或附体（融进主人身体，按它的属性加力量、防御、敏捷）',
     承伤规则: '护卫召唤物怎么替宿主承伤：护卫承伤整下挡、分摊承伤各担一半、可承伤不挡',
     复制类型: '复制什么',
     复制模式: '怎样复制',
@@ -14182,7 +14182,7 @@
       : 技能设计台机制抹消支持原型默认选项.filter(原型 => SKILL_DESIGNER_PROTOTYPE_REGISTRY?.[原型]),
   );
   const 技能设计台机制授予触发条件选项 = Object.freeze(['主动触发', '随下次行动触发', '下次魂技成功释放']);
-  const 技能设计台召唤行动模式选项 = Object.freeze(['自主行动', '护卫', '协同攻击']);
+  const 技能设计台召唤行动模式选项 = Object.freeze(['自主行动', '护卫', '协同攻击', '附体']);
   const SKILL_DESIGNER_PARAM_INTERRUPT_WINDOW_OPTIONS = Object.freeze(['前摇', '吟唱中', '引导中']);
   const SKILL_DESIGNER_PARAM_COUNTER_RULE_OPTIONS = Object.freeze(['受击后', '免伤后', '受控后']);
   const SKILL_DESIGNER_PARAM_MUTE_SCOPE_OPTIONS = Object.freeze(['主动技', '咏唱技', '造物技', '全部技能']);
@@ -15642,7 +15642,7 @@
     字段['目标'] = '自身';
     字段['数量'] = Math.max(1, parseSkillDesignerIntegerInputValue(字段['数量'], 1, 1));
     const 默认行动模式 = ['魂师', '魂兽', '本命召唤兽', '深渊生物'].includes(字段['召唤单位类型']) ? '自主行动' : '协同攻击';
-    if (!['自主行动', '护卫', '协同攻击'].includes(normalizeSkillUiText(字段['行动模式'], '')))
+    if (!['自主行动', '护卫', '协同攻击', '附体'].includes(normalizeSkillUiText(字段['行动模式'], '')))
       字段['行动模式'] = 默认行动模式;
     const 使用继承 = 技能设计台召唤允许继承属性比例(字段);
     if (使用继承) {
@@ -16620,7 +16620,7 @@
         const 单位类型 = normalizeSkillUiText(effect['召唤单位类型'], '');
         if (!技能设计台召唤单位类型选项.includes(单位类型))
           throw new Error(`技能执行结构错误:${path}[${index}]召唤单位类型无效`);
-        if (!['自主行动', '护卫', '协同攻击'].includes(normalizeSkillUiText(effect['行动模式'], '')))
+        if (!['自主行动', '护卫', '协同攻击', '附体'].includes(normalizeSkillUiText(effect['行动模式'], '')))
           throw new Error(`技能执行结构错误:${path}[${index}]召唤行动模式无效`);
         if (单位类型 === '本命召唤兽' && !技能设计台召唤使用继承属性比例(effect))
           throw new Error(`技能执行结构错误:${path}[${index}]本命召唤兽必须携带继承属性比例`);
