@@ -1,6 +1,6 @@
 /* 此文件由 Build_Runtime_Bundles.cjs 生成，禁止直接编辑。 */
 ;
-/* sources-sha256: LWCS_Location_Path.js:d483d4dfbbe0ae338fc379acba9fb7b6a2cdeedb16573650dd58930ab08dd205|LWCS_Message_Semantics.js:e5f1994102ba6f4952bcb26b7738625c71017973f2394702fc741fcb512c074a|LWCS_Host_Compatibility.js:79f8a996a913b1ebd6f50fdbd3e11653e67142c69ddfda4e46f8ac55b7e8a608|LWCS_TT_AutoUpdate_Debug.js:eac053d8254946452ab7dd84782ebd3ef6051da9fdd2cbcff5318e5d22f8847e|LWCS_Database_Adapter.js:bd356163d184e6a6190653498cdc4e7f869cc218300cda0b611dfd26ec3c572a|mvu_logic_bridge.js:a1d819b46de4fc6384144e7f285c4b928c3b108f67466613ed55c061e10550db|cockpit/designer-model.js:25f8e3919cd825095f235dc07fff7a4cd3861c048d81f1f6a1c77803c6cfb72f|cockpit/locations.js:643eb8e5b8825c411b5467585e53e126be2f27cd4bf7ce247fe292a085a1ccf7|cockpit/cockpit.js:3918de44bc55238469a281fd0110d658159a97e0dc087f0e5f13c614b414d141|cockpit/pages-role.js:27bf5ed939a8ef0de80a10bb5a6c2114c41cd6f6ce0d8344d37fbfec3b95a0eb|cockpit/designer-sim.js:17f7d4c4048c846074f0ef7c06050b2addd43616466175bd38c370bc00c8dde4|cockpit/designer-ui.js:3186f2fe7ee869fba3ae8c23982d2557a0128152974a1f2763b82690b6be954b|cockpit/pages-ability.js:ea8009c57ae78294a2cd950b702533ac77b0f0c0c8979f0628ac07cf2dcfd710|cockpit/pages-supplies.js:4a0c021d1c0b4e4038dafb49ce66259c6d7230e0ba28cadbb23f833d01b7dfd5|cockpit/pages-map.js:a3cc0f336be9a112c227b6240933b32f12b4dd56fb316bf811fd18adca2d1ea8|cockpit/pages-world.js:14f0089a4d639c1aa625e70295bd5fba84299910f5f7cfe26747547d47adac82|cockpit/pages-terminal.js:8aabecf5ea039b0619e36c13bbb6f2b7b2053e8d730c69cf90b8ff1f6adb6af1|TradeUI_Module.js:c0421946e544aa53bc6035e4787ae28e391fa0281d47dd971eb0fb8a879ede74|ProfessionUI_Module.js:ba25aa1b65bb9da7020e3730ee57b7ecb92d06cdad338293cb5cb43ccb541afa|CompetitionPrivilegeUI_Module.js:8f21922d81f3b5b5de09a7e109ed8ad2978495b3910d5a2fb57274736174eca2|BattlePreview_Module.js:fad26a1bc233e71b8b393a0f74d0e0813fda29ae150b861f004cecdc000ced9b|BehaviorDecisionPipeline_Module.js:c5bf45e392869a6ab1e0f7c46d9b3277f1517f3e7f090e7fdd8f58a360cb47f7|BattleDecision_Module.js:39942d821a519b11a1dc98e5cc8f646ee6e9bbac3c0d1f134349e2b45df50691|BattleRuntime_Module.js:75691fd08952eac675fa7b037de4f8c259ea7e0a3cf05d27a63995b5b7c1e1e1|BattleReport_Module.js:dc1f9ecc6b402bc2d1b690c7fd1189774a2a46e01e776c3f0c97d938e92d7a54|BattleUI_Module.js:05cbb608858bca66a1997e0267f013131055bc795c313116e289d92d601e35e5|Database_Module.js:8d26f2b0aa9d71f29415d5e2b75dce414eeadb9918d10e36db49d54d6829f60f */
+/* sources-sha256: LWCS_Location_Path.js:d483d4dfbbe0ae338fc379acba9fb7b6a2cdeedb16573650dd58930ab08dd205|LWCS_Message_Semantics.js:e5f1994102ba6f4952bcb26b7738625c71017973f2394702fc741fcb512c074a|LWCS_Host_Compatibility.js:79f8a996a913b1ebd6f50fdbd3e11653e67142c69ddfda4e46f8ac55b7e8a608|LWCS_TT_AutoUpdate_Debug.js:eac053d8254946452ab7dd84782ebd3ef6051da9fdd2cbcff5318e5d22f8847e|LWCS_Database_Adapter.js:bd356163d184e6a6190653498cdc4e7f869cc218300cda0b611dfd26ec3c572a|mvu_logic_bridge.js:7e63b5202771a656c94f692d2313a173b8e33c84d71ec50a5c0abf24ef26dfc9|cockpit/designer-model.js:25f8e3919cd825095f235dc07fff7a4cd3861c048d81f1f6a1c77803c6cfb72f|cockpit/locations.js:643eb8e5b8825c411b5467585e53e126be2f27cd4bf7ce247fe292a085a1ccf7|cockpit/cockpit.js:3918de44bc55238469a281fd0110d658159a97e0dc087f0e5f13c614b414d141|cockpit/pages-role.js:27bf5ed939a8ef0de80a10bb5a6c2114c41cd6f6ce0d8344d37fbfec3b95a0eb|cockpit/designer-sim.js:17f7d4c4048c846074f0ef7c06050b2addd43616466175bd38c370bc00c8dde4|cockpit/designer-ui.js:3186f2fe7ee869fba3ae8c23982d2557a0128152974a1f2763b82690b6be954b|cockpit/pages-ability.js:ea8009c57ae78294a2cd950b702533ac77b0f0c0c8979f0628ac07cf2dcfd710|cockpit/pages-supplies.js:4a0c021d1c0b4e4038dafb49ce66259c6d7230e0ba28cadbb23f833d01b7dfd5|cockpit/pages-map.js:a3cc0f336be9a112c227b6240933b32f12b4dd56fb316bf811fd18adca2d1ea8|cockpit/pages-world.js:14f0089a4d639c1aa625e70295bd5fba84299910f5f7cfe26747547d47adac82|cockpit/pages-terminal.js:8aabecf5ea039b0619e36c13bbb6f2b7b2053e8d730c69cf90b8ff1f6adb6af1|TradeUI_Module.js:c0421946e544aa53bc6035e4787ae28e391fa0281d47dd971eb0fb8a879ede74|ProfessionUI_Module.js:ba25aa1b65bb9da7020e3730ee57b7ecb92d06cdad338293cb5cb43ccb541afa|CompetitionPrivilegeUI_Module.js:8f21922d81f3b5b5de09a7e109ed8ad2978495b3910d5a2fb57274736174eca2|BattlePreview_Module.js:015f943c4e378a7b17f37cc306878f7ccd3e5285776ad8893fac7f8eaa062abc|BehaviorDecisionPipeline_Module.js:c5bf45e392869a6ab1e0f7c46d9b3277f1517f3e7f090e7fdd8f58a360cb47f7|BattleDecision_Module.js:eb38a0b60238b680cdc46d8e23f7c45faaab83370523d75a2539948c30f32771|BattleRuntime_Module.js:c42baa9c3b67c630ec461f925dd49130348ffee2f7fbcaebed68758f34edc596|BattleReport_Module.js:dc1f9ecc6b402bc2d1b690c7fd1189774a2a46e01e776c3f0c97d938e92d7a54|BattleUI_Module.js:05cbb608858bca66a1997e0267f013131055bc795c313116e289d92d601e35e5|Database_Module.js:8d26f2b0aa9d71f29415d5e2b75dce414eeadb9918d10e36db49d54d6829f60f */
 ;
 /* source: LWCS_Location_Path.js */
 /* LWCS 地点路径：存档地点树的共用解析（交易模块、桥接、座舱共用） */
@@ -15775,7 +15775,7 @@
     体力继承比例: '继承召唤者多少体力',
     魂力继承比例: '继承召唤者多少魂力',
     精神继承比例: '继承召唤者多少精神力',
-    行动模式: '决定协同、护卫或自主行动',
+    行动模式: '决定协同、护卫、自主行动或附体（融进主人身体，按它的属性加力量、防御、敏捷）',
     承伤规则: '护卫召唤物怎么替宿主承伤：护卫承伤整下挡、分摊承伤各担一半、可承伤不挡',
     复制类型: '复制什么',
     复制模式: '怎样复制',
@@ -16032,7 +16032,7 @@
       : 技能设计台机制抹消支持原型默认选项.filter(原型 => SKILL_DESIGNER_PROTOTYPE_REGISTRY?.[原型]),
   );
   const 技能设计台机制授予触发条件选项 = Object.freeze(['主动触发', '随下次行动触发', '下次魂技成功释放']);
-  const 技能设计台召唤行动模式选项 = Object.freeze(['自主行动', '护卫', '协同攻击']);
+  const 技能设计台召唤行动模式选项 = Object.freeze(['自主行动', '护卫', '协同攻击', '附体']);
   const SKILL_DESIGNER_PARAM_INTERRUPT_WINDOW_OPTIONS = Object.freeze(['前摇', '吟唱中', '引导中']);
   const SKILL_DESIGNER_PARAM_COUNTER_RULE_OPTIONS = Object.freeze(['受击后', '免伤后', '受控后']);
   const SKILL_DESIGNER_PARAM_MUTE_SCOPE_OPTIONS = Object.freeze(['主动技', '咏唱技', '造物技', '全部技能']);
@@ -17492,7 +17492,7 @@
     字段['目标'] = '自身';
     字段['数量'] = Math.max(1, parseSkillDesignerIntegerInputValue(字段['数量'], 1, 1));
     const 默认行动模式 = ['魂师', '魂兽', '本命召唤兽', '深渊生物'].includes(字段['召唤单位类型']) ? '自主行动' : '协同攻击';
-    if (!['自主行动', '护卫', '协同攻击'].includes(normalizeSkillUiText(字段['行动模式'], '')))
+    if (!['自主行动', '护卫', '协同攻击', '附体'].includes(normalizeSkillUiText(字段['行动模式'], '')))
       字段['行动模式'] = 默认行动模式;
     const 使用继承 = 技能设计台召唤允许继承属性比例(字段);
     if (使用继承) {
@@ -18470,7 +18470,7 @@
         const 单位类型 = normalizeSkillUiText(effect['召唤单位类型'], '');
         if (!技能设计台召唤单位类型选项.includes(单位类型))
           throw new Error(`技能执行结构错误:${path}[${index}]召唤单位类型无效`);
-        if (!['自主行动', '护卫', '协同攻击'].includes(normalizeSkillUiText(effect['行动模式'], '')))
+        if (!['自主行动', '护卫', '协同攻击', '附体'].includes(normalizeSkillUiText(effect['行动模式'], '')))
           throw new Error(`技能执行结构错误:${path}[${index}]召唤行动模式无效`);
         if (单位类型 === '本命召唤兽' && !技能设计台召唤使用继承属性比例(effect))
           throw new Error(`技能执行结构错误:${path}[${index}]本命召唤兽必须携带继承属性比例`);
@@ -64436,6 +64436,22 @@ window.mountProfessionUI = function(containerElement, snapshot, options = {}) {
     return !holder || unitsEngaged(unit, holder);
   }
   const canRecallStrike = unit => { const thrown = weaponThrownState(unit); return !!thrown && (thrown.__离手 === '器武魂' || canRecallAnywhere(unit)); };
+  // 召唤物指令（Z28，纪要第十一节用户按推荐）：主人每回合可免费改一只召唤物的指令——挡刀（守着主人或指定队友，单体攻击先落到它身上，不跟着打）、
+  // 集火（只打指定的敌人）、跟随（原来的模式）；召回占一次普攻前摇的行动，按剩余生命比例退一半召唤消耗；引爆不做指令。
+  const SUMMON_RECALL_STATE = '召回召唤物', SUMMON_RECALL_REFUND = 0.5;
+  const ownSummonsOf = (world = {}, host = {}) => listUnits(world).map(entry => entry.unit).filter(unit => isSummonUnit(unit) && unit.已消散 !== true &&
+    String(unit.宿主ID || '').trim() === unitId(host) && readHp(unit) > 0 && isBattleCapable(unit));
+  function summonRecallRefund(summon = {}) {
+    const cost = summon?.__召唤消耗 && typeof summon.__召唤消耗 === 'object' ? summon.__召唤消耗 : {}, share = clamp(readHp(summon) / Math.max(1, readHpMax(summon)), 0, 1);
+    return Object.fromEntries(['魂力', '精神力'].filter(key => Number(cost[key]) > 0).map(key => [key, Math.floor(Number(cost[key]) * SUMMON_RECALL_REFUND * share)]));
+  }
+  function summonRecallOptions(host = {}, world = {}) {
+    if (!host || isSummonUnit(host)) return [];
+    return ownSummonsOf(world, host).filter(summon => Object.values(summonRecallRefund(summon)).some(value => value > 0)).map(summon => ({ slot: `召回召唤物·${unitId(summon)}`, name: `召回${unitName(summon)}`, windup: basicAttackWindup(host),
+      description: `把${unitName(summon)}收回来，按它剩下的生命退一半召唤消耗。`,
+      effect: { 原型: '状态施加', 目标: '自身', 状态: SUMMON_RECALL_STATE, 持续回合: 1, 触发方式: '立即触发', 生效方式: '独立生效', __召回: { id: unitId(summon), name: unitName(summon), 退还: summonRecallRefund(summon) } } }));
+  }
+  const summonRecallOf = effect => String(effect?.原型 || '').trim() === '状态施加' && String(effect?.状态 || '').trim() === SUMMON_RECALL_STATE ? effect.__召回 || {} : null;
   // 动作卡「召回【X】」。
   function recallOptions(actor = {}, world = {}) {
     const thrown = weaponThrownState(actor);
@@ -65245,7 +65261,7 @@ window.mountProfessionUI = function(containerElement, snapshot, options = {}) {
   }
   // 模板召唤（用户 11-26「模板召唤应该走魂兽生成的路子，给定锚点等级生成对应属性」「写在技能里，可以指定多系别」）：没有继承属性比例、也没有
   // 召唤面板的召唤生成（本命召唤兽、分身是继承型，不走这里）按锚点等级的标准面板生成，等级也记成锚点。锚点由强度按 COST 同价反推：COST 把强度 1
-  // 计成继承主人 TEMPLATE_SUMMON_INHERIT_EQUIV（同 MVU_Skill_Runtime 的基准继承比例 0.35）的面板，取主人面板（力、防、敏、生命上限）几何平均 ×
+  // 计成继承主人 TEMPLATE_SUMMON_INHERIT_EQUIV（同 MVU_Skill_Runtime 的基准继承比例 0.35）的面板，取 templateSummonHostPower（12-01 起同级召唤系典型 × 主人精神力）×
   // 强度 × 0.35，在基础表上找几何平均相等的等级（可落在两级之间，按比例插值）。属性按技能的 召唤系别 分配（典型属性表 60 级那一行的形状，按力防敏
   // 命几何平均归一，只改分配不改总量）。写了多个系别是放招时的选项（用户 11-26「同一个魂技只召唤一只，但使用时既能选强攻也能选敏攻」）：
   // 声明的 summonClass 选一个，没选或不在列表里取第一个，没写按均衡。此前战斗把强度直接当继承比例（截到 2），
@@ -65270,6 +65286,20 @@ window.mountProfessionUI = function(containerElement, snapshot, options = {}) {
     const raw = effect?.召唤系别;
     return (Array.isArray(raw) ? raw : String(raw ?? '').split(/[、,，\s|/]+/)).map(value => String(value || '').trim()).filter(value => value && summonClassShape(value));
   }
+  // 召唤强度挂主人精神力（Z63，用户 12-01「召唤强度和精神力挂钩」）：同级召唤系典型面板（力、防、敏、生命上限）的几何平均 ×（主人精神力上限 ÷ 同级召唤系
+  // 典型精神力上限），不再看主人自己的力防敏命（原作 钱磊：自己没有战斗力、精神力全班第一；反哺改的是主人身体，不该连着把召来的也抬高）。
+  // 比例取 SUMMON_MENTAL_SPAN 之内（同等级里精神力差得再多也不超过两倍）；算不出典型面板时退回主人面板。
+  const SUMMON_MENTAL_SPAN = Object.freeze([0.3, 2]);
+  function templateSummonHostPower(actor = {}) {
+    const own = Math.pow(Math.max(1, readCombatStat(actor, 'str')) * Math.max(1, readCombatStat(actor, 'def')) * Math.max(1, readCombatStat(actor, 'agi')) * Math.max(1, readHpMax(actor)), 1 / 4);
+    const level = Math.max(1, Number(actor?.level ?? actor?.等级 ?? actor?.属性?.等级 ?? actor?.final?.level) || 1);
+    const base = root.__LWCS_GET_BASE_STATS__?.(level), typical = root.__LWCS_BATTLE_DECISION__?.typicalSystemStat?.(level, '召唤系');
+    if (!base || !typical || !['str', 'def', 'agi', 'hp_max', 'men_max'].every(key => Number(typical[key]) > 0)) return own;
+    const combat = Math.cbrt(Math.max(1, Number(base.str)) * Math.max(1, Number(base.def)) * Math.max(1, Number(base.agi)));
+    const power = Math.pow(combat * typical.str * combat * typical.def * combat * typical.agi * Math.max(1, Number(base.vit_max)) * typical.hp_max, 1 / 4);
+    const mental = Math.max(1, Number(base.men_max)) * typical.men_max;
+    return power * clamp(readResourceMax(actor, '精神力') / Math.max(1, mental), SUMMON_MENTAL_SPAN[0], SUMMON_MENTAL_SPAN[1]);
+  }
   function templateSummonPanel(actor = {}, effect = {}, chosenClass = '') {
     if (String(effect?.原型 || '').trim() !== '召唤生成' || summonFixedPanel(effect)) return null;
     if (['本命召唤兽', '分身'].includes(String(effect?.召唤单位类型 || effect?.召唤类型 || '').trim()) || Number(effect?.继承属性比例) > 0) return null;
@@ -65277,9 +65307,7 @@ window.mountProfessionUI = function(containerElement, snapshot, options = {}) {
     if (!(strength > 0) || typeof root.__LWCS_GET_BASE_STATS__ !== 'function') return null;
     const base = level => root.__LWCS_GET_BASE_STATS__(level) || null;
     const power = row => Math.pow(['str', 'def', 'agi', 'vit_max'].reduce((product, key) => product * Math.max(1, Number(row?.[key]) || 1), 1), 1 / 4);
-    const host = Math.pow(Math.max(1, readCombatStat(actor, 'str')) * Math.max(1, readCombatStat(actor, 'def')) *
-      Math.max(1, readCombatStat(actor, 'agi')) * Math.max(1, readHpMax(actor)), 1 / 4);
-    const target = host * strength * TEMPLATE_SUMMON_INHERIT_EQUIV;
+    const target = templateSummonHostPower(actor) * strength * TEMPLATE_SUMMON_INHERIT_EQUIV;
     let level = 1;
     while (level < TEMPLATE_SUMMON_LEVEL_CAP && base(level + 1) && power(base(level + 1)) <= target) level += 1;
     const low = base(level), high = base(level + 1) || low;
@@ -65297,6 +65325,17 @@ window.mountProfessionUI = function(containerElement, snapshot, options = {}) {
     const value = (key, shapeKey = key) => Math.max(1, Math.floor(blend[key] * scale * (shape ? shape[shapeKey] : 1)));
     return Object.freeze({ hp: value('vit_max', 'hp_max'), vit: value('vit_max'), sp: value('sp_max'), men: value('men_max'),
       str: value('str'), def: value('def'), agi: value('agi'), level: Math.max(1, Math.round(level + step)), summonClass: picked });
+  }
+  // 本命召唤兽的面板（Z63，用户 12-01「本命召唤兽的实力是跟随召唤师成长的」）：等级 = 主人等级，等级表 × 继承属性比例，写了系别的按系别形状分配
+  //（同模板召唤 summonClassShape，只改分配不改总量）。没写系别的照旧（null，走等级表等比）。
+  function bondedSummonPanel(actor = {}, effect = {}) {
+    if (String(effect?.原型 || '').trim() !== '召唤生成' || String(effect?.召唤单位类型 || effect?.召唤类型 || '').trim() !== '本命召唤兽' || summonFixedPanel(effect)) return null;
+    const name = summonClassList(effect)[0], shape = name ? summonClassShape(name) : null;
+    const level = Math.max(1, Number(actor?.level ?? actor?.等级 ?? actor?.修为等级 ?? actor?.属性?.等级 ?? actor?.final?.level ?? 1) || 1);
+    const base = shape && typeof root.__LWCS_GET_BASE_STATS__ === 'function' ? root.__LWCS_GET_BASE_STATS__(level) : null;
+    if (!base) return null;
+    const ratio = Math.max(0.01, Math.min(2, Number(effect?.继承属性比例) || 0.35)), value = (key, shapeKey = key) => Math.max(1, Math.floor((Number(base[key]) || 1) * ratio * shape[shapeKey]));
+    return Object.freeze({ hp: value('vit_max', 'hp_max'), vit: value('vit_max'), sp: value('sp_max'), men: value('men_max'), str: value('str'), def: value('def'), agi: value('agi'), level, summonClass: name });
   }
   function isSummonUnit(unit = {}) {
     return String(unit?.单位性质 || unit?.类型 || '').trim() === '召唤物' ||
@@ -72552,7 +72591,7 @@ function conditionSubject(condition = {}, actor = {}, target = {}, context = {})
         // 释放斗铠 / 机甲的内部结算（S80-A armourReleaseEffect）：不在技能表里，设计台与生成都用不到。
         // 开武魂（spiritReleaseOptions）同样是内部状态「武魂已释放」。
         const internal = prototype === '结算修正' && field === '结算' && normalized === '装备吸收' && !!effect?.__装备释放 ||
-          prototype === '状态施加' && field === '状态' && ['武魂已释放', '生命之火', '冥想', '前压', '后撤', MENTAL_WEAR_STATE, CONTROL_STRIKE_STATE, GEAR_STRIKE_STATE, RECALL_STATE].includes(normalized) || isElementAccumState(normalized);
+          prototype === '状态施加' && field === '状态' && ['武魂已释放', '生命之火', '冥想', '前压', '后撤', MENTAL_WEAR_STATE, CONTROL_STRIKE_STATE, GEAR_STRIKE_STATE, RECALL_STATE, SUMMON_RECALL_STATE].includes(normalized) || isElementAccumState(normalized);
         if (normalized && !internal && !(accepted ? accepted.has(normalized) : fieldDefinition.选项.includes(normalized))) {
           throw new Error(`battle_preview_unknown_enum:${prototype}:${field}:${normalized}`);
         }
@@ -73001,11 +73040,17 @@ function conditionSubject(condition = {}, actor = {}, target = {}, context = {})
     }
     return guardedRecipients(worldSnapshot, actor, target, side, targets, effect, options);
   }
+  // 护卫状态的守护者：记了编号（来源ID）的按编号认——两边的召唤物会同名；没记的按名字。
+  function guardUnitOf(worldSnapshot = {}, state = {}, target = {}) {
+    const id = String(state?.来源ID || '').trim(), name = String(state?.来源角色 || '').trim();
+    const units = listUnits(worldSnapshot).map(entry => entry.unit).filter(unit => unitId(unit) !== unitId(target));
+    return (id && units.find(unit => unitId(unit) === id)) || units.find(unit => unitName(unit) === name && (!id || !isSummonUnit(unit))) || null;
+  }
   function guardedRecipients(worldSnapshot, actor, target, side, targets, effect, options) {
     for (const state of Object.values(target?.状态效果 || {})) {
       if (String(state?.状态 || state?.状态名称 || '').trim() !== '护卫') continue;
       const guardName = String(state?.来源角色 || '').trim();
-      const guard = guardName && listUnits(worldSnapshot).map(entry => entry.unit).find(unit => unitName(unit) === guardName && unitId(unit) !== unitId(target));
+      const guard = guardName && guardUnitOf(worldSnapshot, state, target);
       if (!guard || sideOf(worldSnapshot, guard) !== side || !isBattleCapable(guard) || unitId(guard) === unitId(actor)) continue;
       if (stateEntries(guard).some(([, entry]) => entry?.战斗效果?.skip_turn === true || entry?.战斗效果?.cannot_act === true)) continue;
       const hold = Number.isFinite(Number(state?.__守护挡下)) ? clamp(Number(state.__守护挡下), 0, 1) : 1;
@@ -73021,7 +73066,7 @@ function conditionSubject(condition = {}, actor = {}, target = {}, context = {})
   function guardOutcome(worldSnapshot = {}, target = {}, actor = {}, side = '') {
     const state = Object.values(target?.状态效果 || {}).find(entry => String(entry?.状态 || entry?.状态名称 || '').trim() === '护卫');
     if (!state) return { kind: 'none', hold: 0 };
-    const guard = listUnits(worldSnapshot).map(entry => entry.unit).find(unit => unitName(unit) === String(state.来源角色 || '').trim() && unitId(unit) !== unitId(target));
+    const guard = guardUnitOf(worldSnapshot, state, target);
     if (!guard || sideOf(worldSnapshot, guard) !== side || !isBattleCapable(guard)) return { kind: 'guardDown', hold: 0 };
     if (unitId(guard) === unitId(actor)) return { kind: 'guardIsActor', hold: 0 };
     if (stateEntries(guard).some(([, entry]) => entry?.战斗效果?.skip_turn === true || entry?.战斗效果?.cannot_act === true)) return { kind: 'guardControlled', hold: 0 };
@@ -75095,6 +75140,12 @@ function conditionSubject(condition = {}, actor = {}, target = {}, context = {})
       const recalled = applyWeaponRecall(unit);
       if (recalled) unit.final = { ...(unit.final || {}), ...buildNumericCombatStats(unit, 0) };
       return recalled;
+    }
+    // 召回召唤物（Z28）：预演里只退资源（召唤物离场由估值按离场读，结算在 BattleRuntime）。
+    const summonRecall = summonRecallOf(effect);
+    if (summonRecall) {
+      for (const [resource, amount] of Object.entries(summonRecall.退还 || {})) setResource(unit, resource, readResource(unit, resource) + Number(amount || 0));
+      return true;
     }
     // 道具破坏：砸只扣装备耐久（打坏了兵器挂「武器损毁」），不留「砸装备」状态。
     const gearStrike = gearStrikeOf(effect);
@@ -79747,7 +79798,7 @@ function conditionSubject(condition = {}, actor = {}, target = {}, context = {})
           const panelOf = (resource, key) => levelPanel ? Number(levelPanel[key]) || 0
             : resource === 'hp' ? readHpMax(actor) : resource === 'stat' ? readCombatStat(actor, key) : readResourceMax(actor, resource);
           // 模板召唤按锚点等级与所选系别（templateSummonPanel）；召唤面板优先。
-          const fixed = summonFixedPanel(effect) || templateSummonPanel(actor, effect, context.declaration?.summonClass);
+          const fixed = summonFixedPanel(effect) || bondedSummonPanel(actor, effect) || templateSummonPanel(actor, effect, context.declaration?.summonClass);
           const hpMax = fixed ? fixed.hp : Math.max(1, Math.floor(panelOf('hp', 'vit_max') * inheritRatio));
           const staminaMax = fixed ? fixed.vit : Math.max(1, Math.floor(panelOf('体力', 'vit_max') * inheritRatio));
           const soulMax = fixed ? fixed.sp : Math.max(1, Math.floor(panelOf('魂力', 'sp_max') * inheritRatio));
@@ -80240,7 +80291,8 @@ function conditionSubject(condition = {}, actor = {}, target = {}, context = {})
             { actorId: summonId, actionOpportunity: { ...actionOpportunity, role: 'ASSIST' } }, assistSnapshot);
           const selectionInput = {
             worldSnapshot: assistSnapshot, actorId: summonId, actionId: assistId, grantId,
-            validTargetIds: hostileUnits.map(unitId), preferredTargetIds: hostHitTargetIds,
+            ...(() => { const focus = String(summon.__集火目标 || ''), aimed = focus ? hostileUnits.filter(unit => unitId(unit) === focus) : []; // 集火指令（Z28）
+              return aimed.length ? { validTargetIds: aimed.map(unitId), preferredTargetIds: aimed.map(unitId) } : { validTargetIds: hostileUnits.map(unitId), preferredTargetIds: hostHitTargetIds }; })(),
             battleIntent, actionOpportunity, __preparedDecisionWorld: preparedDecisionWorld, beliefState,
           };
           // Selection and reaction are separate clocks. A conditional caller
@@ -82412,7 +82464,25 @@ function conditionSubject(condition = {}, actor = {}, target = {}, context = {})
 
   // Resolve quantitative release strength once. Stored item recipes and ticks
   // already carry their released strength; independent grants are not this skill.
+  // 附体（Z63，用户 12-01「附体融合应该是魂技，不要固定数值」；原作 钱磊 285 / 364 / 370 章：把召来的兽撞进身体，得到的是那头兽的本事）：召唤生成的行动模式
+  // 写「附体」时不召到场上，按它该有的面板（模板召唤按强度、本命按继承属性比例，都按系别形状分配）加到主人的力量、防御、敏捷上，持续到回合数用完；挨打算主人的。
+  // 数值全由强度 / 继承比例（品质与 COST）来，类型由召唤系别来。展开成属性修正，预演与结算共用（releaseSkillEffects）。
+  function attachEffects(actor, effects) {
+    if (!Array.isArray(effects) || !effects.some(effect => String(effect?.原型 || '').trim() === '召唤生成' && String(effect?.行动模式 || '').trim() === '附体')) return effects;
+    return effects.flatMap(effect => {
+      if (String(effect?.原型 || '').trim() !== '召唤生成' || String(effect?.行动模式 || '').trim() !== '附体') return [effect];
+      const ratio = Math.max(0, Math.min(2, Number(effect.继承属性比例) || 0));
+      const panel = bondedSummonPanel(actor, effect) || templateSummonPanel(actor, effect) ||
+        { str: readCombatStat(actor, 'str') * ratio, def: readCombatStat(actor, 'def') * ratio, agi: readCombatStat(actor, 'agi') * ratio };
+      return [['力量', 'str'], ['防御', 'def'], ['敏捷', 'agi']].filter(([, key]) => Math.floor(panel[key]) >= 1).map(([name, key]) => ({ 原型: '属性修正', 目标: '自身', 属性: name, 数值: `+${Math.floor(panel[key])}`,
+        持续回合: Math.max(1, Math.floor(Number(effect.持续回合) || 1)), 生效方式: String(effect.生效方式 || '独立生效'), ...(effect.触发概率 !== undefined ? { 触发概率: effect.触发概率 } : {}) }));
+    });
+  }
   function releaseSkillEffects(actor, declaration, effects, actionRole) {
+    const released = releaseSkillEffectsOwn(actor, declaration, effects, actionRole);
+    return String(declaration?.actionKind || '').trim().toUpperCase() === 'RELEASE_SKILL' && String(actionRole || declaration?.actionRole || '').trim().toUpperCase() !== 'STATE_TICK' ? attachEffects(actor, released) : released;
+  }
+  function releaseSkillEffectsOwn(actor, declaration, effects, actionRole) {
     if (String(declaration?.actionKind || '').trim().toUpperCase() !== 'RELEASE_SKILL' ||
         String(actionRole || declaration?.actionRole || '').trim().toUpperCase() === 'STATE_TICK') return effects;
     const rules = root.__LWCS_C2_CONSUMER_RULES_V1__;
@@ -89435,7 +89505,7 @@ function conditionSubject(condition = {}, actor = {}, target = {}, context = {})
     inventoryItemAvailable,
     DELIVERY_WINDUP, deliveryEaters, deliveryAccess, withDeliveryWindup, creationEatable, creationShares, deliveredEatDeclaration, receiveInventoryPortion, creationFirstPortionActive,
     inventoryUseEffects,
-    releaseSkillEffects,
+    releaseSkillEffects, attachEffects,
     soulSkillGrowthMultiplier,
     settleInventoryItemUse,
     creationInventoryStock,
@@ -89548,7 +89618,7 @@ function conditionSubject(condition = {}, actor = {}, target = {}, context = {})
     throwableWeapon,
     canThrowWeapon,
     canRecallStrike,
-    recallOptions,
+    recallOptions, summonRecallOptions, summonRecallOf, summonRecallRefund, ownSummonsOf,
     applyWeaponThrow,
     applyWeaponRecall,
     weaponThrownState,
@@ -89600,7 +89670,7 @@ function conditionSubject(condition = {}, actor = {}, target = {}, context = {})
     fusionChargeHost,
     hastyChargeScale,
     summonFixedPanel,
-    templateSummonPanel,
+    templateSummonPanel, templateSummonHostPower, bondedSummonPanel,
     summonClassList,
     chargedShare,
     chargeMeetSkill,
@@ -104951,6 +105021,21 @@ function conditionSubject(condition = {}, actor = {}, target = {}, context = {})
     });
   }
 
+  // 等待连携（Z26，纪要第十一节用户 A）：轮到自己的主动机会先不出手，排到队友出手之后马上行动，同一回合、每回合一次；只等队友、不等敌人。
+  // 能等谁：自己是排队的自然机会、没等过、没在蓄力 / 积蓄 / 冥想 / 融合；队友这回合还没轮到、能行动、没在蓄力、也不在等别人。
+  const WAIT_ALLIES_MAX = 3;
+  function waitableAllies(worldSnapshot, actor, allies = []) {
+    if (!actor || actor.蓄力技能) return [];
+    const round = Number(worldSnapshot?.回合 || 0), mine = actor.__battleRuntime?.naturalOpportunity;
+    if (!mine || Number(mine.round) !== round || Number(actor.__battleRuntime?.waited?.round || 0) === round || preview.elementAccumOf?.(actor) ||
+      actor.状态效果?.[preview.MEDITATION_KEY] || preview.fusionChargeHost?.(worldSnapshot, actor)) return [];
+    return allies.filter(unit => {
+      const theirs = unit?.__battleRuntime?.naturalOpportunity;
+      return theirs && Number(theirs.round) === round && String(theirs.status || '') === 'PENDING' && Number(theirs.sequence) > Number(mine.sequence) &&
+        !preview.isSummonUnit(unit) && !unit.蓄力技能 && Number(unit.__battleRuntime?.waiting?.round || 0) !== round && !unit.状态效果?.[preview.MEDITATION_KEY] &&
+        preview.isBattleCapable(unit) && !hasActionCancellation(unit) && !preview.fusionChargeHost?.(worldSnapshot, unit);
+    }).sort((left, right) => Number(left.__battleRuntime.naturalOpportunity.sequence) - Number(right.__battleRuntime.naturalOpportunity.sequence)).slice(0, WAIT_ALLIES_MAX);
+  }
   function defensiveDeclaration(actorId, actionKind) {
     return { actionId: `${actorId}:${actionKind}`, actorId, actionKind, targetIds: [actorId] };
   }
@@ -105594,6 +105679,10 @@ function conditionSubject(condition = {}, actor = {}, target = {}, context = {})
     else if (!forcedSkill && !reactionOnly && !counterOnly && allies.length && input.actionOpportunity?.interceptThreat === true) {
       allies.forEach(entry => candidates.push({ candidateId: `${actorId}:GUARD:${preview.unitId(entry.unit)}`, declaration: { actionId: `${actorId}:GUARD:${preview.unitId(entry.unit)}`, actorId, actionKind: 'GUARD', targetIds: [preview.unitId(entry.unit)] } }));
     }
+    if (guardOffered) for (const ally of waitableAllies(worldSnapshot, actor, allies.map(entry => entry.unit))) {
+      const allyId = preview.unitId(ally);
+      candidates.push({ candidateId: `${actorId}:WAIT:${allyId}`, declaration: { ...defensiveDeclaration(actorId, 'PASS_OPPORTUNITY'), actionId: `${actorId}:WAIT:${allyId}`, waitFor: { unitId: allyId } } });
+    }
     if (!forcedSkill && !reactionOnly && !counterOnly && input.beliefState?.observationGranted === true && Number(input.beliefState?.confidence || 0) < 1) {
       candidates.push({ candidateId: `${actorId}:OBSERVE`, declaration: defensiveDeclaration(actorId, 'OBSERVE') });
     }
@@ -106087,6 +106176,13 @@ function conditionSubject(condition = {}, actor = {}, target = {}, context = {})
     candidates.push(...gearStrikeCandidates(actor, worldSnapshot, actorId));
     // 投出武器（BattlePreview recallOptions）：把投出去的武器召回手里。
     if (preview.recallOptions) preview.recallOptions(actor, worldSnapshot).forEach(option => {
+      const id = `${actorId}:release:${option.slot}`;
+      candidates.push({ candidateId: id, equipmentSignature: `release:${option.slot}`,
+        declaration: { actionId: id, actorId, actionKind: 'EQUIP', targetIds: [actorId], releaseSlot: option.slot, equipmentSignature: `release:${option.slot}`,
+          skill: { name: option.name, 魂技名: option.name, 前摇: option.windup, 消耗: '无', 效果描述: option.description, _效果数组: [option.effect] } } });
+    });
+    // 召回召唤物（Z28, BattlePreview summonRecallOptions）：占一次普攻前摇的行动。
+    if (preview.summonRecallOptions) preview.summonRecallOptions(actor, worldSnapshot).forEach(option => {
       const id = `${actorId}:release:${option.slot}`;
       candidates.push({ candidateId: id, equipmentSignature: `release:${option.slot}`,
         declaration: { actionId: id, actorId, actionKind: 'EQUIP', targetIds: [actorId], releaseSlot: option.slot, equipmentSignature: `release:${option.slot}`,
@@ -139195,7 +139291,7 @@ function conditionSubject(condition = {}, actor = {}, target = {}, context = {})
       return views.get(at);
     };
     // The skill's own effects (collectEffects would also list what a grant gives the recipient to use, as if it were on it).
-    (Array.isArray(skill?._效果数组) ? skill._效果数组 : []).forEach((effect, index) => {
+    (Array.isArray(skill?._效果数组) ? preview.attachEffects(units[row], skill._效果数组) : []).forEach((effect, index) => {
       if (!effect || typeof effect !== 'object') return;
       // 状态转移 / 状态交换 (来源 → 去向; 交换 both ways): the states taken off one unit are written on the other.
       if (['状态转移', '状态交换'].includes(String(effect.原型 || '').trim())) {
@@ -139292,6 +139388,15 @@ function conditionSubject(condition = {}, actor = {}, target = {}, context = {})
     }
     return assist || table.assist;
   }
+  // 这一招的魂力、精神力还付得起几次（维持一项改变的次数，同格子 r20Cell 的口径）；看不见费用的算付得起。
+  function r20SkillUses(unit, startupCosts, partners = null) {
+    const costs = r9v2LinearCapacityCostVector(unit, startupCosts);
+    if (!costs.valid) return Infinity;
+    const pool = [unit, ...(partners || [])].map(member => r20CapacityResources(member));
+    let uses = Infinity;
+    for (const key of ['sp', 'men']) if (costs[key] > 0) uses = Math.min(uses, Math.floor(pool.reduce((sum, member) => sum + (Number(member[key]) || 0), 0) / costs[key] + 1e-9));
+    return uses;
+  }
   function r20Assists(table, request, context, rows = null) {
     const { cellUnits: units, sides, ids, world } = table, count = units.length, tick = Number(world?.当前世界tick ?? world?.当前tick ?? 0);
     const brings = row => Math.max(0, ...table.out[row], ...table.support[row]);
@@ -139381,11 +139486,11 @@ function conditionSubject(condition = {}, actor = {}, target = {}, context = {})
       if (!table.acts[row] || hasStateFlag(unit, 'silence') || preview.isSummonSkillDisabled(unit)) continue;
       const all = affordablePreparedSkills(unit), own = r20Usable(unit, all), shown = all.length ? null : r20Shown(unit), options = [];
       // A fusion's change (r20Fusion) is kept up by its partners' actions too (crew, r20Race); a once-only one keeps nothing up.
-      let crew = null;
+      let crew = null, uses = Infinity;
       const add = (kind, parts, rounds, chance, names, skill, extra = null) => {
         if (!parts.length) return;
         const size = parts.reduce((sum, part) => sum + Math.abs(part.off - 1) + Math.abs(part.def - 1) + Math.abs(part.tick) + (part.extra > 0 ? part.extra / Math.max(1e-6, brings(row)) : 0), 0) * chance;
-        const option = { kind, skill, parts: Object.freeze(parts), pace: 1 / Math.max(1, rounds), chance, size, names: Object.freeze(names) };
+        const option = { kind, skill, parts: Object.freeze(parts), pace: 1 / Math.max(1, rounds), chance, size, names: Object.freeze(names), ...(uses < Infinity ? { uses, rounds: Math.max(1, rounds) } : {}) };
         if (extra?.food) {
           const held = r20FoodOption({ ...option, food: { ...extra.food, rounds: Math.max(1, rounds), chance } }, extra.food.held);
           if (held) options.push(held);
@@ -139404,6 +139509,7 @@ function conditionSubject(condition = {}, actor = {}, target = {}, context = {})
             crew = Object.freeze(fusion.partners.map(partner => preview.unitId(partner)));
           }
         }
+        uses = shown ? Infinity : r20SkillUses(unit, entry.startupCosts, crew && entry.fusionMetadata ? r20Fusion(unit, entry.skill, entry.startupCosts, world)?.partners : null);
         const skill = shown ? entry : entry.skill, profile = targetProfile(skill);
         // ANY_SINGLE goes the way its effects do (BattlePreview statePolarity): a buff on an ally, a debuff on an enemy.
         const polarity = profile === 'ANY_SINGLE' ? (Array.isArray(skill?._效果数组) ? skill._效果数组 : []).reduce((sum, effect) => sum + Math.sign(Number(preview.statePolarity(effect)) || 0), 0) : 0;
@@ -139445,7 +139551,7 @@ function conditionSubject(condition = {}, actor = {}, target = {}, context = {})
             }
             // 召唤生成（之后再召）: what its summons bring beside it — each a share (继承属性比例) of the caster's own basic attack, as
             // many as it brings — for the rounds they stay; not while summons of its own still stand (r20Race: hosted).
-            if (prototype === '召唤生成' && kind === 'self') {
+            if (prototype === '召唤生成' && kind === 'self' && String(effect?.行动模式 || '').trim() !== '附体') {
               // 模板召唤（BattlePreview templateSummonPanel，11-26）：份额是锚点面板对主人面板的几何平均之比（按构造约为 强度 × 0.35）；继承型照旧读继承属性比例。
               const template = preview.templateSummonPanel?.(unit, effect) || null;
               const powerOf = (str, def, agi, hp) => Math.pow(Math.max(1, str) * Math.max(1, def) * Math.max(1, agi) * Math.max(1, hp), 1 / 4);
@@ -139467,7 +139573,7 @@ function conditionSubject(condition = {}, actor = {}, target = {}, context = {})
       // 造物（Z44-1 方案 C，用户 11-29「现在就做」）：推演原先只读技能不读道具——食物系不带伤害那份 0.39，推演里维持仅 0.014。
       // 造物魂技按产物的使用效果读成给队友（含自己）的持续改变：产物递给打得最多的队友、当场吃（ML2，不占吃的人的窗口），不另扣吃的人；有存货的那几次
       // 只要递的时间。背包里别人做好的食物（制作者ID）持有者也能这样喂：数量 × 持续回合撑不满推演回合的，按比例折生效概率（r20FoodOption）。
-      crew = null;
+      crew = null; uses = Infinity;
       const madeIds = new Set(), stockUse = r20ActionShare(unit, preview.DELIVERY_WINDUP);
       const bag = shown ? [] : collectInventory(unit);
       for (const entry of shown || own) {
@@ -139520,11 +139626,14 @@ function conditionSubject(condition = {}, actor = {}, target = {}, context = {})
   // 护卫（BattlePreview resolveTargets: a single-target hostile effect on a unit under 护卫 goes to the one who guards it while
   // that one can act): the row of the unit that covers this one, and the rounds the state has left (11-16 行为检查目录第 4 题
   // 「保护关系被打破」：推演原先不知道护卫，只有候选那一下转给护卫者，此后照打被护者).
+  const r20SummonOrders = (units, ids) => { const out = {}; units.forEach((unit, row) => { const target = String(unit?.__集火目标 || ''), at = target ? ids.indexOf(target) : -1; if (at >= 0) out[row] = at; }); return Object.keys(out).length ? out : null; };
+  const r20GuardOnly = unit => preview.isSummonUnit(unit) && String(unit?.行动模式 || '').trim() === '护卫';
   const r20Cover = (unit, units, sides, row) => {
     for (const state of Object.values(unit?.状态效果 || {})) {
       if (String(state?.状态 || state?.状态名称 || '').trim() !== '护卫') continue;
-      const name = String(state?.来源角色 || '').trim();
-      const guard = name ? units.findIndex((other, index) => index !== row && sides[index] === sides[row] && preview.unitName(other) === name) : -1;
+      const name = String(state?.来源角色 || '').trim(), id = String(state?.来源ID || '').trim();
+      const byId = id ? units.findIndex((other, index) => index !== row && sides[index] === sides[row] && preview.unitId(other) === id) : -1;
+      const guard = byId >= 0 ? byId : name ? units.findIndex((other, index) => index !== row && sides[index] === sides[row] && preview.unitName(other) === name) : -1;
       if (guard < 0) continue;
       const rounds = Number(state.duration ?? state.持续回合);
       // 持续守护（运行时 11-23 起照此）：一直护着，守护者出手后按份额拦（与守护候选同一种掩护，guard: true）。
@@ -141287,7 +141396,7 @@ function conditionSubject(condition = {}, actor = {}, target = {}, context = {})
     const burstFrom = burstOn ? plan.idle.map((value, row) => row !== burstActor && value > 1e-9 && value < 1 - 1e-9 ? value : -1) : null;
     const idle = plan?.idle || null, strikeAt = plan?.strikeAt || null;
     const landUnits = (plan?.base || facts).cellUnits || (plan?.base || facts).units || null;
-    const landTable = plan?.base || facts;
+    const landTable = plan?.base || facts, orders = landTable.orders || null, guardOnly = plan?.guardOnly || facts.guardOnly || null;
     if (landUnits && !r20LandCache.has(landTable)) r20LandCache.set(landTable, new Map());
     const landCache = landUnits ? r20LandCache.get(landTable) : null;
     // 伤害方差用的命中（FALL_DIST）：目标按它平时的应对接（被控、蓄力或表外的单位必中），再乘出手者的命中判定，按对缓存。
@@ -141421,7 +141530,7 @@ function conditionSubject(condition = {}, actor = {}, target = {}, context = {})
     // it gains, under the changes kept up on it this step (r20Assists); a unit beyond the table's (a summon a candidate
     // brought) has none of its own.
     // summonOut[u]: what the summons u keeps calling land a round on the enemy its side turns on (r20Assists extra).
-    const assist = facts.assist || null, keptFree = new Array(count).fill(false), offMul = new Array(count).fill(1), defMul = new Array(count).fill(1), tickAdd = new Array(count).fill(0), summonOut = new Array(count).fill(0);
+        const assist = facts.assist || null, keptFree = new Array(count).fill(false), offMul = new Array(count).fill(1), defMul = new Array(count).fill(1), tickAdd = new Array(count).fill(0), summonOut = new Array(count).fill(0);
     let released = 0;
     const horizon = Math.max(1, Math.min(R20_RACE_ROUNDS, Number(facts.horizon) || R20_RACE_ROUNDS)), tick = facts.tick || null, tickRounds = facts.tickRounds || null;
     const dealt = new Array(count), mended = new Array(count), hits = new Array(count), worth = new Array(count), pressed = new Array(count);
@@ -141434,6 +141543,12 @@ function conditionSubject(condition = {}, actor = {}, target = {}, context = {})
       }
       return info;
     };
+    // 付得起的份额（ML4 12-01）：这一项还付得起 uses 次、每次管 rounds 回合，撑不满推演的按比例折（效果与占用的行动一起折）；看不见费用的（对手）按
+    // R20_HORIZON 次折。此前维持不管付不付得起，治疗系的推演里 12 回合白给自己挂回复。38 局 3v3 同局重算胜率误差 −0.0029（90% −0.0049～−0.0009），
+    // 和「只挡同名改变」一起 −0.0039（−0.0075～−0.0002）；推演里回血封顶从这一手之后的剩余改成满血没变准（+0.0004、合起来 +0.0013），没改。
+    const seerSide = base.actorRow >= 0 ? sides[base.actorRow] : own;
+    const affordOf = (option, side) => option.uses !== undefined ? Math.min(1, option.uses * option.rounds / horizon)
+      : side !== seerSide && !option.food && !option.hosted ? Math.min(1, R20_HORIZON / Math.max(1e-6, option.pace) / horizon) : 1;
     // latent[u]: what u brings once it acts again — the same cells, read whether or not it acts this step (held, charging, idle).
     const latent = new Array(count);
     let time = 0;
@@ -141669,7 +141784,7 @@ function conditionSubject(condition = {}, actor = {}, target = {}, context = {})
       const srcHit = plan?.falls ? Array.from({ length: count }, () => new Array(6).fill(0)) : null;
       const srcOf = attacker => attacker === rateActor ? 0 : sides[attacker] === sides[rateActor] ? 1 : 2;
       // 运行时守护一直按份额拦（11-23），推演也不再只在被保护者危险时才掩护。
-      const striking = unit => acting(unit) && !(idle && time < idle[unit]);
+      const striking = unit => acting(unit) && !(idle && time < idle[unit]) && !(guardOnly && guardOnly[unit]);
       // What a unit still does of its own actions (held by the enemies' controls, or spent keeping its own up).
       const burst = burstFrom ? burstFrom.map(start => start >= 0 && time >= start - 1e-9 && time < 1 - 1e-9 ? Math.min(10, 1 / Math.max(1e-9, 1 - start)) : 1) : null;
       // pace 是每回合拿去维持的行动次数（1 ÷ 持续回合），pressEff 是这一步能动几次（节奏转移后可以大于 1、被压时小于 1）：相减，不按比例扣。
@@ -141890,7 +142005,9 @@ function conditionSubject(condition = {}, actor = {}, target = {}, context = {})
             for (let to = self ? unit : 0, last = self ? unit : count - 1; to <= last; to += 1) {
               if (!(left[to] > 1e-9) || (!self && (sides[to] === mine) !== ally)) continue;
               // The candidate's own lasting change on that unit is in its cells already, and so is a state of the change it still has up.
-              if (changed && changed[to] && until && time < until[to]) continue;
+              // 只挡候选挂上的同名改变（它已在格子里）：此前只要那人被候选改过（出手者花了资源也算、一直算到推演结束），谁都不能再给他挂任何持续效果——
+              // 治疗系让过的推演里每回合白给自己挂一次回复，真去治人反而没了（ML4 12-01：3v3-2247-o2 R4 让过 −0.15、给强攻治疗 −2.37）。
+              if (changed && changed[to] && until && time < until[to] && facts.laid?.[to] && (!option.names.length || option.names.some(name => facts.laid[to][name] > time + 1e-9))) continue;
               // 压缩 takes rounds off states only while they are up.
               if (info.up && !((info.up[to] || 0) > time + 1e-9)) continue;
               let gain = 0;
@@ -141907,27 +142024,28 @@ function conditionSubject(condition = {}, actor = {}, target = {}, context = {})
                   gain += (1 - part.off) * worth[at] / Math.max(1e-6, brings[side] || 0) + (turnedOn ? part.def - 1 : 0) - Math.min(0, part.tick) / ownOut;
                 }
               }
-              gain = gain * option.chance - Math.min(paid, pressEff[unit]) * (1 - heldShare[unit]) * surv[unit] * (burst ? burst[unit] : 1) * worth[unit] / ownOut - option.pace * crewWorth / ownOut;
+              const able = affordOf(option, mine);
+              gain = gain * option.chance * able - able * Math.min(paid, pressEff[unit]) * (1 - heldShare[unit]) * surv[unit] * (burst ? burst[unit] : 1) * worth[unit] / ownOut - able * option.pace * crewWorth / ownOut;
               if ((info.ends[to] || 0) > time + 1e-9) up = Math.max(up, gain);
               else if (gain > best) { best = gain; pick = [option, to, crew]; }
             }
           }
           // In its side's hits (the scale of worth).
           if (!pick) { if (up > 0) { worth[unit] += up * ownOut; kept = true; if (lgStep) (lgStep.keepUp ||= []).push({ unit: lgId(unit), already: r20LedgerNum(up) }); } continue; }
-          const [option, to, crew] = pick;
+          const [option, to, crew] = pick, able = affordOf(option, mine), chanceNow = option.chance * able;
           // DEBUG：这一步替谁维持哪项持续效果 / 召唤（名字、对谁、增益、占的行动份额、生效概率、各部分的攻 / 防倍率、跳血、召唤出力）。
           if (lgStep) (lgStep.keepUp ||= []).push({ unit: lgId(unit), names: option.names, kind: option.kind, skill: option.skill, to: lgId(to), crew: crew.map(lgId), gain: r20LedgerNum(best),
             pace: r20LedgerNum(option.pace), ...(spare > 0 ? { spare: r20LedgerNum(spare), paid: r20LedgerNum(Math.max(0, option.pace - spare)) } : {}), chance: r20LedgerNum(option.chance), parts: option.parts.map(part => ({ self: !!part.self, off: r20LedgerNum(part.off), def: r20LedgerNum(part.def),
               tick: r20LedgerNum(part.tick), extra: r20LedgerNum(part.extra) })) });
-          pace[unit] = Math.max(0, option.pace - spare);
+          pace[unit] = Math.max(0, option.pace - spare) * able;
           keptFree[unit] = true;
-          for (const row of crew) pace[row] = Math.min(1, pace[row] + option.pace);
+          for (const row of crew) pace[row] = Math.min(1, pace[row] + option.pace * able);
           if (paceWhy) { paceWhy[unit] = 9; for (const row of crew) paceWhy[row] ||= 9; }
           for (const part of option.parts) {
             const at = part.self ? unit : to;
-            offMul[at] *= 1 + (part.off - 1) * option.chance; defMul[at] *= 1 + (part.def - 1) * option.chance;
-            tickAdd[at] += part.tick * option.chance;
-            if (part.extra > 0) summonOut[unit] += part.extra * option.chance;
+            offMul[at] *= 1 + (part.off - 1) * chanceNow; defMul[at] *= 1 + (part.def - 1) * chanceNow;
+            tickAdd[at] += part.tick * chanceNow;
+            if (part.extra > 0) summonOut[unit] += part.extra * chanceNow;
           }
           worth[unit] += best * ownOut;
           kept = true;
@@ -142028,7 +142146,9 @@ function conditionSubject(condition = {}, actor = {}, target = {}, context = {})
         // 分工（r20RaceRoleSets）：集火目标不在自己分工里，就打分工里排序最高的（还站着的）。
         const roleSet = roleSets?.[unit] && [...roleSets[unit]].some(row => left[row] > 1e-9) ? roleSets[unit] : null;
         let aimAt = focus[foe].unit;
-        if (roleSet && !roleSet.has(aimAt)) {
+        const ordered = plan?.order?.[unit] ?? orders?.[unit] ?? -1, commanded = ordered >= 0 && left[ordered] > 1e-9;
+        if (commanded) aimAt = ordered;
+        else if (roleSet && !roleSet.has(aimAt)) {
           let best = -1;
           for (const row of roleSet) if (left[row] > 1e-9 && (best < 0 || rankOf[row] > rankOf[best])) best = row;
           if (best >= 0) aimAt = best;
@@ -142754,6 +142874,9 @@ function conditionSubject(condition = {}, actor = {}, target = {}, context = {})
       shieldLeft: units.map((unit, row) => r20Shield(unit, against[sides[row]]) / Math.max(1, preview.readHpMax(unit))),
       alive: new Array(count).fill(1), guard: units.map(unit => r20Guard(unit)), revive: units.map(unit => r20Revive(unit)),
       cover: units.map((unit, row) => r20Cover(unit, units, sides, row)),
+      // 护卫模式的召唤物只守不打（运行时护卫不跟着主人出手；此前推演里照样每回合打一下，Z28 12-01）。
+      guardOnly: units.map(r20GuardOnly),
+      orders: r20SummonOrders(units, ids),
       // The deciding unit: its action this round is the one being valued (r20Race keeps it from keeping a change up before 1).
       actorRow: ids.indexOf(String(request.actorId)),
       drain: units.map(unit => r20Absorb(unit).dealt), host: units.map((unit, row) => r20HostRow(unit, units, ids, sides, row)), skippedSkills: skipped.count,
@@ -142990,6 +143113,7 @@ function conditionSubject(condition = {}, actor = {}, target = {}, context = {})
     const mode = declaration.engagement?.mode === 'CLASH' ? '对轰' : declaration.engagement?.mode === 'PREEMPT' ? '抢先' : declaration.flank === true ? '绕后' : declaration.feintStrike ? '虚招' :
       declaration.throwWeapon ? `掷出${declaration.throwWeapon.name ? `【${declaration.throwWeapon.name}】` : '武器'}` : declaration.recallStrike === true ? '召回顺势一击' : declaration.hitAndRun === true ? '打完就走' : '';
     if (declaration.bait === true) return '卖破绽';
+    if (declaration.waitFor) return `等${world ? r20UnitLabel(world, String(declaration.waitFor.unitId || '')) : String(declaration.waitFor.unitId || '').split(':').pop()}先出手`;
     if (declaration.humanShield) return `人盾·${world ? r20UnitLabel(world, String(declaration.humanShield.unitId || '')) : String(declaration.humanShield.unitId || '').split(':').pop()}`;
     const label = kind === 'EQUIP' && declaration.releaseSlot ? (declaration.releaseSlot === '武魂' ? '开武魂' : /^砸(?:装备)?·/.test(String(declaration.releaseSlot)) ? name || '砸控制物' : String(declaration.releaseSlot))
       : declaration.concede === true ? '认输' : kind === 'DEFEND' && declaration.deflect === true ? '卸力' : kind === 'EVADE' && declaration.retreat === true ? '后撤闪避' : name || R20_KIND_LABELS[kind] || kind;
@@ -143150,6 +143274,188 @@ function conditionSubject(condition = {}, actor = {}, target = {}, context = {})
     return changed ? { ...world, 参战者: teams } : world;
   }
   const r20ActorReleasedRequests = new WeakMap();
+  // 等待连携的估值（Z26）：a* = 自己现在最好的对敌一手；队友 X 有能让它更值的一手（控住 / 削弱 a* 的目标、给自己增益）。把 X 那一手预演在前面的世界里
+  // 另建一张推演表，在那张表上推演 a*，和「现在就打、X 照常」比：
+  //   好处 = R(X 先、a* 后) − R(a* 现在) − max(0, X 那一手本来就值的份)；X 真会做的概率 p = σ((R(X 先、a* 后) − R(a* 现在)) ÷ R20_WAIT_HEAT)；
+  //   晚出手的代价 = 推演里自己这一下从现在挪到 X 之后（中间的敌人先动）的差。V(等) = V(a*) + p × 好处 + 代价。没有手定加项。
+  // 性能：先按表里的格子粗估（控住 = 整下 × 对方应对挡掉的份额；增益 / 减益 = 维持选项的攻 / 防倍率），只精算最好的 R20_WAIT_EXACT 对。
+  const R20_WAIT_HEAT = 0.1, R20_WAIT_EXACT = 2, R20_WAIT_SCREEN = 0.02, r20WaitPlans = new WeakMap();
+  const r20SkillName = skill => String(skill?.魂技名 || skill?.name || skill?.技能名称 || '').trim();
+  function r20ProjectDeclared(request, world, actorId, declaration) {
+    const revisions = { projectionObjectRevisions: new WeakMap() }, worldRevision = r9v2ProjectionObjectRevision(revisions, world);
+    return preview.projectConditionedAction({ worldSnapshot: world, actorId, worldRevision, snapshotRevision: worldRevision,
+      actionFingerprint: r9v2ProjectionObjectRevision(revisions, declaration), __preparedDecisionWorld: true, beliefState: request.beliefState, battleIntent: request.battleIntent,
+      actionOpportunity: { role: 'ACTIVE' }, skipCooperativeSummons: true, declaration, buildOperationGraph: false, captureDependencies: false });
+  }
+  // 一手让 target 挡不住的程度：硬控 = 1，不能应对 / 降反应 / 降闪避按幅度，乘生效概率（同 r20Control 的口径）。
+  function r20OpensTarget(caster, target, skill) {
+    let best = 0;
+    for (const effect of preview.collectEffects(skill)) {
+      if (!['状态施加', '决策干扰', '判定修正'].includes(effect?.原型) || /自身|友方|己方/.test(String(effect?.目标 || '')) || preview.negativeEffectIsImmune(target, effect)) continue;
+      const stops = preview.stateCombatEffectView(effect) || {}, hard = effect.原型 === '状态施加' && (stops.cannot_act === true || stops.skip_turn === true);
+      const open = hard || stops.cannot_react === true ? 1 : clamp(Math.max(Number(stops.reaction_penalty) || 0, Number(stops.dodge_penalty) || 0), 0, 1);
+      if (!(open > 0)) continue;
+      const chance = clamp(preview.normalizeEffectProbability(effect.触发概率, 1) * preview.stateApplicationProbabilityMultiplier(target, effect) * (hard ? 1 - preview.struggleChance(target, caster, effect) : 1), 0, 1);
+      best = Math.max(best, open * chance);
+    }
+    return best;
+  }
+  // 一手之后推演的绝对值（shadow 的 race 是和现局的差，不同的表之间要加回现局）。
+  function r20AbsoluteRace(request, result, candidate, own) {
+    const shadow = r20ShadowCore(request, result, candidate, null);
+    return shadow ? Number(shadow.race) + Number(r20Facts(request).score[own] || 0) : NaN;
+  }
+  function r20WaitValues(request, waitingIds, candidateIds, frozenById, values, illegal) {
+    const out = new Map(), own = request.actorSide, actorId = String(request.actorId);
+    const branches = r20BranchesOf(request);
+    const rq = branches?.length ? branches.reduce((best, branch) => (branch.weight > best.weight ? branch : best)).request : request;
+    const branching = r20Branching;
+    r20Branching = true;
+    try {
+      const table = r20Facts(rq), world = table.world, me = table.index.get(actorId);
+      if (me === undefined) return out;
+      const actor = table.units[me], context = r9v2LinearCapacityProjectionContext(world, table.contexts), budget = Number(preview.CONTINUOUS_ACTION_BUDGET || 40);
+      // 自己的对敌一手：表里这一招对目标的整下 share。
+      const strikes = [];
+      for (const id of candidateIds) {
+        const declaration = frozenById.get(id)?.declaration || {}, kind = String(declaration.actionKind || '').toUpperCase(), value = values.get(id);
+        if (!['BASIC_ATTACK', 'RELEASE_SKILL'].includes(kind) || illegal.has(id) || !Number.isFinite(value) || declaration.hitAndRun || declaration.feintStrike || declaration.flank) continue;
+        const rows = (declaration.targetIds || []).map(target => table.index.get(String(target))).filter(row => row !== undefined && table.sides[row] !== own && table.alive[row] > 0);
+        if (!rows.length || (Number(declaration.skill?.前摇 ?? declaration.skill?.cast_time) || 0) > budget) continue;
+        const row = rows[0], share = cachedBaseActionValue(actor, table.units[row], kind, kind === 'BASIC_ATTACK' ? null : declaration.skill, context, world) / 100;
+        if (share > 0) strikes.push({ id, declaration, row, share: Math.min(share, table.remaining[row]), value });
+      }
+      if (!strikes.length) return out;
+      const pairs = [];
+      for (const waitId of waitingIds) {
+        const allyId = String(frozenById.get(waitId).declaration.waitFor.unitId), allyRow = table.index.get(allyId);
+        if (allyRow === undefined || !(table.alive[allyRow] > 0) || !table.pending[allyRow]) continue;
+        const ally = table.units[allyRow], options = table.assist?.[allyRow] || [];
+        for (const { skill, startupCosts, fusionMetadata } of affordablePreparedSkills(ally)) {
+          if (fusionMetadata || (Number(skill?.前摇 ?? skill?.cast_time) || 0) > budget) continue;
+          const profile = targetProfile(skill), id = skillId(skill), friendly = profile.startsWith('FRIENDLY_');
+          const kept = options.filter(option => option.skill === id && !option.food && (friendly ? option.kind === 'ally' : option.kind === 'enemy'));
+          const most = read => Math.max(0, ...kept.map(option => option.parts.reduce((best, part) => (part.self ? best : Math.max(best, read(part) - 1)), 0) * option.chance));
+          for (const strike of strikes) {
+            let gain = 0;
+            if (friendly) gain = strike.share * most(part => part.off);
+            else if (profile.startsWith('HOSTILE_') || profile === 'ANY_SINGLE') gain = strike.share * ((1 - (Number(table.keep[strike.row]?.[me]) || 0)) * r20OpensTarget(ally, table.units[strike.row], skill) + most(part => part.def));
+            // 排序按「这一手加上连携后」比，光比连携大小会挑中本来就不值的一手。
+            if (gain > R20_WAIT_SCREEN) pairs.push({ waitId, allyId, allyRow, skill, startupCosts, profile, friendly, strike, gain, rank: strike.value + gain });
+          }
+        }
+      }
+      if (!pairs.length) { r20LedgerNote('等待连携', { strikes: strikes.length, pairs: 0 }); return out; }
+      pairs.sort((left, right) => right.rank - left.rank);
+      const seen = new Set(), exact = [];
+      for (const pair of pairs) {
+        const key = [pair.allyId, skillId(pair.skill), pair.friendly ? '' : pair.strike.row].join('|');
+        if (seen.has(key)) continue;
+        seen.add(key); exact.push(pair);
+        if (exact.length >= R20_WAIT_EXACT) break;
+      }
+      const passId = candidateIds.find(id => String(frozenById.get(id)?.declaration?.actionKind || '').toUpperCase() === 'PASS_OPPORTUNITY' && !frozenById.get(id)?.declaration?.waitFor);
+      const passOf = (request0, world0) => passId ? r20AbsoluteRace(request0, { afterSnapshot: world0, contributions: [] }, frozenById.get(passId), own) : NaN;
+      const nowRace = new Map();
+      let pass0;
+      for (const pair of exact) {
+        const { strike, skill, allyId, allyRow } = pair, ally = table.units[allyRow];
+        const sets = expandMixedScopePrimaryTargetSets(skill, pair.profile, enumerateTargetSets(world, ally, pair.profile, rq.beliefState || {}, skill), world, ally);
+        const wanted = pair.friendly ? actorId : String(table.ids[strike.row]), targets = sets.find(list => list.map(String).includes(wanted));
+        if (!targets) continue;
+        const use = { actionId: `${allyId}:wait-use:${skillId(skill)}`, actorId: allyId, actionKind: 'RELEASE_SKILL', targetIds: targets, skill, resourceCosts: pair.startupCosts };
+        const first = r20ProjectDeclared(rq, world, allyId, use).afterSnapshot;
+        if (!first || !findUnitInWorld(first, actorId)) continue;
+        const next = { ...rq, visibleWorld: first, actionOpportunity: { ...(rq.actionOpportunity || {}), pendingNaturalActorIds: table.ids.filter((id, row) => table.pending[row] && id !== allyId) } };
+        const candidate = frozenById.get(strike.id);
+        if (!nowRace.has(strike.id)) nowRace.set(strike.id, r20AbsoluteRace(rq, r20ProjectDeclared(rq, world, actorId, strike.declaration), candidate, own));
+        const now = nowRace.get(strike.id), after = r20AbsoluteRace(next, r20ProjectDeclared(next, first, actorId, strike.declaration), candidate, own);
+        if (pass0 === undefined) pass0 = passOf(rq, world);
+        const pass1 = passOf(next, first);
+        const joint = after - now, alone = Math.max(0, pass1 - pass0), gain = joint - alone;
+        r20LedgerNote('等待连携', { by: allyId, use: r20SkillName(skill), strike: strike.id, pairs: pairs.length, screen: r20LedgerNum(pair.gain), now: r20LedgerNum(now), after: r20LedgerNum(after), pass0: r20LedgerNum(pass0), pass1: r20LedgerNum(pass1) });
+        if (!Number.isFinite(gain)) continue;
+        if (!(gain > 1e-6)) continue;
+        const chance = 1 / (1 + Math.exp(-clamp(joint / R20_WAIT_HEAT, -30, 30)));
+        const order = table.ids.map((id, row) => row).filter(row => table.alive[row] > 0 && (row === me || table.pending[row])).sort((left, right) => table.turn[left] - table.turn[right]);
+        const standing = table.ids.reduce((sum, id, row) => sum + (table.alive[row] > 0 ? 1 : 0), 0), later = Math.max(0, order.indexOf(allyRow) - order.indexOf(me));
+        const at = clamp(later / Math.max(1, standing), 0, 0.95), plain = { ...table, actorRow: -1 }, zeros = table.ids.map(() => 0), moved = zeros.map((value, row) => (row === me ? at : 0));
+        const delay = Math.min(0, r20Race(table, own, { base: plain, idle: moved, strikeAt: moved }) - r20Race(table, own, { base: plain, idle: zeros, strikeAt: zeros }));
+        const value = strike.value + chance * gain + delay, known = out.get(pair.waitId);
+        if (known && known.value >= value) continue;
+        out.set(pair.waitId, { value, plan: { targetId: wanted, skillId: skillId(skill), skillName: r20SkillName(skill), strikeId: strike.id, gain },
+          parts: { strike: r20LedgerNum(strike.value), joint: r20LedgerNum(joint), alone: r20LedgerNum(alone), gain: r20LedgerNum(gain), chance: r20LedgerNum(chance), delay: r20LedgerNum(delay), screen: r20LedgerNum(pair.gain), use: r20SkillName(skill), by: allyId } });
+      }
+      return out;
+    } finally { r20Branching = branching; r20World = request.visibleWorld; }
+  }
+  // 队友在等自己（Z26）：等的那一手（同一招、打 / 给到它要的人）加上它算出的连携得失。
+  function r20AwaitedGains(request, candidateIds, frozenById) {
+    if (String(request.actionOpportunity?.role || 'ACTIVE').toUpperCase() !== 'ACTIVE') return [];
+    const round = Number(request.visibleWorld?.回合 || 0), gains = [];
+    for (const { unit, side } of preview.listUnits(request.visibleWorld)) {
+      const waiting = unit?.__battleRuntime?.waiting;
+      if (side !== request.actorSide || !waiting || Number(waiting.round) !== round || String(waiting.for) !== String(request.actorId) || !(Number(waiting.gain) > 0)) continue;
+      for (const id of candidateIds) {
+        const declaration = frozenById.get(id)?.declaration || {};
+        if (String(declaration.actionKind || '').toUpperCase() === 'RELEASE_SKILL' && skillId(declaration.skill || {}) === waiting.skillId &&
+          (declaration.targetIds || []).map(String).includes(String(waiting.targetId))) gains.push([id, Number(waiting.gain)]);
+      }
+    }
+    return gains;
+  }
+  // 召唤物指令的评估（Z28）：选定这一手之后，就着它的推演（同一份 facts / plan）把指令各改一遍重推一次，比不改好就带上——不占行动、每回合一次一只。
+  //   挡刀 = 推演里那个人的单体来招由召唤物接（cover）、召唤物不出手；集火 = 召唤物只瞄指定的敌人；跟随 = 撤掉挡刀 / 集火。
+  let r20CommandProbe = null;
+  const R20_COMMAND_MARGIN = 0.01;
+  function r20ProbeCommands(probe, table, facts, plan, own) {
+    const bare = { ...plan, ledger: undefined, falls: undefined, report: undefined };
+    const race = (nextFacts, extra) => r20Race(nextFacts, own, { ...bare, ...extra });
+    probe.base += r20BranchWeight * race(facts, {});
+    for (const option of probe.options) {
+      const row = table.index.get(option.summonId), target = option.targetId ? table.index.get(option.targetId) : undefined;
+      if (row === undefined || option.order !== 'FOLLOW' && target === undefined) { option.race = NaN; continue; }
+      const cover = (facts.cover || []).map(entry => (entry?.row === row ? null : entry)), guardOnly = (facts.guardOnly || table.ids.map(() => false)).slice();
+      guardOnly[row] = option.order === 'GUARD' || option.home === '护卫';
+      const order = { ...(table.orders || {}) };
+      delete order[row];
+      if (option.order === 'GUARD') cover[target] = { row, until: Infinity };
+      if (option.order === 'FOCUS') order[row] = target;
+      option.race += r20BranchWeight * race({ ...facts, cover }, { guardOnly, order });
+    }
+  }
+  function r20SummonCommand(request, result, candidate) {
+    if (!result || !candidate || String(request.actionOpportunity?.role || 'ACTIVE').toUpperCase() !== 'ACTIVE' || candidate.declaration?.waitFor) return null;
+    const world = request.visibleWorld, actor = findUnitInWorld(world, request.actorId);
+    if (!actor || preview.isSummonUnit(actor) || Number(actor.__battleRuntime?.summonCommandRound || 0) === Number(world?.回合 || 0)) return null;
+    const summons = preview.ownSummonsOf?.(world, actor) || [];
+    if (!summons.length) return null;
+    const own = request.actorSide, units = preview.listUnits(world).filter(entry => preview.isBattleCapable(entry.unit) && !preview.isSummonUnit(entry.unit));
+    const allies = units.filter(entry => entry.side === own).map(entry => preview.unitId(entry.unit)), foes = units.filter(entry => entry.side !== own).map(entry => preview.unitId(entry.unit));
+    // 同一招召来的一群（名字带 #序号）一回合也只能改一只：挡刀挑生命最高的，集火、跟随同样。
+    const groups = new Map();
+    for (const summon of summons) {
+      const ward = units.find(entry => Object.values(entry.unit.状态效果 || {}).some(state => String(state?.__召唤指令 || '') === preview.unitId(summon)));
+      const key = [preview.unitName(summon).split('#')[0], summon.行动模式, summon.__集火目标 || '', ward ? preview.unitId(ward.unit) : ''].join('|');
+      const known = groups.get(key);
+      if (!known || preview.readHp(summon) > preview.readHp(known.summon)) groups.set(key, { summon, ward: ward ? preview.unitId(ward.unit) : '' });
+    }
+    const options = [];
+    for (const { summon, ward } of groups.values()) {
+      const summonId = preview.unitId(summon), home = String(summon.__原行动模式 || summon.行动模式 || '').trim(), focus = String(summon.__集火目标 || '');
+      for (const id of allies.slice(0, 4)) if (id !== ward && !(home === '护卫' && id === String(request.actorId))) options.push({ summonId, order: 'GUARD', targetId: id, home, race: 0 });
+      if (home === '协同攻击') for (const id of foes.slice(0, 4)) if (id !== focus) options.push({ summonId, order: 'FOCUS', targetId: id, home, race: 0 });
+      if (ward || focus) options.push({ summonId, order: 'FOLLOW', targetId: '', home, race: 0 });
+      if (options.length >= 12) break;
+    }
+    if (!options.length) return null;
+    const before = r20CommandProbe, probe = { base: 0, options };
+    r20CommandProbe = probe;
+    try { r20Shadow(request, result, candidate); } finally { r20CommandProbe = before; }
+    const best = options.filter(option => Number.isFinite(option.race)).sort((left, right) => right.race - left.race)[0];
+    if (r20LedgerCurrent) r20LedgerNote('召唤物指令', { base: r20LedgerNum(probe.base), options: options.map(option => ({ by: option.summonId, order: option.order, to: option.targetId, race: r20LedgerNum(option.race) })) });
+    return best && best.race > probe.base + R20_COMMAND_MARGIN ? { summonId: best.summonId, order: best.order, ...(best.targetId ? { targetId: best.targetId } : {}) } : null;
+  }
   function r20ActorReleasedRequest(request) {
     let released = r20ActorReleasedRequests.get(request);
     if (!released) {
@@ -143235,6 +143541,7 @@ function conditionSubject(condition = {}, actor = {}, target = {}, context = {})
     const revive = table.revive.slice(), drain = table.drain.slice(), strikes = table.strikes ? table.strikes.map(strike => ({ ...strike })) : [];
     const stamina = table.stamina.slice(), shieldLeft = (table.shieldLeft || []).slice();
     let busy = table.busy ? table.busy.slice() : null;
+    const laid = new Array(count).fill(null);
     const until = new Array(count).fill(Infinity), untilFixed = new Array(count).fill(Infinity), tick = table.tick.slice(), tickRounds = table.tickRounds.slice(), reflect = table.reflect.slice(), hpMax = table.hpMax.slice();
     const rebuilt = [], hushed = {}, expiring = [], cuts = [];
     let added = [];
@@ -143287,6 +143594,7 @@ function conditionSubject(condition = {}, actor = {}, target = {}, context = {})
       // Its controls as the candidate leaves them: lifted (a cleanse), laid (a stun) or as they were.
       denied[row] = r20Held(next); deniedFixed[row] = r20Held(next, true);
       let changed = Object.keys(priorStates).some(key => !Object.hasOwn(nextStates, key)), lasting = 0, lastingFixed = 0;
+      const laidHere = {};
       const onceDodges = [];
       // 这一回合还剩多少（之后还要出手的人 ÷ 活着的人），给当回合新挂上的状态（见下）；至少多出一丝，让行动者下一次出手还在里面。
       const freshRest = (r20FreshRest ??= (() => {
@@ -143316,6 +143624,8 @@ function conditionSubject(condition = {}, actor = {}, target = {}, context = {})
           if (once?.dodge) onceDodges.push([key, stateLasts]);
         }
         lasting = Math.max(lasting, stateLasts);
+        const laidName = String(state?.状态 || state?.状态名称 || '').trim();
+        if (laidName) laidHere[laidName] = Math.max(laidHere[laidName] || 0, stateLasts);
         // 受击解除（K61）：解不掉的状态撑多久（心神控制与冻结挨打就解，见 race 的 untilFixed）。
         if (!R20_WAKE_STATES.test(String(state?.状态 || state?.状态名称 || key))) lastingFixed = Math.max(lastingFixed, stateLasts);
         // A side effect that kills when it comes due (致死献祭 at the round end or when the state ends).
@@ -143331,6 +143641,7 @@ function conditionSubject(condition = {}, actor = {}, target = {}, context = {})
           seen += 1;
         } else changed = true;
       }
+      if (Object.keys(laidHere).length) laid[row] = laidHere;
       // A release with an upkeep lasts only as long as what is left pays for it (BattleRuntime settleSustainAtRoundEnd).
       // Its states are cut to that too, so the late cells (a 体力 band moved for good by the payment, 11-14: 武魂真身 at
       // 31% 魂力 cut the stamina below the 10% line and its +111% read as lasting the race) lose them when it is lifted.
@@ -144189,10 +144500,13 @@ function conditionSubject(condition = {}, actor = {}, target = {}, context = {})
       remaining[actorRow] = keptLeft;
       if (trace) trace.hitRun = { fail: Number(hitRunCaught.fail.toFixed(4)), partial: Number(hitRunCaught.partial.toFixed(4)), strike: Number(hitRunCaught.strike.toFixed(4)), left: Number(left.toFixed(4)), down: Number(down.toFixed(4)) };
     } else if (hitRunCaught && trace) trace.hitRun = { fail: 0, partial: 0, strike: 0, safe: true };
+    // 召回召唤物（Z28）：它这一手之后离场。
+    const recalledId = String(declaration?.releaseSlot || '').startsWith('召回召唤物·') ? String(declaration.releaseSlot).slice('召回召唤物·'.length) : '';
+    if (recalledId) { const row = table.index.get(recalledId); if (row !== undefined) { alive[row] = 0; remaining[row] = 0; seen += 1; } }
     // 造物存货（ML2）：这一手之后包里多 / 少的那份进推演的维持选项，不再另加手定的 stock。
     const assistAfter = actorRow !== undefined ? r20AssistAfter(table, candidate, actorRow) : table.assist;
     if (assistAfter !== table.assist) seen += 1;
-    const facts = { assist: assistAfter, cover, sides: sidesNow, out, support, stop, control, keep, keepBack, answer, answerOpen, openBack, back, turn, host, remaining, stamina, shieldLeft, alive, guard, revive, drain, tick, tickRounds, reflect, hpMax, horizon: table.horizon, late: lateCells,
+    const facts = { assist: assistAfter, laid, guardOnly: unitsNow.map(r20GuardOnly), cover, sides: sidesNow, out, support, stop, control, keep, keepBack, answer, answerOpen, openBack, back, turn, host, remaining, stamina, shieldLeft, alive, guard, revive, drain, tick, tickRounds, reflect, hpMax, horizon: table.horizon, late: lateCells,
       ...(openHit ? { openHit } : {}), ...(killNote ? { killNote } : {}), ...r20Locks(after, unitsNow, rebuilt.map(([row]) => row), table) };
     const changed = new Array(count).fill(false);
     for (const [row] of rebuilt) if (!unchangedRows.has(row)) changed[row] = true;
@@ -144337,6 +144651,7 @@ function conditionSubject(condition = {}, actor = {}, target = {}, context = {})
     delete plan.injuryChecks;
     if (plan.report) delete plan.report;
     mark('raceMs');
+    if (r20CommandProbe) r20ProbeCommands(r20CommandProbe, table, facts, plan, own);
     const race = raced - Number(table.score[own] || 0);
     // 输定时仍护身（Z48 B，用户 11-29「先按你推荐来」）：推演输面超过 R20_GUARD_DOOM_FROM 后，按超出的程度加一项「这一手前后行动者剩余的变化
     // × DOOM_GUARD」——只看眼前这一下少掉多少，不奖励拖时间，只在估值差小于它时起作用。只在当下能退场（认输 / 撤离）时：与 DOOM_SPEND（11-25
@@ -146356,7 +146671,7 @@ function conditionSubject(condition = {}, actor = {}, target = {}, context = {})
     const passBaseline = () => {
       if (passValue !== undefined) return passValue;
       const passId = candidateIds.find(id => String(frozenById.get(id)?.declaration?.actionKind || '').trim().toUpperCase() === 'PASS_OPPORTUNITY' &&
-        !illegalTargetCandidateIds.has(id));
+        !frozenById.get(id)?.declaration?.waitFor && !illegalTargetCandidateIds.has(id));
       const pass = passId ? r20Shadow(request, previewResultsById[passId], frozenById.get(passId)) : null;
       return (passValue = Number(pass?.value || 0));
     };
@@ -146403,7 +146718,7 @@ function conditionSubject(condition = {}, actor = {}, target = {}, context = {})
     const variantOf = candidateId => {
       const declaration = frozenById.get(candidateId)?.declaration || {};
       return declaration.bait === true || declaration.deflect === true || !!declaration.feintStrike || !!declaration.flank || !!declaration.humanShield || declaration.retreat === true || declaration.hitAndRun === true ||
-        !!declaration.throwWeapon || declaration.recallStrike === true;
+        !!declaration.throwWeapon || declaration.recallStrike === true || !!declaration.waitFor;
     };
     const holdOf = candidateId => {
       const candidate = frozenById.get(candidateId);
@@ -146424,7 +146739,25 @@ function conditionSubject(condition = {}, actor = {}, target = {}, context = {})
       stays.sort((a, b) => b.value - a.value);
       r20StayWins.set(request, { pick: { win: stays[0].win, rawLose: stays[0].rawLose }, top: stays.slice(0, 3).map(stay => stay.rawLose) });
     }
-    for (const candidateId of candidateIds) if (!values.has(candidateId)) values.set(candidateId, valueOf(candidateId));
+    const waitingIds = candidateIds.filter(id => frozenById.get(id)?.declaration?.waitFor);
+    for (const candidateId of candidateIds) if (!values.has(candidateId) && !waitingIds.includes(candidateId)) values.set(candidateId, valueOf(candidateId));
+    // 等待连携（Z26）：有队友在等自己时，它等的那一手加上推演算出的连携得失；自己等队友的候选最后估（要用别的候选的估值）。
+    for (const [candidateId, gain] of r20AwaitedGains(request, candidateIds, frozenById)) {
+      if (!Number.isFinite(values.get(candidateId))) continue;
+      values.set(candidateId, values.get(candidateId) + gain);
+      const record = r20LedgerCurrent?.candidates?.[candidateId];
+      if (record) { record.value = r20LedgerNum(values.get(candidateId)); record.parts = { ...(record.parts || {}), combo: r20LedgerNum(gain) }; }
+    }
+    if (waitingIds.length) {
+      const waits = r20WaitValues(request, waitingIds, candidateIds, frozenById, values, illegalTargetCandidateIds);
+      const floor = Math.min(0, ...[...values.values()].filter(value => Number.isFinite(value))) - 1;
+      for (const candidateId of waitingIds) {
+        const wait = waits.get(candidateId);
+        values.set(candidateId, wait ? wait.value : floor);
+        if (wait) r20WaitPlans.set(frozenById.get(candidateId), wait.plan);
+        ledgerCandidate(candidateId, wait ? { value: r20LedgerNum(wait.value), parts: wait.parts } : { value: null, why: '等队友没有好处（见 Z26）' });
+      }
+    }
     // 单场比赛的应对时认输（r20ConcedeAllowed）：不许时排到最后（估值记为其余候选最低以下）。
     if (candidateIds.some(conceding) && !r20ConcedeAllowed(request)) {
       const floor = Math.min(...[...values.entries()].filter(([id, value]) => !conceding(id) && Number.isFinite(value)).map(([, value]) => value)) - 1;
@@ -147009,9 +147342,14 @@ function conditionSubject(condition = {}, actor = {}, target = {}, context = {})
     const spiritFirst = providerDepth === 1 && !lockedChoice && r20SpiritFirstApplies(request, frozenById.get(selectedId))
       ? r20Shadow(request, (valuationPreviewResultsById || previewResultsById)?.[selectedId], frozenById.get(selectedId))?.spiritFirst === true : false;
     const releaseGuardFlag = !!(guardRelease && guardRelease.release > guardRelease.keep + 1e-6);
+    // 召唤物指令（Z28）：同样只在最外层、非玩家锁定的 AI 决策上，选定这一手之后评估。
+    const summonCommand = providerDepth === 1 && !lockedChoice ? r20SummonCommand(request, (valuationPreviewResultsById || previewResultsById)?.[selectedId], frozenById.get(selectedId)) : null;
+    // 等待连携（Z26）：等的是哪一手、推演算出的连携得失跟着声明走，队友的决策读它（r20AwaitedGains）。
+    const waitPlan = frozenById.get(selectedId)?.declaration?.waitFor ? r20WaitPlans.get(frozenById.get(selectedId)) || null : null;
     const selectedRecord = Object.freeze({
       ...selected,
-      ...(releaseGuardFlag || spiritFirst ? { declaration: Object.freeze({ ...(selected.declaration || {}), ...(releaseGuardFlag ? { releaseGuard: true } : {}), ...(spiritFirst ? { releaseSpirit: true } : {}) }) } : {}),
+      ...(releaseGuardFlag || spiritFirst || waitPlan || summonCommand ? { declaration: Object.freeze({ ...(selected.declaration || {}), ...(releaseGuardFlag ? { releaseGuard: true } : {}), ...(spiritFirst ? { releaseSpirit: true } : {}),
+        ...(waitPlan ? { waitPlan: Object.freeze({ ...waitPlan }) } : {}), ...(summonCommand ? { summonCommand: Object.freeze(summonCommand) } : {}) }) } : {}),
       ...(counterOpportunity ? { counterDeclineFallback: counterDeclineFlag } : {}),
       actionFamily: actionFamilyOf(frozenById.get(selectedId) || selected),
       selectedActionName: String(
@@ -147106,7 +147444,7 @@ function conditionSubject(condition = {}, actor = {}, target = {}, context = {})
       const drawn = Boolean(bestId) && bestId !== selectedId && valued[bestId] !== undefined;
       const runnerId = drawn ? bestId : candidateAudit.find(row => row.candidateId !== selectedId && valued[row.candidateId] &&
         !hardExclusionAudit.some(entry => entry.candidateId === row.candidateId))?.candidateId;
-      const passId = [...frozenById.keys()].find(id => String(frozenById.get(id)?.declaration?.actionKind || '').trim().toUpperCase() === 'PASS_OPPORTUNITY');
+      const passId = [...frozenById.keys()].find(id => String(frozenById.get(id)?.declaration?.actionKind || '').trim().toUpperCase() === 'PASS_OPPORTUNITY' && !frozenById.get(id)?.declaration?.waitFor);
       let passValue;
       const passBase = () => passValue ?? (passValue = passId && valued[passId] ? Number(r20Shadow(request, valued[passId], frozenById.get(passId))?.value || 0) : 0);
       try {
@@ -147408,8 +147746,8 @@ function conditionSubject(condition = {}, actor = {}, target = {}, context = {})
     }
     const expectedFingerprint = request.candidateFingerprintMap[selectedCandidateId];
     // 守护放手（releaseGuard，r20GuardReleaseValue）是选定后附上的执行标记，不属于候选本身，不进指纹。
-    const { releaseGuard: _releaseGuard, releaseSpirit: _releaseSpirit, ...fingerprintDeclaration } = selectedDeclaration;
-    if (declarationFingerprint(selectedDeclaration.releaseGuard === true || selectedDeclaration.releaseSpirit === true ? fingerprintDeclaration : selectedDeclaration) !== expectedFingerprint) {
+    const { releaseGuard: _releaseGuard, releaseSpirit: _releaseSpirit, waitPlan: _waitPlan, summonCommand: _summonCommand, ...fingerprintDeclaration } = selectedDeclaration;
+    if (declarationFingerprint(selectedDeclaration.releaseGuard === true || selectedDeclaration.releaseSpirit === true || selectedDeclaration.waitPlan || selectedDeclaration.summonCommand ? fingerprintDeclaration : selectedDeclaration) !== expectedFingerprint) {
       throw new Error('DECLARATION_FINGERPRINT_MISMATCH');
     }
     return Object.freeze({
@@ -147466,6 +147804,7 @@ function conditionSubject(condition = {}, actor = {}, target = {}, context = {})
     checkSkillCostAffordable,
     enumerateCandidates,
     targetProfile,
+    typicalSystemStat,
     buildInitialBelief,
     buildDecisionWorld,
     mechanicKey,
@@ -154763,6 +155102,7 @@ function conditionSubject(condition = {}, actor = {}, target = {}, context = {})
     'level', 'str', 'def', 'agi', 'vit', 'vit_max', 'sp', 'sp_max', 'men', 'men_max',
     '状态', '状态效果', '持续效果', '__战斗失能原因', '__技能限制运行态', '__battleRuntime', '__definitionHash',
     '蓄力技能', 'cast_time', 'cast_time_left', '蓄力剩余', '_current_cast_time', 'action_declared', 'is_controlled',
+    '__集火目标', '__原行动模式', '__召唤消耗',
   ]);
   const summonMirrorBattleFields = Object.freeze([
     'naturalOpportunity', 'activeDefenseStance', 'attackOpening', 'guardBroken', 'passiveApplications', 'itemPassiveTriggeredSkills',
@@ -158546,6 +158886,12 @@ function conditionSubject(condition = {}, actor = {}, target = {}, context = {})
     const table = ensureStructuredSummonTable(combatData);
     const facts = [];
     const summons = [];
+    // 召回（Z28）要退的：这一招的启动消耗按只数分摊。
+    const summonCost = {};
+    for (const [resource, amount] of Object.entries(previewRuntime.readSkillCostStages?.(declaration?.skill || {}, { costActor: actor })?.启动 || {})) {
+      const paid = Math.max(0, Number(previewRuntime.resolveSkillResourceCost(actor, resource, amount)) || 0) / count;
+      if (paid > 0 && /魂力|精神力/.test(resource)) summonCost[/精神/.test(resource) ? '精神力' : '魂力'] = paid;
+    }
     for (let index = 0; index < count; index += 1) {
       const displayName = count > 1 ? `${baseName}#${index + 1}` : baseName;
       const effectInstanceId = String(
@@ -158619,7 +158965,7 @@ function conditionSubject(condition = {}, actor = {}, target = {}, context = {})
       const stateKey = `召唤:${displayName}`;
       // 召唤面板（11-17）: a creature's own panel when the effect carries one (BattlePreview summonFixedPanel).
       // 模板召唤按锚点等级与所选系别（BattlePreview templateSummonPanel）；召唤面板优先。
-      const fixed = previewRuntime.summonFixedPanel(effect) || previewRuntime.templateSummonPanel?.(actor, effect, declaration?.summonClass) || null;
+      const fixed = previewRuntime.summonFixedPanel(effect) || previewRuntime.bondedSummonPanel?.(actor, effect) || previewRuntime.templateSummonPanel?.(actor, effect, declaration?.summonClass) || null;
       const hpMax = fixed ? fixed.hp : Math.max(1, Math.floor(panelOf('hp', 'vit_max') * inheritRatio));
       const staminaMax = fixed ? fixed.vit : Math.max(1, Math.floor(panelOf('体力', 'vit_max') * inheritRatio));
       const soulMax = fixed ? fixed.sp : Math.max(1, Math.floor(panelOf('魂力', 'sp_max') * inheritRatio));
@@ -158655,6 +159001,7 @@ function conditionSubject(condition = {}, actor = {}, target = {}, context = {})
         def: fixed ? fixed.def : Math.max(1, Math.floor(panelOf('stat', 'def') * inheritRatio)),
         agi: fixed ? fixed.agi : Math.max(1, Math.floor(panelOf('stat', 'agi') * inheritRatio)),
         ...(backlash ? { __死亡反噬: backlash } : {}),
+        ...(Object.keys(summonCost).length ? { __召唤消耗: { ...summonCost } } : {}),
         状态: { 存活: true }, 状态效果: {}, 持续效果: {},
         __definitionHash: definitionHash,
         技能列表: Array.isArray(effect?.技能列表) && effect.技能列表.length
@@ -159577,6 +159924,11 @@ function conditionSubject(condition = {}, actor = {}, target = {}, context = {})
       if (actionRole === 'ACTIVE' && declaration?.releaseSpirit === true && previewRuntime.spiritUnreleased?.(actor)) {
         const releaseFact = releaseSpiritInPlace(combatData, actor, { actionType: 'EQUIP', actorControl, actionRole, actionId: actionEvent.actionId, chainNodeId: actionEvent.chainNodeId });
         if (releaseFact) facts.push(releaseFact);
+      }
+      // 召唤物指令（Z28）：声明带着指令，出手前先改（不占行动）。
+      if (actionRole === 'ACTIVE' && declaration?.summonCommand) {
+        const commandFact = applySummonCommand(combatData, actor, declaration.summonCommand, { actorControl, actionId: actionEvent.actionId, chainNodeId: actionEvent.chainNodeId });
+        if (commandFact) facts.push(commandFact);
       }
       if (actionRole === 'ACTIVE') {
         sweepFallenGuards(combatData);
@@ -161893,6 +162245,25 @@ function conditionSubject(condition = {}, actor = {}, target = {}, context = {})
           }
           return;
         }
+        // 召回召唤物（Z28）：召唤物离场，按它剩下的生命退一半召唤消耗。
+        const summonRecall = previewRuntime.summonRecallOf?.(effect);
+        if (summonRecall) {
+          const summon = previewRuntime.ownSummonsOf(combatData, actor).find(unit => isUnitIdentityMatch(unit, summonRecall.id));
+          const refund = summon ? previewRuntime.summonRecallRefund(summon) : {};
+          if (summon) {
+            liftSummonGuard(combatData, previewRuntime.unitId(summon));
+            for (const [resource, amount] of Object.entries(refund)) writeCombatResource(actor, resource === '精神力' ? 'men' : 'sp', previewRuntime.readResource(actor, resource) + amount);
+          }
+          facts.push(writeLedgerEvent(combatData, {
+            eventKind: 'state_apply', round: Number(combatData?.回合 || 0), actorId: previewRuntime.unitId(actor), actorName: previewRuntime.unitName(actor),
+            targetId: summon ? previewRuntime.unitId(summon) : previewRuntime.unitId(actor), targetName: String(summonRecall.name || '召唤物'), actionName, actionType: actionKind, actorControl, actionRole,
+            actionId: actionEvent.actionId, sourceActionId: actionEvent.actionId, result: summon ? 'applied' : 'no_effect', resultState: summon ? 'SUCCESS' : 'NO_EFFECT',
+            effectPrototype: prototype, factType: 'STATE', sourceEffectId, operation: 'STATE_APPLY',
+            meta: { source: 'structured_runtime', effectIndex, stateName: '召回召唤物', summonKey: summon ? previewRuntime.unitId(summon) : '', summonName: String(summonRecall.name || ''), reasonText: `${previewRuntime.unitName(actor)}收回了${String(summonRecall.name || '召唤物')}` },
+          }));
+          if (summon) removeSummonUnit(combatData, summon, '召回');
+          return;
+        }
         // 投出武器：召回卡只拿掉离手状态（BattlePreview applyWeaponRecall）。
         if (prototype === '状态施加' && stateName === '召回武器' && previewRuntime.applyWeaponRecall) {
           const thrownName = String(previewRuntime.weaponThrownState(target)?.__离手名 || '武器');
@@ -163229,11 +163600,45 @@ function conditionSubject(condition = {}, actor = {}, target = {}, context = {})
     return [...tags].sort().join('');
   }
   // 持续守护：守护者倒下（不能再战）后，它施加的守护撤掉——否则被保护者身上一直挂着「守在身前」（每次正式行动开始时清一遍）。
+  // 召唤物指令（Z28）：每回合一次、一只，不占行动、不耗资源。挡刀 = 那个人挂护卫（来源是这只召唤物），召唤物改护卫模式、不跟着打；
+  // 集火 = 跟着打时只打指定的敌人；跟随 = 回到原来的模式。
+  function liftSummonGuard(combatData = {}, summonId = '') {
+    for (const unit of listCombatUnits(combatData)) for (const [key, state] of Object.entries(unit?.状态效果 || {})) if (String(state?.__召唤指令 || '') === summonId) delete unit.状态效果[key];
+  }
+  function applySummonCommand(combatData = {}, host = {}, command = {}, event = {}) {
+    const round = Number(combatData?.回合 || 0), summon = previewRuntime.ownSummonsOf(combatData, host).find(unit => isUnitIdentityMatch(unit, command?.summonId));
+    if (!summon || Number(host?.__battleRuntime?.summonCommandRound || 0) === round) return null;
+    const summonId = previewRuntime.unitId(summon), name = previewRuntime.unitName(summon), target = command.targetId ? listCombatUnits(combatData).find(unit => isUnitIdentityMatch(unit, command.targetId)) : null;
+    if (command.order !== 'FOLLOW' && (!target || !previewRuntime.isBattleCapable(target))) return null;
+    const ownTarget = target && inferUnitSide(combatData, target) === inferUnitSide(combatData, host);
+    if (command.order === 'GUARD' && !ownTarget || command.order === 'FOCUS' && ownTarget) return null;
+    host.__battleRuntime = { ...(host.__battleRuntime || {}), summonCommandRound: round };
+    liftSummonGuard(combatData, summonId);
+    delete summon.__集火目标;
+    if (summon.__原行动模式) { summon.行动模式 = summon.__原行动模式; delete summon.__原行动模式; }
+    if (command.order === 'GUARD') {
+      summon.__原行动模式 = String(summon.行动模式 || '').trim();
+      summon.行动模式 = '护卫';
+      target.状态效果 = target.状态效果 && typeof target.状态效果 === 'object' ? target.状态效果 : {};
+      target.状态效果[`挡刀·${summonId}`] = { 状态: '护卫', 状态名称: '护卫', 类型: 'buff', 来源角色: name, 来源ID: summonId, duration: 1000000, 持续回合: 1000000,
+        战斗效果: { guarded: true }, __召唤指令: summonId, __守护挡下: 1, 描述: `${name}守在身前，单体攻击先落到它身上` };
+    } else if (command.order === 'FOCUS') summon.__集火目标 = previewRuntime.unitId(target);
+    syncSummonMirror(summon);
+    const orderName = { GUARD: '挡刀', FOCUS: '集火', FOLLOW: '跟随' }[command.order] || '跟随';
+    const orderText = command.order === 'GUARD' ? `守在${previewRuntime.unitName(target)}身前` : command.order === 'FOCUS' ? `盯着${previewRuntime.unitName(target)}打` : '跟着自己';
+    return writeLedgerEvent(combatData, {
+      eventKind: 'state_apply', round, actorId: previewRuntime.unitId(host), actorName: previewRuntime.unitName(host), targetId: target ? previewRuntime.unitId(target) : summonId, targetName: target ? previewRuntime.unitName(target) : name,
+      actionName: `召唤物指令·${orderName}`, actionType: 'summon_command', actorControl: String(event?.actorControl || 'AI'), actionRole: 'ACTIVE',
+      actionId: event?.actionId, sourceActionId: event?.actionId, parentNodeId: event?.chainNodeId || '', sourceNodeId: event?.chainNodeId || '',
+      result: 'applied', resultState: 'SUCCESS', factType: 'STATE', operation: 'STATE_APPLY', ruleCode: 'SUMMON_COMMAND',
+      meta: { source: 'structured_runtime', stateName: `召唤物指令·${orderName}`, summonKey: summonId, summonName: name, summonMode: String(summon.行动模式 || ''), reasonText: `${previewRuntime.unitName(host)}让${name}${orderText}`, operation: 'STATE_APPLY' },
+    });
+  }
   function sweepFallenGuards(combatData = {}) {
     const units = listCombatUnits(combatData);
     for (const unit of units) {
       for (const [key, state] of Object.entries(unit?.状态效果 || {})) {
-        if (state?.__守护 !== true) continue;
+        if (state?.__守护 !== true && !state?.__召唤指令) continue;
         const guard = units.find(other => previewRuntime.unitId(other) === String(state.来源ID || ''));
         if (!guard || !previewRuntime.isBattleCapable(guard)) delete unit.状态效果[key];
       }
@@ -167178,6 +167583,7 @@ function conditionSubject(condition = {}, actor = {}, target = {}, context = {})
             .filter(Boolean);
           const focusTargetId = String(decisionResult?.teamIntent?.focusTarget || '').trim();
           candidates.forEach(summon => {
+            const orderedTarget = String(summon?.__集火目标 || '').trim();
             const runtime = ensureSummonWindowRuntime(summon);
             if (!runtime || Math.max(0, Number(runtime.remainingWindows || 0)) <= 0) return;
             const summonSide = inferUnitSide(combatData, summon) || node?.actorEntry?.side;
@@ -167188,6 +167594,9 @@ function conditionSubject(condition = {}, actor = {}, target = {}, context = {})
               )
               .map(previewRuntime.unitId)
               .filter(Boolean);
+            // 集火指令（Z28）：目标还站着就只打它。
+            const focused = orderedTarget && validTargetIds.includes(orderedTarget);
+            if (focused) validTargetIds.splice(0, validTargetIds.length, orderedTarget);
             const grantId = `${runtime.windowId}:${Number(combatData?.回合 || 0)}:assist-window`;
             if (runtime.consumedActionGrantIds.has(grantId)) return;
             runtime.consumedActionGrantIds.add(grantId);
@@ -167207,7 +167616,7 @@ function conditionSubject(condition = {}, actor = {}, target = {}, context = {})
               actionName: '召唤协同',
               state: {
                 hostActorId: previewRuntime.unitId(summon?.__宿主 || host),
-                preferredTargetIds: [...new Set([
+                preferredTargetIds: focused ? [orderedTarget] : [...new Set([
                   ...preferredTargetIds,
                   focusTargetId,
                 ].filter(Boolean))],
@@ -167274,6 +167683,30 @@ function conditionSubject(condition = {}, actor = {}, target = {}, context = {})
           // a counter, or primary settlement. They share one lifetime debit.
           const grantId = `${window.windowId}:${Number(combatData.回合 || 0)}:autonomous-window`;
           consumeSummonWindow(combatData, actor, '自主行动窗口耗尽', grantId);
+        };
+        // 等待连携（Z26）：排到队友那次自然机会之后；行动机会的编号换新（同一编号不能入队两次），压制占用跟着走。
+        const requeueForAlly = (actor, node, opportunity, declaration) => {
+          const round = Number(combatData?.回合 || 0), ally = listCombatUnits(combatData).find(unit => isUnitIdentityMatch(unit, declaration.waitFor.unitId));
+          const theirs = ally?.__battleRuntime?.naturalOpportunity;
+          if (!opportunity || !theirs || Number(theirs.round) !== round || String(theirs.status || '') !== 'PENDING' || !(Number(theirs.sequence) > Number(node.actorTurnSequence))) return false;
+          const grantId = `wait:${String(node.grantId || '')}`, opportunityId = `wait:${String(node.opportunityId || node.grantId || '')}`;
+          const runtime = actor.__battleRuntime && typeof actor.__battleRuntime === 'object' ? actor.__battleRuntime : {};
+          actor.__battleRuntime = { ...runtime, waited: { round }, waiting: { round, for: previewRuntime.unitId(ally), targetId: String(declaration.waitPlan?.targetId || ''), skillId: String(declaration.waitPlan?.skillId || ''), gain: Math.max(0, Number(declaration.waitPlan?.gain) || 0) },
+            ...(runtime.pressedTurn && String(runtime.pressedTurn.grantId || '') === String(node.grantId || '') ? { pressedTurn: { ...runtime.pressedTurn, grantId } } : {}),
+            naturalOpportunity: { ...opportunity, grantId, opportunityId, status: 'PENDING', consumedByActionId: '' } };
+          writeLedgerEvent(combatData, {
+            eventKind: 'tempo_transfer', round, actorId: previewRuntime.unitId(actor), actorName: previewRuntime.unitName(actor),
+            targetId: previewRuntime.unitId(ally), targetName: previewRuntime.unitName(ally),
+            actionName: '等待配合', actionType: 'wait_for_ally', actorControl: node.actorControl, actionRole: 'ACTIVE',
+            opportunityId: String(node.opportunityId || node.grantId || '').trim(), grantId: String(node.grantId || '').trim(),
+            result: 'waiting', resultState: 'SUCCESS', ruleCode: 'WAIT_FOR_ALLY',
+            meta: { source: 'structured_shadow', waitFor: { ...cloneValue(declaration.waitFor), ...cloneValue(declaration.waitPlan || {}) }, reasonText: `等${previewRuntime.unitName(ally)}先出手` },
+          });
+          queue.enqueue({ actorEntry: node.actorEntry, actorControl: node.actorControl, actorTurnSequence: Number(theirs.sequence) + 0.5, parentActionSequence: 0, phasePriority: 40,
+            grantId, opportunityId, opportunitySequence: node.opportunitySequence, nodeKind: 'ACTIVE', actionRole: node.actionRole, grantType: 'NATURAL_ACTION', sourceActorId: '',
+            state: { ...(node.state || {}), waited: true } });
+          queue.recordTrace('EXECUTED', node, { result: 'waiting', reason: 'WAIT_FOR_ALLY' });
+          return true;
         };
         const handleLostDecisionNode = (decisionResult, currentNode) => {
           if (decisionResult?.selected?.declaration || !decisionResult?.lostOpportunity?.reasonCode) return false;
@@ -168726,6 +169159,8 @@ function conditionSubject(condition = {}, actor = {}, target = {}, context = {})
                 continue;
               }
             }
+            // 等待连携（Z26）：这次主动机会排到队友出手之后（同一回合、每回合一次）；等的时候照常应对，被控住 / 被压得丢行动照现有规则。
+            if (node.nodeKind === 'ACTIVE' && declaration?.waitFor?.unitId && node.state?.waited !== true && requeueForAlly(actor, node, naturalOpportunity, declaration)) continue;
             const declarationTargetIds = Array.isArray(declaration?.targetIds) ? declaration.targetIds : [];
             // A fusion skill whose partner cannot take part when its charge starts or when it is released fizzles in place.
             const fizzleFusion = (reasonCode, reasonText, detail = '') => {

@@ -1,6 +1,6 @@
 /* 此文件由 Build_Runtime_Bundles.cjs 生成，禁止直接编辑。 */
 ;
-/* sources-sha256: LWCS_Location_Path.js:d483d4dfbbe0ae338fc379acba9fb7b6a2cdeedb16573650dd58930ab08dd205|LWCS_TT_AutoUpdate_Debug.js:eac053d8254946452ab7dd84782ebd3ef6051da9fdd2cbcff5318e5d22f8847e|LibraryData_Runtime.js:192c1279f5d061a84bf963c44af15429e78cc443fe8dc1fa7a3b8f3455aa8327|EraDataRegistry.js:74d280273114bcbb92a05015205f71fd35407f122a8fd4c03d36262bd7b3cc85|EraCurrencyRegistry.js:0f525f04cde0a09165467dfb60a6235d3c6533c0d19cb19042ecec23b0bc29d6|TimelineRuntime.js:bd39c241a145f01e315010128d4924f32f4aacf72dd3f7eec83bce8cd770c7c8|EraRuntime_Integration.js:afa433280c1eb9d514a0efd9d4cd570ea48dae7d6e03bc83f2c43360723ecca2|EraCultivation_Runtime.js:5bd9512ab59721fe7b2ce4f84c6af4f3c52375514db8bab552886b4a207bc129|IntelEvents.js:d208d9f02be49b17373093bc02609b36739ce9556e8cc0763f6e7c55cafe61e6|MVU_Skill_Runtime.js:8b1d05f6eb91c4789c9866ddedee23ee09ebf6b2921ace0fbfab09146ad33e3a|MVU_Schema_Runtime.js:0b7d5d80070d9708d5121a1dc6a010d5881fd134c6a63ebdd0bf0a5233174c3c|MVU_Competition_Runtime.js:19b01728fafb9359d7e6dc713d3dca2d96a29474fef1b66531b78ce7507376fc|MVU_Runtime_View.js:64b0f4181ee0edafab1dcba813b4cddec2a5258549e33b9c9b8680f520957382 */
+/* sources-sha256: LWCS_Location_Path.js:d483d4dfbbe0ae338fc379acba9fb7b6a2cdeedb16573650dd58930ab08dd205|LWCS_TT_AutoUpdate_Debug.js:eac053d8254946452ab7dd84782ebd3ef6051da9fdd2cbcff5318e5d22f8847e|LibraryData_Runtime.js:192c1279f5d061a84bf963c44af15429e78cc443fe8dc1fa7a3b8f3455aa8327|EraDataRegistry.js:74d280273114bcbb92a05015205f71fd35407f122a8fd4c03d36262bd7b3cc85|EraCurrencyRegistry.js:0f525f04cde0a09165467dfb60a6235d3c6533c0d19cb19042ecec23b0bc29d6|TimelineRuntime.js:bd39c241a145f01e315010128d4924f32f4aacf72dd3f7eec83bce8cd770c7c8|EraRuntime_Integration.js:afa433280c1eb9d514a0efd9d4cd570ea48dae7d6e03bc83f2c43360723ecca2|EraCultivation_Runtime.js:5bd9512ab59721fe7b2ce4f84c6af4f3c52375514db8bab552886b4a207bc129|IntelEvents.js:d208d9f02be49b17373093bc02609b36739ce9556e8cc0763f6e7c55cafe61e6|MVU_Skill_Runtime.js:c787289985d7fa1caf31a335ecf96b6e3abbf51c6ae62143b5e3a7da58b1b6e3|MVU_Schema_Runtime.js:647d5e91b7c32b1f7479e06ae03b61f221c9a60064a3ab72917badbbfc74e655|MVU_Competition_Runtime.js:19b01728fafb9359d7e6dc713d3dca2d96a29474fef1b66531b78ce7507376fc|MVU_Runtime_View.js:64b0f4181ee0edafab1dcba813b4cddec2a5258549e33b9c9b8680f520957382 */
 ;
 /* source: LWCS_Location_Path.js */
 /* LWCS 地点路径：存档地点树的共用解析（交易模块、桥接、座舱共用） */
@@ -5959,6 +5959,31 @@ function 取角色武魂条目_V1(char = {}) {
   return 取对象槽位条目_V1(char, 是武魂槽位键_V1);
 }
 
+// 本命召唤兽反哺（Z63，用户 12-01「反哺和在场无关，应该是召唤兽本身的属性会一直影响，改善主人属性。比如本命召唤兽是强攻系，那主人就能有相当于强攻系的属性」、
+// 「本命召唤兽的实力是跟随召唤师成长的」）：身上带着本命召唤兽的召唤魂技（写了 召唤系别，或召唤面板带 系别）时，主人的系别倍率取自己与兽系别逐项较大的，
+// 不看在不在场、不按等级折；只改力量、防御、敏捷、体力、精神力（魂力不动），不给兽的技能。没有返回 null。
+function 读取本命召唤兽系别列表_V1(char = {}) {
+  // 武魂里的魂技与自创魂技（魂兽转化成的本命召唤兽写在自创魂技里，应用本命召唤兽转化_V1）。
+  const 列表 = [], 栈 = [...取角色武魂条目_V1(char).map(([, 武魂]) => [武魂, 0]), [char?.自创魂技, 0]];
+  while (栈.length) {
+    const [节点, 深度] = 栈.pop();
+    if (!节点 || typeof 节点 !== 'object') continue;
+    if (String(节点.原型 || '').trim() === '召唤生成' && String(节点.召唤单位类型 || '').trim() === '本命召唤兽') {
+      const 系别 = 读取召唤系别列表_V1(节点)[0];
+      if (系别 && !列表.includes(系别)) 列表.push(系别);
+      continue;
+    }
+    if (深度 >= 8) continue;
+    for (const 子 of Object.values(节点)) if (子 && typeof 子 === 'object') 栈.push([子, 深度 + 1]);
+  }
+  return 列表;
+}
+function 读取本命反哺倍率_V1(char = {}) {
+  const 列表 = 读取本命召唤兽系别列表_V1(char).map(系别 => TypeMultipliers[系别]).filter(Boolean);
+  if (!列表.length) return null;
+  return Object.fromEntries(['men_max', 'str', 'def', 'agi', 'vit_max'].map(键 => [键, Math.max(...列表.map(倍率 => Number(倍率[键]) || 0))]));
+}
+
 function 取角色主武魂系别_V1(char = {}, fallback = '强攻系') {
   const 条目 = 取角色武魂条目_V1(char);
   const 第1武魂 = 条目.find(([键]) => 键 === '第1武魂')?.[1] || 条目[0]?.[1] || {};
@@ -9857,7 +9882,7 @@ var SKILL_PROTOTYPE_FIELD_OPTIONS_V1 = Object.freeze({
   修炼属性: Object.freeze(['力量', '防御', '敏捷', '体力上限', '魂力上限', '精神力上限']),
   上限梯队: Object.freeze(['劣等', '正常', '优秀', '天才', '顶级天才', '绝世妖孽']),
   训练方式: Object.freeze(['冥想', '肉体训练', '精神训练', '日常训练', '副职业经验']),
-  行动模式: Object.freeze(['自主行动', '护卫', '协同攻击']),
+  行动模式: Object.freeze(['自主行动', '护卫', '协同攻击', '附体']),
   召唤单位类型: Object.freeze(['魂师', '魂兽', '本命召唤兽', '分身', '深渊生物', '其他召唤生物']),
   承伤规则: Object.freeze(['可承伤', '护卫承伤', '分摊承伤']),
   条件类型: Object.freeze(['当前行动', '命中', '被闪避', '状态存在', '护盾', '生命比例', '体力比例', '魂力比例', '精神力比例', '生命数值', '体力数值', '魂力数值', '精神力数值', '等级', '技能属性', '攻击段数', '终结', '生命体', '装备品质', '反抗状态', '血脉', '目标', '使用者', '环境满足', '时间', '装备状态', '自身状态', '连携前提', '天赋梯队', '单位文本']),
@@ -10084,7 +10109,8 @@ function 召唤生成允许继承属性比例_V1(效果 = {}) {
 
 // 召唤系别（用户 11-26：模板召唤写在技能里，可以列几个系别，放招时选一个；每多一个系别 COST +5）：字段存成「强攻系/敏攻系」字符串
 //（结构校验不收数组），这里读成「X系」的去重列表，只认十个系别。
-// 战斗按所选系别的属性形状在锚点等级生成召唤物（BattlePreview templateSummonPanel）；继承型召唤（本命召唤兽、分身）不用这个字段。
+// 战斗按所选系别的属性形状在锚点等级生成召唤物（BattlePreview templateSummonPanel）；本命召唤兽只认一个系别（Z63：面板按系别分配、反哺主人），分身不用这个字段。
+var 召唤附体强度门槛_V1 = 0.6;
 var 召唤系别可选表_V1 = Object.freeze(['强攻系', '敏攻系', '防御系', '控制系', '元素系', '精神系', '辅助系', '治疗系', '召唤系', '食物系']);
 function 读取召唤系别列表_V1(效果 = {}) {
   const 原值 = 效果?.召唤系别;
@@ -16373,8 +16399,8 @@ function 构建机制编译输入覆盖列表_V1(机制名 = '', 原型列表 = 
         字段.召唤物名称 ??= String(元数据.召唤物名称 || '待命召唤物').trim() || '待命召唤物';
       }
       字段.数量 ??= Math.max(1, Math.round(Number(机制 === '分身' ? 效果意图.分身元数据?.分身数量 : 元数据.召唤数量) || 1));
-      字段.继承属性比例 ??= 机制 === '分身' ? Number(效果意图.分身元数据?.实力继承比例 || 0.45) : undefined;
-      字段.强度 ??= Number(元数据.强度 || 1);
+      字段.继承属性比例 ??= 机制 === '分身' ? Number(效果意图.分身元数据?.实力继承比例 || 0.45) : 元数据.继承属性比例;
+      if (字段.召唤单位类型 !== '本命召唤兽') 字段.强度 ??= Number(元数据.强度 || 1);
       if (机制 !== '分身' && 字段.召唤系别 === undefined && 读取召唤系别列表_V1(元数据).length) 字段.召唤系别 = 读取召唤系别列表_V1(元数据).join('/');
       字段.行动模式 ??= 元数据.行动模式 || '协同攻击';
       if (字段.行动模式 === '护卫') 字段.承伤规则 = 元数据.承伤规则 || '护卫承伤';
@@ -16894,7 +16920,9 @@ function 补足机制模板原型数值_V1(原型 = '', 字段 = {}, source = {}
     if (召唤生成允许继承属性比例_V1(字段) && 召唤生成使用继承属性比例_V1(字段)) {
       字段.继承属性比例 = 规范化召唤生成继承属性比例_V1(字段, 字段.召唤单位类型 === '分身' ? 0.45 : 0.35);
       delete 字段.强度;
-      delete 字段.召唤系别;
+      // 本命召唤兽有自己的系别（Z63：面板按系别分配、反哺主人），只留一个；分身没有。
+      const 本命系别 = 字段.召唤单位类型 === '本命召唤兽' ? 读取召唤系别列表_V1(字段.召唤系别 !== undefined ? 字段 : source)[0] : '';
+      if (本命系别) 字段.召唤系别 = 本命系别; else delete 字段.召唤系别;
     } else {
       delete 字段.继承属性比例;
       if (字段.强度 === undefined) 字段.强度 = Math.max(0.01, Number(source.强度 || source.召唤强度 || 1) * (字段.数量 === 1 ? 原始数量 : 1));
@@ -17410,6 +17438,8 @@ function 清理执行效果原型语义_V1(原型 = '', 字段 = {}, 上下文 =
       delete 字段.继承属性比例;
       字段.强度 = Math.max(0.01, Number(字段.强度 || 1));
     }
+    // 附体（Z63）：一次附一只，分身不能附；不是本命的要够强（强度六成以上）才附得上，不够就照协同召唤。
+    if (String(字段.行动模式 || '').trim() === '附体' && (字段.召唤单位类型 === '分身' || 字段.数量 > 1 || 字段.召唤单位类型 !== '本命召唤兽' && !(Number(字段.强度) >= 召唤附体强度门槛_V1))) 字段.行动模式 = '协同攻击';
     if (String(字段.行动模式 || '').trim() === '护卫') {
       if (!['可承伤', '护卫承伤', '分摊承伤'].includes(String(字段.承伤规则 || '').trim())) 字段.承伤规则 = '护卫承伤';
     } else delete 字段.承伤规则;
@@ -19231,6 +19261,14 @@ function buildSkillCombatProfile(blueprint, qualityCtx = {}) {
         // 防御系护卫召唤替宿主整下挡（11-15 用户「改成护卫承伤」）；召唤物自身的受伤降低保留。
         承伤规则: type === '防御系' ? '护卫承伤' : '不替主承伤',
       };
+      // 本命召唤兽（Z63，用户 12-01「其他先按你的定吧」：召唤系约三成带本命召唤兽）：每个召唤魂技 9%，一个召唤系 70 级以上平均三到五个召唤魂技。
+      // 系别以强攻、防御、敏攻为主；唯一、自己行动，三成五是附体（召来融进主人身体，BattlePreview attachEffects）；面板 = 主人等级的等级表 × 继承属性比例（BattlePreview bondedSummonPanel），反哺主人（读取本命反哺倍率_V1）。
+      if (type === '召唤系' && Math.random() < 0.09) {
+        const 本命系别池 = ['强攻系', '强攻系', '防御系', '敏攻系'];
+        Object.assign(效果意图.召唤元数据, { 召唤单位类型: '本命召唤兽', 召唤物名称: '本命召唤兽', 召唤数量: 1, 召唤系别: [本命系别池[Math.floor(Math.random() * 本命系别池.length)]], 行动模式: Math.random() < 0.35 ? '附体' : '自主行动', 承伤规则: '不替主承伤',
+          继承属性比例: { F: 0.2, D: 0.25, C: 0.3, B: 0.35, A: 0.42, S: 0.5, 'S+': 0.6 }[grade] || 0.35 });
+        delete 效果意图.召唤元数据.强度;
+      }
       效果意图.结算参数.伤害倍率系数 = Number(Math.min(1.45, 1 + 召唤强度 * 0.12 + 召唤数量 * 0.03).toFixed(2));
       if (效果意图.召唤元数据.承伤规则 === '护卫承伤') 效果意图.结算参数.受到伤害降低 = Number(Math.min(0.28, 召唤强度 * 0.08).toFixed(2));
     }
@@ -26127,6 +26165,7 @@ function 转译单条执行效果_V1(效果 = {}, 选项 = {}) {
       const 继承文本 = 使用继承属性 ? `，平均继承施术者约${转译技能比例描述_V1(读取召唤生成平均继承比例_V1(效果))}属性` : '';
       const 承伤文本 = String(效果.行动模式 || '').trim() === '护卫'
         ? ({ 护卫承伤: '（替宿主挡下单体攻击）', 分摊承伤: '（与宿主分摊单体攻击伤害各一半）', 可承伤: '（不替宿主挡攻击）' }[String(效果.承伤规则 || '护卫承伤').trim()] || '') : '';
+      if (String(效果.行动模式 || '').trim() === '附体') return `${召唤单位类型}【${名称}】附体：融进自己身体，按它的属性增加力量、防御、敏捷，挨打算自己的${强度文本}${读取召唤系别列表_V1(效果)[0] ? `，${读取召唤系别列表_V1(效果)[0]}` : ''}${继承文本}${附加}`;
       return `召唤${召唤单位类型}【${名称}】×${formatSkillNumber(效果.数量 || 1)}${效果.行动模式 ? `，${效果.行动模式}${承伤文本}` : ''}${强度文本}${系别文本}${继承文本}${附加}`;
     }
     default: {
@@ -36146,6 +36185,15 @@ function 标记魂兽转化_V1(魂兽 = {}, 类型 = '', 宿主 = {}, 宿主键 
 // { 类型: '本命召唤兽', 来源 } 在宿主自创魂技里写（每次读档按魂兽当前数据刷新）一招召唤魂技——召唤生成·本命召唤兽、数量 1、
 // 自主行动；召唤物名称取魂兽名，技能列表取魂兽血脉之力的技能，召唤面板取魂兽自己的面板（BattlePreview summonFixedPanel）。
 // 魂兽找不到时保留记录、什么也不写。消耗与前摇首次写入时按宿主魂力上限的 8%、前摇 20，之后保留已有值。
+// 本命召唤兽的系别（Z63 反哺用）：魂兽自己写了系别就用；没写按它面板里哪一项突出——敏捷最高是敏攻，防御比力量高两成五以上是防御，其余是强攻。
+function 推断魂兽系别_V1(召唤面板 = {}, 魂兽 = {}) {
+  const 自带 = 读取召唤系别列表_V1({ 召唤系别: 魂兽?.属性?.系别 || 魂兽?.系别 || '' })[0];
+  if (自带) return 自带;
+  const 基准 = getBaseStats(Math.max(1, Number(魂兽?.属性?.等级) || 1)) || {};
+  const 比 = (键, 基准键) => Number(召唤面板[键] || 0) / Math.max(1, Number(基准[基准键]) || 1);
+  const 力 = 比('力量', 'str'), 防 = 比('防御', 'def'), 敏 = 比('敏捷', 'agi');
+  return 敏 > 力 && 敏 > 防 ? '敏攻系' : 防 > 力 * 1.25 ? '防御系' : '强攻系';
+}
 function 应用本命召唤兽转化_V1(宿主 = {}, 记录 = {}, 根数据 = {}, 宿主键 = '') {
   if (!宿主 || typeof 宿主 !== 'object' || String(记录?.类型 || '').trim() !== '本命召唤兽') return false;
   const 全部角色 = 根数据?.char && typeof 根数据.char === 'object' ? 根数据.char : {};
@@ -36164,7 +36212,7 @@ function 应用本命召唤兽转化_V1(宿主 = {}, 记录 = {}, 根数据 = {}
   if (!宿主.自创魂技 || typeof 宿主.自创魂技 !== 'object' || Array.isArray(宿主.自创魂技)) 宿主.自创魂技 = {};
   const 现有 = 宿主.自创魂技[魂技名] && typeof 宿主.自创魂技[魂技名] === 'object' ? 宿主.自创魂技[魂技名] : null;
   const 召唤效果 = { 原型: '召唤生成', 目标: '自身', 生效方式: '独立生效', 触发方式: '立即触发', 召唤单位类型: '本命召唤兽', 召唤物名称: 魂兽名, 数量: 1,
-    持续回合: Math.max(1, Math.floor(Number(记录?.持续回合) || 5)), 行动模式: '自主行动', 继承属性比例: 1, 召唤对象: 魂兽键, 技能列表,
+    持续回合: Math.max(1, Math.floor(Number(记录?.持续回合) || 5)), 行动模式: '自主行动', 继承属性比例: 1, 召唤对象: 魂兽键, 技能列表, 召唤系别: 推断魂兽系别_V1(召唤面板, 魂兽),
     ...(召唤面板.生命上限 > 0 ? { 召唤面板 } : {}) };
   const 宿主魂力上限 = Math.max(1, Number(宿主?.属性?.魂力上限 ?? 宿主?.魂力上限 ?? 宿主?.sp_max) || 1);
   宿主.自创魂技[魂技名] = {
@@ -38546,6 +38594,7 @@ function 规范化Schema根转换_V1(data = {}, 选项 = {}) {
         const 倍率 = TypeMultipliers[取角色主武魂系别_V1(角色数据)] || TypeMultipliers['强攻系'];
         系别倍率 = Number(倍率?.vit_max || 1);
       }
+      系别倍率 = Math.max(系别倍率, Number(读取本命反哺倍率_V1(角色数据)?.vit_max) || 0);
       const 底子波动 = Math.max(0.1, Number(属性.底子波动 || 1));
       let 体力上限 =
         Math.floor(Number(基础属性.vit_max || 0) * Math.max(0.1, 系别倍率 || 1) * 底子波动) +
@@ -38971,6 +39020,7 @@ function 规范化Schema根转换_V1(data = {}, 选项 = {}) {
         const 倍率 = TypeMultipliers[取角色主武魂系别_V1(角色数据)] || TypeMultipliers['强攻系'];
         系别倍率 = Number(倍率?.men_max || 1);
       }
+      系别倍率 = Math.max(系别倍率, Number(读取本命反哺倍率_V1(角色数据)?.men_max) || 0);
       const 底子波动 = Math.max(0.1, Number(属性.底子波动 || 1));
       let 精神力上限 = Math.floor(
         (Math.floor(Number(基础属性.men_max || 0) * Math.max(0.1, 系别倍率 || 1) * 底子波动) +
@@ -41960,6 +42010,9 @@ function 规范化角色Schema_V1(char) {
     } else {
       maxTypeMult = { ...(TypeMultipliers[取角色主武魂系别_V1(char)] || TypeMultipliers['强攻系']) };
     }
+    // 本命召唤兽反哺（Z63，读取本命反哺倍率_V1）：逐项取大，魂力不动。
+    const 本命反哺 = 读取本命反哺倍率_V1(char);
+    if (本命反哺) for (const 键 of Object.keys(本命反哺)) maxTypeMult[键] = Math.max(maxTypeMult[键], 本命反哺[键]);
     const typeMult = maxTypeMult;
     const hiddenVar = char.属性.底子波动;
     const 自然魂力基准 = Math.floor(base.sp_max * typeMult.sp_max * hiddenVar);
