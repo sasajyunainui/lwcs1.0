@@ -1,6 +1,6 @@
 /* 此文件由 Build_Runtime_Bundles.cjs 生成，禁止直接编辑。 */
 ;
-/* sources-sha256: MVU_Skill_Runtime.js:82ded4a7199c688b7d15f8dafa721a232d4553ccf755fce9e43fa260cbf3398d|MVU_Schema_Runtime.js:0b7d5d80070d9708d5121a1dc6a010d5881fd134c6a63ebdd0bf0a5233174c3c|BattlePreview_Module.js:6445e62578df39c277bd11f26c9473428748d38f2d4240d21c596e2612b71db0|BehaviorDecisionPipeline_Module.js:c5bf45e392869a6ab1e0f7c46d9b3277f1517f3e7f090e7fdd8f58a360cb47f7|BattleDecision_Module.js:be01ede03ed7519ca90bc11f3ec1a2ac37dbcd4518e02aa53c17600628881e4b|BattleRuntime_Module.js:b4296a56471977e94a175479ad120c96c8b85bc5e60e91e21e5ed31dafab4e82 */
+/* sources-sha256: MVU_Skill_Runtime.js:82ded4a7199c688b7d15f8dafa721a232d4553ccf755fce9e43fa260cbf3398d|MVU_Schema_Runtime.js:0b7d5d80070d9708d5121a1dc6a010d5881fd134c6a63ebdd0bf0a5233174c3c|BattlePreview_Module.js:6445e62578df39c277bd11f26c9473428748d38f2d4240d21c596e2612b71db0|BehaviorDecisionPipeline_Module.js:c5bf45e392869a6ab1e0f7c46d9b3277f1517f3e7f090e7fdd8f58a360cb47f7|BattleDecision_Module.js:20be3f941de929d749a6b74b835da7a085c8a63a08ae5a3e16ec23b71207f544|BattleRuntime_Module.js:b4296a56471977e94a175479ad120c96c8b85bc5e60e91e21e5ed31dafab4e82 */
 ;
 /* source: MVU_Skill_Runtime.js */
 // 从 MVU.js 机械拆分：技能机制注册表、技能生成、COST、预算、技能编译、基础属性与派生结算。
@@ -115662,8 +115662,11 @@ function conditionSubject(condition = {}, actor = {}, target = {}, context = {})
     // changed panel read as the unit's own (an enemy's +40% buff taken off it changed nothing).
     const before = new Map();
     const readParts = (row, views, inverse, once = false) => {
-      const now = units.slice();
+      // 一次改变挂在几个人身上（敌方减益 + 自己隐匿）：一份一份挂上去量，前面挂过的算在「原样」里。此前每个人都拿「全挂上」对「全没挂」量，
+      // 敌 → 我这一格的变化在敌方出力 off 和我方挨打 def 里各记一遍（一份隐匿记成两份 0.1，ML0，11-30）。
+      const now = units.slice(), field = units.slice();
       for (const [at, view] of views) now[at] = view;
+      let applied = 0;
       const parts = [];
       // Read on the pairs that weigh most in the table (each a cell's whole skill list valued, the dearest part of the
       // table): the enemy the unit hits hardest, the enemy that hits it hardest, the unit of its side it helps most.
@@ -115698,11 +115701,13 @@ function conditionSubject(condition = {}, actor = {}, target = {}, context = {})
         const stand = ['def', 'agi'].some(key => preview.readCombatStat(view, key) !== preview.readCombatStat(original, key)) ||
           Object.entries(view.状态效果 || {}).some(([key, state]) => prior[key] !== state && Object.values(state?.战斗效果 || {}).some(Boolean)) ||
           Object.entries(prior).some(([key, state]) => view.状态效果?.[key] !== state && Object.values(state?.战斗效果 || {}).some(Boolean));
-        let { out, taken } = read(at, view, now, stand);
+        const prevField = applied ? field.slice() : units;
+        field[at] = view; applied += 1;
+        let { out, taken } = read(at, view, field, stand);
         // The unit as it is, read on a copy (the base action values cached for it are the table's, read with the context).
         const priorKey = `${at}|${stand}`;
-        if (!before.has(priorKey)) before.set(priorKey, read(at, { ...original }, units, stand));
-        const { out: outBefore, taken: takenBefore } = before.get(priorKey);
+        if (applied === 1 && !before.has(priorKey)) before.set(priorKey, read(at, { ...original }, units, stand));
+        const { out: outBefore, taken: takenBefore } = applied === 1 ? before.get(priorKey) : read(at, { ...original }, prevField, stand);
         // A control it gains on an enemy (a 授予技 that stuns): what keeping it up would gain over its own hits (as the race
         // weighs a control: lock × the enemy's worth less the share of its actions it takes × its own), on the best enemy.
         if (table.acts[at]) {
@@ -117956,7 +117961,9 @@ function conditionSubject(condition = {}, actor = {}, target = {}, context = {})
       const striking = unit => acting(unit) && !(idle && time < idle[unit]);
       // What a unit still does of its own actions (held by the enemies' controls, or spent keeping its own up).
       const burst = burstFrom ? burstFrom.map(start => start >= 0 && time >= start - 1e-9 && time < 1 - 1e-9 ? Math.min(10, 1 / Math.max(1e-9, 1 - start)) : 1) : null;
-      const free = unit => (1 - heldShare[unit]) * (1 - pace[unit]) * pressEff[unit] * surv[unit] * (burst ? burst[unit] : 1);
+      // pace 是每回合拿去维持的行动次数（1 ÷ 持续回合），pressEff 是这一步能动几次（节奏转移后可以大于 1、被压时小于 1）：相减，不按比例扣。
+      // 此前代价按次数（÷ pressEff）、扣出手按比例，1.44 次里维持 1 次把 1.44 次全扣光（ML0，11-30）。
+      const free = unit => (1 - heldShare[unit]) * Math.max(0, pressEff[unit] - pace[unit]) * surv[unit] * (burst ? burst[unit] : 1);
       // What of an attacker's hit a unit takes: its answer's share while it can answer; held (controlled — the hard control
       // lasts to the end of the round it took an action in, BattleRuntime consumeStructuredControlActiveBudget) or busy, it
       // takes the whole hit, as a unit that cannot act does in the table (r20FillPair).
@@ -118189,7 +118196,7 @@ function conditionSubject(condition = {}, actor = {}, target = {}, context = {})
                   gain += (1 - part.off) * worth[at] / Math.max(1e-6, brings[side] || 0) + (turnedOn ? part.def - 1 : 0) - Math.min(0, part.tick) / ownOut;
                 }
               }
-              gain = gain * option.chance - paid * worth[unit] / ownOut - option.pace * crewWorth / ownOut;
+              gain = gain * option.chance - Math.min(paid, pressEff[unit]) * (1 - heldShare[unit]) * surv[unit] * (burst ? burst[unit] : 1) * worth[unit] / ownOut - option.pace * crewWorth / ownOut;
               if ((info.ends[to] || 0) > time + 1e-9) up = Math.max(up, gain);
               else if (gain > best) { best = gain; pick = [option, to, crew]; }
             }
@@ -120489,13 +120496,16 @@ function conditionSubject(condition = {}, actor = {}, target = {}, context = {})
     const declaredNow = candidate?.declaration || {}, commitRow = Array.isArray(declaredNow.targetIds) && declaredNow.targetIds.length === 1 ? table.index.get(String(declaredNow.targetIds[0])) : undefined;
     const commit = (R20_PAIRING_ON || R20_GROUPS_ON) && idle && commitRow !== undefined && table.sides[commitRow] !== table.sides[actorRow] &&
       ['BASIC_ATTACK', 'RELEASE_SKILL'].includes(String(declaredNow.actionKind || '').toUpperCase()) ? { row: actorRow, to: commitRow } : null;
+    // 使用物品后本回合还能接着动（idle < 1，见上 RACE_CHAIN）：接着那一手照常出手，运行时也记进攻；此前一律按「这一手没打」记，以后份额 0.667 被压制放大
+    // （ML0，11-30：吃无用物品对普攻 推演 −0.25 / 实际 +0.14 ± 0.30，中位种子改后 0.25 → −0.07）。接不上的照旧记作没打。
+    const chainsOn = idle && String(declaredNow.actionKind || '').toUpperCase() === 'USE_ITEM' && idle[actorRow] < 1;
     const selfRate = idle
-      ? (['BASIC_ATTACK', 'RELEASE_SKILL'].includes(String(declaredNow.actionKind || '').toUpperCase())
+      ? (['BASIC_ATTACK', 'RELEASE_SKILL'].includes(String(declaredNow.actionKind || '').toUpperCase()) || chainsOn
         ? 1 : r20AttackRate(table.units[actorRow], 0)) : undefined;
     // INTENT_RATE：行动者以后的伤害份额——这一手按它的意图记一笔（带伤害 d / 打敌人不带伤害 c / 其他 w）。
     const selfDamage = selfRate !== undefined
       ? r20DamageShare(table.units[actorRow], ['BASIC_ATTACK', 'RELEASE_SKILL'].includes(String(declaredNow.actionKind || '').toUpperCase())
-        ? (String(declaredNow.actionKind).toUpperCase() === 'BASIC_ATTACK' || directImmediateSkillEffects(declaredNow.skill || {}).some(effect => effect?.原型 === '伤害结算') ? 'd' : 'c') : 'w') : undefined;
+        ? (String(declaredNow.actionKind).toUpperCase() === 'BASIC_ATTACK' || directImmediateSkillEffects(declaredNow.skill || {}).some(effect => effect?.原型 === '伤害结算') ? 'd' : 'c') : chainsOn ? 'd' : 'w') : undefined;
     // 接招也花时间（BattleRuntime 同规则，11-24）：这一手是用技能或普攻去接时，它的前摇记进行动者下一次主动行动的占用（plan.selfPress）。
     const answeringMove = String(request.actionOpportunity?.role || 'ACTIVE').trim().toUpperCase() === 'REACTION';
     const ownPress = answeringMove && actorRow !== undefined && table.units[actorRow]

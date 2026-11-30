@@ -1,6 +1,6 @@
 /* 此文件由 Build_Runtime_Bundles.cjs 生成，禁止直接编辑。 */
 ;
-/* sources-sha256: LWCS_Location_Path.js:d483d4dfbbe0ae338fc379acba9fb7b6a2cdeedb16573650dd58930ab08dd205|LWCS_Message_Semantics.js:e5f1994102ba6f4952bcb26b7738625c71017973f2394702fc741fcb512c074a|LWCS_Host_Compatibility.js:79f8a996a913b1ebd6f50fdbd3e11653e67142c69ddfda4e46f8ac55b7e8a608|LWCS_TT_AutoUpdate_Debug.js:eac053d8254946452ab7dd84782ebd3ef6051da9fdd2cbcff5318e5d22f8847e|LWCS_Database_Adapter.js:bd356163d184e6a6190653498cdc4e7f869cc218300cda0b611dfd26ec3c572a|mvu_logic_bridge.js:78e19aa2d875c19cd16757eb18aea57dadd106c8fde90271520410f4af2fe81f|cockpit/designer-model.js:2c9a7f9138937b4a78da5dd15b0ab3133d92f557760e2adc85d078199717a447|cockpit/locations.js:643eb8e5b8825c411b5467585e53e126be2f27cd4bf7ce247fe292a085a1ccf7|cockpit/cockpit.js:3918de44bc55238469a281fd0110d658159a97e0dc087f0e5f13c614b414d141|cockpit/pages-role.js:27bf5ed939a8ef0de80a10bb5a6c2114c41cd6f6ce0d8344d37fbfec3b95a0eb|cockpit/designer-sim.js:17f7d4c4048c846074f0ef7c06050b2addd43616466175bd38c370bc00c8dde4|cockpit/designer-ui.js:3186f2fe7ee869fba3ae8c23982d2557a0128152974a1f2763b82690b6be954b|cockpit/pages-ability.js:ea8009c57ae78294a2cd950b702533ac77b0f0c0c8979f0628ac07cf2dcfd710|cockpit/pages-supplies.js:4a0c021d1c0b4e4038dafb49ce66259c6d7230e0ba28cadbb23f833d01b7dfd5|cockpit/pages-map.js:a3cc0f336be9a112c227b6240933b32f12b4dd56fb316bf811fd18adca2d1ea8|cockpit/pages-world.js:14f0089a4d639c1aa625e70295bd5fba84299910f5f7cfe26747547d47adac82|cockpit/pages-terminal.js:8aabecf5ea039b0619e36c13bbb6f2b7b2053e8d730c69cf90b8ff1f6adb6af1|TradeUI_Module.js:c0421946e544aa53bc6035e4787ae28e391fa0281d47dd971eb0fb8a879ede74|ProfessionUI_Module.js:ba25aa1b65bb9da7020e3730ee57b7ecb92d06cdad338293cb5cb43ccb541afa|CompetitionPrivilegeUI_Module.js:8f21922d81f3b5b5de09a7e109ed8ad2978495b3910d5a2fb57274736174eca2|BattlePreview_Module.js:6445e62578df39c277bd11f26c9473428748d38f2d4240d21c596e2612b71db0|BehaviorDecisionPipeline_Module.js:c5bf45e392869a6ab1e0f7c46d9b3277f1517f3e7f090e7fdd8f58a360cb47f7|BattleDecision_Module.js:be01ede03ed7519ca90bc11f3ec1a2ac37dbcd4518e02aa53c17600628881e4b|BattleRuntime_Module.js:b4296a56471977e94a175479ad120c96c8b85bc5e60e91e21e5ed31dafab4e82|BattleReport_Module.js:17594cde2fb2243773f64c01349a96b33544ef1ac38e539afcd1ab88a58c2422|BattleUI_Module.js:41958cb7ae1c6c79bd8b78ec83a90a82c4519940c36b41b7741fddbd2cae4a61|Database_Module.js:8d26f2b0aa9d71f29415d5e2b75dce414eeadb9918d10e36db49d54d6829f60f */
+/* sources-sha256: LWCS_Location_Path.js:d483d4dfbbe0ae338fc379acba9fb7b6a2cdeedb16573650dd58930ab08dd205|LWCS_Message_Semantics.js:e5f1994102ba6f4952bcb26b7738625c71017973f2394702fc741fcb512c074a|LWCS_Host_Compatibility.js:79f8a996a913b1ebd6f50fdbd3e11653e67142c69ddfda4e46f8ac55b7e8a608|LWCS_TT_AutoUpdate_Debug.js:eac053d8254946452ab7dd84782ebd3ef6051da9fdd2cbcff5318e5d22f8847e|LWCS_Database_Adapter.js:bd356163d184e6a6190653498cdc4e7f869cc218300cda0b611dfd26ec3c572a|mvu_logic_bridge.js:78e19aa2d875c19cd16757eb18aea57dadd106c8fde90271520410f4af2fe81f|cockpit/designer-model.js:2c9a7f9138937b4a78da5dd15b0ab3133d92f557760e2adc85d078199717a447|cockpit/locations.js:643eb8e5b8825c411b5467585e53e126be2f27cd4bf7ce247fe292a085a1ccf7|cockpit/cockpit.js:3918de44bc55238469a281fd0110d658159a97e0dc087f0e5f13c614b414d141|cockpit/pages-role.js:27bf5ed939a8ef0de80a10bb5a6c2114c41cd6f6ce0d8344d37fbfec3b95a0eb|cockpit/designer-sim.js:17f7d4c4048c846074f0ef7c06050b2addd43616466175bd38c370bc00c8dde4|cockpit/designer-ui.js:3186f2fe7ee869fba3ae8c23982d2557a0128152974a1f2763b82690b6be954b|cockpit/pages-ability.js:ea8009c57ae78294a2cd950b702533ac77b0f0c0c8979f0628ac07cf2dcfd710|cockpit/pages-supplies.js:4a0c021d1c0b4e4038dafb49ce66259c6d7230e0ba28cadbb23f833d01b7dfd5|cockpit/pages-map.js:a3cc0f336be9a112c227b6240933b32f12b4dd56fb316bf811fd18adca2d1ea8|cockpit/pages-world.js:14f0089a4d639c1aa625e70295bd5fba84299910f5f7cfe26747547d47adac82|cockpit/pages-terminal.js:8aabecf5ea039b0619e36c13bbb6f2b7b2053e8d730c69cf90b8ff1f6adb6af1|TradeUI_Module.js:c0421946e544aa53bc6035e4787ae28e391fa0281d47dd971eb0fb8a879ede74|ProfessionUI_Module.js:ba25aa1b65bb9da7020e3730ee57b7ecb92d06cdad338293cb5cb43ccb541afa|CompetitionPrivilegeUI_Module.js:8f21922d81f3b5b5de09a7e109ed8ad2978495b3910d5a2fb57274736174eca2|BattlePreview_Module.js:6445e62578df39c277bd11f26c9473428748d38f2d4240d21c596e2612b71db0|BehaviorDecisionPipeline_Module.js:c5bf45e392869a6ab1e0f7c46d9b3277f1517f3e7f090e7fdd8f58a360cb47f7|BattleDecision_Module.js:20be3f941de929d749a6b74b835da7a085c8a63a08ae5a3e16ec23b71207f544|BattleRuntime_Module.js:b4296a56471977e94a175479ad120c96c8b85bc5e60e91e21e5ed31dafab4e82|BattleReport_Module.js:17594cde2fb2243773f64c01349a96b33544ef1ac38e539afcd1ab88a58c2422|BattleUI_Module.js:41958cb7ae1c6c79bd8b78ec83a90a82c4519940c36b41b7741fddbd2cae4a61|Database_Module.js:8d26f2b0aa9d71f29415d5e2b75dce414eeadb9918d10e36db49d54d6829f60f */
 ;
 /* source: LWCS_Location_Path.js */
 /* LWCS 地点路径：存档地点树的共用解析（交易模块、桥接、座舱共用） */
@@ -138944,8 +138944,11 @@ function conditionSubject(condition = {}, actor = {}, target = {}, context = {})
     // changed panel read as the unit's own (an enemy's +40% buff taken off it changed nothing).
     const before = new Map();
     const readParts = (row, views, inverse, once = false) => {
-      const now = units.slice();
+      // 一次改变挂在几个人身上（敌方减益 + 自己隐匿）：一份一份挂上去量，前面挂过的算在「原样」里。此前每个人都拿「全挂上」对「全没挂」量，
+      // 敌 → 我这一格的变化在敌方出力 off 和我方挨打 def 里各记一遍（一份隐匿记成两份 0.1，ML0，11-30）。
+      const now = units.slice(), field = units.slice();
       for (const [at, view] of views) now[at] = view;
+      let applied = 0;
       const parts = [];
       // Read on the pairs that weigh most in the table (each a cell's whole skill list valued, the dearest part of the
       // table): the enemy the unit hits hardest, the enemy that hits it hardest, the unit of its side it helps most.
@@ -138980,11 +138983,13 @@ function conditionSubject(condition = {}, actor = {}, target = {}, context = {})
         const stand = ['def', 'agi'].some(key => preview.readCombatStat(view, key) !== preview.readCombatStat(original, key)) ||
           Object.entries(view.状态效果 || {}).some(([key, state]) => prior[key] !== state && Object.values(state?.战斗效果 || {}).some(Boolean)) ||
           Object.entries(prior).some(([key, state]) => view.状态效果?.[key] !== state && Object.values(state?.战斗效果 || {}).some(Boolean));
-        let { out, taken } = read(at, view, now, stand);
+        const prevField = applied ? field.slice() : units;
+        field[at] = view; applied += 1;
+        let { out, taken } = read(at, view, field, stand);
         // The unit as it is, read on a copy (the base action values cached for it are the table's, read with the context).
         const priorKey = `${at}|${stand}`;
-        if (!before.has(priorKey)) before.set(priorKey, read(at, { ...original }, units, stand));
-        const { out: outBefore, taken: takenBefore } = before.get(priorKey);
+        if (applied === 1 && !before.has(priorKey)) before.set(priorKey, read(at, { ...original }, units, stand));
+        const { out: outBefore, taken: takenBefore } = applied === 1 ? before.get(priorKey) : read(at, { ...original }, prevField, stand);
         // A control it gains on an enemy (a 授予技 that stuns): what keeping it up would gain over its own hits (as the race
         // weighs a control: lock × the enemy's worth less the share of its actions it takes × its own), on the best enemy.
         if (table.acts[at]) {
@@ -141238,7 +141243,9 @@ function conditionSubject(condition = {}, actor = {}, target = {}, context = {})
       const striking = unit => acting(unit) && !(idle && time < idle[unit]);
       // What a unit still does of its own actions (held by the enemies' controls, or spent keeping its own up).
       const burst = burstFrom ? burstFrom.map(start => start >= 0 && time >= start - 1e-9 && time < 1 - 1e-9 ? Math.min(10, 1 / Math.max(1e-9, 1 - start)) : 1) : null;
-      const free = unit => (1 - heldShare[unit]) * (1 - pace[unit]) * pressEff[unit] * surv[unit] * (burst ? burst[unit] : 1);
+      // pace 是每回合拿去维持的行动次数（1 ÷ 持续回合），pressEff 是这一步能动几次（节奏转移后可以大于 1、被压时小于 1）：相减，不按比例扣。
+      // 此前代价按次数（÷ pressEff）、扣出手按比例，1.44 次里维持 1 次把 1.44 次全扣光（ML0，11-30）。
+      const free = unit => (1 - heldShare[unit]) * Math.max(0, pressEff[unit] - pace[unit]) * surv[unit] * (burst ? burst[unit] : 1);
       // What of an attacker's hit a unit takes: its answer's share while it can answer; held (controlled — the hard control
       // lasts to the end of the round it took an action in, BattleRuntime consumeStructuredControlActiveBudget) or busy, it
       // takes the whole hit, as a unit that cannot act does in the table (r20FillPair).
@@ -141471,7 +141478,7 @@ function conditionSubject(condition = {}, actor = {}, target = {}, context = {})
                   gain += (1 - part.off) * worth[at] / Math.max(1e-6, brings[side] || 0) + (turnedOn ? part.def - 1 : 0) - Math.min(0, part.tick) / ownOut;
                 }
               }
-              gain = gain * option.chance - paid * worth[unit] / ownOut - option.pace * crewWorth / ownOut;
+              gain = gain * option.chance - Math.min(paid, pressEff[unit]) * (1 - heldShare[unit]) * surv[unit] * (burst ? burst[unit] : 1) * worth[unit] / ownOut - option.pace * crewWorth / ownOut;
               if ((info.ends[to] || 0) > time + 1e-9) up = Math.max(up, gain);
               else if (gain > best) { best = gain; pick = [option, to, crew]; }
             }
@@ -143771,13 +143778,16 @@ function conditionSubject(condition = {}, actor = {}, target = {}, context = {})
     const declaredNow = candidate?.declaration || {}, commitRow = Array.isArray(declaredNow.targetIds) && declaredNow.targetIds.length === 1 ? table.index.get(String(declaredNow.targetIds[0])) : undefined;
     const commit = (R20_PAIRING_ON || R20_GROUPS_ON) && idle && commitRow !== undefined && table.sides[commitRow] !== table.sides[actorRow] &&
       ['BASIC_ATTACK', 'RELEASE_SKILL'].includes(String(declaredNow.actionKind || '').toUpperCase()) ? { row: actorRow, to: commitRow } : null;
+    // 使用物品后本回合还能接着动（idle < 1，见上 RACE_CHAIN）：接着那一手照常出手，运行时也记进攻；此前一律按「这一手没打」记，以后份额 0.667 被压制放大
+    // （ML0，11-30：吃无用物品对普攻 推演 −0.25 / 实际 +0.14 ± 0.30，中位种子改后 0.25 → −0.07）。接不上的照旧记作没打。
+    const chainsOn = idle && String(declaredNow.actionKind || '').toUpperCase() === 'USE_ITEM' && idle[actorRow] < 1;
     const selfRate = idle
-      ? (['BASIC_ATTACK', 'RELEASE_SKILL'].includes(String(declaredNow.actionKind || '').toUpperCase())
+      ? (['BASIC_ATTACK', 'RELEASE_SKILL'].includes(String(declaredNow.actionKind || '').toUpperCase()) || chainsOn
         ? 1 : r20AttackRate(table.units[actorRow], 0)) : undefined;
     // INTENT_RATE：行动者以后的伤害份额——这一手按它的意图记一笔（带伤害 d / 打敌人不带伤害 c / 其他 w）。
     const selfDamage = selfRate !== undefined
       ? r20DamageShare(table.units[actorRow], ['BASIC_ATTACK', 'RELEASE_SKILL'].includes(String(declaredNow.actionKind || '').toUpperCase())
-        ? (String(declaredNow.actionKind).toUpperCase() === 'BASIC_ATTACK' || directImmediateSkillEffects(declaredNow.skill || {}).some(effect => effect?.原型 === '伤害结算') ? 'd' : 'c') : 'w') : undefined;
+        ? (String(declaredNow.actionKind).toUpperCase() === 'BASIC_ATTACK' || directImmediateSkillEffects(declaredNow.skill || {}).some(effect => effect?.原型 === '伤害结算') ? 'd' : 'c') : chainsOn ? 'd' : 'w') : undefined;
     // 接招也花时间（BattleRuntime 同规则，11-24）：这一手是用技能或普攻去接时，它的前摇记进行动者下一次主动行动的占用（plan.selfPress）。
     const answeringMove = String(request.actionOpportunity?.role || 'ACTIVE').trim().toUpperCase() === 'REACTION';
     const ownPress = answeringMove && actorRow !== undefined && table.units[actorRow]
