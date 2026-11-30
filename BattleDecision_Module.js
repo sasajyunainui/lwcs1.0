@@ -7071,9 +7071,9 @@
 
   // 等待连携（Z26，纪要第十一节用户 A）：轮到自己的主动机会先不出手，排到队友出手之后马上行动，同一回合、每回合一次；只等队友、不等敌人。
   // 能等谁：自己是排队的自然机会、没等过、没在蓄力 / 积蓄 / 冥想 / 融合；队友这回合还没轮到、能行动、没在蓄力、也不在等别人。
-  const WAIT_FOR_ALLY = () => Number(root.__LWCS_TUNE__?.WAIT_FOR_ALLY ?? 0) > 0, WAIT_ALLIES_MAX = 3;
+  const WAIT_ALLIES_MAX = 3;
   function waitableAllies(worldSnapshot, actor, allies = []) {
-    if (!WAIT_FOR_ALLY() || !actor || actor.蓄力技能) return [];
+    if (!actor || actor.蓄力技能) return [];
     const round = Number(worldSnapshot?.回合 || 0), mine = actor.__battleRuntime?.naturalOpportunity;
     if (!mine || Number(mine.round) !== round || Number(actor.__battleRuntime?.waited?.round || 0) === round || preview.elementAccumOf?.(actor) ||
       actor.状态效果?.[preview.MEDITATION_KEY] || preview.fusionChargeHost?.(worldSnapshot, actor)) return [];
@@ -8224,6 +8224,13 @@
     candidates.push(...gearStrikeCandidates(actor, worldSnapshot, actorId));
     // 投出武器（BattlePreview recallOptions）：把投出去的武器召回手里。
     if (preview.recallOptions) preview.recallOptions(actor, worldSnapshot).forEach(option => {
+      const id = `${actorId}:release:${option.slot}`;
+      candidates.push({ candidateId: id, equipmentSignature: `release:${option.slot}`,
+        declaration: { actionId: id, actorId, actionKind: 'EQUIP', targetIds: [actorId], releaseSlot: option.slot, equipmentSignature: `release:${option.slot}`,
+          skill: { name: option.name, 魂技名: option.name, 前摇: option.windup, 消耗: '无', 效果描述: option.description, _效果数组: [option.effect] } } });
+    });
+    // 召回召唤物（Z28, BattlePreview summonRecallOptions）：占一次普攻前摇的行动。
+    if (preview.summonRecallOptions) preview.summonRecallOptions(actor, worldSnapshot).forEach(option => {
       const id = `${actorId}:release:${option.slot}`;
       candidates.push({ candidateId: id, equipmentSignature: `release:${option.slot}`,
         declaration: { actionId: id, actorId, actionKind: 'EQUIP', targetIds: [actorId], releaseSlot: option.slot, equipmentSignature: `release:${option.slot}`,
@@ -41667,11 +41674,14 @@
   // 护卫（BattlePreview resolveTargets: a single-target hostile effect on a unit under 护卫 goes to the one who guards it while
   // that one can act): the row of the unit that covers this one, and the rounds the state has left (11-16 行为检查目录第 4 题
   // 「保护关系被打破」：推演原先不知道护卫，只有候选那一下转给护卫者，此后照打被护者).
+  const r20SummonOrders = (units, ids) => { const out = {}; units.forEach((unit, row) => { const target = String(unit?.__集火目标 || ''), at = target ? ids.indexOf(target) : -1; if (at >= 0) out[row] = at; }); return Object.keys(out).length ? out : null; };
+  const r20GuardOnly = unit => preview.isSummonUnit(unit) && String(unit?.行动模式 || '').trim() === '护卫';
   const r20Cover = (unit, units, sides, row) => {
     for (const state of Object.values(unit?.状态效果 || {})) {
       if (String(state?.状态 || state?.状态名称 || '').trim() !== '护卫') continue;
-      const name = String(state?.来源角色 || '').trim();
-      const guard = name ? units.findIndex((other, index) => index !== row && sides[index] === sides[row] && preview.unitName(other) === name) : -1;
+      const name = String(state?.来源角色 || '').trim(), id = String(state?.来源ID || '').trim();
+      const byId = id ? units.findIndex((other, index) => index !== row && sides[index] === sides[row] && preview.unitId(other) === id) : -1;
+      const guard = byId >= 0 ? byId : name ? units.findIndex((other, index) => index !== row && sides[index] === sides[row] && preview.unitName(other) === name) : -1;
       if (guard < 0) continue;
       const rounds = Number(state.duration ?? state.持续回合);
       // 持续守护（运行时 11-23 起照此）：一直护着，守护者出手后按份额拦（与守护候选同一种掩护，guard: true）。
@@ -43434,7 +43444,7 @@
     const burstFrom = burstOn ? plan.idle.map((value, row) => row !== burstActor && value > 1e-9 && value < 1 - 1e-9 ? value : -1) : null;
     const idle = plan?.idle || null, strikeAt = plan?.strikeAt || null;
     const landUnits = (plan?.base || facts).cellUnits || (plan?.base || facts).units || null;
-    const landTable = plan?.base || facts;
+    const landTable = plan?.base || facts, orders = landTable.orders || null, guardOnly = plan?.guardOnly || facts.guardOnly || null;
     if (landUnits && !r20LandCache.has(landTable)) r20LandCache.set(landTable, new Map());
     const landCache = landUnits ? r20LandCache.get(landTable) : null;
     // 伤害方差用的命中（FALL_DIST）：目标按它平时的应对接（被控、蓄力或表外的单位必中），再乘出手者的命中判定，按对缓存。
@@ -43822,7 +43832,7 @@
       const srcHit = plan?.falls ? Array.from({ length: count }, () => new Array(6).fill(0)) : null;
       const srcOf = attacker => attacker === rateActor ? 0 : sides[attacker] === sides[rateActor] ? 1 : 2;
       // 运行时守护一直按份额拦（11-23），推演也不再只在被保护者危险时才掩护。
-      const striking = unit => acting(unit) && !(idle && time < idle[unit]);
+      const striking = unit => acting(unit) && !(idle && time < idle[unit]) && !(guardOnly && guardOnly[unit]);
       // What a unit still does of its own actions (held by the enemies' controls, or spent keeping its own up).
       const burst = burstFrom ? burstFrom.map(start => start >= 0 && time >= start - 1e-9 && time < 1 - 1e-9 ? Math.min(10, 1 / Math.max(1e-9, 1 - start)) : 1) : null;
       // pace 是每回合拿去维持的行动次数（1 ÷ 持续回合），pressEff 是这一步能动几次（节奏转移后可以大于 1、被压时小于 1）：相减，不按比例扣。
@@ -44184,7 +44194,9 @@
         // 分工（r20RaceRoleSets）：集火目标不在自己分工里，就打分工里排序最高的（还站着的）。
         const roleSet = roleSets?.[unit] && [...roleSets[unit]].some(row => left[row] > 1e-9) ? roleSets[unit] : null;
         let aimAt = focus[foe].unit;
-        if (roleSet && !roleSet.has(aimAt)) {
+        const ordered = plan?.order?.[unit] ?? orders?.[unit] ?? -1, commanded = ordered >= 0 && left[ordered] > 1e-9;
+        if (commanded) aimAt = ordered;
+        else if (roleSet && !roleSet.has(aimAt)) {
           let best = -1;
           for (const row of roleSet) if (left[row] > 1e-9 && (best < 0 || rankOf[row] > rankOf[best])) best = row;
           if (best >= 0) aimAt = best;
@@ -44910,6 +44922,9 @@
       shieldLeft: units.map((unit, row) => r20Shield(unit, against[sides[row]]) / Math.max(1, preview.readHpMax(unit))),
       alive: new Array(count).fill(1), guard: units.map(unit => r20Guard(unit)), revive: units.map(unit => r20Revive(unit)),
       cover: units.map((unit, row) => r20Cover(unit, units, sides, row)),
+      // 护卫模式的召唤物只守不打（运行时护卫不跟着主人出手；此前推演里照样每回合打一下，Z28 12-01）。
+      guardOnly: units.map(r20GuardOnly),
+      orders: r20SummonOrders(units, ids),
       // The deciding unit: its action this round is the one being valued (r20Race keeps it from keeping a change up before 1).
       actorRow: ids.indexOf(String(request.actorId)),
       drain: units.map(unit => r20Absorb(unit).dealt), host: units.map((unit, row) => r20HostRow(unit, units, ids, sides, row)), skippedSkills: skipped.count,
@@ -45146,6 +45161,7 @@
     const mode = declaration.engagement?.mode === 'CLASH' ? '对轰' : declaration.engagement?.mode === 'PREEMPT' ? '抢先' : declaration.flank === true ? '绕后' : declaration.feintStrike ? '虚招' :
       declaration.throwWeapon ? `掷出${declaration.throwWeapon.name ? `【${declaration.throwWeapon.name}】` : '武器'}` : declaration.recallStrike === true ? '召回顺势一击' : declaration.hitAndRun === true ? '打完就走' : '';
     if (declaration.bait === true) return '卖破绽';
+    if (declaration.waitFor) return `等${world ? r20UnitLabel(world, String(declaration.waitFor.unitId || '')) : String(declaration.waitFor.unitId || '').split(':').pop()}先出手`;
     if (declaration.humanShield) return `人盾·${world ? r20UnitLabel(world, String(declaration.humanShield.unitId || '')) : String(declaration.humanShield.unitId || '').split(':').pop()}`;
     const label = kind === 'EQUIP' && declaration.releaseSlot ? (declaration.releaseSlot === '武魂' ? '开武魂' : /^砸(?:装备)?·/.test(String(declaration.releaseSlot)) ? name || '砸控制物' : String(declaration.releaseSlot))
       : declaration.concede === true ? '认输' : kind === 'DEFEND' && declaration.deflect === true ? '卸力' : kind === 'EVADE' && declaration.retreat === true ? '后撤闪避' : name || R20_KIND_LABELS[kind] || kind;
@@ -45435,6 +45451,58 @@
       }
     }
     return gains;
+  }
+  // 召唤物指令的评估（Z28）：选定这一手之后，就着它的推演（同一份 facts / plan）把指令各改一遍重推一次，比不改好就带上——不占行动、每回合一次一只。
+  //   挡刀 = 推演里那个人的单体来招由召唤物接（cover）、召唤物不出手；集火 = 召唤物只瞄指定的敌人；跟随 = 撤掉挡刀 / 集火。
+  let r20CommandProbe = null;
+  const R20_COMMAND_MARGIN = 0.01;
+  function r20ProbeCommands(probe, table, facts, plan, own) {
+    const bare = { ...plan, ledger: undefined, falls: undefined, report: undefined };
+    const race = (nextFacts, extra) => r20Race(nextFacts, own, { ...bare, ...extra });
+    probe.base += r20BranchWeight * race(facts, {});
+    for (const option of probe.options) {
+      const row = table.index.get(option.summonId), target = option.targetId ? table.index.get(option.targetId) : undefined;
+      if (row === undefined || option.order !== 'FOLLOW' && target === undefined) { option.race = NaN; continue; }
+      const cover = (facts.cover || []).map(entry => (entry?.row === row ? null : entry)), guardOnly = (facts.guardOnly || table.ids.map(() => false)).slice();
+      guardOnly[row] = option.order === 'GUARD' || option.home === '护卫';
+      const order = { ...(table.orders || {}) };
+      delete order[row];
+      if (option.order === 'GUARD') cover[target] = { row, until: Infinity };
+      if (option.order === 'FOCUS') order[row] = target;
+      option.race += r20BranchWeight * race({ ...facts, cover }, { guardOnly, order });
+    }
+  }
+  function r20SummonCommand(request, result, candidate) {
+    if (!result || !candidate || String(request.actionOpportunity?.role || 'ACTIVE').toUpperCase() !== 'ACTIVE' || candidate.declaration?.waitFor) return null;
+    const world = request.visibleWorld, actor = findUnitInWorld(world, request.actorId);
+    if (!actor || preview.isSummonUnit(actor) || Number(actor.__battleRuntime?.summonCommandRound || 0) === Number(world?.回合 || 0)) return null;
+    const summons = preview.ownSummonsOf?.(world, actor) || [];
+    if (!summons.length) return null;
+    const own = request.actorSide, units = preview.listUnits(world).filter(entry => preview.isBattleCapable(entry.unit) && !preview.isSummonUnit(entry.unit));
+    const allies = units.filter(entry => entry.side === own).map(entry => preview.unitId(entry.unit)), foes = units.filter(entry => entry.side !== own).map(entry => preview.unitId(entry.unit));
+    // 同一招召来的一群（名字带 #序号）一回合也只能改一只：挡刀挑生命最高的，集火、跟随同样。
+    const groups = new Map();
+    for (const summon of summons) {
+      const ward = units.find(entry => Object.values(entry.unit.状态效果 || {}).some(state => String(state?.__召唤指令 || '') === preview.unitId(summon)));
+      const key = [preview.unitName(summon).split('#')[0], summon.行动模式, summon.__集火目标 || '', ward ? preview.unitId(ward.unit) : ''].join('|');
+      const known = groups.get(key);
+      if (!known || preview.readHp(summon) > preview.readHp(known.summon)) groups.set(key, { summon, ward: ward ? preview.unitId(ward.unit) : '' });
+    }
+    const options = [];
+    for (const { summon, ward } of groups.values()) {
+      const summonId = preview.unitId(summon), home = String(summon.__原行动模式 || summon.行动模式 || '').trim(), focus = String(summon.__集火目标 || '');
+      for (const id of allies.slice(0, 4)) if (id !== ward && !(home === '护卫' && id === String(request.actorId))) options.push({ summonId, order: 'GUARD', targetId: id, home, race: 0 });
+      if (home === '协同攻击') for (const id of foes.slice(0, 4)) if (id !== focus) options.push({ summonId, order: 'FOCUS', targetId: id, home, race: 0 });
+      if (ward || focus) options.push({ summonId, order: 'FOLLOW', targetId: '', home, race: 0 });
+      if (options.length >= 12) break;
+    }
+    if (!options.length) return null;
+    const before = r20CommandProbe, probe = { base: 0, options };
+    r20CommandProbe = probe;
+    try { r20Shadow(request, result, candidate); } finally { r20CommandProbe = before; }
+    const best = options.filter(option => Number.isFinite(option.race)).sort((left, right) => right.race - left.race)[0];
+    if (r20LedgerCurrent) r20LedgerNote('召唤物指令', { base: r20LedgerNum(probe.base), options: options.map(option => ({ by: option.summonId, order: option.order, to: option.targetId, race: r20LedgerNum(option.race) })) });
+    return best && best.race > probe.base + R20_COMMAND_MARGIN ? { summonId: best.summonId, order: best.order, ...(best.targetId ? { targetId: best.targetId } : {}) } : null;
   }
   function r20ActorReleasedRequest(request) {
     let released = r20ActorReleasedRequests.get(request);
@@ -46480,10 +46548,13 @@
       remaining[actorRow] = keptLeft;
       if (trace) trace.hitRun = { fail: Number(hitRunCaught.fail.toFixed(4)), partial: Number(hitRunCaught.partial.toFixed(4)), strike: Number(hitRunCaught.strike.toFixed(4)), left: Number(left.toFixed(4)), down: Number(down.toFixed(4)) };
     } else if (hitRunCaught && trace) trace.hitRun = { fail: 0, partial: 0, strike: 0, safe: true };
+    // 召回召唤物（Z28）：它这一手之后离场。
+    const recalledId = String(declaration?.releaseSlot || '').startsWith('召回召唤物·') ? String(declaration.releaseSlot).slice('召回召唤物·'.length) : '';
+    if (recalledId) { const row = table.index.get(recalledId); if (row !== undefined) { alive[row] = 0; remaining[row] = 0; seen += 1; } }
     // 造物存货（ML2）：这一手之后包里多 / 少的那份进推演的维持选项，不再另加手定的 stock。
     const assistAfter = actorRow !== undefined ? r20AssistAfter(table, candidate, actorRow) : table.assist;
     if (assistAfter !== table.assist) seen += 1;
-    const facts = { assist: assistAfter, laid, cover, sides: sidesNow, out, support, stop, control, keep, keepBack, answer, answerOpen, openBack, back, turn, host, remaining, stamina, shieldLeft, alive, guard, revive, drain, tick, tickRounds, reflect, hpMax, horizon: table.horizon, late: lateCells,
+    const facts = { assist: assistAfter, laid, guardOnly: unitsNow.map(r20GuardOnly), cover, sides: sidesNow, out, support, stop, control, keep, keepBack, answer, answerOpen, openBack, back, turn, host, remaining, stamina, shieldLeft, alive, guard, revive, drain, tick, tickRounds, reflect, hpMax, horizon: table.horizon, late: lateCells,
       ...(openHit ? { openHit } : {}), ...(killNote ? { killNote } : {}), ...r20Locks(after, unitsNow, rebuilt.map(([row]) => row), table) };
     const changed = new Array(count).fill(false);
     for (const [row] of rebuilt) if (!unchangedRows.has(row)) changed[row] = true;
@@ -46628,6 +46699,7 @@
     delete plan.injuryChecks;
     if (plan.report) delete plan.report;
     mark('raceMs');
+    if (r20CommandProbe) r20ProbeCommands(r20CommandProbe, table, facts, plan, own);
     const race = raced - Number(table.score[own] || 0);
     // 输定时仍护身（Z48 B，用户 11-29「先按你推荐来」）：推演输面超过 R20_GUARD_DOOM_FROM 后，按超出的程度加一项「这一手前后行动者剩余的变化
     // × DOOM_GUARD」——只看眼前这一下少掉多少，不奖励拖时间，只在估值差小于它时起作用。只在当下能退场（认输 / 撤离）时：与 DOOM_SPEND（11-25
@@ -49318,12 +49390,14 @@
     const spiritFirst = providerDepth === 1 && !lockedChoice && r20SpiritFirstApplies(request, frozenById.get(selectedId))
       ? r20Shadow(request, (valuationPreviewResultsById || previewResultsById)?.[selectedId], frozenById.get(selectedId))?.spiritFirst === true : false;
     const releaseGuardFlag = !!(guardRelease && guardRelease.release > guardRelease.keep + 1e-6);
+    // 召唤物指令（Z28）：同样只在最外层、非玩家锁定的 AI 决策上，选定这一手之后评估。
+    const summonCommand = providerDepth === 1 && !lockedChoice ? r20SummonCommand(request, (valuationPreviewResultsById || previewResultsById)?.[selectedId], frozenById.get(selectedId)) : null;
     // 等待连携（Z26）：等的是哪一手、推演算出的连携得失跟着声明走，队友的决策读它（r20AwaitedGains）。
     const waitPlan = frozenById.get(selectedId)?.declaration?.waitFor ? r20WaitPlans.get(frozenById.get(selectedId)) || null : null;
     const selectedRecord = Object.freeze({
       ...selected,
-      ...(releaseGuardFlag || spiritFirst || waitPlan ? { declaration: Object.freeze({ ...(selected.declaration || {}), ...(releaseGuardFlag ? { releaseGuard: true } : {}), ...(spiritFirst ? { releaseSpirit: true } : {}),
-        ...(waitPlan ? { waitPlan: Object.freeze({ ...waitPlan }) } : {}) }) } : {}),
+      ...(releaseGuardFlag || spiritFirst || waitPlan || summonCommand ? { declaration: Object.freeze({ ...(selected.declaration || {}), ...(releaseGuardFlag ? { releaseGuard: true } : {}), ...(spiritFirst ? { releaseSpirit: true } : {}),
+        ...(waitPlan ? { waitPlan: Object.freeze({ ...waitPlan }) } : {}), ...(summonCommand ? { summonCommand: Object.freeze(summonCommand) } : {}) }) } : {}),
       ...(counterOpportunity ? { counterDeclineFallback: counterDeclineFlag } : {}),
       actionFamily: actionFamilyOf(frozenById.get(selectedId) || selected),
       selectedActionName: String(
@@ -49720,8 +49794,8 @@
     }
     const expectedFingerprint = request.candidateFingerprintMap[selectedCandidateId];
     // 守护放手（releaseGuard，r20GuardReleaseValue）是选定后附上的执行标记，不属于候选本身，不进指纹。
-    const { releaseGuard: _releaseGuard, releaseSpirit: _releaseSpirit, waitPlan: _waitPlan, ...fingerprintDeclaration } = selectedDeclaration;
-    if (declarationFingerprint(selectedDeclaration.releaseGuard === true || selectedDeclaration.releaseSpirit === true || selectedDeclaration.waitPlan ? fingerprintDeclaration : selectedDeclaration) !== expectedFingerprint) {
+    const { releaseGuard: _releaseGuard, releaseSpirit: _releaseSpirit, waitPlan: _waitPlan, summonCommand: _summonCommand, ...fingerprintDeclaration } = selectedDeclaration;
+    if (declarationFingerprint(selectedDeclaration.releaseGuard === true || selectedDeclaration.releaseSpirit === true || selectedDeclaration.waitPlan || selectedDeclaration.summonCommand ? fingerprintDeclaration : selectedDeclaration) !== expectedFingerprint) {
       throw new Error('DECLARATION_FINGERPRINT_MISMATCH');
     }
     return Object.freeze({
@@ -49778,6 +49852,7 @@
     checkSkillCostAffordable,
     enumerateCandidates,
     targetProfile,
+    typicalSystemStat,
     buildInitialBelief,
     buildDecisionWorld,
     mechanicKey,

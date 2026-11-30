@@ -7155,6 +7155,7 @@
     'level', 'str', 'def', 'agi', 'vit', 'vit_max', 'sp', 'sp_max', 'men', 'men_max',
     '状态', '状态效果', '持续效果', '__战斗失能原因', '__技能限制运行态', '__battleRuntime', '__definitionHash',
     '蓄力技能', 'cast_time', 'cast_time_left', '蓄力剩余', '_current_cast_time', 'action_declared', 'is_controlled',
+    '__集火目标', '__原行动模式', '__召唤消耗',
   ]);
   const summonMirrorBattleFields = Object.freeze([
     'naturalOpportunity', 'activeDefenseStance', 'attackOpening', 'guardBroken', 'passiveApplications', 'itemPassiveTriggeredSkills',
@@ -10938,6 +10939,12 @@
     const table = ensureStructuredSummonTable(combatData);
     const facts = [];
     const summons = [];
+    // 召回（Z28）要退的：这一招的启动消耗按只数分摊。
+    const summonCost = {};
+    for (const [resource, amount] of Object.entries(previewRuntime.readSkillCostStages?.(declaration?.skill || {}, { costActor: actor })?.启动 || {})) {
+      const paid = Math.max(0, Number(previewRuntime.resolveSkillResourceCost(actor, resource, amount)) || 0) / count;
+      if (paid > 0 && /魂力|精神力/.test(resource)) summonCost[/精神/.test(resource) ? '精神力' : '魂力'] = paid;
+    }
     for (let index = 0; index < count; index += 1) {
       const displayName = count > 1 ? `${baseName}#${index + 1}` : baseName;
       const effectInstanceId = String(
@@ -11011,7 +11018,7 @@
       const stateKey = `召唤:${displayName}`;
       // 召唤面板（11-17）: a creature's own panel when the effect carries one (BattlePreview summonFixedPanel).
       // 模板召唤按锚点等级与所选系别（BattlePreview templateSummonPanel）；召唤面板优先。
-      const fixed = previewRuntime.summonFixedPanel(effect) || previewRuntime.templateSummonPanel?.(actor, effect, declaration?.summonClass) || null;
+      const fixed = previewRuntime.summonFixedPanel(effect) || previewRuntime.bondedSummonPanel?.(actor, effect) || previewRuntime.templateSummonPanel?.(actor, effect, declaration?.summonClass) || null;
       const hpMax = fixed ? fixed.hp : Math.max(1, Math.floor(panelOf('hp', 'vit_max') * inheritRatio));
       const staminaMax = fixed ? fixed.vit : Math.max(1, Math.floor(panelOf('体力', 'vit_max') * inheritRatio));
       const soulMax = fixed ? fixed.sp : Math.max(1, Math.floor(panelOf('魂力', 'sp_max') * inheritRatio));
@@ -11047,6 +11054,7 @@
         def: fixed ? fixed.def : Math.max(1, Math.floor(panelOf('stat', 'def') * inheritRatio)),
         agi: fixed ? fixed.agi : Math.max(1, Math.floor(panelOf('stat', 'agi') * inheritRatio)),
         ...(backlash ? { __死亡反噬: backlash } : {}),
+        ...(Object.keys(summonCost).length ? { __召唤消耗: { ...summonCost } } : {}),
         状态: { 存活: true }, 状态效果: {}, 持续效果: {},
         __definitionHash: definitionHash,
         技能列表: Array.isArray(effect?.技能列表) && effect.技能列表.length
@@ -11969,6 +11977,11 @@
       if (actionRole === 'ACTIVE' && declaration?.releaseSpirit === true && previewRuntime.spiritUnreleased?.(actor)) {
         const releaseFact = releaseSpiritInPlace(combatData, actor, { actionType: 'EQUIP', actorControl, actionRole, actionId: actionEvent.actionId, chainNodeId: actionEvent.chainNodeId });
         if (releaseFact) facts.push(releaseFact);
+      }
+      // 召唤物指令（Z28）：声明带着指令，出手前先改（不占行动）。
+      if (actionRole === 'ACTIVE' && declaration?.summonCommand) {
+        const commandFact = applySummonCommand(combatData, actor, declaration.summonCommand, { actorControl, actionId: actionEvent.actionId, chainNodeId: actionEvent.chainNodeId });
+        if (commandFact) facts.push(commandFact);
       }
       if (actionRole === 'ACTIVE') {
         sweepFallenGuards(combatData);
@@ -14285,6 +14298,25 @@
           }
           return;
         }
+        // 召回召唤物（Z28）：召唤物离场，按它剩下的生命退一半召唤消耗。
+        const summonRecall = previewRuntime.summonRecallOf?.(effect);
+        if (summonRecall) {
+          const summon = previewRuntime.ownSummonsOf(combatData, actor).find(unit => isUnitIdentityMatch(unit, summonRecall.id));
+          const refund = summon ? previewRuntime.summonRecallRefund(summon) : {};
+          if (summon) {
+            liftSummonGuard(combatData, previewRuntime.unitId(summon));
+            for (const [resource, amount] of Object.entries(refund)) writeCombatResource(actor, resource === '精神力' ? 'men' : 'sp', previewRuntime.readResource(actor, resource) + amount);
+          }
+          facts.push(writeLedgerEvent(combatData, {
+            eventKind: 'state_apply', round: Number(combatData?.回合 || 0), actorId: previewRuntime.unitId(actor), actorName: previewRuntime.unitName(actor),
+            targetId: summon ? previewRuntime.unitId(summon) : previewRuntime.unitId(actor), targetName: String(summonRecall.name || '召唤物'), actionName, actionType: actionKind, actorControl, actionRole,
+            actionId: actionEvent.actionId, sourceActionId: actionEvent.actionId, result: summon ? 'applied' : 'no_effect', resultState: summon ? 'SUCCESS' : 'NO_EFFECT',
+            effectPrototype: prototype, factType: 'STATE', sourceEffectId, operation: 'STATE_APPLY',
+            meta: { source: 'structured_runtime', effectIndex, stateName: '召回召唤物', summonKey: summon ? previewRuntime.unitId(summon) : '', summonName: String(summonRecall.name || ''), reasonText: `${previewRuntime.unitName(actor)}收回了${String(summonRecall.name || '召唤物')}` },
+          }));
+          if (summon) removeSummonUnit(combatData, summon, '召回');
+          return;
+        }
         // 投出武器：召回卡只拿掉离手状态（BattlePreview applyWeaponRecall）。
         if (prototype === '状态施加' && stateName === '召回武器' && previewRuntime.applyWeaponRecall) {
           const thrownName = String(previewRuntime.weaponThrownState(target)?.__离手名 || '武器');
@@ -15621,11 +15653,45 @@
     return [...tags].sort().join('');
   }
   // 持续守护：守护者倒下（不能再战）后，它施加的守护撤掉——否则被保护者身上一直挂着「守在身前」（每次正式行动开始时清一遍）。
+  // 召唤物指令（Z28）：每回合一次、一只，不占行动、不耗资源。挡刀 = 那个人挂护卫（来源是这只召唤物），召唤物改护卫模式、不跟着打；
+  // 集火 = 跟着打时只打指定的敌人；跟随 = 回到原来的模式。
+  function liftSummonGuard(combatData = {}, summonId = '') {
+    for (const unit of listCombatUnits(combatData)) for (const [key, state] of Object.entries(unit?.状态效果 || {})) if (String(state?.__召唤指令 || '') === summonId) delete unit.状态效果[key];
+  }
+  function applySummonCommand(combatData = {}, host = {}, command = {}, event = {}) {
+    const round = Number(combatData?.回合 || 0), summon = previewRuntime.ownSummonsOf(combatData, host).find(unit => isUnitIdentityMatch(unit, command?.summonId));
+    if (!summon || Number(host?.__battleRuntime?.summonCommandRound || 0) === round) return null;
+    const summonId = previewRuntime.unitId(summon), name = previewRuntime.unitName(summon), target = command.targetId ? listCombatUnits(combatData).find(unit => isUnitIdentityMatch(unit, command.targetId)) : null;
+    if (command.order !== 'FOLLOW' && (!target || !previewRuntime.isBattleCapable(target))) return null;
+    const ownTarget = target && inferUnitSide(combatData, target) === inferUnitSide(combatData, host);
+    if (command.order === 'GUARD' && !ownTarget || command.order === 'FOCUS' && ownTarget) return null;
+    host.__battleRuntime = { ...(host.__battleRuntime || {}), summonCommandRound: round };
+    liftSummonGuard(combatData, summonId);
+    delete summon.__集火目标;
+    if (summon.__原行动模式) { summon.行动模式 = summon.__原行动模式; delete summon.__原行动模式; }
+    if (command.order === 'GUARD') {
+      summon.__原行动模式 = String(summon.行动模式 || '').trim();
+      summon.行动模式 = '护卫';
+      target.状态效果 = target.状态效果 && typeof target.状态效果 === 'object' ? target.状态效果 : {};
+      target.状态效果[`挡刀·${summonId}`] = { 状态: '护卫', 状态名称: '护卫', 类型: 'buff', 来源角色: name, 来源ID: summonId, duration: 1000000, 持续回合: 1000000,
+        战斗效果: { guarded: true }, __召唤指令: summonId, __守护挡下: 1, 描述: `${name}守在身前，单体攻击先落到它身上` };
+    } else if (command.order === 'FOCUS') summon.__集火目标 = previewRuntime.unitId(target);
+    syncSummonMirror(summon);
+    const orderName = { GUARD: '挡刀', FOCUS: '集火', FOLLOW: '跟随' }[command.order] || '跟随';
+    const orderText = command.order === 'GUARD' ? `守在${previewRuntime.unitName(target)}身前` : command.order === 'FOCUS' ? `盯着${previewRuntime.unitName(target)}打` : '跟着自己';
+    return writeLedgerEvent(combatData, {
+      eventKind: 'state_apply', round, actorId: previewRuntime.unitId(host), actorName: previewRuntime.unitName(host), targetId: target ? previewRuntime.unitId(target) : summonId, targetName: target ? previewRuntime.unitName(target) : name,
+      actionName: `召唤物指令·${orderName}`, actionType: 'summon_command', actorControl: String(event?.actorControl || 'AI'), actionRole: 'ACTIVE',
+      actionId: event?.actionId, sourceActionId: event?.actionId, parentNodeId: event?.chainNodeId || '', sourceNodeId: event?.chainNodeId || '',
+      result: 'applied', resultState: 'SUCCESS', factType: 'STATE', operation: 'STATE_APPLY', ruleCode: 'SUMMON_COMMAND',
+      meta: { source: 'structured_runtime', stateName: `召唤物指令·${orderName}`, summonKey: summonId, summonName: name, summonMode: String(summon.行动模式 || ''), reasonText: `${previewRuntime.unitName(host)}让${name}${orderText}`, operation: 'STATE_APPLY' },
+    });
+  }
   function sweepFallenGuards(combatData = {}) {
     const units = listCombatUnits(combatData);
     for (const unit of units) {
       for (const [key, state] of Object.entries(unit?.状态效果 || {})) {
-        if (state?.__守护 !== true) continue;
+        if (state?.__守护 !== true && !state?.__召唤指令) continue;
         const guard = units.find(other => previewRuntime.unitId(other) === String(state.来源ID || ''));
         if (!guard || !previewRuntime.isBattleCapable(guard)) delete unit.状态效果[key];
       }
@@ -19570,6 +19636,7 @@
             .filter(Boolean);
           const focusTargetId = String(decisionResult?.teamIntent?.focusTarget || '').trim();
           candidates.forEach(summon => {
+            const orderedTarget = String(summon?.__集火目标 || '').trim();
             const runtime = ensureSummonWindowRuntime(summon);
             if (!runtime || Math.max(0, Number(runtime.remainingWindows || 0)) <= 0) return;
             const summonSide = inferUnitSide(combatData, summon) || node?.actorEntry?.side;
@@ -19580,6 +19647,9 @@
               )
               .map(previewRuntime.unitId)
               .filter(Boolean);
+            // 集火指令（Z28）：目标还站着就只打它。
+            const focused = orderedTarget && validTargetIds.includes(orderedTarget);
+            if (focused) validTargetIds.splice(0, validTargetIds.length, orderedTarget);
             const grantId = `${runtime.windowId}:${Number(combatData?.回合 || 0)}:assist-window`;
             if (runtime.consumedActionGrantIds.has(grantId)) return;
             runtime.consumedActionGrantIds.add(grantId);
@@ -19599,7 +19669,7 @@
               actionName: '召唤协同',
               state: {
                 hostActorId: previewRuntime.unitId(summon?.__宿主 || host),
-                preferredTargetIds: [...new Set([
+                preferredTargetIds: focused ? [orderedTarget] : [...new Set([
                   ...preferredTargetIds,
                   focusTargetId,
                 ].filter(Boolean))],

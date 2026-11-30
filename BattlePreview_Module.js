@@ -2863,6 +2863,22 @@
     return !holder || unitsEngaged(unit, holder);
   }
   const canRecallStrike = unit => { const thrown = weaponThrownState(unit); return !!thrown && (thrown.__离手 === '器武魂' || canRecallAnywhere(unit)); };
+  // 召唤物指令（Z28，纪要第十一节用户按推荐）：主人每回合可免费改一只召唤物的指令——挡刀（守着主人或指定队友，单体攻击先落到它身上，不跟着打）、
+  // 集火（只打指定的敌人）、跟随（原来的模式）；召回占一次普攻前摇的行动，按剩余生命比例退一半召唤消耗；引爆不做指令。
+  const SUMMON_RECALL_STATE = '召回召唤物', SUMMON_RECALL_REFUND = 0.5;
+  const ownSummonsOf = (world = {}, host = {}) => listUnits(world).map(entry => entry.unit).filter(unit => isSummonUnit(unit) && unit.已消散 !== true &&
+    String(unit.宿主ID || '').trim() === unitId(host) && readHp(unit) > 0 && isBattleCapable(unit));
+  function summonRecallRefund(summon = {}) {
+    const cost = summon?.__召唤消耗 && typeof summon.__召唤消耗 === 'object' ? summon.__召唤消耗 : {}, share = clamp(readHp(summon) / Math.max(1, readHpMax(summon)), 0, 1);
+    return Object.fromEntries(['魂力', '精神力'].filter(key => Number(cost[key]) > 0).map(key => [key, Math.floor(Number(cost[key]) * SUMMON_RECALL_REFUND * share)]));
+  }
+  function summonRecallOptions(host = {}, world = {}) {
+    if (!host || isSummonUnit(host)) return [];
+    return ownSummonsOf(world, host).filter(summon => Object.values(summonRecallRefund(summon)).some(value => value > 0)).map(summon => ({ slot: `召回召唤物·${unitId(summon)}`, name: `召回${unitName(summon)}`, windup: basicAttackWindup(host),
+      description: `把${unitName(summon)}收回来，按它剩下的生命退一半召唤消耗。`,
+      effect: { 原型: '状态施加', 目标: '自身', 状态: SUMMON_RECALL_STATE, 持续回合: 1, 触发方式: '立即触发', 生效方式: '独立生效', __召回: { id: unitId(summon), name: unitName(summon), 退还: summonRecallRefund(summon) } } }));
+  }
+  const summonRecallOf = effect => String(effect?.原型 || '').trim() === '状态施加' && String(effect?.状态 || '').trim() === SUMMON_RECALL_STATE ? effect.__召回 || {} : null;
   // 动作卡「召回【X】」。
   function recallOptions(actor = {}, world = {}) {
     const thrown = weaponThrownState(actor);
@@ -3672,7 +3688,7 @@
   }
   // 模板召唤（用户 11-26「模板召唤应该走魂兽生成的路子，给定锚点等级生成对应属性」「写在技能里，可以指定多系别」）：没有继承属性比例、也没有
   // 召唤面板的召唤生成（本命召唤兽、分身是继承型，不走这里）按锚点等级的标准面板生成，等级也记成锚点。锚点由强度按 COST 同价反推：COST 把强度 1
-  // 计成继承主人 TEMPLATE_SUMMON_INHERIT_EQUIV（同 MVU_Skill_Runtime 的基准继承比例 0.35）的面板，取主人面板（力、防、敏、生命上限）几何平均 ×
+  // 计成继承主人 TEMPLATE_SUMMON_INHERIT_EQUIV（同 MVU_Skill_Runtime 的基准继承比例 0.35）的面板，取 templateSummonHostPower（12-01 起同级召唤系典型 × 主人精神力）×
   // 强度 × 0.35，在基础表上找几何平均相等的等级（可落在两级之间，按比例插值）。属性按技能的 召唤系别 分配（典型属性表 60 级那一行的形状，按力防敏
   // 命几何平均归一，只改分配不改总量）。写了多个系别是放招时的选项（用户 11-26「同一个魂技只召唤一只，但使用时既能选强攻也能选敏攻」）：
   // 声明的 summonClass 选一个，没选或不在列表里取第一个，没写按均衡。此前战斗把强度直接当继承比例（截到 2），
@@ -3697,6 +3713,20 @@
     const raw = effect?.召唤系别;
     return (Array.isArray(raw) ? raw : String(raw ?? '').split(/[、,，\s|/]+/)).map(value => String(value || '').trim()).filter(value => value && summonClassShape(value));
   }
+  // 召唤强度挂主人精神力（Z63，用户 12-01「召唤强度和精神力挂钩」）：同级召唤系典型面板（力、防、敏、生命上限）的几何平均 ×（主人精神力上限 ÷ 同级召唤系
+  // 典型精神力上限），不再看主人自己的力防敏命（原作 钱磊：自己没有战斗力、精神力全班第一；反哺改的是主人身体，不该连着把召来的也抬高）。
+  // 比例取 SUMMON_MENTAL_SPAN 之内（同等级里精神力差得再多也不超过两倍）；算不出典型面板时退回主人面板。
+  const SUMMON_MENTAL_SPAN = Object.freeze([0.3, 2]);
+  function templateSummonHostPower(actor = {}) {
+    const own = Math.pow(Math.max(1, readCombatStat(actor, 'str')) * Math.max(1, readCombatStat(actor, 'def')) * Math.max(1, readCombatStat(actor, 'agi')) * Math.max(1, readHpMax(actor)), 1 / 4);
+    const level = Math.max(1, Number(actor?.level ?? actor?.等级 ?? actor?.属性?.等级 ?? actor?.final?.level) || 1);
+    const base = root.__LWCS_GET_BASE_STATS__?.(level), typical = root.__LWCS_BATTLE_DECISION__?.typicalSystemStat?.(level, '召唤系');
+    if (!base || !typical || !['str', 'def', 'agi', 'hp_max', 'men_max'].every(key => Number(typical[key]) > 0)) return own;
+    const combat = Math.cbrt(Math.max(1, Number(base.str)) * Math.max(1, Number(base.def)) * Math.max(1, Number(base.agi)));
+    const power = Math.pow(combat * typical.str * combat * typical.def * combat * typical.agi * Math.max(1, Number(base.vit_max)) * typical.hp_max, 1 / 4);
+    const mental = Math.max(1, Number(base.men_max)) * typical.men_max;
+    return power * clamp(readResourceMax(actor, '精神力') / Math.max(1, mental), SUMMON_MENTAL_SPAN[0], SUMMON_MENTAL_SPAN[1]);
+  }
   function templateSummonPanel(actor = {}, effect = {}, chosenClass = '') {
     if (String(effect?.原型 || '').trim() !== '召唤生成' || summonFixedPanel(effect)) return null;
     if (['本命召唤兽', '分身'].includes(String(effect?.召唤单位类型 || effect?.召唤类型 || '').trim()) || Number(effect?.继承属性比例) > 0) return null;
@@ -3704,9 +3734,7 @@
     if (!(strength > 0) || typeof root.__LWCS_GET_BASE_STATS__ !== 'function') return null;
     const base = level => root.__LWCS_GET_BASE_STATS__(level) || null;
     const power = row => Math.pow(['str', 'def', 'agi', 'vit_max'].reduce((product, key) => product * Math.max(1, Number(row?.[key]) || 1), 1), 1 / 4);
-    const host = Math.pow(Math.max(1, readCombatStat(actor, 'str')) * Math.max(1, readCombatStat(actor, 'def')) *
-      Math.max(1, readCombatStat(actor, 'agi')) * Math.max(1, readHpMax(actor)), 1 / 4);
-    const target = host * strength * TEMPLATE_SUMMON_INHERIT_EQUIV;
+    const target = templateSummonHostPower(actor) * strength * TEMPLATE_SUMMON_INHERIT_EQUIV;
     let level = 1;
     while (level < TEMPLATE_SUMMON_LEVEL_CAP && base(level + 1) && power(base(level + 1)) <= target) level += 1;
     const low = base(level), high = base(level + 1) || low;
@@ -3724,6 +3752,17 @@
     const value = (key, shapeKey = key) => Math.max(1, Math.floor(blend[key] * scale * (shape ? shape[shapeKey] : 1)));
     return Object.freeze({ hp: value('vit_max', 'hp_max'), vit: value('vit_max'), sp: value('sp_max'), men: value('men_max'),
       str: value('str'), def: value('def'), agi: value('agi'), level: Math.max(1, Math.round(level + step)), summonClass: picked });
+  }
+  // 本命召唤兽的面板（Z63，用户 12-01「本命召唤兽的实力是跟随召唤师成长的」）：等级 = 主人等级，等级表 × 继承属性比例，写了系别的按系别形状分配
+  //（同模板召唤 summonClassShape，只改分配不改总量）。没写系别的照旧（null，走等级表等比）。
+  function bondedSummonPanel(actor = {}, effect = {}) {
+    if (String(effect?.原型 || '').trim() !== '召唤生成' || String(effect?.召唤单位类型 || effect?.召唤类型 || '').trim() !== '本命召唤兽' || summonFixedPanel(effect)) return null;
+    const name = summonClassList(effect)[0], shape = name ? summonClassShape(name) : null;
+    const level = Math.max(1, Number(actor?.level ?? actor?.等级 ?? actor?.修为等级 ?? actor?.属性?.等级 ?? actor?.final?.level ?? 1) || 1);
+    const base = shape && typeof root.__LWCS_GET_BASE_STATS__ === 'function' ? root.__LWCS_GET_BASE_STATS__(level) : null;
+    if (!base) return null;
+    const ratio = Math.max(0.01, Math.min(2, Number(effect?.继承属性比例) || 0.35)), value = (key, shapeKey = key) => Math.max(1, Math.floor((Number(base[key]) || 1) * ratio * shape[shapeKey]));
+    return Object.freeze({ hp: value('vit_max', 'hp_max'), vit: value('vit_max'), sp: value('sp_max'), men: value('men_max'), str: value('str'), def: value('def'), agi: value('agi'), level, summonClass: name });
   }
   function isSummonUnit(unit = {}) {
     return String(unit?.单位性质 || unit?.类型 || '').trim() === '召唤物' ||
@@ -10979,7 +11018,7 @@ function conditionSubject(condition = {}, actor = {}, target = {}, context = {})
         // 释放斗铠 / 机甲的内部结算（S80-A armourReleaseEffect）：不在技能表里，设计台与生成都用不到。
         // 开武魂（spiritReleaseOptions）同样是内部状态「武魂已释放」。
         const internal = prototype === '结算修正' && field === '结算' && normalized === '装备吸收' && !!effect?.__装备释放 ||
-          prototype === '状态施加' && field === '状态' && ['武魂已释放', '生命之火', '冥想', '前压', '后撤', MENTAL_WEAR_STATE, CONTROL_STRIKE_STATE, GEAR_STRIKE_STATE, RECALL_STATE].includes(normalized) || isElementAccumState(normalized);
+          prototype === '状态施加' && field === '状态' && ['武魂已释放', '生命之火', '冥想', '前压', '后撤', MENTAL_WEAR_STATE, CONTROL_STRIKE_STATE, GEAR_STRIKE_STATE, RECALL_STATE, SUMMON_RECALL_STATE].includes(normalized) || isElementAccumState(normalized);
         if (normalized && !internal && !(accepted ? accepted.has(normalized) : fieldDefinition.选项.includes(normalized))) {
           throw new Error(`battle_preview_unknown_enum:${prototype}:${field}:${normalized}`);
         }
@@ -11428,11 +11467,17 @@ function conditionSubject(condition = {}, actor = {}, target = {}, context = {})
     }
     return guardedRecipients(worldSnapshot, actor, target, side, targets, effect, options);
   }
+  // 护卫状态的守护者：记了编号（来源ID）的按编号认——两边的召唤物会同名；没记的按名字。
+  function guardUnitOf(worldSnapshot = {}, state = {}, target = {}) {
+    const id = String(state?.来源ID || '').trim(), name = String(state?.来源角色 || '').trim();
+    const units = listUnits(worldSnapshot).map(entry => entry.unit).filter(unit => unitId(unit) !== unitId(target));
+    return (id && units.find(unit => unitId(unit) === id)) || units.find(unit => unitName(unit) === name && (!id || !isSummonUnit(unit))) || null;
+  }
   function guardedRecipients(worldSnapshot, actor, target, side, targets, effect, options) {
     for (const state of Object.values(target?.状态效果 || {})) {
       if (String(state?.状态 || state?.状态名称 || '').trim() !== '护卫') continue;
       const guardName = String(state?.来源角色 || '').trim();
-      const guard = guardName && listUnits(worldSnapshot).map(entry => entry.unit).find(unit => unitName(unit) === guardName && unitId(unit) !== unitId(target));
+      const guard = guardName && guardUnitOf(worldSnapshot, state, target);
       if (!guard || sideOf(worldSnapshot, guard) !== side || !isBattleCapable(guard) || unitId(guard) === unitId(actor)) continue;
       if (stateEntries(guard).some(([, entry]) => entry?.战斗效果?.skip_turn === true || entry?.战斗效果?.cannot_act === true)) continue;
       const hold = Number.isFinite(Number(state?.__守护挡下)) ? clamp(Number(state.__守护挡下), 0, 1) : 1;
@@ -11448,7 +11493,7 @@ function conditionSubject(condition = {}, actor = {}, target = {}, context = {})
   function guardOutcome(worldSnapshot = {}, target = {}, actor = {}, side = '') {
     const state = Object.values(target?.状态效果 || {}).find(entry => String(entry?.状态 || entry?.状态名称 || '').trim() === '护卫');
     if (!state) return { kind: 'none', hold: 0 };
-    const guard = listUnits(worldSnapshot).map(entry => entry.unit).find(unit => unitName(unit) === String(state.来源角色 || '').trim() && unitId(unit) !== unitId(target));
+    const guard = guardUnitOf(worldSnapshot, state, target);
     if (!guard || sideOf(worldSnapshot, guard) !== side || !isBattleCapable(guard)) return { kind: 'guardDown', hold: 0 };
     if (unitId(guard) === unitId(actor)) return { kind: 'guardIsActor', hold: 0 };
     if (stateEntries(guard).some(([, entry]) => entry?.战斗效果?.skip_turn === true || entry?.战斗效果?.cannot_act === true)) return { kind: 'guardControlled', hold: 0 };
@@ -13522,6 +13567,12 @@ function conditionSubject(condition = {}, actor = {}, target = {}, context = {})
       const recalled = applyWeaponRecall(unit);
       if (recalled) unit.final = { ...(unit.final || {}), ...buildNumericCombatStats(unit, 0) };
       return recalled;
+    }
+    // 召回召唤物（Z28）：预演里只退资源（召唤物离场由估值按离场读，结算在 BattleRuntime）。
+    const summonRecall = summonRecallOf(effect);
+    if (summonRecall) {
+      for (const [resource, amount] of Object.entries(summonRecall.退还 || {})) setResource(unit, resource, readResource(unit, resource) + Number(amount || 0));
+      return true;
     }
     // 道具破坏：砸只扣装备耐久（打坏了兵器挂「武器损毁」），不留「砸装备」状态。
     const gearStrike = gearStrikeOf(effect);
@@ -18174,7 +18225,7 @@ function conditionSubject(condition = {}, actor = {}, target = {}, context = {})
           const panelOf = (resource, key) => levelPanel ? Number(levelPanel[key]) || 0
             : resource === 'hp' ? readHpMax(actor) : resource === 'stat' ? readCombatStat(actor, key) : readResourceMax(actor, resource);
           // 模板召唤按锚点等级与所选系别（templateSummonPanel）；召唤面板优先。
-          const fixed = summonFixedPanel(effect) || templateSummonPanel(actor, effect, context.declaration?.summonClass);
+          const fixed = summonFixedPanel(effect) || bondedSummonPanel(actor, effect) || templateSummonPanel(actor, effect, context.declaration?.summonClass);
           const hpMax = fixed ? fixed.hp : Math.max(1, Math.floor(panelOf('hp', 'vit_max') * inheritRatio));
           const staminaMax = fixed ? fixed.vit : Math.max(1, Math.floor(panelOf('体力', 'vit_max') * inheritRatio));
           const soulMax = fixed ? fixed.sp : Math.max(1, Math.floor(panelOf('魂力', 'sp_max') * inheritRatio));
@@ -18667,7 +18718,8 @@ function conditionSubject(condition = {}, actor = {}, target = {}, context = {})
             { actorId: summonId, actionOpportunity: { ...actionOpportunity, role: 'ASSIST' } }, assistSnapshot);
           const selectionInput = {
             worldSnapshot: assistSnapshot, actorId: summonId, actionId: assistId, grantId,
-            validTargetIds: hostileUnits.map(unitId), preferredTargetIds: hostHitTargetIds,
+            ...(() => { const focus = String(summon.__集火目标 || ''), aimed = focus ? hostileUnits.filter(unit => unitId(unit) === focus) : []; // 集火指令（Z28）
+              return aimed.length ? { validTargetIds: aimed.map(unitId), preferredTargetIds: aimed.map(unitId) } : { validTargetIds: hostileUnits.map(unitId), preferredTargetIds: hostHitTargetIds }; })(),
             battleIntent, actionOpportunity, __preparedDecisionWorld: preparedDecisionWorld, beliefState,
           };
           // Selection and reaction are separate clocks. A conditional caller
@@ -27975,7 +28027,7 @@ function conditionSubject(condition = {}, actor = {}, target = {}, context = {})
     throwableWeapon,
     canThrowWeapon,
     canRecallStrike,
-    recallOptions,
+    recallOptions, summonRecallOptions, summonRecallOf, summonRecallRefund, ownSummonsOf,
     applyWeaponThrow,
     applyWeaponRecall,
     weaponThrownState,
@@ -28027,7 +28079,7 @@ function conditionSubject(condition = {}, actor = {}, target = {}, context = {})
     fusionChargeHost,
     hastyChargeScale,
     summonFixedPanel,
-    templateSummonPanel,
+    templateSummonPanel, templateSummonHostPower, bondedSummonPanel,
     summonClassList,
     chargedShare,
     chargeMeetSkill,
