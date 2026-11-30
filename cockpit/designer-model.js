@@ -2640,7 +2640,9 @@
   // —— B:19803-19850
   function 技能设计台状态摘要(effect = {}) {
     const 状态名 = normalizeSkillUiText(effect && effect['状态'], '');
-    const 数值 = normalizeSkillUiText(effect && effect['数值'], 技能设计台状态施加默认数值(状态名));
+    const 填写数值 = normalizeSkillUiText(effect && effect['数值'], 技能设计台状态施加默认数值(状态名));
+    // 持续伤害按同预算的一次性伤害折算：摘要写每回合实际掉的生命（MVU_Skill_Runtime 换算持续伤害每回合比例_V1）。
+    const 数值 = 读取COST助手()?.读取持续伤害显示数值_V1?.({ ...effect, 状态: 状态名, 数值: 填写数值 }, 填写数值) ?? 填写数值;
     const 副数值 = normalizeSkillUiText(effect && effect['副数值'], 技能设计台状态施加默认副数值(状态名));
     const 触发方式 = normalizeSkillUiText(effect && effect['触发方式'], '立即触发');
     const 延迟回合 = parseSkillDesignerIntegerInputValue(effect && effect['延迟回合'], 1, 1);
@@ -11502,7 +11504,7 @@
     };
     const 刷新状态摘要 = 行 => {
       const 控件 = 行内控件(行, '状态');
-      if (控件 && 行.prototypeSelect.value === '状态施加') 控件.summary = 技能设计台状态摘要({ 状态: 原型行字段值(行, '状态'), 数值: 原型行字段值(行, '数值'), 副数值: 原型行字段值(行, '副数值'), 触发方式: 原型行字段值(行, '触发方式'), 延迟回合: 原型行字段值(行, '延迟回合') });
+      if (控件 && 行.prototypeSelect.value === '状态施加') 控件.summary = 技能设计台状态摘要({ 状态: 原型行字段值(行, '状态'), 数值: 原型行字段值(行, '数值'), 副数值: 原型行字段值(行, '副数值'), 触发方式: 原型行字段值(行, '触发方式'), 延迟回合: 原型行字段值(行, '延迟回合'), 持续回合: 原型行字段值(行, '持续回合'), 触发概率: 原型行字段值(行, '触发概率'), 目标: 原型行字段值(行, '目标') });
     };
     // ≙ syncFusionFields / applyFusionParticipants：按种子重绘参与者行，并以 buildSkillDesignerFormStateFromDraft 结果刷新预览
     const 刷新融合行 = (覆盖 = {}) => {
@@ -11598,7 +11600,7 @@
       if (设计台重建字段键.includes(动作.key)) 重建原型行(row);
       if (动作.key === '持续回合') { const 块 = row.fields.find(c => c.kind === 'scaling'); if (块) 同步缩放块(块, row); }
       if (['位移类型', '位移对象', '距离', '数值'].includes(动作.key)) 刷新位移摘要(row);
-      if (['状态', '数值', '副数值', '触发方式', '延迟回合'].includes(动作.key)) 刷新状态摘要(row);
+      if (['状态', '数值', '副数值', '触发方式', '延迟回合', '持续回合', '触发概率', '目标'].includes(动作.key)) 刷新状态摘要(row);
       同步原型行默认驱动判定(row);
       return;
     }

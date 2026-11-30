@@ -11736,11 +11736,21 @@ function conditionSubject(condition = {}, actor = {}, target = {}, context = {})
     if (!effect || typeof effect !== 'object') return deriveStateCombatEffect(effect);
     const cached = derivedStateEffects.get(effect);
     if (cached !== undefined && cached.state === effect.状态 && cached.name === effect.状态名称 && cached.value === effect.数值 && cached.second === effect.副数值 &&
+      cached.rounds === effect.持续回合 && cached.chance === effect.触发概率 &&
       cached.prototype === effect.原型 && cached.raw === (effect.计算层效果 || effect.战斗效果) && cached.target === effect.目标) return cached.combat;
     const combat = deriveStateCombatEffect(effect);
     derivedStateEffects.set(effect, { state: effect.状态, name: effect.状态名称, value: effect.数值, second: effect.副数值, prototype: effect.原型,
+      rounds: effect.持续回合, chance: effect.触发概率,
       raw: effect.计算层效果 || effect.战斗效果, target: effect.目标, combat });
     return combat;
+  }
+  // 持续伤害每回合比例（用户 2026-11-30「相同的预算，持续伤害应该和一次性伤害差不多，可以略高一点」）：换算式在 MVU_Skill_Runtime
+  // 换算持续伤害每回合比例_V1（COST 表在那边），份额跟伤害总系数走；DOT_SCALE 总倍数，默认 1（2026-11-30）。
+  const DOT_BUDGET_SHARE = 0.64 * DAMAGE_FORMULA_SCALE * Number(root.__LWCS_TUNE__?.DOT_SCALE ?? 1);
+  function dotTickRatio(effect, magnitude) {
+    const convert = root.__LWCS_SKILL_COST_HELPERS_V1__?.换算持续伤害每回合比例_V1;
+    if (typeof convert !== 'function') throw new Error('battle_preview_skill_semantic_helpers_missing');
+    return convert(effect, DOT_BUDGET_SHARE, magnitude * 100);
   }
   function deriveStateCombatEffect(effect = {}) {
     const state = String(effect?.状态 || effect?.状态名称 || '').trim();
@@ -11959,7 +11969,9 @@ function conditionSubject(condition = {}, actor = {}, target = {}, context = {})
       );
     }
     if (/中毒|流血|灼烧|冻伤|持续创伤/.test(state)) {
-      combatEffect.dot_damage_ratio = Math.max(Number(combatEffect.dot_damage_ratio || 0), magnitude);
+      // 已经挂上的状态（持续回合在减、触发概率已用掉）照它挂上时的每回合比例，不重算。
+      const laid = Number(combatEffect.dot_damage_ratio || 0);
+      combatEffect.dot_damage_ratio = laid > 0 ? laid : magnitude > 0 ? dotTickRatio(effect, magnitude) : 0;
       // C1（用户 2026-11-09 "先分化效果再放进生成"）：五种持续伤害的副效果按技能描述（转译状态施加数值说明_V1）落地，
       // 原先只结算每回合掉血，副数值一律不读，五种效果完全相同。
       //   中毒 命中率 −5%｜流血 受到伤害 +5%｜灼烧 火元素承伤 +20%｜冻伤 冰元素承伤 +20%｜持续创伤 反应 −5%
