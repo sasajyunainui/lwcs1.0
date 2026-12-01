@@ -1365,9 +1365,22 @@
   // 性能（11-30）：推演建表、重算格子时读的都是这次决策自己的快照单位，同一个单位的面板、资源、状态列表一次建表里要读几百遍。
   // BattleDecision 建表时开一份 readMemoStore（单位 → 读数），登记表里与候选重算的单位；开着的时候下面几个只看单位自己的读数
   // 对登记过的单位只算一次，没登记的（预演里还会改的）照旧现算；抓依赖（activePreviewDependencyCapture）时不用。
+  // 字段一次开齐、顺序固定（12-01：此前只开三个、其余谁先读谁先加，同一种对象几十种形状，读它自己就走慢路）。
+  function UnitReads() {
+    this.stats = null; this.maxima = null; this.pools = null; this.states = undefined; this.hpMax = undefined; this.order = undefined; this.incapacity = undefined; this.martial = undefined;
+    this.basicWindup = undefined; this.releaseKey = undefined; this.pressure = undefined; this.dealing = undefined; this.taking = undefined; this.hitStates = undefined; this.immunity = undefined;
+    this.resistance = undefined; this.lockSpirit = undefined; this.answerWindow = undefined; this.bodyElement = undefined; this.wuxing = undefined;
+  }
   let readMemoStore = null;
+  // 登记过的单位：只看它自己的派生量按名字各算一次（抓依赖、没登记的照旧现算）。
+  function unitOnce(unit, slot, compute) {
+    const memo = readMemoOf(unit);
+    if (memo === undefined) return compute(unit);
+    const held = memo[slot];
+    return held !== undefined ? held : (memo[slot] = compute(unit));
+  }
   function enterReadMemo(store) { const before = readMemoStore; readMemoStore = store || null; return before; }
-  function registerReadMemo(store, units) { for (const unit of units) if (unit && typeof unit === 'object' && !store.has(unit)) store.set(unit, { stats: null, maxima: null, pools: null }); }
+  function registerReadMemo(store, units) { for (const unit of units) if (unit && typeof unit === 'object' && !store.has(unit)) store.set(unit, new UnitReads()); }
   const readMemoOf = unit => (readMemoStore !== null && !activePreviewDependencyCapture && unit !== null && typeof unit === 'object' ? readMemoStore.get(unit) : undefined);
   function unitId(unit = {}) {
     if (unit && typeof unit === 'object') {
@@ -2921,7 +2934,7 @@
     return multiplier;
   }
   function reactionWindupBudget(attacker = {}, declaration = {}, reactor = {}) {
-    const windup = answerWindup(attacker, declaration, reactor), multiplier = reactionWindowMultiplier(reactor);
+    const windup = answerWindup(attacker, declaration, reactor), multiplier = unitOnce(reactor, 'answerWindow', reactionWindowMultiplier);
     if (windup > CONTINUOUS_ACTION_BUDGET) return CONTINUOUS_ACTION_BUDGET * multiplier;
     const attackerAgility = naturalActionOrderProfile(attacker).effectiveAgility;
     if (!(attackerAgility > 0)) return CONTINUOUS_ACTION_BUDGET * multiplier;
@@ -7492,21 +7505,27 @@
   }
 
   function calculateDamageTargetCoverage(effect = {}, targetCount = 1) {
-    const count = Math.max(1, Math.floor(Number(targetCount || 1)));
-    const targetScope = String(effect?.目标 || '单体').trim() || '单体';
-    const multiTarget = /全场|群体/.test(targetScope);
-    const coverageBudget = /全场/.test(targetScope)
-      ? 2.6
-      : /群体/.test(targetScope)
-        ? 1.8
-        : 1;
+    const count = Math.max(1, Math.floor(Number(targetCount || 1))), scope = damageScopeOf(effect);
     return Object.freeze({
-      targetScope,
+      targetScope: scope.targetScope,
       targetCount: count,
-      coverageBudget,
-      multiplier: multiTarget ? Math.min(1, coverageBudget / count) : 1,
+      coverageBudget: scope.coverageBudget,
+      multiplier: damageCoverageMultiplier(scope, count),
     });
   }
+  // 一条伤害打多少人的份额只看「目标」这几个字，按写法记下。
+  const damageScopes = new Map();
+  function damageScopeOf(effect = {}) {
+    const written = effect?.目标;
+    let scope = damageScopes.get(written);
+    if (scope === undefined) {
+      const targetScope = String(written || '单体').trim() || '单体';
+      scope = Object.freeze({ targetScope, multiTarget: /全场|群体/.test(targetScope), coverageBudget: /全场/.test(targetScope) ? 2.6 : /群体/.test(targetScope) ? 1.8 : 1 });
+      if (typeof written === 'string' || written === undefined) damageScopes.set(written, scope);
+    }
+    return scope;
+  }
+  const damageCoverageMultiplier = (scope, count) => (scope.multiTarget ? Math.min(1, scope.coverageBudget / count) : 1);
 
   function statValueWithoutStateSource(unit = {}, key = '', excludedSourceKey = '', actualValue = 1) {
     const breakdown = readCombatStatBreakdown(unit, key);
@@ -7701,6 +7720,38 @@
     return resources.some(value => String(value || '').trim() === '生命') ? Math.max(0, Number(effect?.威力倍率 || 0)) / 100 : 0;
   }
 
+  // 伤害公式里只看出手者（输出倍率、限定增伤、穿透）/ 承受者（承伤倍率、限定减伤、破防）身上状态的几项。
+  function dealingOf(unit) {
+    let multiplier = 1, armorPen = 0;
+    const limited = [];
+    for (const [, state] of stateEntries(unit, 'OUTGOING_DAMAGE')) {
+      const combatEffect = state?.战斗效果 || {};
+      multiplier = multiplier *
+        Math.max(0, Number(combatEffect?.final_damage_mult ?? 1)) *
+        Math.max(0, 1 + Number(combatEffect?.damage_bonus || combatEffect?.final_damage_bonus || 0));
+      armorPen = armorPen + Math.max(0, Number(combatEffect?.armor_pen || 0));
+      const entries = combatEffect?.damage_bonus_limited;
+      if (entries) { if (Array.isArray(entries)) limited.push(...entries); else limited.push(entries); }
+    }
+    return { multiplier, armorPen, limited };
+  }
+  function takingOf(unit) {
+    let multiplier = 1, defenseStrip = 0, spiritStrip = 0;
+    const limited = [];
+    for (const [, state] of stateEntries(unit, 'INCOMING_DAMAGE')) {
+      const combatEffect = state?.战斗效果 || {};
+      multiplier = multiplier *
+        Math.max(0, Number(combatEffect?.received_damage_mult ?? 1)) *
+        Math.max(0, 1 - clamp(Number(combatEffect?.damage_reduction || 0), 0, 1));
+      defenseStrip = defenseStrip + Math.max(0, Number(combatEffect?.defense_strip || 0));
+      spiritStrip = spiritStrip + Math.max(0, Number(combatEffect?.spirit_resist_strip || 0));
+      const entries = combatEffect?.damage_reduction_limited;
+      if (entries) { if (Array.isArray(entries)) limited.push(...entries); else limited.push(entries); }
+    }
+    return { multiplier, defenseStrip, spiritStrip, limited };
+  }
+  const NO_MODIFIER_ATTRIBUTION = Object.freeze([]);
+  // rawOnly：只要打出来的数（calculateBaseDamage），不建明细对象；算式同一份。
   function calculateDamageFormula(
     effect = {},
     actor = {},
@@ -7709,6 +7760,7 @@
     actionDamageMultiplier = 1,
     resourceDriveEnabled = true,
     modifierAttributionEnabled = false,
+    rawOnly = false,
   ) {
     const damageClass = classifyDamageType(effect?.伤害类型);
     // 带魂力的普攻（basicSoulReady）：威力 ×BASIC_SOUL_POWER ÷ 50，魂力不够的普通版 ×BASIC_PLAIN_SHARE。
@@ -7755,19 +7807,20 @@
         ? Number(targetProfile.stats[defenseKey])
         : readCombatStat(target, defenseKey),
     );
-    const penetration = calculateDefensePenetration(
+    const dealing = actorProfile ? null : unitOnce(actor, 'dealing', dealingOf), taking = targetProfile ? null : unitOnce(target, 'taking', takingOf);
+    const penetration = rawOnly ? null : calculateDefensePenetration(
       effect,
       actor,
       rawDefense,
       projectionContext,
     );
-    const stripKey = damageClass === 'MENTAL' ? 'spirit_resist_strip' : 'defense_strip';
+    const penetrationValue = rawOnly ? flatPenetrationOf(effect) + Math.max(0, Number(rawDefense || 0)) * armorPenRatioOf(actor, projectionContext) : penetration.penetrationValue;
     const defenseStripRatio = clamp(targetProfile
       ? Number(targetProfile[damageClass === 'MENTAL' ? 'incomingSpiritStripRatio' : 'incomingDefenseStripRatio'] || 0)
-      : stateEntries(target, 'INCOMING_DAMAGE').reduce((sum, [, state]) => sum + Math.max(0, Number(state?.战斗效果?.[stripKey] || 0)), 0), 0, 1);
+      : damageClass === 'MENTAL' ? taking.spiritStrip : taking.defenseStrip, 0, 1);
     const defense = Math.max(
       1,
-      rawDefense - penetration.penetrationValue - rawDefense * defenseStripRatio,
+      rawDefense - penetrationValue - rawDefense * defenseStripRatio,
     );
     const segments = Math.max(1, Math.floor(Number(effect?.攻击段数 ?? effect?.段数 ?? 1)));
     const powerRatio = power <= 100 ? power / 100 : Math.pow(power / 100, 0.25);
@@ -7805,24 +7858,12 @@
     }
     const actorMultiplier = actorProfile
       ? actorProfile.outgoingDamageMultiplier
-      : stateEntries(actor, 'OUTGOING_DAMAGE').reduce((multiplier, [, state]) => {
-          const combatEffect = state?.战斗效果 || {};
-          return multiplier *
-            Math.max(0, Number(combatEffect?.final_damage_mult ?? 1)) *
-          Math.max(0, 1 + Number(combatEffect?.damage_bonus || combatEffect?.final_damage_bonus || 0));
-        }, 1);
+      : dealing.multiplier;
     const targetMultiplier = targetProfile
       ? targetProfile.incomingDamageMultiplier
-      : stateEntries(target, 'INCOMING_DAMAGE').reduce((multiplier, [, state]) => {
-          const combatEffect = state?.战斗效果 || {};
-          return multiplier *
-            Math.max(0, Number(combatEffect?.received_damage_mult ?? 1)) *
-          Math.max(0, 1 - clamp(Number(combatEffect?.damage_reduction || 0), 0, 1));
-        }, 1);
-    const limitedOutgoing = actorProfile?.outgoingDamageLimited || stateEntries(actor, 'OUTGOING_DAMAGE')
-      .flatMap(([, state]) => state?.战斗效果?.damage_bonus_limited || []);
-    const limitedIncoming = targetProfile?.incomingDamageLimited || stateEntries(target, 'INCOMING_DAMAGE')
-      .flatMap(([, state]) => state?.战斗效果?.damage_reduction_limited || []);
+      : taking.multiplier;
+    const limitedOutgoing = actorProfile?.outgoingDamageLimited || (dealing || unitOnce(actor, 'dealing', dealingOf)).limited;
+    const limitedIncoming = targetProfile?.incomingDamageLimited || (taking || unitOnce(target, 'taking', takingOf)).limited;
     const limitedOutgoingMultiplier = limitedOutgoing.reduce((multiplier, entry) =>
       limitedEntryMatches(effect, entry, target)
         ? multiplier * Math.max(0, 1 + Number(entry?.数值 || 0))
@@ -7845,6 +7886,7 @@
     // 装备的精神防御（armourMentalGuard）：每段单独挡。
     const mentalGuards = damageClass === 'MENTAL' && plainDamage > 0 && mentalGuardApplies(effect) ? targetProfile?.mentalGuards || mentalGuardsOf(target) : MENTAL_GUARD_NONE;
     const rawDamage = mentalGuards.length ? mentalGuardLeft(mentalGuards, plainDamage / segments) * segments : plainDamage;
+    if (rawOnly) return rawDamage;
     const modifierAttribution = modifierAttributionEnabled
       ? buildDamageModifierAttribution({
           actor,
@@ -7865,7 +7907,7 @@
           actionDamageMultiplier: normalizedActionMultiplier,
           rawDamage: plainDamage,
         })
-      : Object.freeze([]);
+      : NO_MODIFIER_ATTRIBUTION;
     return Object.freeze({
       damageClass,
       damageType: String(effect?.伤害类型 || '').trim(),
@@ -8110,51 +8152,31 @@
     projectionContext = null,
     options = {},
   ) {
-    const targetCoverage = calculateDamageTargetCoverage(effect, options?.targetCount);
     return calculateDamageFormula(
       effect,
       actor,
       target,
       projectionContext,
-      Math.max(0, Number(options?.actionDamageMultiplier ?? 1)) * targetCoverage.multiplier,
+      Math.max(0, Number(options?.actionDamageMultiplier ?? 1)) * damageCoverageMultiplier(damageScopeOf(effect), Math.max(1, Math.floor(Number(options?.targetCount || 1)))),
       options?.resourceDriveEnabled !== false,
-    ).rawDamage;
+      false,
+      true,
+    );
   }
 
+  const flatPenetrationOf = effect => Math.max(0, Number(effect?.防穿 ?? effect?.穿透 ?? effect?.防御穿透 ?? 0));
+  function armorPenRatioOf(actor, projectionContext) {
+    const actorProfile = mechanicalProjectionProfile(projectionContext, actor);
+    return clamp(Number.isFinite(Number(actorProfile?.outgoingArmorPenRatio)) ? Number(actorProfile.outgoingArmorPenRatio) : unitOnce(actor, 'dealing', dealingOf).armorPen, 0, 1);
+  }
   function calculateDefensePenetration(
     effect = {},
     actor = {},
     rawDefense = 0,
     projectionContext = null,
   ) {
-    const actorProfile = mechanicalProjectionProfile(
-      projectionContext,
-      actor,
-    );
-    const flatPenetrationValue = Math.max(
-      0,
-      Number(
-        effect?.防穿 ??
-        effect?.穿透 ??
-        effect?.防御穿透 ??
-        0,
-      ),
-    );
-    const stateArmorPenRatio = clamp(
-      Number.isFinite(Number(actorProfile?.outgoingArmorPenRatio))
-        ? Number(actorProfile.outgoingArmorPenRatio)
-        : stateEntries(actor, 'OUTGOING_DAMAGE').reduce(
-            (sum, [, state]) =>
-              sum +
-              Math.max(
-                0,
-                Number(state?.战斗效果?.armor_pen || 0),
-              ),
-            0,
-          ),
-      0,
-      1,
-    );
+    const flatPenetrationValue = flatPenetrationOf(effect);
+    const stateArmorPenRatio = armorPenRatioOf(actor, projectionContext);
     const stateArmorPenetrationValue =
       Math.max(0, Number(rawDefense || 0)) * stateArmorPenRatio;
     return Object.freeze({
@@ -8629,6 +8651,19 @@
   // 先手加成 (用户 2026-11-14「本回合主动出手的一方命中率小幅提高，体现抢占主动」): an attack a unit makes on its own turn
   // (ACTIVE: not a strike back, an answer or an assist) hits INITIATIVE_HIT_BONUS more often. A starting value.
   const INITIATIVE_HIT_BONUS = 0.1;
+  // 命中里只看一个单位状态的两项：它出手的命中加减、打它的人的命中加减（闪避、锁定）。
+  function hitStatesOf(unit) {
+    let outgoing = 0, avoidance = 0;
+    for (const [, state] of stateEntries(unit, 'OUTGOING_HIT')) {
+      const stateEffect = state?.战斗效果 || {};
+      outgoing = outgoing + Number(stateEffect?.hit_bonus || 0) - Number(stateEffect?.hit_penalty || 0);
+    }
+    for (const [, state] of stateEntries(unit, 'INCOMING_HIT')) {
+      const stateEffect = state?.战斗效果 || {};
+      avoidance = avoidance + Number(stateEffect?.dodge_bonus || 0) - Math.max(Number(stateEffect?.dodge_penalty || 0), Number(stateEffect?.lock_level || 0));
+    }
+    return { outgoing, avoidance };
+  }
   function estimateHitProbability(
     actor = {},
     target = {},
@@ -8655,23 +8690,10 @@
       : readCombatStat(target, 'agi');
     const hitAdjustment = actorProfile
       ? actorProfile.outgoingHitAdjustment
-      : stateEntries(actor, 'OUTGOING_HIT')
-          .map(([, state]) => state?.战斗效果 || {})
-          .reduce((sum, stateEffect) =>
-            sum +
-            Number(stateEffect?.hit_bonus || 0) -
-            Number(stateEffect?.hit_penalty || 0), 0);
+      : unitOnce(actor, 'hitStates', hitStatesOf).outgoing;
     const targetAvoidanceAdjustment = targetProfile
       ? targetProfile.incomingAvoidanceAdjustment
-      : stateEntries(target, 'INCOMING_HIT')
-          .map(([, state]) => state?.战斗效果 || {})
-          .reduce((sum, stateEffect) =>
-            sum +
-            Number(stateEffect?.dodge_bonus || 0) -
-            Math.max(
-              Number(stateEffect?.dodge_penalty || 0),
-              Number(stateEffect?.lock_level || 0),
-            ), 0);
+      : unitOnce(target, 'hitStates', hitStatesOf).avoidance;
     const probability = settleHitProbability(
       explicitValue,
       attackAgility,
@@ -12471,12 +12493,15 @@ function conditionSubject(condition = {}, actor = {}, target = {}, context = {})
   // 霸体（11-15 设计侧与运行时排查：有价 18、有说明「免疫控制」，运行时从未生效）: a unit holding it takes no control — the states
   // that stop or hold it (眩晕、冻结、沉睡、束缚类、麻痹、僵直) and no move laid on it — though damage lands as ever.
   const SUPER_ARMOR_BLOCKS = /眩晕|冻结|沉睡|束缚|禁锢|定身|缠绕|强制绑定|麻痹|僵直|星光停滞/;
-  function negativeEffectIsImmune(unit = {}, effect = {}) {
+  // 2 无视异常，1 霸体，0 都没有。
+  function immunityOf(unit) {
     const entries = stateEntries(unit, 'CONDITION');
-    const ignores = entries.some(([, state]) => state?.战斗效果?.无视异常 === true);
-    if (!ignores && !entries.some(([, state]) => state?.战斗效果?.super_armor === true)) return false;
-    if (statePolarity(effect) >= 0) return false;
-    if (ignores) return true;
+    return entries.some(([, state]) => state?.战斗效果?.无视异常 === true) ? 2 : entries.some(([, state]) => state?.战斗效果?.super_armor === true) ? 1 : 0;
+  }
+  function negativeEffectIsImmune(unit = {}, effect = {}) {
+    const immunity = unitOnce(unit, 'immunity', immunityOf);
+    if (immunity === 0 || statePolarity(effect) >= 0) return false;
+    if (immunity === 2) return true;
     return SUPER_ARMOR_BLOCKS.test(String(effect?.状态 || effect?.状态名称 || '')) || String(effect?.原型 || '').trim() === '位移执行';
   }
 
@@ -12488,8 +12513,10 @@ function conditionSubject(condition = {}, actor = {}, target = {}, context = {})
   // clamp(√r, 0.67, 1.5) (applySkillSettlementModifiers). Until 11-15 both fields were written, shown and read nowhere.
   const DRIVE_ATTRIBUTE_KEYS = Object.freeze({ 力量: 'str', 防御: 'def', 敏捷: 'agi', 魂力上限: 'sp_max', 精神力上限: 'men_max', 体力上限: 'vit_max' });
   const DRIVE_RESOURCE_NAMES = Object.freeze({ sp_max: '魂力', men_max: '精神力', vit_max: '体力' });
+  const NO_DIRECTIONS = Object.freeze([]);
   function driveDirections(effect = {}) {
     const raw = effect?.影响方向;
+    if (raw === undefined || raw === null || raw === '') return NO_DIRECTIONS;
     return (Array.isArray(raw) ? raw : [raw]).map(value => String(value ?? '').trim()).filter(Boolean);
   }
   function driveAttributeValue(unit = {}, key = '') {
@@ -12563,17 +12590,14 @@ function conditionSubject(condition = {}, actor = {}, target = {}, context = {})
     return { cost, windup };
   }
 
+  const abnormalResistanceOf = unit => stateEntries(unit, 'CONDITION').reduce((maximum, [, entry]) => Math.max(maximum, Math.min(1, Math.max(0, Number(entry?.战斗效果?.abnormal_resistance || 0)))), 0);
   function stateApplicationProbabilityMultiplier(unit = {}, effect = {}, actor = null) {
     const drive = driveDirections(effect).includes('成功率') && actor
       ? Math.min(driveFactor(driveRatio(actor, unit, effect), 0.3, 1.3), 1 / Math.max(1e-9, normalizeEffectProbability(effect?.成功率 ?? effect?.触发概率, 1)))
       : 1;
     if (String(effect?.原型 || '').trim() !== '状态施加') return drive;
     if (statePolarity(effect) >= 0) return drive;
-    const resistance = stateEntries(unit, 'CONDITION').reduce((maximum, [, entry]) => Math.max(
-      maximum,
-      Math.min(1, Math.max(0, Number(entry?.战斗效果?.abnormal_resistance || 0))),
-    ), 0);
-    return drive * Math.max(0, 1 - resistance);
+    return drive * Math.max(0, 1 - unitOnce(unit, 'resistance', abnormalResistanceOf));
   }
 
   const effectStateName = root.__LWCS_SKILL_COST_HELPERS_V1__?.读取技能效果运行状态名_V1;
@@ -12694,16 +12718,30 @@ function conditionSubject(condition = {}, actor = {}, target = {}, context = {})
     const body = (Math.max(0, Number(readCombatStat(unit, 'def')) || 0) / Number(base.def) + Math.max(0, Number(readResourceMax(unit, '体力')) || 0) / Number(base.vit_max)) / 2;
     return Object.freeze({ body, power: Math.max(CONDENSE_FLOOR, 1 + CONDENSE_GAIN * (Math.min(body, 2) - 1)), backlash: body < 1 ? CONDENSE_BACKLASH * (1 - body) : 0 });
   }
+  // 属性体系为五行的人自己会的元素；不是五行的 null。
+  const wuxingElementsOf = unit => (unitSpirits(unit).some(spirit => /五行/.test(String(spirit?.属性体系 || '')))
+    ? counterElementTokens(unitSpirits(unit).flatMap(spirit => Array.isArray(spirit.可调用元素) ? spirit.可调用元素 : [])) : null);
   // 招内相生：属性体系为五行的人放单个五行元素的招（elements），自己会生它的那个元素时，返回那个元素；否则空。
   function wuxingGeneratorOf(actor = {}, elements = []) {
-    if (!Array.isArray(elements) || elements.length !== 1 || !unitSpirits(actor).some(spirit => /五行/.test(String(spirit?.属性体系 || '')))) return '';
-    const own = counterElementTokens(unitSpirits(actor).flatMap(spirit => Array.isArray(spirit.可调用元素) ? spirit.可调用元素 : []));
+    if (!Array.isArray(elements) || elements.length !== 1) return '';
+    const own = unitOnce(actor, 'wuxing', wuxingElementsOf);
+    if (own === null) return '';
     return Object.keys(WUXING_GENERATES).find(source => WUXING_GENERATES[source] === elements[0] && own.includes(source)) || '';
   }
   // 预演算伤害时效果带上所属技能（技能的附带属性进 attackElementsOf），与运行时结算（BattleRuntime 伤害结算 buildDamageBasis）一致；
   // 11-25 差分测试：附带「冰」的魂技预演少算相克 ×1.58。
   function skillBoundEffect(effect = {}, skill = null) {
-    return skill && typeof skill === 'object' && !effect?.技能 ? { ...effect, 技能: skill } : effect;
+    return skill && typeof skill === 'object' && !effect?.技能 ? effectOfSkill(effect, skill) : effect;
+  }
+  // 性能（12-01）：推演建表时同一条效果、同一个技能的这份副本只造一次（按效果对象的各种缓存才命中；原来每次打一下造一份）；结算、预演照旧现造。
+  const effectOfSkillMemo = new WeakMap();
+  function effectOfSkill(effect, skill) {
+    if (readMemoStore === null || !effect || typeof effect !== 'object' || !skill || typeof skill !== 'object') return { ...effect, 技能: skill };
+    let held = effectOfSkillMemo.get(effect);
+    if (held !== undefined && held.技能 === skill) return held;
+    held = { ...effect, 技能: skill };
+    effectOfSkillMemo.set(effect, held);
+    return held;
   }
   // 这一击的元素倍率与来由（战报读它）；没有参与相克的元素的招 null。
   function elementDamageProfile(effect = {}, actor = {}, target = {}) {
@@ -12715,7 +12753,7 @@ function conditionSubject(condition = {}, actor = {}, target = {}, context = {})
     const combo = Math.min(comboCap, 1 + ELEMENT_COMBO_STEP * (elements.length - 1) + ELEMENT_SPECIAL_STEP * specials.length);
     const generator = wuxingGeneratorOf(actor, elements);
     const generation = generator ? 1 + WUXING_GENERATION_POWER : 1;
-    const defense = bodyElementOf(target);
+    const defense = unitOnce(target, 'bodyElement', bodyElementOf);
     let pair = { multiplier: 1, relation: '', ratio: 1 }, attackElement = '';
     if (defense) for (const element of elements) {
       const next = elementPair(element, defense, actor, target);
@@ -13077,8 +13115,10 @@ function conditionSubject(condition = {}, actor = {}, target = {}, context = {})
   // 限定攻击类型（11-15 设计侧与运行时排查：写了「限定近身攻击」却对所有攻击生效）: a limited 结算修正 entry counts only for a hit
   // whose 伤害类型 is one it names (近身/远程/精神/真实攻击), or — 碾压 / 冲击（用户 11-15「那就按你的来」）— that carries that tag among
   // its attached attributes (附带属性, matched as 限定元素 is); its 限定元素 as before.
+  const NO_LIMITED_TYPES = Object.freeze([]);
   const LIMITABLE_ATTACK_TYPES = new Set(['近身攻击', '远程攻击', '精神攻击', '真实攻击']), LIMITABLE_ATTACK_TAGS = new Set(['碾压', '冲击']);
   function limitedAttackTypes(value) {
+    if (value === undefined || value === null || value === '') return NO_LIMITED_TYPES;
     return (Array.isArray(value) ? value : String(value || '').split(/[、,，/|]+/)).map(item => String(item || '').trim()).filter(item => LIMITABLE_ATTACK_TYPES.has(item) || LIMITABLE_ATTACK_TAGS.has(item));
   }
   function limitedEntryMatches(effect = {}, entry = {}, counterpart = null) {
@@ -13090,6 +13130,7 @@ function conditionSubject(condition = {}, actor = {}, target = {}, context = {})
       types.some(type => LIMITABLE_ATTACK_TAGS.has(type) && skillMatchesLimitedElements(effect, [type]));
   }
   function skillMatchesLimitedElements(skill = {}, limitation = '') {
+    if (limitation === undefined || limitation === null || limitation === '') return true;
     const required = normalizedElementTokens(limitation);
     if (!required.length) return true;
     const attachedValues = [];
@@ -26976,7 +27017,7 @@ function conditionSubject(condition = {}, actor = {}, target = {}, context = {})
   }
   function mentalLockHitShift(actor, target) {
     if (!(MENTAL_LOCK_HIT > 0)) return 0;
-    const own = mentalLockSpirit(actor), other = mentalLockSpirit(target);
+    const own = unitOnce(actor, 'lockSpirit', mentalLockSpirit), other = unitOnce(target, 'lockSpirit', mentalLockSpirit);
     return own > 0 && other > 0 ? clamp(MENTAL_LOCK_HIT * Math.log(own / other), -MENTAL_LOCK_HIT_CAP, MENTAL_LOCK_HIT_CAP) : 0;
   }
   // 两个登记过的单位之间的反应压力：一对单位对三种来招各算一次应对，压力都一样。
@@ -27388,7 +27429,7 @@ function conditionSubject(condition = {}, actor = {}, target = {}, context = {})
     let damage = 0;
     for (const effect of effects) {
       const area = /群体|全场/.test(String(effect?.目标 || ''));
-      damage += calculateBaseDamage(basic ? effect : { ...effect, 技能: move.skill }, attacker, target, null, {
+      damage += calculateBaseDamage(basic ? effect : effectOfSkill(effect, move.skill), attacker, target, null, {
         targetCount: area ? Math.max(1, enemies || declared) : 1,
         actionDamageMultiplier: burst,
         resourceDriveEnabled: !basic,
@@ -27825,7 +27866,9 @@ function conditionSubject(condition = {}, actor = {}, target = {}, context = {})
     return era;
   }
   function unitLevelOf(unit = {}) {
-    const level = [unit?.等级, unit?.level, unit?.属性?.等级].map(Number).find(Number.isFinite);
+    let level = Number(unit?.等级);
+    if (!Number.isFinite(level)) level = Number(unit?.level);
+    if (!Number.isFinite(level)) level = Number(unit?.属性?.等级);
     return Math.max(1, level || 1);
   }
   // What a strike back costs in stamina against an attack of the same nature: × COUNTER_STAMINA_FACTOR, and
