@@ -2864,18 +2864,20 @@
   }
   const canRecallStrike = unit => { const thrown = weaponThrownState(unit); return !!thrown && (thrown.__离手 === '器武魂' || canRecallAnywhere(unit)); };
   // 召唤物指令（Z28，纪要第十一节用户按推荐）：主人每回合可免费改一只召唤物的指令——挡刀（守着主人或指定队友，单体攻击先落到它身上，不跟着打）、
-  // 集火（只打指定的敌人）、跟随（原来的模式）；召回占一次普攻前摇的行动，按剩余生命比例退一半召唤消耗；引爆不做指令。
+  // 集火（只打指定的敌人）、跟随（原来的模式）；召回占一次普攻前摇的行动，按剩余生命 × 剩余回合的比例退一半召唤消耗（剩余回合：用户 12-01 按推荐，此前用到最后一回合再收也照退一半；本命待到倒下，不按回合折）；引爆不做指令。
   const SUMMON_RECALL_STATE = '召回召唤物', SUMMON_RECALL_REFUND = 0.5;
   const ownSummonsOf = (world = {}, host = {}) => listUnits(world).map(entry => entry.unit).filter(unit => isSummonUnit(unit) && unit.已消散 !== true &&
     String(unit.宿主ID || '').trim() === unitId(host) && readHp(unit) > 0 && isBattleCapable(unit));
   function summonRecallRefund(summon = {}) {
-    const cost = summon?.__召唤消耗 && typeof summon.__召唤消耗 === 'object' ? summon.__召唤消耗 : {}, share = clamp(readHp(summon) / Math.max(1, readHpMax(summon)), 0, 1);
+    const cost = summon?.__召唤消耗 && typeof summon.__召唤消耗 === 'object' ? summon.__召唤消耗 : {}, total = Number(summon?.__召唤回合) || 0,
+      left = Number(summon?.召唤窗口运行态?.remainingWindows ?? summon?.剩余窗口 ?? total),
+      share = clamp(readHp(summon) / Math.max(1, readHpMax(summon)), 0, 1) * (total > 0 && Number.isFinite(left) ? clamp(left / total, 0, 1) : 1);
     return Object.fromEntries(['魂力', '精神力'].filter(key => Number(cost[key]) > 0).map(key => [key, Math.floor(Number(cost[key]) * SUMMON_RECALL_REFUND * share)]));
   }
   function summonRecallOptions(host = {}, world = {}) {
     if (!host || isSummonUnit(host)) return [];
     return ownSummonsOf(world, host).filter(summon => Object.values(summonRecallRefund(summon)).some(value => value > 0)).map(summon => ({ slot: `召回召唤物·${unitId(summon)}`, name: `召回${unitName(summon)}`, windup: basicAttackWindup(host),
-      description: `把${unitName(summon)}收回来，按它剩下的生命退一半召唤消耗。`,
+      description: `把${unitName(summon)}收回来，按它剩下的生命和回合退一半召唤消耗。`,
       effect: { 原型: '状态施加', 目标: '自身', 状态: SUMMON_RECALL_STATE, 持续回合: 1, 触发方式: '立即触发', 生效方式: '独立生效', __召回: { id: unitId(summon), name: unitName(summon), 退还: summonRecallRefund(summon) } } }));
   }
   const summonRecallOf = effect => String(effect?.原型 || '').trim() === '状态施加' && String(effect?.状态 || '').trim() === SUMMON_RECALL_STATE ? effect.__召回 || {} : null;

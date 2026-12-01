@@ -7155,7 +7155,7 @@
     'level', 'str', 'def', 'agi', 'vit', 'vit_max', 'sp', 'sp_max', 'men', 'men_max',
     '状态', '状态效果', '持续效果', '__战斗失能原因', '__技能限制运行态', '__battleRuntime', '__definitionHash',
     '蓄力技能', 'cast_time', 'cast_time_left', '蓄力剩余', '_current_cast_time', 'action_declared', 'is_controlled',
-    '__集火目标', '__原行动模式', '__召唤消耗', '系别', '承伤规则', '__死亡反噬', '__死亡反噬已结算',
+    '__集火目标', '__原行动模式', '__召唤消耗', '__召唤回合', '系别', '承伤规则', '__死亡反噬', '__死亡反噬已结算',
   ]);
   const summonMirrorBattleFields = Object.freeze([
     'naturalOpportunity', 'activeDefenseStance', 'attackOpening', 'guardBroken', 'passiveApplications', 'itemPassiveTriggeredSkills',
@@ -11012,6 +11012,7 @@
         if (standing) {
           const window = ensureSummonWindowRuntime(standing);
           window.remainingWindows = Math.max(Number(window.remainingWindows) || 0, duration);
+          standing.__召唤回合 = Math.max(Number(standing.__召唤回合) || 0, duration);
           standing.剩余窗口 = window.remainingWindows;
           const kept = actor.状态效果?.[`召唤:${displayName}`];
           if (kept && typeof kept === 'object') kept.duration = Math.max(Number(kept.duration) || 0, duration);
@@ -11063,6 +11064,7 @@
         agi: fixed ? fixed.agi : Math.max(1, Math.floor(panelOf('stat', 'agi') * inheritRatio)),
         ...(backlash ? { __死亡反噬: backlash } : {}),
         ...(Object.keys(summonCost).length ? { __召唤消耗: { ...summonCost } } : {}),
+        ...(bonded ? {} : { __召唤回合: duration }),
         状态: { 存活: true }, 状态效果: {}, 持续效果: {},
         __definitionHash: definitionHash,
         技能列表: cloneValue(previewRuntime.summonMoves(effect, fixed?.summonClass)),
