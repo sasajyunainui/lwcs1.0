@@ -2575,7 +2575,8 @@
         // the equipment itself (its passives) stays unknown.
         ...(() => { const sealable = preview.sealableEquipment(sourceUnit); return Object.keys(sealable).length ? { __可封装备: sealable } : {}; })(),
         状态效果: states,
-        技能列表: [],
+        // 召唤物会哪一招看系别就知道（Z73）；其余人的技能列表看不见。
+        技能列表: preview.summonMovesSeen(sourceUnit),
         // The skill it released last was seen by everyone (复制执行 copies it: BattlePreview copySourceSkill).
         // How long it has kept to stances is seen too (久守必失: BattlePreview passiveStreakFactor).
         // So is whether its 体力 has already been halved for running low on 魂力 / 精神力 (资源低位砍体力).
@@ -7902,6 +7903,11 @@
           actionKind: 'RELEASE_SKILL', sourceActionId: `${actorId}:skill:${sourceSkillId}`,
           rejectionCode: 'REACTION_TRIGGER_UNAVAILABLE', skillId: sourceSkillId, skillName: sourceSkillName,
         });
+        return;
+      }
+      const bondedBlock = preview.bondedSummonBlocked?.(worldSnapshot, actor, skill) || '';
+      if (bondedBlock) {
+        recordRejected({ actionKind: 'RELEASE_SKILL', sourceActionId: `${actorId}:skill:${sourceSkillId}`, rejectionCode: bondedBlock, skillId: sourceSkillId, skillName: sourceSkillName });
         return;
       }
       const costCheck = checkSkillCostAffordable(actor, skill, {
@@ -38853,7 +38859,7 @@
     const effects = Array.isArray(declaration?.skill?._效果数组) ? declaration.skill._效果数组 : [];
     const simpleCooperativeGenerator = effect => effect?.原型 === '召唤生成' &&
       String(effect?.行动模式 || '').trim() === '协同攻击' &&
-      !(Array.isArray(effect?.技能列表) && effect.技能列表.length > 0);
+      preview.summonMoves(effect).length === 0;
     const rootIsSafe = ['PASS_OPPORTUNITY', 'DEFEND', 'EVADE'].includes(actionKind) ||
       actionKind === 'USE_ITEM' && effects.length > 0 && effects.every(simpleCooperativeGenerator) &&
         !(declaration.skill?.副作用列表 || []).length;
@@ -41104,7 +41110,8 @@
       // those rounds and the basic attack (nothing, for a support) for the rest — so spending them shows in the cells.
       // A fusion is paid by all its participants together, once only when it is written so, and not while a partner is held.
       const costs = r9v2LinearCapacityCostVector(unit, startupCosts);
-      let uses = R20_HORIZON;
+      const horizon = r20UnitHorizon(unit);
+      let uses = horizon;
       const pool = crew ? [unit, ...crew].map(member => r20CapacityResources(member)) : null;
       if (costs.valid) for (const key of ['sp', 'men']) {
         if (!(costs[key] > 0)) continue;
@@ -41115,7 +41122,7 @@
         if (r20FusionOnce(fusion)) uses = Math.min(uses, 1);
         if (!(uses >= 1)) continue;
       }
-      const mix = friendly ? Math.max(1, uses) / R20_HORIZON : r20SkillShare(unit, Math.max(1, uses) / R20_HORIZON), kept = basic + (value - basic) * mix;
+      const mix = friendly ? Math.max(1, uses) / horizon : r20SkillShare(unit, Math.max(1, uses) / horizon), kept = basic + (value - basic) * mix;
       if (kept > best) { cellFrom = 'skill'; if (note) Object.assign(note, { skill, value: value / 100, share: mix }); }
       best = Math.max(best, kept);
       // A strike back is one release, at what it lands now (the skill is affordable now): not the per-round average the
@@ -41545,7 +41552,7 @@
           return;
         }
         options.push(Object.freeze({ ...option,
-          ...(extra?.whileUp ? { whileUp: Object.freeze(extra.whileUp) } : {}), ...(extra?.hosted ? { hosted: true } : {}), ...(crew ? { crew } : {}) }));
+          ...(extra?.whileUp ? { whileUp: Object.freeze(extra.whileUp) } : {}), ...(extra?.hosted ? { hosted: extra.hosted } : {}), ...(crew ? { crew } : {}) }));
       };
       for (const entry of shown || own) {
         crew = null;
@@ -41610,10 +41617,20 @@
               const many = Math.max(1, Math.floor(Number(effect?.数量) || 1));
               let foe = -1;
               for (let other = 0; other < count; other += 1) if (sides[other] !== sides[row] && table.remaining[other] > 0 && (foe < 0 || table.out[row][other] > table.out[row][foe])) foe = other;
-              const basic = foe >= 0 ? cachedBaseActionValue(unit, units[foe], 'BASIC_ATTACK', null, context, world) / 100 : 0;
-              if (!(ratio > 0) || !(basic > 0) || !(brings(row) > 0)) continue;
-              add('self', [{ self: true, off: 1, def: 1, tick: 0, extra: many * ratio * basic }], Math.max(1, Number(effect?.持续回合) || R20_UPKEEP_ROUNDS), 1, [],
-                `${skillId(skill)}:召唤`, { hosted: true });
+              if (preview.bondedSummonBlocked?.(world, unit, skill)) continue;
+              // 召来的一只一回合打多少（Z73）：造出那一只按自己的面板算普攻与那一招（付得起两次，摊到在场的回合）；原先按 面板比 × 主人普攻，
+              // 小面板少算（伤害大约 ∝ 面板^0.55）、又没有那一招。造不出面板的（分身、没写系别的本命）照旧按比例。
+              const stay = preview.isBondedFieldSummon?.(effect) ? R20_HORIZON : Math.max(1, Number(effect?.持续回合) || R20_UPKEEP_ROUNDS);
+              const probe = foe >= 0 ? preview.summonProbeUnit?.(unit, effect) : null;
+              let each = foe >= 0 ? ratio * cachedBaseActionValue(unit, units[foe], 'BASIC_ATTACK', null, context, world) / 100 : 0;
+              if (probe) {
+                const strike = cachedBaseActionValue(probe.unit, units[foe], 'BASIC_ATTACK', null, context, world) / 100;
+                const move = probe.skill ? cachedBaseActionValue(probe.unit, units[foe], 'RELEASE_SKILL', probe.skill, context, world) / 100 : 0;
+                each = strike + Math.max(0, move - strike) * Math.min(1, 2 / stay);
+              }
+              if (!(ratio > 0) || !(each > 0) || !(brings(row) > 0)) continue;
+              add('self', [{ self: true, off: 1, def: 1, tick: 0, extra: many * each }], stay, 1, [],
+                `${skillId(skill)}:召唤`, { hosted: preview.summonBaseName?.(effect, skill) || true });
             }
           }
         }
@@ -41857,8 +41874,10 @@
   // 控制 / 治疗 0.10～0.18 见底。改按「这一池这场会不会用到见底」定价：能撑的回合 T = ln(剩 ÷ 0.1) ÷ λ，λ =（ln(1 ÷ 剩) + 0.25）÷（已打回合 + 2），
   // 见底的可能 1 ÷（1 + T ÷ 8）——70～89 级 3v3 40 局 3365 次决策对终局魂力 < 15%：Brier 0.148（常数 0.215），均值 0.35 对 0.31。× 2.9 使平均单价不变。
   const R20_RESOURCE_SHADOW = Math.max(0, Number(root.__LWCS_TUNE__?.RESOURCE_SHADOW ?? 2.9));
+  // 召唤物自己的魂力带不走（离场就没了），只够放那一招两次：花它不收价（Z73；收价时协同召唤物 35 次出手 35 次普攻，一次没放）。
   function r20ResourceShadow(unit, resource) {
     if (!unit) return 1;
+    if (preview.isSummonUnit(unit)) return 0;
     const max = preview.readResourceMax(unit, resource);
     if (!(max > 0)) return 1;
     const left = clamp(preview.readResource(unit, resource) / max, 0.01, 1);
@@ -42442,17 +42461,24 @@
   }
   // 接法按招式份额时魂技那一份（与格子同一个 r20SkillShare）：看得见技能列表的按这一招用得起几次 ÷ R20_HORIZON 作先验（r20Cell 同算法），
   // 看不见的（按看到过的技能）按 R20_UNSEEN_SKILL_SHARE；再按观察到的出招记录（moveLog）收缩。
+  // 一个单位的技能摊到几回合：召唤物只摊到它还在场的回合（Z73；在场 2 回合放得起两次，就是每回合都放），其余人 R20_HORIZON。
+  function r20UnitHorizon(unit) {
+    if (!preview.isSummonUnit(unit)) return R20_HORIZON;
+    const left = Number(unit?.召唤窗口运行态?.remainingWindows ?? unit?.剩余窗口 ?? unit?.__battleRuntime?.summonWindow?.remainingWindows ?? R20_HORIZON);
+    return clamp(Number.isFinite(left) ? left : R20_HORIZON, 1, R20_HORIZON);
+  }
   function r20AnswerSkillShare(attacker, move) {
     let base = R20_UNSEEN_SKILL_SHARE;
     const entry = affordablePreparedSkills(attacker).find(item => item?.skill === move?.skill) || null;
     if (entry) {
       const costs = r9v2LinearCapacityCostVector(attacker, entry.startupCosts);
-      let uses = R20_HORIZON;
+      const horizon = r20UnitHorizon(attacker);
+      let uses = horizon;
       if (costs.valid) {
         const resources = r20CapacityResources(attacker);
         for (const key of ['sp', 'men']) if (costs[key] > 0) uses = Math.min(uses, Math.floor((Number(resources[key]) || 0) / costs[key] + 1e-9));
       }
-      base = Math.max(1, uses) / R20_HORIZON;
+      base = Math.max(1, uses) / horizon;
     }
     return clamp(r20SkillShare(attacker, base), 0, 1);
   }
@@ -43968,8 +43994,13 @@
           // Z44-1 方案 A：别人不带伤害那份里维持增益的份额（supportShare）不再从出手里扣，只有超出的部分（paid）扣；全由它出时门槛就是收益 > 0。
           const spare = supportShare[unit];
           for (const option of assist[unit]) {
-            // a summoner recalls only once its summons are gone.
-            if (option.hosted && host && host.some((hostRow, other) => hostRow === unit && left[other] > 1e-9)) continue;
+            // 轮到自己决策的人，基准里不算「我以后会召」（Z73）：算上的话「先普攻、下回合再召」和「现在召」在推演里一样好，现在召还多扣一份魂力价，
+            // 就一直拖着不召（z73 3v3 种子 1：两招召唤整局没放）。别人以后会召照算。
+            if (option.hosted && unit === base.actorRow) continue;
+            // a summoner recalls only once its summons are gone — those of the same skill (Z73：此前任何一只在场都挡住所有召唤，推演看成把在场的
+            // 收回来再召更划算，3v3 40 局召回从 6 次涨到 24 次，有刚召出来当回合就收的)。这一手新召的没有名字，照旧挡。
+            if (option.hosted && host && host.some((hostRow, other) => hostRow === unit && left[other] > 1e-9 &&
+              (option.hosted === true || !rateUnits?.[other] || preview.unitName(rateUnits[other]).split('#')[0] === option.hosted))) continue;
             const crew = option.crew ? crewRows(option) : R20_NO_CREW;
             if (!crew) continue;
             const info = assistInfoOf(option), self = option.kind === 'self', ally = option.kind === 'ally', parts = option.parts;
@@ -46632,7 +46663,8 @@
     const budgetLeft = followMatches > 0 ? r20MatchBudgetLeft(request, table.units[actorRow], Number(follow.remaining) || 0) : null;
     const overBudget = budgetLeft ? ['魂力', '精神力'].reduce((sum, resource) => sum + Math.max(0, spentBy[resource] - budgetLeft[resource]), 0) : spent;
     // 影子价：各资源按见底的可能加权；后面还有场次时资源带得走，至少按一口价。
-    const shadowBy = resource => { const value = actorRow !== undefined ? r20ResourceShadow(table.units[actorRow], resource) : 1; return follow ? Math.max(1, value) : value; };
+    const actorSummoned = actorRow !== undefined && preview.isSummonUnit(table.units[actorRow]);
+    const shadowBy = resource => { const value = actorRow !== undefined ? r20ResourceShadow(table.units[actorRow], resource) : 1; return follow && !actorSummoned ? Math.max(1, value) : value; };
     const spentPriced = answerPaid ? (answerPaid.sp > 0 ? answerPaid.sp * shadowBy('魂力') : 0) + (answerPaid.men > 0 ? answerPaid.men * shadowBy('精神力') : 0) + answerPaid.vit
       : (spentBy.魂力 > 0 ? spentBy.魂力 * shadowBy('魂力') : 0) + (spentBy.精神力 > 0 ? spentBy.精神力 * shadowBy('精神力') : 0) + Math.max(0, spent - spentBy.魂力 - spentBy.精神力);
     // 势均力敌的程度（PROBE_TENSION）：减试探溢价与亮底牌。
@@ -46667,7 +46699,7 @@
     // and nothing when it has seen the skill already: released in this battle (the ledger), or in earlier ones (战斗暴露) when it
     // knows of them (beliefKnowsExposure). Each half takes half the base and of the bigger card's share.
     // 蓄力迎击 (BattlePreview chargeMeetSkill) is that charge too: shown when it began.
-    const releasing = declaration?.actionKind === 'RELEASE_SKILL' && request.actionOpportunity?.forcedChargeRelease !== true &&
+    const releasing = !actorSummoned && declaration?.actionKind === 'RELEASE_SKILL' && request.actionOpportunity?.forcedChargeRelease !== true &&
       declaration.skill?.__chargeRelease !== true && race + tempo > 0;
     let learn = 0;
     if (releasing && actorRow !== undefined && foes.length) {
@@ -48134,7 +48166,10 @@
     const earlyPruned = r20EarlyPruned(request, candidateIds);
     // 蓄满放出时只给蓄着的那一招（可以按目标分几个候选），它这会儿什么也改变不了也照样放出（11-30 3v3-2189-o1：蓄满的召唤已经生不出新的，被判
     // 无效果〔NO_EFFECT_ACTION〕后没有合法候选，整局报错）：全是强制放出的候选时不按无效果剪。
-    const forcedReleaseOnly = request.frozenCandidates.length > 0 && request.frozenCandidates.every(candidate => /:forced-skill:/.test(String(candidate.candidateId || '')));
+    // 召唤协同没有「让过」：兵器被卸、普攻打不了时只剩它那一招，同样不按无效果剪（12-01 wr|849654754：缠绕打不动目标，整局报错）。
+    const assistReleaseOnly = String(request.actionOpportunity?.role || '').trim().toUpperCase() === 'ASSIST' &&
+      request.frozenCandidates.every(candidate => String(candidate.declaration?.actionKind || '').trim().toUpperCase() === 'RELEASE_SKILL');
+    const forcedReleaseOnly = request.frozenCandidates.length > 0 && (assistReleaseOnly || request.frozenCandidates.every(candidate => /:forced-skill:/.test(String(candidate.candidateId || ''))));
     for (const candidate of request.frozenCandidates) {
       if (parallelShare && !r11ParallelPlan.projectAll && !parallelShare.has(candidate.candidateId)) continue;
       const candidatePreparationStartedAt = collectPerformanceBreakdown

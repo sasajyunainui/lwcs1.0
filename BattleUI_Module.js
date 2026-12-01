@@ -3796,7 +3796,7 @@ class BattleUIComponent {
           const playerUnits = report?.sides?.player?.units || [];
           const enemyUnits = report?.sides?.enemy?.units || [];
           const summons = Array.isArray(report?.summons) ? report.summons : [];
-          const summonText = summons.map(unit => `${unit?.name || '召唤物'}：${unit?.mode || '行动'}，剩余${Math.max(0, Number(unit?.remainingWindows || 0))}个窗口`).filter(Boolean);
+          const summonText = summons.map(unit => `${unit?.name || '召唤物'}：${unit?.mode || '行动'}，${Number(unit?.remainingWindows) > 10 ? '待到倒下' : `剩余${Math.max(0, Number(unit?.remainingWindows || 0))}个窗口`}`).filter(Boolean);
           return `
             <section class="battle-final-summary" data-advantage="${htmlEscapeText(String(report?.advantage || 'EVEN'))}">
               <header class="battle-final-summary-head"><span>第${Math.max(0, Number(report?.round || 0))}回合终态</span><b>${htmlEscapeText(report?.headline || report?.outcomeSummary || '战况未明')}</b></header>

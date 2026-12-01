@@ -7155,7 +7155,7 @@
     'level', 'str', 'def', 'agi', 'vit', 'vit_max', 'sp', 'sp_max', 'men', 'men_max',
     '状态', '状态效果', '持续效果', '__战斗失能原因', '__技能限制运行态', '__battleRuntime', '__definitionHash',
     '蓄力技能', 'cast_time', 'cast_time_left', '蓄力剩余', '_current_cast_time', 'action_declared', 'is_controlled',
-    '__集火目标', '__原行动模式', '__召唤消耗',
+    '__集火目标', '__原行动模式', '__召唤消耗', '系别', '承伤规则', '__死亡反噬', '__死亡反噬已结算',
   ]);
   const summonMirrorBattleFields = Object.freeze([
     'naturalOpportunity', 'activeDefenseStance', 'attackOpening', 'guardBroken', 'passiveApplications', 'itemPassiveTriggeredSkills',
@@ -7705,6 +7705,12 @@
       if (!kind || summon.__死亡反噬已结算 === true || summon.已消散 === true || previewRuntime.readHp(summon) > 0) return;
       summon.__死亡反噬已结算 = true;
       const host = summon.__宿主;
+      // 本命倒下后本场不能再召（Z73，用户 12-01「2a」）：记一条不能驱散的状态，跨回合存着。
+      if (kind === '本命' && host && typeof host === 'object') {
+        host.状态效果 = host.状态效果 && typeof host.状态效果 === 'object' ? host.状态效果 : {};
+        host.状态效果[previewRuntime.BONDED_FALLEN_STATE] = { 状态: previewRuntime.BONDED_FALLEN_STATE, 状态名称: previewRuntime.BONDED_FALLEN_STATE, 类型: '', duration: 1000000, 持续回合: 1000000,
+          __本命倒下: true, 描述: `${previewRuntime.unitName(summon)}倒下了，本场不能再召` };
+      }
       if (!host || !(previewRuntime.readHp(host) > 0)) return;
       const lost = {};
       if (kind === '物理' || kind === '本命') {
@@ -7771,6 +7777,8 @@
     const windowGrantId = String(grantId || `${runtime?.windowId || 'summon'}:${Math.max(0, Number(combatData?.回合 || 0))}:window`).trim();
     if (runtime?.consumedWindowGrantIds.has(windowGrantId)) return '';
     runtime?.consumedWindowGrantIds.add(windowGrantId);
+    // 本命召唤兽待到倒下（Z73）：窗口不扣。
+    if (String(summon.召唤单位类型 || summon.类型 || '').trim() === '本命召唤兽') return '';
     const remainingWindows = Math.max(0, Number(
       runtime?.remainingWindows ??
       summon?.剩余窗口 ??
@@ -10926,10 +10934,10 @@
     effectIndex = 0,
     outcomeSample = null,
   ) {
-    const baseName = String(effect?.召唤物名称 || '').trim();
+    const baseName = previewRuntime.summonBaseName(effect, declaration?.skill);
     if (!baseName) throw new Error('battle_structured_summon_name_missing');
     const count = Math.max(1, Math.floor(Number(effect?.数量 || 1)) || 1);
-    const duration = Math.max(1, Math.floor(Number(effect?.持续回合 || 1)) || 1);
+    const duration = previewRuntime.summonDuration(effect);
     const mode = String(effect?.行动模式 || '协同攻击').trim() || '协同攻击';
     const summonType = String(effect?.召唤单位类型 || effect?.召唤类型 || '魂兽').trim() || '魂兽';
     const inheritRatio = Math.max(0.01, Math.min(2, Number(effect?.继承属性比例 || effect?.强度 || effect?.召唤强度 || 0.35) || 0.35));
@@ -10977,7 +10985,7 @@
         mode,
         duration,
         inheritRatio,
-        skills: Array.isArray(effect?.技能列表) ? effect.技能列表 : [],
+        skills: previewRuntime.summonMoves(effect, declaration?.summonClass).map(skill => skill?.id || skill?.魂技名 || skill?.name || ''),
       });
       if (table[key] && table[key].已消散 !== true) {
         if (String(table[key]?.__definitionHash || '').trim() !== definitionHash) {
@@ -11057,9 +11065,7 @@
         ...(Object.keys(summonCost).length ? { __召唤消耗: { ...summonCost } } : {}),
         状态: { 存活: true }, 状态效果: {}, 持续效果: {},
         __definitionHash: definitionHash,
-        技能列表: Array.isArray(effect?.技能列表) && effect.技能列表.length
-          ? cloneValue(effect.技能列表)
-          : [],
+        技能列表: cloneValue(previewRuntime.summonMoves(effect, fixed?.summonClass)),
       };
       summon.final = buildCombatFinalStats(summon);
       table[key] = summon;

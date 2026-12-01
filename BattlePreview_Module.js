@@ -372,7 +372,7 @@
       ? skill
       : context?.技能 || context?.skill || context?.技能数据 || {};
     const rawCost = isSkill
-      ? skill.消耗
+      ? skillCostSource(skill)
       : skillOrCost;
     const costDelta = isSkill && context?.costActor
       ? Number(applySkillSettlementModifiers(context.costActor, contextSkill, { attributionOnly: true }).costDelta || 0)
@@ -3712,6 +3712,87 @@
   function summonClassList(effect = {}) {
     const raw = effect?.召唤系别;
     return (Array.isArray(raw) ? raw : String(raw ?? '').split(/[、,，\s|/]+/)).map(value => String(value || '').trim()).filter(value => value && summonClassShape(value));
+  }
+  // 召唤物会出招（Z73，用户 12-01「1 带」）：每只兽带一招同系别的招，用它自己的魂力付（每次 45%，约放得起两次），放不起就普攻。原先模板召唤
+  // 的 技能列表 一直是空的，一回合只跟着普攻一下。写了 技能列表 的（魂兽转化的本命）照写的；分身学主人的样子，不带。名字与 MVU_Skill 召唤物招式名_V1 一致。
+  const SUMMON_MOVE_SOUL_SHARE = '45%';
+  const summonStrike = (type, power, extra = {}) => ({ 原型: '伤害结算', 目标: '单体', 威力倍率: power, 伤害类型: type, 攻击段数: 1, 生效方式: '独立生效', 结算标签: '标准伤害',
+    抗性类型: type === '精神攻击' ? '精神抗性' : type === '远程攻击' ? '元素抗性' : '物理抗性', ...extra });
+  const SUMMON_CLASS_MOVES = Object.freeze(Object.fromEntries(Object.entries({
+    强攻系: ['扑杀', 14, [summonStrike('近身攻击', 200)], '扑上去撕咬'],
+    敏攻系: ['连扑', 8, [summonStrike('近身攻击', 150, { 攻击段数: 2 })], '连扑两下'],
+    防御系: ['硬甲冲撞', 16, [summonStrike('近身攻击', 140), { 原型: '结算修正', 目标: '自身', 持续回合: 1, 结算: '受到伤害', 数值: '-15%', 生效方式: '独立生效' }], '顶着一身硬甲撞过去，这回合挨打更轻'],
+    控制系: ['缠绕', 14, [summonStrike('近身攻击', 110), { 原型: '判定修正', 目标: '单体', 持续回合: 1, 判定: '闪避', 数值: '-15%', 生效方式: '跟随主原型', 驱动属性: '魂力上限', 影响方向: '成功率' }], '缠住对方，让它更难闪开'],
+    元素系: ['吐息', 16, [summonStrike('远程攻击', 180)], '远远吐出一口元素吐息'],
+    精神系: ['精神冲击', 16, [summonStrike('精神攻击', 150)], '以精神力冲击对方'],
+    通用: ['扑击', 12, [summonStrike('近身攻击', 170)], '扑上去撞一下'],
+  }).map(([name, [move, windup, effects, text]]) => {
+    const skill = { id: `summon-move:${name}`, 魂技名: move, name: move, 承载方式: '直接生效', 技能分类: '输出', 效果描述: `${text}。`, 消耗: { 魂力: SUMMON_MOVE_SOUL_SHARE }, 前摇: windup, 附带属性: [], _效果数组: effects };
+    return [name, Object.freeze({ ...skill, _效果数组: Object.freeze(effects.map(effect => Object.freeze(effect))) })];
+  })));
+  function summonClassMove(className = '') {
+    const text = String(className || '').trim();
+    return SUMMON_CLASS_MOVES[text] || SUMMON_CLASS_MOVES[`${text}系`] || SUMMON_CLASS_MOVES.通用;
+  }
+  function summonMoves(effect = {}, className = '') {
+    if (Array.isArray(effect?.技能列表) && effect.技能列表.length) return effect.技能列表;
+    if (String(effect?.召唤单位类型 || effect?.召唤类型 || '').trim() === '分身' || String(effect?.行动模式 || '').trim() === '附体') return [];
+    return [summonClassMove(className || summonClassList(effect)[0] || '')];
+  }
+  // 召唤物的名字：生成的技能写的是占位名「待命召唤物」，按魂技取名，不同魂技召来的不算同一只（同名的在场只刷新回合、不多一只）。
+  function summonBaseName(effect = {}, skill = {}) {
+    const written = String(effect?.召唤物名称 || '').trim(), move = String(skill?.魂技名 || skill?.name || '').trim();
+    return written && written !== '待命召唤物' ? written : move ? `${move}·兽` : written;
+  }
+  // 敌人的召唤物：什么系别的兽看得见，它会哪一招也就知道（技能列表不公开时按系别）。
+  function summonMovesSeen(unit = {}) {
+    return !isSummonUnit(unit) || /分身/.test(String(unit?.召唤单位类型 || unit?.类型 || '')) ? [] : [summonClassMove(String(unit?.系别 || ''))];
+  }
+  // 本命召唤兽（Z73，用户 12-01「召它不耗魂力、整场都在」「2a」）：上场后待到倒下；召它不耗魂力；倒下后本场不能再召。附体不在此列。
+  const BONDED_STAY_ROUNDS = 12, BONDED_FALLEN_STATE = '本命召唤兽倒下';
+  function isBondedFieldSummon(effect = {}) {
+    return String(effect?.原型 || '').trim() === '召唤生成' && String(effect?.召唤单位类型 || effect?.召唤类型 || '').trim() === '本命召唤兽' && String(effect?.行动模式 || '').trim() !== '附体';
+  }
+  function isBondedFieldSkill(skill = {}) {
+    return (Array.isArray(skill?._效果数组) ? skill._效果数组 : []).some(isBondedFieldSummon);
+  }
+  function summonDuration(effect = {}) {
+    return isBondedFieldSummon(effect) ? BONDED_STAY_ROUNDS : Math.max(1, Math.floor(Number(effect?.持续回合 || 1)) || 1);
+  }
+  function bondedFallen(host = {}) {
+    return Object.values(host?.状态效果 || {}).some(state => state?.__本命倒下 === true);
+  }
+  // 现在召不了：已经在场，或本场倒下过。
+  function bondedSummonBlocked(world = {}, host = {}, skill = {}) {
+    if (!isBondedFieldSkill(skill)) return '';
+    if (bondedFallen(host)) return 'BONDED_SUMMON_FALLEN';
+    return ownSummonsOf(world, host).some(unit => String(unit.召唤单位类型 || unit.类型 || '').trim() === '本命召唤兽') ? 'BONDED_SUMMON_STANDING' : '';
+  }
+  // 召它不耗魂力：带上场本命的技能消耗里去掉魂力（精神力、体力照付）；在场或倒下后这一招放不出来，不会白放附带的效果。
+  const bondedCostCache = new WeakMap();
+  function skillCostSource(skill = {}) {
+    const cost = skill?.消耗;
+    if (!isBondedFieldSkill(skill)) return cost;
+    const known = bondedCostCache.get(skill);
+    if (known && known.from === cost) return known.cost;
+    let free = cost;
+    if (typeof cost === 'string') free = cost.replace(/魂力\s*[:：]?\s*[\d.]+(?:\s*%)?(?:\s*\+\s*[\d.]+\s*%)?/g, '').replace(/(^|[\s;；,，、])+(?=维持|$)/g, ' ').trim() || '无';
+    else if (cost && typeof cost === 'object' && !Array.isArray(cost)) {
+      const strip = row => row && typeof row === 'object' && !Array.isArray(row) ? Object.fromEntries(Object.entries(row).filter(([key]) => key !== '魂力').map(([key, value]) => [key, strip(value)])) : row;
+      free = strip(cost);
+      if (!Object.keys(free).length) free = '无';
+    }
+    bondedCostCache.set(skill, { from: cost, cost: free });
+    return free;
+  }
+  // 「之后再召」一轮带来多少（推演用）：按它该有的面板造出来的一只，普攻与那一招都能算。
+  function summonProbeUnit(actor = {}, effect = {}) {
+    const panel = summonFixedPanel(effect) || bondedSummonPanel(actor, effect) || templateSummonPanel(actor, effect);
+    if (!panel) return null;
+    const unit = { id: `summon-probe:${stableHash([unitId(actor), panel])}`, name: '召唤物', 单位性质: '召唤物', level: panel.level ?? 1, 等级: panel.level ?? 1, ...(panel.summonClass ? { 系别: panel.summonClass } : {}),
+      hp: panel.hp, hp_max: panel.hp, HP: panel.hp, HP上限: panel.hp, vit: panel.vit, vit_max: panel.vit, 体力: panel.vit, 体力上限: panel.vit, sp: panel.sp, sp_max: panel.sp, 魂力: panel.sp, 魂力上限: panel.sp,
+      men: panel.men, men_max: panel.men, 精神力: panel.men, 精神力上限: panel.men, str: panel.str, def: panel.def, agi: panel.agi, 状态: { 存活: true }, 状态效果: {}, 持续效果: {}, 技能列表: [] };
+    return { unit, skill: summonMoves(effect, panel.summonClass)[0] || null };
   }
   // 召唤强度挂主人精神力（Z63，用户 12-01「召唤强度和精神力挂钩」）：同级召唤系典型面板（力、防、敏、生命上限）的几何平均 ×（主人精神力上限 ÷ 同级召唤系
   // 典型精神力上限），不再看主人自己的力防敏命（原作 钱磊：自己没有战斗力、精神力全班第一；反哺改的是主人身体，不该连着把召来的也抬高）。
@@ -18166,10 +18247,10 @@ function conditionSubject(condition = {}, actor = {}, target = {}, context = {})
           });
           return;
         }
-        const summonName = String(effect?.召唤物名称 || '').trim();
+        const summonName = summonBaseName(effect, context.declaration?.skill);
         if (!summonName) throw new Error('battle_preview_summon_name_missing');
         const count = Math.max(1, Math.floor(Number(effect?.数量 || 1)) || 1);
-        const duration = Math.max(1, Math.floor(Number(effect?.持续回合 || 1)) || 1);
+        const duration = summonDuration(effect);
         const actionMode = String(effect?.行动模式 || '协同攻击').trim() || '协同攻击';
         const summonType = String(effect?.召唤单位类型 || effect?.召唤类型 || '魂兽').trim() || '魂兽';
         const inheritRatio = clamp(Number(
@@ -18280,9 +18361,7 @@ function conditionSubject(condition = {}, actor = {}, target = {}, context = {})
             状态: { 存活: true },
             状态效果: {},
             持续效果: {},
-            技能列表: Array.isArray(effect?.技能列表) && effect.技能列表.length
-              ? cloneValue(effect.技能列表)
-              : [],
+            技能列表: cloneValue(summonMoves(effect, fixed?.summonClass)),
           };
           const summonDefinitionHash = stableHash({
             summonName: displayName,
@@ -18291,7 +18370,7 @@ function conditionSubject(condition = {}, actor = {}, target = {}, context = {})
             duration,
             inheritRatio,
             mentalLoad: summonUnit.精神负载,
-            skills: Array.isArray(effect?.技能列表) ? effect.技能列表 : [],
+            skills: summonUnit.技能列表.map(skill => skill?.id || skill?.魂技名 || skill?.name || ''),
           });
           summonUnit.__definitionHash = summonDefinitionHash;
           summonDefinitions.push(cloneValue(summonUnit));
@@ -28099,6 +28178,7 @@ function conditionSubject(condition = {}, actor = {}, target = {}, context = {})
     summonFixedPanel,
     templateSummonPanel, templateSummonHostPower, bondedSummonPanel,
     summonClassList,
+    summonBaseName, summonMoves, summonMovesSeen, summonDuration, summonProbeUnit, isBondedFieldSummon, isBondedFieldSkill, bondedSummonBlocked, bondedFallen, BONDED_FALLEN_STATE,
     chargedShare,
     chargeMeetSkill,
     isCharging,

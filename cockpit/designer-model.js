@@ -1089,7 +1089,7 @@
   // —— B:18270
   const 技能设计台机制授予触发条件选项 = Object.freeze(['主动触发', '随下次行动触发', '下次魂技成功释放']);
   // —— B:18271
-  const 技能设计台召唤行动模式选项 = Object.freeze(['自主行动', '护卫', '协同攻击']);
+  const 技能设计台召唤行动模式选项 = Object.freeze(['自主行动', '护卫', '协同攻击', '附体']);
   // —— B:18272
   const SKILL_DESIGNER_PARAM_INTERRUPT_WINDOW_OPTIONS = Object.freeze(['前摇', '吟唱中', '引导中']);
   // —— B:18273
