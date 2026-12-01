@@ -41099,8 +41099,8 @@
   };
   const r20PairContents = r20Generations(), r20PairCells = r20Generations(), r20PairControls = r20Generations(), r20PairFills = r20Generations(), r20PairMeets = r20Generations();
   let r20PairSerial = 0, r20PairRun = null;
-  function r20PairBegin() { r20PairRun = R20_PAIR_GENERATION > 0 && searchBounds?.frozenStaminaPanel !== true ? { sigs: new WeakMap(), beliefs: new Map(), crews: new WeakMap() } : null; }
-  function r20PairEnd() { r20PairRun = null; }
+  function r20PairBegin() { preview.beginDecisionReads?.(); r20PairRun = R20_PAIR_GENERATION > 0 && searchBounds?.frozenStaminaPanel !== true ? { sigs: new WeakMap(), beliefs: new Map(), crews: new WeakMap() } : null; }
+  function r20PairEnd() { preview.endDecisionReads?.(); r20PairRun = null; }
   const r20PairActive = () => r20PairRun !== null && r20Scope !== null && providerDepth > 0 && !r20FusionNested && !lwcsDebug() && !root.__LWCS_DECISION_DEBUG__?.cellParts;
   function r20PairSig(world) {
     if (!world || typeof world !== 'object') return '-';
@@ -45967,7 +45967,7 @@
         // A state the settlement only copied (the projection clones units) is no change: compared by what it holds, or
         // an equipment passive's 999941 rounds were read as how long a one-round debuff lasts (11-14: a 控制系 valued a
         // one-round 敏捷 debuff at half a battle won, and a 治疗系 its cleanse likewise, round after round).
-        if (priorStates[key] === state || priorStates[key] && preview.stableHash(priorStates[key]) === preview.stableHash(state)) continue;
+        if (priorStates[key] === state || priorStates[key] && preview.contentEqual(priorStates[key], state)) continue;
         // 当回合新挂上的状态跳过这一回合末的扣减（BattleRuntime __本回合新附加）：写着 1 回合的，留到下一回合结束——盖得住施放者自己的
         // 下一次行动。此前推演按 1 回合，到行动者下一次出手（时间 1）正好失效，「只起效一回合的自身增益」在推演里几乎一文不值
         // （用户 11-23「只起效一回合的辅助类技能，目前是不是没有主动释放的意义？」）。新挂的多算这一回合剩下的部分（之后还要出手的人的份额）。
