@@ -1,6 +1,6 @@
 /* 此文件由 Build_Runtime_Bundles.cjs 生成，禁止直接编辑。 */
 ;
-/* sources-sha256: LWCS_Location_Path.js:d483d4dfbbe0ae338fc379acba9fb7b6a2cdeedb16573650dd58930ab08dd205|TradeUI_Module.js:c0421946e544aa53bc6035e4787ae28e391fa0281d47dd971eb0fb8a879ede74|ProfessionUI_Module.js:ba25aa1b65bb9da7020e3730ee57b7ecb92d06cdad338293cb5cb43ccb541afa|CompetitionPrivilegeUI_Module.js:8f21922d81f3b5b5de09a7e109ed8ad2978495b3910d5a2fb57274736174eca2|BattlePreview_Module.js:928eaf2c22983ab28e11e6f6ab53a36a2569fdc13a0c1a01208f8bb6850f2597|BehaviorDecisionPipeline_Module.js:c5bf45e392869a6ab1e0f7c46d9b3277f1517f3e7f090e7fdd8f58a360cb47f7|BattleDecision_Module.js:c221bc9f795643a63d6e7916eccf077dff496ec97c063ea305991d2a4906cb28|BattleRuntime_Module.js:8258fb1e71ce689c0280fec9b49cb3a3ebabb3624e7d89639953fb1f70fbb5c0|BattleReport_Module.js:dc1f9ecc6b402bc2d1b690c7fd1189774a2a46e01e776c3f0c97d938e92d7a54|BattleUI_Module.js:6f358d0c235918eee9ae8e74d17527acf455973006e8c173f25527ac07cc5256 */
+/* sources-sha256: LWCS_Location_Path.js:d483d4dfbbe0ae338fc379acba9fb7b6a2cdeedb16573650dd58930ab08dd205|TradeUI_Module.js:c0421946e544aa53bc6035e4787ae28e391fa0281d47dd971eb0fb8a879ede74|ProfessionUI_Module.js:ba25aa1b65bb9da7020e3730ee57b7ecb92d06cdad338293cb5cb43ccb541afa|CompetitionPrivilegeUI_Module.js:8f21922d81f3b5b5de09a7e109ed8ad2978495b3910d5a2fb57274736174eca2|BattlePreview_Module.js:e899a033d43c3cdbdc74cdd41373e9758865941eab5b24bc9ae2da0b2c388b69|BehaviorDecisionPipeline_Module.js:c5bf45e392869a6ab1e0f7c46d9b3277f1517f3e7f090e7fdd8f58a360cb47f7|BattleDecision_Module.js:8906fe2d7a02debb8569b7bc68e0b8a3181cdd7f2ce3aa1b7c926f96047e0581|BattleRuntime_Module.js:8258fb1e71ce689c0280fec9b49cb3a3ebabb3624e7d89639953fb1f70fbb5c0|BattleReport_Module.js:dc1f9ecc6b402bc2d1b690c7fd1189774a2a46e01e776c3f0c97d938e92d7a54|BattleUI_Module.js:6f358d0c235918eee9ae8e74d17527acf455973006e8c173f25527ac07cc5256 */
 ;
 /* source: LWCS_Location_Path.js */
 /* LWCS 地点路径：存档地点树的共用解析（交易模块、桥接、座舱共用） */
@@ -7893,6 +7893,21 @@ window.mountProfessionUI = function(containerElement, snapshot, options = {}) {
     return fingerprint;
   }
 
+  function contentEqual(left, right) {
+    if (left === right) return true;
+    if (!left || !right || typeof left !== 'object' || typeof right !== 'object') return typeof left === 'number' && typeof right === 'number' && Number.isNaN(left) && Number.isNaN(right);
+    if (Array.isArray(left) !== Array.isArray(right)) return false;
+    if (Array.isArray(left)) {
+      if (left.length !== right.length) return false;
+      for (let index = 0; index < left.length; index += 1) if (!contentEqual(left[index], right[index])) return false;
+      return true;
+    }
+    const keys = Object.keys(left);
+    if (keys.length !== Object.keys(right).length) return false;
+    for (let index = 0; index < keys.length; index += 1) if (!Object.hasOwn(right, keys[index]) || !contentEqual(left[keys[index]], right[keys[index]])) return false;
+    const leftWindows = Array.isArray(left.__状态来源窗口) ? left.__状态来源窗口 : null, rightWindows = Array.isArray(right.__状态来源窗口) ? right.__状态来源窗口 : null;
+    return leftWindows === null && rightWindows === null || leftWindows !== null && rightWindows !== null && contentEqual(leftWindows, rightWindows);
+  }
   function contentFingerprint(value) {
     const fingerprint = computeFingerprint(value, new Set(), true);
     if (value && typeof value === 'object' && root.__LWCS_DECISION_DEBUG__?.verifyCaches === true) {
@@ -13894,11 +13909,17 @@ window.mountProfessionUI = function(containerElement, snapshot, options = {}) {
     if (unitFieldsFrozen(unit)) frozenReviveCandidates.set(unit, found);
     return found;
   }
+  // 性能（12-01）：一次决策里世界不变，同一组技能树（按对象）找出来的一样，只找一次（候选打完后的单位都是新对象，树还是那几棵）。
+  let decisionReads = null;
+  function beginDecisionReads() { decisionReads = { revive: new WeakMap() }; }
+  function endDecisionReads() { decisionReads = null; }
   function findPassiveReviveCandidateUncached(unit = {}) {
     const roots = Object.entries(unit || {})
       .filter(([key, value]) => /^(?:第\d+)?武魂|血脉之力|魂骨|装备|自创魂技|技能/.test(key) && value && typeof value === 'object')
       .map(([, value]) => value);
     if (Array.isArray(unit?.技能列表) && unit.技能列表.length) roots.unshift(unit.技能列表);
+    const held = decisionReads !== null && roots.length ? decisionReads.revive.get(roots[0]) : undefined;
+    if (held !== undefined) for (const entry of held) if (entry.roots.length === roots.length && entry.roots.every((root, index) => root === roots[index])) return entry.found;
     const seen = new Set();
     let found = null;
     const visit = (value, inPassiveTable = false) => {
@@ -13923,6 +13944,7 @@ window.mountProfessionUI = function(containerElement, snapshot, options = {}) {
       });
     };
     roots.forEach(root => visit(root));
+    if (decisionReads !== null && roots.length) { if (held) held.push({ roots, found }); else decisionReads.revive.set(roots[0], [{ roots, found }]); }
     return found;
   }
 
@@ -35239,6 +35261,7 @@ function conditionSubject(condition = {}, actor = {}, target = {}, context = {})
     collectPassiveSkills,
     equipmentPassiveSkillPackage,
     contentFingerprint,
+    contentEqual, beginDecisionReads, endDecisionReads,
     unitEnvironmentFingerprint,
     worldEnvironmentFingerprint,
     clearFingerprints,
@@ -84491,8 +84514,8 @@ function conditionSubject(condition = {}, actor = {}, target = {}, context = {})
   };
   const r20PairContents = r20Generations(), r20PairCells = r20Generations(), r20PairControls = r20Generations(), r20PairFills = r20Generations(), r20PairMeets = r20Generations();
   let r20PairSerial = 0, r20PairRun = null;
-  function r20PairBegin() { r20PairRun = R20_PAIR_GENERATION > 0 && searchBounds?.frozenStaminaPanel !== true ? { sigs: new WeakMap(), beliefs: new Map(), crews: new WeakMap() } : null; }
-  function r20PairEnd() { r20PairRun = null; }
+  function r20PairBegin() { preview.beginDecisionReads?.(); r20PairRun = R20_PAIR_GENERATION > 0 && searchBounds?.frozenStaminaPanel !== true ? { sigs: new WeakMap(), beliefs: new Map(), crews: new WeakMap() } : null; }
+  function r20PairEnd() { preview.endDecisionReads?.(); r20PairRun = null; }
   const r20PairActive = () => r20PairRun !== null && r20Scope !== null && providerDepth > 0 && !r20FusionNested && !lwcsDebug() && !root.__LWCS_DECISION_DEBUG__?.cellParts;
   function r20PairSig(world) {
     if (!world || typeof world !== 'object') return '-';
@@ -89359,7 +89382,7 @@ function conditionSubject(condition = {}, actor = {}, target = {}, context = {})
         // A state the settlement only copied (the projection clones units) is no change: compared by what it holds, or
         // an equipment passive's 999941 rounds were read as how long a one-round debuff lasts (11-14: a 控制系 valued a
         // one-round 敏捷 debuff at half a battle won, and a 治疗系 its cleanse likewise, round after round).
-        if (priorStates[key] === state || priorStates[key] && preview.stableHash(priorStates[key]) === preview.stableHash(state)) continue;
+        if (priorStates[key] === state || priorStates[key] && preview.contentEqual(priorStates[key], state)) continue;
         // 当回合新挂上的状态跳过这一回合末的扣减（BattleRuntime __本回合新附加）：写着 1 回合的，留到下一回合结束——盖得住施放者自己的
         // 下一次行动。此前推演按 1 回合，到行动者下一次出手（时间 1）正好失效，「只起效一回合的自身增益」在推演里几乎一文不值
         // （用户 11-23「只起效一回合的辅助类技能，目前是不是没有主动释放的意义？」）。新挂的多算这一回合剩下的部分（之后还要出手的人的份额）。
