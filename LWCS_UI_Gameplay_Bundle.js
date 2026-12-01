@@ -1,6 +1,6 @@
 /* 此文件由 Build_Runtime_Bundles.cjs 生成，禁止直接编辑。 */
 ;
-/* sources-sha256: LWCS_Location_Path.js:d483d4dfbbe0ae338fc379acba9fb7b6a2cdeedb16573650dd58930ab08dd205|TradeUI_Module.js:c0421946e544aa53bc6035e4787ae28e391fa0281d47dd971eb0fb8a879ede74|ProfessionUI_Module.js:ba25aa1b65bb9da7020e3730ee57b7ecb92d06cdad338293cb5cb43ccb541afa|CompetitionPrivilegeUI_Module.js:8f21922d81f3b5b5de09a7e109ed8ad2978495b3910d5a2fb57274736174eca2|BattlePreview_Module.js:6d7f32ababd473f801d9653574e885bd97246fbf5ed98cfb676a7b2d28b4bd1d|BehaviorDecisionPipeline_Module.js:c5bf45e392869a6ab1e0f7c46d9b3277f1517f3e7f090e7fdd8f58a360cb47f7|BattleDecision_Module.js:6bd217b8481ba8234e1e727ec777e41b0f8a3eb7a1b102c00f101c5f13b31759|BattleRuntime_Module.js:8258fb1e71ce689c0280fec9b49cb3a3ebabb3624e7d89639953fb1f70fbb5c0|BattleReport_Module.js:dc1f9ecc6b402bc2d1b690c7fd1189774a2a46e01e776c3f0c97d938e92d7a54|BattleUI_Module.js:6f358d0c235918eee9ae8e74d17527acf455973006e8c173f25527ac07cc5256 */
+/* sources-sha256: LWCS_Location_Path.js:d483d4dfbbe0ae338fc379acba9fb7b6a2cdeedb16573650dd58930ab08dd205|TradeUI_Module.js:c0421946e544aa53bc6035e4787ae28e391fa0281d47dd971eb0fb8a879ede74|ProfessionUI_Module.js:ba25aa1b65bb9da7020e3730ee57b7ecb92d06cdad338293cb5cb43ccb541afa|CompetitionPrivilegeUI_Module.js:8f21922d81f3b5b5de09a7e109ed8ad2978495b3910d5a2fb57274736174eca2|BattlePreview_Module.js:928eaf2c22983ab28e11e6f6ab53a36a2569fdc13a0c1a01208f8bb6850f2597|BehaviorDecisionPipeline_Module.js:c5bf45e392869a6ab1e0f7c46d9b3277f1517f3e7f090e7fdd8f58a360cb47f7|BattleDecision_Module.js:c221bc9f795643a63d6e7916eccf077dff496ec97c063ea305991d2a4906cb28|BattleRuntime_Module.js:8258fb1e71ce689c0280fec9b49cb3a3ebabb3624e7d89639953fb1f70fbb5c0|BattleReport_Module.js:dc1f9ecc6b402bc2d1b690c7fd1189774a2a46e01e776c3f0c97d938e92d7a54|BattleUI_Module.js:6f358d0c235918eee9ae8e74d17527acf455973006e8c173f25527ac07cc5256 */
 ;
 /* source: LWCS_Location_Path.js */
 /* LWCS 地点路径：存档地点树的共用解析（交易模块、桥接、座舱共用） */
@@ -9668,16 +9668,26 @@ window.mountProfessionUI = function(containerElement, snapshot, options = {}) {
     return multiplier;
   }
   function reactionWindupBudget(attacker = {}, declaration = {}, reactor = {}) {
-    const windup = answerWindup(attacker, declaration, reactor), multiplier = unitOnce(reactor, 'answerWindow', reactionWindowMultiplier);
+    return reactionBudgetAt(answerWindup(attacker, declaration, reactor), naturalActionOrderProfile(attacker).effectiveAgility, declarationIsRanged(declaration), reactor);
+  }
+  function reactionBudgetAt(windup, attackerAgility, ranged, reactor) {
+    const multiplier = unitOnce(reactor, 'answerWindow', reactionWindowMultiplier);
     if (windup > CONTINUOUS_ACTION_BUDGET) return CONTINUOUS_ACTION_BUDGET * multiplier;
-    const attackerAgility = naturalActionOrderProfile(attacker).effectiveAgility;
     if (!(attackerAgility > 0)) return CONTINUOUS_ACTION_BUDGET * multiplier;
     return multiplier * Math.min(
       CONTINUOUS_ACTION_BUDGET,
       windup * (naturalActionOrderProfile(reactor).effectiveAgility / attackerAgility) * (1 + REACTION_DEFENDER_MARGIN) *
-        (declarationIsRanged(declaration) ? RANGED_REACTION_WINDOW_MULT : 1),
+        (ranged ? RANGED_REACTION_WINDOW_MULT : 1),
     );
   }
+  // 性能（12-01）：一招的节奏（前摇、出手者有效敏捷、是不是远程）与谁来应对无关；没有绕后、虚招时先取一份，逐个队友只算他那一半
+  // （BattleDecision r20JointAllies 每一对单位、每一招都要把队友问一遍）。有绕后、虚招的返回 null，照旧现算。
+  function movePace(attacker = {}, declaration = {}) {
+    if (Number(declaration?.flankDetour) > 0 || declaration?.feintStrike) return null;
+    return { windup: Math.max(0, actionWindup(attacker, declaration)), agility: naturalActionOrderProfile(attacker).effectiveAgility, ranged: declarationIsRanged(declaration) };
+  }
+  const interceptBudgetAt = (pace, interceptor, target) => reactionBudgetAt(pace.windup, pace.agility, pace.ranged, interceptor) - INTERCEPT_WINDUP - interceptRunUp(interceptor, target);
+  const interceptClashAt = (pace, interceptor) => clashSpanAt(pace.windup, pace.agility, interceptor) - INTERCEPT_WINDUP;
 
   // 援护 (用户 2026-11-11："C可以代替B应对A……考察A和C的敏捷度和各自释放技能的前摇，决定C能否赶得上"): stepping in front of an
   // ally takes INTERCEPT_WINDUP of the windup a reactor has against the attack (reactionWindupBudget); what is left is the
@@ -9687,8 +9697,10 @@ window.mountProfessionUI = function(containerElement, snapshot, options = {}) {
   // (ADVANCE_WINDUP_BASE more); one in front, or beside a target held back, does not. A strike that runs up to a target held
   // back carries its travel (advanceWindup), so the front line has that much longer to cut it off.
   function interceptWindupBudget(attacker = {}, declaration = {}, interceptor = {}, target = null) {
-    const runUp = target && unitPosition(interceptor) === POSITION_BACK && unitPosition(target) === POSITION_FRONT ? ADVANCE_WINDUP_BASE : 0;
-    return reactionWindupBudget(attacker, declaration, interceptor) - INTERCEPT_WINDUP - runUp;
+    return reactionWindupBudget(attacker, declaration, interceptor) - INTERCEPT_WINDUP - interceptRunUp(interceptor, target);
+  }
+  function interceptRunUp(interceptor, target) {
+    return target && unitPosition(interceptor) === POSITION_BACK && unitPosition(target) === POSITION_FRONT ? ADVANCE_WINDUP_BASE : 0;
   }
 
   // 接战链 阶段 2c (方案 §9.5; the coordinator set the number with the user's leave, 2026-11-12): meeting a move with one's
@@ -9710,10 +9722,11 @@ window.mountProfessionUI = function(containerElement, snapshot, options = {}) {
   const CLASH_LATE_LIMIT = Number(root.__LWCS_TUNE__?.CLASH_LATE_LIMIT ?? 0.2);
   function clashWindupBudget(attacker = {}, declaration = {}, reactor = {}, options = {}) {
     const windup = answerWindup(attacker, declaration, reactor), intercept = options?.intercept === true ? INTERCEPT_WINDUP : 0;
-    const attackerAgility = naturalActionOrderProfile(attacker).effectiveAgility;
-    const span = windup > CONTINUOUS_ACTION_BUDGET || !(attackerAgility > 0) ? CONTINUOUS_ACTION_BUDGET
+    return clashSpanAt(windup, naturalActionOrderProfile(attacker).effectiveAgility, reactor) - intercept;
+  }
+  function clashSpanAt(windup, attackerAgility, reactor) {
+    return windup > CONTINUOUS_ACTION_BUDGET || !(attackerAgility > 0) ? CONTINUOUS_ACTION_BUDGET
       : Math.min(CONTINUOUS_ACTION_BUDGET, windup * (naturalActionOrderProfile(reactor).effectiveAgility / attackerAgility) * (1 + CLASH_READ_MARGIN));
-    return span - intercept;
   }
   // 接战链 阶段 2d (方案 §11.3: 对轰也要算"看走眼"的把握): whether `reactor`'s `declaration` fits the clash window against
   // `attacker`'s move (`inTime`: the rule, read on whatever agility the units carry — the runtime's are true, a decision's
@@ -19234,7 +19247,7 @@ function conditionSubject(condition = {}, actor = {}, target = {}, context = {})
   }
   function negativeEffectIsImmune(unit = {}, effect = {}) {
     const immunity = unitOnce(unit, 'immunity', immunityOf);
-    if (immunity === 0 || statePolarity(effect) >= 0) return false;
+    if (immunity === 0 || effectPolarity(effect) >= 0) return false;
     if (immunity === 2) return true;
     return SUPER_ARMOR_BLOCKS.test(String(effect?.状态 || effect?.状态名称 || '')) || String(effect?.原型 || '').trim() === '位移执行';
   }
@@ -19264,6 +19277,7 @@ function conditionSubject(condition = {}, actor = {}, target = {}, context = {})
   }
   const effectPolarityMemo = new WeakMap();
   function effectPolarity(effect) {
+    if (readMemoStore === null || !effect || typeof effect !== 'object') return statePolarity(effect);
     let polarity = effectPolarityMemo.get(effect);
     if (polarity === undefined) effectPolarityMemo.set(effect, polarity = statePolarity(effect));
     return polarity;
@@ -19330,7 +19344,7 @@ function conditionSubject(condition = {}, actor = {}, target = {}, context = {})
       ? Math.min(driveFactor(driveRatio(actor, unit, effect), 0.3, 1.3), 1 / Math.max(1e-9, normalizeEffectProbability(effect?.成功率 ?? effect?.触发概率, 1)))
       : 1;
     if (String(effect?.原型 || '').trim() !== '状态施加') return drive;
-    if (statePolarity(effect) >= 0) return drive;
+    if (effectPolarity(effect) >= 0) return drive;
     return drive * Math.max(0, 1 - unitOnce(unit, 'resistance', abnormalResistanceOf));
   }
 
@@ -19992,6 +20006,7 @@ function conditionSubject(condition = {}, actor = {}, target = {}, context = {})
     );
   }
 
+  const settledSkills = new WeakMap();
   function applySkillSettlementModifiers(unit = {}, skill = {}, options = {}) {
     const modifiers = stateEntries(unit)
       .filter(([, state]) =>
@@ -20121,7 +20136,12 @@ function conditionSubject(condition = {}, actor = {}, target = {}, context = {})
         modifierAttribution: Object.freeze(modifierAttribution),
       });
     }
-    const effectiveSkill = cloneValue(skill);
+    // 性能（12-01）：改出来的技能只看技能本身和这几个数；推演建表时（登记过的单位）同一个技能、同一组数只造一份——同一个人的几十个视图共用，
+    // 按技能对象的各种缓存（放出来的、应对部分、收集的效果）才命中。
+    const settledKey = readMemoOf(unit) !== undefined && skill && typeof skill === 'object' ? `${skillEffectMultiplier}|${costMultiplier}|${windupMultiplier}|${costDelta}|${windupDelta}|${castBacklash}` : '';
+    const settledBefore = settledKey ? settledSkills.get(skill)?.get(settledKey) : undefined;
+    const effectiveSkill = settledBefore || cloneValue(skill);
+    if (!settledBefore) {
     if (
       Math.abs(skillEffectMultiplier - 1) > 1e-12 &&
       Array.isArray(effectiveSkill?._效果数组)
@@ -20163,6 +20183,12 @@ function conditionSubject(condition = {}, actor = {}, target = {}, context = {})
       !effectiveSkill._效果数组.some(effect => effect?.__施技反噬 === true)) {
       effectiveSkill._效果数组 = [...effectiveSkill._效果数组, { 原型: '资源变化', 目标: '自身', 资源: '生命',
         数值: `-${Number((castBacklash * 100).toFixed(4))}%`, 持续回合: 0, __施技反噬: true }];
+    }
+    if (settledKey) {
+      let byKey = settledSkills.get(skill);
+      if (!byKey) settledSkills.set(skill, byKey = new Map());
+      byKey.set(settledKey, effectiveSkill);
+    }
     }
     return Object.freeze({
       skill: effectiveSkill,
@@ -35016,6 +35042,7 @@ function conditionSubject(condition = {}, actor = {}, target = {}, context = {})
     clashWindupBudget,
     clashTiming,
     clashConfidence, preemptConfidence,
+    movePace, interceptBudgetAt, interceptClashAt,
     answerTimingPair,
     withStrengthKnockback,
     withMentalWear,
@@ -47052,6 +47079,7 @@ function conditionSubject(condition = {}, actor = {}, target = {}, context = {})
     return fingerprint;
   }
 
+  const equipmentBoundSkills = new WeakMap();
   function applyEquipmentPassivesToSkill(unit = {}, skill = {}) {
     const sourceEffects = Array.isArray(skill?._效果数组) ? skill._效果数组 : [];
     const requirementChecker = root.__LWCS_ITEM_PASSIVE_CONSUMER_V1__?.装备要求满足_V1;
@@ -47067,6 +47095,10 @@ function conditionSubject(condition = {}, actor = {}, target = {}, context = {})
     if (!passiveEffects.length) {
       return effects.length === sourceEffects.length ? skill : { ...skill, _效果数组: effects };
     }
+    // 性能（12-01）：技能和它的效果都没写装备要求时，同一个技能、同一份装备被动造出来的一样，推演建表时只造一份。
+    const shareable = r20Scope !== null && skill && typeof skill === 'object' && skill.装备要求 === undefined && effects.length === sourceEffects.length && sourceEffects.every(effect => effect.装备要求 === undefined);
+    const held = shareable ? equipmentBoundSkills.get(skill)?.get(passiveEffects) : undefined;
+    if (held !== undefined && held.effects === skill._效果数组) return held.bound;
     const seen = new Set(effects.map(effect => equipmentPassiveEffectFingerprint(effect)));
     passiveEffects.forEach(effect => {
       const fingerprint = equipmentPassiveEffectFingerprint(effect);
@@ -47075,7 +47107,13 @@ function conditionSubject(condition = {}, actor = {}, target = {}, context = {})
       effects.push(cloneValue(effect));
     });
     if (effects.length === sourceEffects.length) return skill;
-    return { ...skill, _效果数组: effects };
+    const bound = { ...skill, _效果数组: effects };
+    if (shareable) {
+      let byPassives = equipmentBoundSkills.get(skill);
+      if (!byPassives) equipmentBoundSkills.set(skill, byPassives = new WeakMap());
+      byPassives.set(passiveEffects, { effects: skill._效果数组, bound });
+    }
+    return bound;
   }
 
   function basicAttackSkill(unit = {}) {
@@ -49284,6 +49322,7 @@ function conditionSubject(condition = {}, actor = {}, target = {}, context = {})
     return signature;
   }
 
+  const settledProfileCache = new WeakMap();
   function preparedSkillProfiles(unit = {}) {
     const cached = preparedSkillProfileCache.get(unit);
     if (cached) return cached;
@@ -49333,13 +49372,24 @@ function conditionSubject(condition = {}, actor = {}, target = {}, context = {})
             applyEquipmentPassivesToSkill(unit, sourceSkill),
           ).skill;
       if (nonExecutableBattlePrototype(skill)) return null;
-      return Object.freeze({
+      const fusionMetadata = preview.fusionSkillMetadata(unit, skill);
+      // 性能（12-01）：消耗只看技能和结算修正给的消耗差（readSkillCostStages），不带融合的按这两样只整理一份。
+      const costDelta = !unitHasSettlementModifier ? 0 : Number(preview.applySkillSettlementModifiers(unit, skill, { attributionOnly: true }).costDelta || 0);
+      const profileKey = `${index}|${costDelta}`, held = !fusionMetadata && r20Scope !== null ? settledProfileCache.get(skill)?.get(profileKey) : undefined;
+      if (held !== undefined && held.sourceSkill === sourceSkill) return held;
+      const profile = Object.freeze({
         sourceSkill,
         index,
         skill,
         costStages: parseSkillCostStages(skill, skillCostParserContext(unit, skill)),
-        fusionMetadata: preview.fusionSkillMetadata(unit, skill),
+        fusionMetadata,
       });
+      if (!fusionMetadata && r20Scope !== null) {
+        let byKey = settledProfileCache.get(skill);
+        if (!byKey) settledProfileCache.set(skill, byKey = new Map());
+        byKey.set(profileKey, profile);
+      }
+      return profile;
     }).filter(Boolean));
     preparedSkillProfileCache.set(unit, profiles);
     return profiles;
@@ -84432,8 +84482,8 @@ function conditionSubject(condition = {}, actor = {}, target = {}, context = {})
      （指纹每次决策清一次，世界在一次决策里不变）。和局面有关的：
      - 局面签名 r20PairSig：各边还能打的人数（群体招单体命中加成、群体伤害按人数）、行动体力规则、这一回合（破防标记、资源影子价）、条件分支会看的时间与环境；
      - 有融合技的出手者键里再加同边各人的内容（resolveFusionAction 只看他们）；条件看「制作者」的不记；合力对轰看队友，应对沿用时现算合力、和记下的不同就重算。
-     两代各 R20_PAIR_GENERATION 条，满了丢老的一代。__LWCS_DECISION_DEBUG__.verifyPairs = true 时每次沿用都重算比对（onPairMismatch）。 */
-  const R20_PAIR_GENERATION = Number(root.__LWCS_TUNE__?.PAIR_GENERATION ?? 20000);
+     两代各 R20_PAIR_GENERATION 条，满了丢老的一代（7v7 上 4000 和 20000 一样快，命中的都是最近几次决策的）。__LWCS_DECISION_DEBUG__.verifyPairs = true 时每次沿用都重算比对（onPairMismatch）。 */
+  const R20_PAIR_GENERATION = Number(root.__LWCS_TUNE__?.PAIR_GENERATION ?? 4000);
   const r20Generations = () => {
     let young = new Map(), old = new Map();
     const set = (key, value) => { if (young.size >= R20_PAIR_GENERATION) { old = young; young = new Map(); } young.set(key, value); };
@@ -85535,13 +85585,22 @@ function conditionSubject(condition = {}, actor = {}, target = {}, context = {})
   }
   // 性能（11-21）：启动消耗只看出手单位与技能（costActor 的结算修正），与对手无关；r20AnswerPrices 按对手分键，对手换了新对象就
   // 重读一遍。按（单位、技能）记下。
-  const r20StartCostCache = new WeakMap();
+  const r20StartCostCache = new WeakMap(), r20SharedStartCosts = new WeakMap();
   function r20StartCosts(unit, declaration) {
     const skill = declaration.skill;
     const keyed = unit && typeof unit === 'object' && skill && typeof skill === 'object';
     let bySkill = keyed ? r20StartCostCache.get(unit) : null;
     if (bySkill?.has(skill)) return bySkill.get(skill);
-    const costs = preview.readSkillCostStages(skill, { ...declaration, costActor: unit })?.启动 || {};
+    // 性能（12-01）：同一个技能、同一个消耗差（结算修正）、同一种声明读出来的一样，跨单位只读一次。
+    const delta = keyed && r20Scope !== null ? Number(preview.applySkillSettlementModifiers(unit, skill, { attributionOnly: true }).costDelta || 0) : 0;
+    const shared = keyed && r20Scope !== null && Object.keys(declaration).every(key => key === 'actionKind' || key === 'targetIds' || key === 'skill' || key === 'actorId') ? `${declaration.actionKind}|${delta}` : '';
+    const sharedCosts = shared ? r20SharedStartCosts.get(skill)?.get(shared) : undefined;
+    const costs = sharedCosts || preview.readSkillCostStages(skill, { ...declaration, costActor: unit })?.启动 || {};
+    if (shared && !sharedCosts) {
+      let byKey = r20SharedStartCosts.get(skill);
+      if (!byKey) r20SharedStartCosts.set(skill, byKey = new Map());
+      byKey.set(shared, costs);
+    }
     if (keyed) {
       if (!bySkill) r20StartCostCache.set(unit, bySkill = new WeakMap());
       bySkill.set(skill, costs);
@@ -85634,12 +85693,12 @@ function conditionSubject(condition = {}, actor = {}, target = {}, context = {})
     const world = r20World, side = sideOf(world, unit), unitId = preview.unitId(unit), attackerId = preview.unitId(attacker);
     if (!side) return [];
     const scope = r20Scope && r20Scope.world === world ? r20Scope : null;
-    const pool = scope ? scope.pool || (scope.pool = r20JointPool(world)) : r20JointPool(world);
+    const pool = scope ? scope.pool || (scope.pool = r20JointPool(world)) : r20JointPool(world), pace = scope ? preview.movePace(attacker, move) : null;
     const allies = [];
     for (const { ally, id: allyId, side: allySide, locked } of pool) {
-      if (allyId === unitId || allyId === attackerId || allySide !== side || !(Number(preview.interceptWindupBudget?.(attacker, move, ally, unit)) >= 0)) continue;
+      if (allyId === unitId || allyId === attackerId || allySide !== side || !(Number(pace ? preview.interceptBudgetAt(pace, ally, unit) : preview.interceptWindupBudget?.(attacker, move, ally, unit)) >= 0)) continue;
       if (!locked.every(otherId => otherId === attackerId)) continue;
-      const best = r20JointBest(scope, ally, attacker, move, world);
+      const best = r20JointBest(scope, ally, attacker, move, world, pace);
       if (best > 0) allies.push(best);
     }
     return allies.sort((left, right) => right - left);
@@ -85668,14 +85727,14 @@ function conditionSubject(condition = {}, actor = {}, target = {}, context = {})
     }
     return list;
   }
-  function r20JointBest(scope, ally, attacker, move, world) {
+  function r20JointBest(scope, ally, attacker, move, world, pace = null) {
     let best = 0;
     if (scope && scope.reads.has(ally) && scope.reads.has(attacker)) {
       let byAttacker = scope.joint.get(ally);
       if (!byAttacker) scope.joint.set(ally, byAttacker = new Map());
       let memo = byAttacker.get(attacker);
       if (!memo) byAttacker.set(attacker, memo = { moves: null, byWindow: new Map() });
-      const window = preview.clashWindupBudget(attacker, move, ally, R20_INTERCEPT_OPTIONS), known = memo.byWindow.get(window);
+      const window = pace ? preview.interceptClashAt(pace, ally) : preview.clashWindupBudget(attacker, move, ally, R20_INTERCEPT_OPTIONS), known = memo.byWindow.get(window);
       if (known !== undefined) return known;
       if (!memo.moves) memo.moves = r20JointMoves(ally, preview.unitId(attacker)).map(declaration => ({ own: preview.answerOwnWindup(ally, declaration), declaration, whole: -1 }));
       const limit = preview.CLASH_LATE_LIMIT, cap = Number(root.__LWCS_TUNE__?.CLASH_LATE_LIMIT ?? 0.2);
