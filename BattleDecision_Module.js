@@ -45346,7 +45346,8 @@
         actionFingerprint: r9v2ProjectionObjectRevision(revisions, declaration), __preparedDecisionWorld: true, beliefState: request.beliefState, battleIntent: request.battleIntent,
         actionOpportunity: { role: 'ACTIVE' }, skipCooperativeSummons: true, declaration, buildOperationGraph: false, captureDependencies: false });
     } catch (error) {
-      if (!/^battle_preview_(fusion_|resource_insufficient|actor_unavailable|spirit_unreleased|suppressed_ring|summon_skill_disabled)/.test(String(error?.message || ''))) throw error;
+      // 分支超限（和主循环同样：这一手不算，不让整局失败）也跳过。
+      if (!/^(?:battle_preview_(?:fusion_|resource_insufficient|actor_unavailable|spirit_unreleased|suppressed_ring|summon_skill_disabled)|BATTLE_PREVIEW_PROBABILITY_BRANCH_BUDGET_EXCEEDED)/.test(String(error?.message || ''))) throw error;
       return { afterSnapshot: null, contributions: [], changedUnitIds: [], unavailable: true };
     }
   }
