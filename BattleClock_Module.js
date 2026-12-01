@@ -6,7 +6,7 @@
 (function () {
   'use strict';
   const root = typeof globalThis !== 'undefined' ? globalThis : this;
-  const VERSION = 'clock-v0.4';
+  const VERSION = 'clock-v0.5';
   const clamp = (value, low, high) => Math.min(high, Math.max(low, value));
   const num = value => (Number.isFinite(Number(value)) ? Number(value) : 0);
   // 标准正态分布函数（与 BattlePreview standardNormalCdf 同式）。
@@ -248,7 +248,7 @@
         return { out: clamp(up, 0.05, 6), in: clamp(down, 0.15, 8) };
       };
       const withPanel = (key, panel) => { const view = { ...self, 状态效果: { ...(self.状态效果 || {}), [key]: { 状态: key, 状态名称: key, 类型: 'neutral', duration: 99, 面板修改比例: { ...panel }, 面板固定修正: {} } } }; try { view.final = root.__LWCS_BATTLE_RUNTIME__.buildCombatFinalStats(view, num(world?.当前世界tick)); } catch { /* 用原来的 */ } return view; };
-      if (a.form) { Object.assign(a.form, ratio(unitAfter(a.form.unit, 0, { openSpirit: true }))); if (!(a.form.out > 1.1 || a.form.in < 0.9)) a.form = null; }
+      if (a.form) { Object.assign(a.form, ratio(unitAfter(a.form.unit, 0, { openSpirit: true }))); if (!(a.form.out / a.form.in > 1.1)) a.form = null; }
       // 力竭：魂力付不起一次防御的人，力 ×0.8、防 ×0.5、敏 ×0.8（BattlePreview SOUL_EXHAUST_PANEL）。已经力竭的就在面板里了。
       if (!a.summon && !a.tired && P.SOUL_EXHAUST_PANEL) a.weak = ratio(withPanel(P.SOUL_EXHAUST_KEY || '__auto__:力竭', P.SOUL_EXHAUST_PANEL));
       // 体力低于三成开始掉面板（staminaScaleForUnit）：量一档 ×0.75，中间按幂次插。
@@ -493,8 +493,9 @@
         if (step < unit.chargeTurns - 1) return;
         if (step === unit.chargeTurns - 1) { chargeLanded(index, rank, table, factor, weight); return; }
       }
-      if (unit.form && formed[index] < 0.999 && soul[index] >= unit.form.soul && men[index] >= unit.form.mental) {
-        const open = (1 - formed[index]) * Math.min(1, weight);
+      if (unit.form && formed[index] < 0.999) {
+        const ready = (pool, cost) => (cost > 0 ? clamp((pool / cost - 0.9) / 0.1, 0, 1) : 1);
+        const open = (1 - formed[index]) * Math.min(1, weight) * Math.min(ready(soul[index], unit.form.soul), ready(men[index], unit.form.mental));
         formed[index] += open; soul[index] -= unit.form.soul * open; men[index] -= unit.form.mental * open;
       }
       const standing = crowd(index), theta = seats[unit.side] < 2 || back ? 0 : clamp(standing - 1, 0, 1);
