@@ -23543,7 +23543,21 @@ function conditionSubject(condition = {}, actor = {}, target = {}, context = {})
     return matches.length === 1 ? matches[0][0] : key;
   }
 
+  // 新系统专用（新方案 L0）：runtimeFork（运行时决策处给的分叉句柄）在时，这一步不在预演里另算，直接照运行时走到下一次主动决策或终局——
+  // 回合开头结算、压制等字段、出手日志、控制掷骰都是运行时同一份代码。answer 给应对 / 反击怎么选，不给就让过、放弃反击。
+  function projectByRuntimeFork(input) {
+    let first = true, paused = null;
+    const out = input.runtimeFork.run({ ...(input.forkOptions || {}), decide: call => {
+      if (first) { first = false; return { candidateId: String(input.candidateId || ''), declaration: input.declaration, counterDeclineFallback: input.counterDeclineFallback === true, actionFamily: String(input.actionFamily || ''), selectedActionName: String(input.selectedActionName || '') }; }
+      if (String(call?.role || '').toUpperCase() === 'ACTIVE') { paused = call; return 'STOP'; }
+      if (typeof input.answer === 'function') return input.answer(call);
+      const actorId = String(call?.actorId || '');
+      return { candidateId: `${actorId}:PASS`, counterDeclineFallback: true, declaration: { actorId, targetIds: [actorId], actionKind: String(call?.role || '').toUpperCase() === 'COUNTER' ? 'DEFEND' : 'PASS_OPPORTUNITY' } };
+    } });
+    return { afterSnapshot: paused ? paused.combatData : out.combatData, terminal: out.terminal || null, nextActorId: paused ? String(paused.actorId || '') : '', round: paused ? Number(paused.combatData?.回合) : out.round, source: 'RUNTIME_FORK' };
+  }
   function projectConditionedAction(input = {}) {
+    if (typeof input?.runtimeFork?.run === 'function') return projectByRuntimeFork(input);
     // 新系统专用：controlOdds true 时这一次预演里的控制按概率读（上面 controlChance）；不进缓存，旧路径不受影响。
     if (input?.controlOdds === true && !controlOddsOn) return withControlOdds(true, () => projectConditionedAction({ ...input, cacheResult: false, captureDependencies: false }));
     // 接战链 阶段二: an answer that meets the move settles as the clash does (engagementPreviewInput).
