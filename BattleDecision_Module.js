@@ -44098,6 +44098,15 @@
     if (lg && soulFold) lg.soulDry = r20LedgerRow(soulFold.dryAt.map(value => Number.isFinite(value) ? value : -1));
     // 受伤与力竭合在一起的倍数（增益那段重乘时除掉它）。
     const wearOff = new Array(count).fill(1), wearDef = new Array(count).fill(1);
+    // 步外直接扣剩余的（收尾补付的反击、先后手修正）照挨打一样走拖尾（Z83，12-01）：期望打穿的托在下限、差额记欠账、累计承受照加（复活的照旧倒下再起）。
+    // 此前直接清零：还有六成概率活着的人被一次补付抹掉，时序差一点又按概率活五回合——同一批现局 ±1% 扰动的方差 3v3 一半、7v7 六成以上来自这里。
+    const takeOff = (unit, amount) => {
+      if (!(left[unit] > 1e-9)) return;
+      const raw = left[unit] - amount;
+      if (!(amount > 0)) { muIn[unit] = Math.max(0, muIn[unit] + amount); left[unit] = raw; return; }
+      muIn[unit] += amount;
+      if (raw < 2e-9 && !(revive && revive[unit] > 0)) { debt[unit] += 2e-9 - raw; left[unit] = 2e-9; } else left[unit] = Math.max(0, raw);
+    };
     for (let step = 0; step < 64 && time < horizon - 1e-9; step += 1) {
       r20Work.steps += 1;
       // DEBUG：这一步的账——每人打谁、为什么、这一下的系数链；步末补挨的、回复、倒下（decided / winMass / loseMass 是到上一步末已分出的）。
@@ -44571,7 +44580,11 @@
         const observedStrikes = observed;
         let exchange = strike > 0 && (observedStrikes || !(help > strike / Math.max(1e-6, hitRate[unit]))) ? open(target) : null;
         if (idleWhy) idleWhy[unit] = !(strike > 0) ? (!(rawStrike > 0) ? (Number(cells(unit, target).out?.[unit]?.[target]) > 0 ? 6 : 1) : !(share > 0) ? (!(pressEff[unit] > 0) ? 4 : heldShare[unit] >= 1 - 1e-9 ? 7 : paceWhy?.[unit] || 8) : 5) : exchange ? 0 : 2;
-        (() => { if (exchange && !(strike + exchange.more > exchange.taken)) {
+        // 划不划算按同一单位比（Z81，12-01）：strike 已乘每回合真正打几下（出手份额 × 伤害份额 × 次数，中位 0.53～0.67），交锋的 more / taken 是每打一下的，照记账
+        // 那步（TAKEN_SHARE）一样折。此前挨回来的按整下算，被判不划算的出手里 3v3 一半、7v7 三成其实划算（反方向 0.1%），推演里凭空换目标或按兵不动。
+        const perBlow = share * hitRate[unit] * countOf[unit];
+        const exchangeNet = (aim, trial) => (trial.more * offMul[unit] * defMul[aim] - trial.taken * offMul[aim] * defMul[unit] * surv[aim]) * perBlow;
+        (() => { if (exchange && !(strike + exchangeNet(target, exchange) > 0)) {
           let best = 0;
           const lgKeep = lgStep ? { ...lgStep.u[unit], unfavorable: true } : null;
           // 按记录估份额的人（不是行动者本人、有出手记录）找不到更划算的目标时照样打（11-23 对账：推演里对手 42% 的出手时间「交换不划算」
@@ -44582,18 +44595,22 @@
           (() => { for (let aim = 0; aim < count; aim += 1) {
             const other = struck(aim);
             if (other === target || sides[other] === sides[unit] || !(left[aim] > 1e-9) || !inRole(aim)) continue;
-            // 换目标也照乘进攻份额与观察校准（此前换了目标就丢了份额）。
-            const hit = cells(unit, other).out[unit][other] * takes(cells(unit, other), other, unit) * share * offMul[unit] * defMul[other] *
-              (hitRate[unit] * observedRatio(unit, other));
+            // 换目标也照乘进攻份额与观察校准（此前换了目标就丢了份额）、每回合次数与围攻（Z81：此前只这条路没乘）。
+            let hit = cells(unit, other).out[unit][other] * takes(cells(unit, other), other, unit) * share * offMul[unit] * defMul[other] *
+              (hitRate[unit] * observedRatio(unit, other) * countOf[unit]), siegeOther = 1;
             if (!(hit > 0)) continue;
-            const trial = open(other), net = hit + trial.more - trial.taken - switchCost(other);
+            if (besiegedBy[other] > 1) {
+              const kept = takes(cells(unit, other), other, unit);
+              if (kept > 1e-9 && kept < 1) { siegeOther = (1 - (1 - kept) * besiegeShare(besiegedBy[other])) / kept; hit *= siegeOther; }
+            }
+            const trial = open(other), net = hit + exchangeNet(other, trial) - switchCost(other);
             if (net > best) {
               best = net; exchange = trial; strike = hit; target = other;
-              // DEBUG：换目标这一下照乘出手份额、攻防倍率、伤害份额与观察校准，没乘每回合次数与围攻（与上面的 strike 不同）。
+              // DEBUG：换目标这一下的系数链（与上面的 strike 同一套）。
               if (lgStep) lgStep.u[unit] = { ...lgKeep, ...r20LedgerStrike(cells(unit, other), unit, other, { takes: takes(cells(unit, other), other, unit), held: heldShare[unit], pace: pace[unit],
                 press: pressEff[unit], surv: surv[unit], burst: burst ? burst[unit] : 1, off: offMul[unit], def: defMul[other],
-                hitRate: hitRate[unit], observed: observedRatio(unit, other), count: 1, strike: hit }, lgIds, lgCtx(cells(unit, other), unit, other), lg),
-                target: lgId(other), why: '换目标（原目标交换不划算）', siege: null, switchCost: r20LedgerNum(switchCost(other)), note: '换目标这一下没乘每回合次数与围攻' };
+                hitRate: hitRate[unit], observed: observedRatio(unit, other), count: countOf[unit], strike: hit }, lgIds, lgCtx(cells(unit, other), unit, other), lg),
+                target: lgId(other), why: '换目标（原目标交换不划算）', siege: siegeOther !== 1 ? r20LedgerNum(siegeOther) : null, switchCost: r20LedgerNum(switchCost(other)) };
             }
           } })();
           if (!exchange && keep) { ({ exchange, strike, target } = keep); if (lgStep) lgStep.u[unit] = { ...lgKeep, kept: '交换不划算也照打（记录的份额已含不打的部分）' }; }
@@ -44795,7 +44812,7 @@
         if (finisher < 0 || !(takenBy[finisher] > 0)) continue;
         const owed = takenBy[finisher] * Math.max(0, 1 - (time + stepTime - aimStart[finisher]));
         if (!(owed > 0)) continue;
-        left[finisher] = Math.max(0, left[finisher] - owed);
+        takeOff(finisher, owed);
         if (stam && Number.isFinite(stam[finisher])) stam[finisher] = Math.max(0, stam[finisher] - r20Injury * owed);
       } })();
       // 同上：前两回合每人承受的（与实际「这回合扣掉行动者本手 + 下回合」同口径，含行动者下回合的出手）。
@@ -44859,7 +44876,7 @@
           const own = cells(unit, unit).turn[unit], theirs = cells(other, other).turn[other];
           before += own < theirs ? landed[other] : own === theirs ? 0.5 * landed[other] : 0;
         }
-        if (total > 0) left[aimed[unit]] = Math.max(0, left[aimed[unit]] - (before / total - 0.5) * landed[unit]);
+        if (total > 0) takeOff(aimed[unit], (before / total - 0.5) * landed[unit]);
       }
       // DEBUG：步末——步长与截步的候选（下一次变化 next、拖尾封顶 tailStep、各人按当前速率倒下 falls）、每人每轮挨的 dealt、回复 mended、
       // 剩余 left、倒下概率 fall、拖尾欠账 debt、没打敌人的原因 idle。
@@ -44905,7 +44922,8 @@
           // D2：蓄力者此刻还站着的概率（拖尾里的人不一定还在）——此前打倒蓄力者让大招落空，在拖尾下几乎不值钱（检验题第 38 题 D2 打蓄力者 0/6）。
           const landing = !strike.self ? delta * surv[strike.from] : delta;
           if (left[to] + landing < 0) debt[to] += -(left[to] + landing);
-          left[to] = Math.max(0, left[to] + landing);
+          // 打穿了的照拖尾留在下限（差额上面已记欠账，Z83）；给人回的、能复活的照旧。
+          left[to] = landing >= 0 || revive && revive[to] > 0 ? Math.max(0, left[to] + landing) : Math.max(2e-9, left[to] + landing);
         }
       } })();
       (() => { {
