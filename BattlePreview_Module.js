@@ -12500,7 +12500,7 @@ function conditionSubject(condition = {}, actor = {}, target = {}, context = {})
   }
   function negativeEffectIsImmune(unit = {}, effect = {}) {
     const immunity = unitOnce(unit, 'immunity', immunityOf);
-    if (immunity === 0 || statePolarity(effect) >= 0) return false;
+    if (immunity === 0 || effectPolarity(effect) >= 0) return false;
     if (immunity === 2) return true;
     return SUPER_ARMOR_BLOCKS.test(String(effect?.状态 || effect?.状态名称 || '')) || String(effect?.原型 || '').trim() === '位移执行';
   }
@@ -12530,6 +12530,7 @@ function conditionSubject(condition = {}, actor = {}, target = {}, context = {})
   }
   const effectPolarityMemo = new WeakMap();
   function effectPolarity(effect) {
+    if (readMemoStore === null || !effect || typeof effect !== 'object') return statePolarity(effect);
     let polarity = effectPolarityMemo.get(effect);
     if (polarity === undefined) effectPolarityMemo.set(effect, polarity = statePolarity(effect));
     return polarity;
@@ -12596,7 +12597,7 @@ function conditionSubject(condition = {}, actor = {}, target = {}, context = {})
       ? Math.min(driveFactor(driveRatio(actor, unit, effect), 0.3, 1.3), 1 / Math.max(1e-9, normalizeEffectProbability(effect?.成功率 ?? effect?.触发概率, 1)))
       : 1;
     if (String(effect?.原型 || '').trim() !== '状态施加') return drive;
-    if (statePolarity(effect) >= 0) return drive;
+    if (effectPolarity(effect) >= 0) return drive;
     return drive * Math.max(0, 1 - unitOnce(unit, 'resistance', abnormalResistanceOf));
   }
 
@@ -13258,6 +13259,7 @@ function conditionSubject(condition = {}, actor = {}, target = {}, context = {})
     );
   }
 
+  const settledSkills = new WeakMap();
   function applySkillSettlementModifiers(unit = {}, skill = {}, options = {}) {
     const modifiers = stateEntries(unit)
       .filter(([, state]) =>
@@ -13387,7 +13389,12 @@ function conditionSubject(condition = {}, actor = {}, target = {}, context = {})
         modifierAttribution: Object.freeze(modifierAttribution),
       });
     }
-    const effectiveSkill = cloneValue(skill);
+    // 性能（12-01）：改出来的技能只看技能本身和这几个数；推演建表时（登记过的单位）同一个技能、同一组数只造一份——同一个人的几十个视图共用，
+    // 按技能对象的各种缓存（放出来的、应对部分、收集的效果）才命中。
+    const settledKey = readMemoOf(unit) !== undefined && skill && typeof skill === 'object' ? `${skillEffectMultiplier}|${costMultiplier}|${windupMultiplier}|${costDelta}|${windupDelta}|${castBacklash}` : '';
+    const settledBefore = settledKey ? settledSkills.get(skill)?.get(settledKey) : undefined;
+    const effectiveSkill = settledBefore || cloneValue(skill);
+    if (!settledBefore) {
     if (
       Math.abs(skillEffectMultiplier - 1) > 1e-12 &&
       Array.isArray(effectiveSkill?._效果数组)
@@ -13429,6 +13436,12 @@ function conditionSubject(condition = {}, actor = {}, target = {}, context = {})
       !effectiveSkill._效果数组.some(effect => effect?.__施技反噬 === true)) {
       effectiveSkill._效果数组 = [...effectiveSkill._效果数组, { 原型: '资源变化', 目标: '自身', 资源: '生命',
         数值: `-${Number((castBacklash * 100).toFixed(4))}%`, 持续回合: 0, __施技反噬: true }];
+    }
+    if (settledKey) {
+      let byKey = settledSkills.get(skill);
+      if (!byKey) settledSkills.set(skill, byKey = new Map());
+      byKey.set(settledKey, effectiveSkill);
+    }
     }
     return Object.freeze({
       skill: effectiveSkill,

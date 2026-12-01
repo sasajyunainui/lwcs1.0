@@ -3687,6 +3687,7 @@
     return fingerprint;
   }
 
+  const equipmentBoundSkills = new WeakMap();
   function applyEquipmentPassivesToSkill(unit = {}, skill = {}) {
     const sourceEffects = Array.isArray(skill?._效果数组) ? skill._效果数组 : [];
     const requirementChecker = root.__LWCS_ITEM_PASSIVE_CONSUMER_V1__?.装备要求满足_V1;
@@ -3702,6 +3703,10 @@
     if (!passiveEffects.length) {
       return effects.length === sourceEffects.length ? skill : { ...skill, _效果数组: effects };
     }
+    // 性能（12-01）：技能和它的效果都没写装备要求时，同一个技能、同一份装备被动造出来的一样，推演建表时只造一份。
+    const shareable = r20Scope !== null && skill && typeof skill === 'object' && skill.装备要求 === undefined && effects.length === sourceEffects.length && sourceEffects.every(effect => effect.装备要求 === undefined);
+    const held = shareable ? equipmentBoundSkills.get(skill)?.get(passiveEffects) : undefined;
+    if (held !== undefined && held.effects === skill._效果数组) return held.bound;
     const seen = new Set(effects.map(effect => equipmentPassiveEffectFingerprint(effect)));
     passiveEffects.forEach(effect => {
       const fingerprint = equipmentPassiveEffectFingerprint(effect);
@@ -3710,7 +3715,13 @@
       effects.push(cloneValue(effect));
     });
     if (effects.length === sourceEffects.length) return skill;
-    return { ...skill, _效果数组: effects };
+    const bound = { ...skill, _效果数组: effects };
+    if (shareable) {
+      let byPassives = equipmentBoundSkills.get(skill);
+      if (!byPassives) equipmentBoundSkills.set(skill, byPassives = new WeakMap());
+      byPassives.set(passiveEffects, { effects: skill._效果数组, bound });
+    }
+    return bound;
   }
 
   function basicAttackSkill(unit = {}) {
@@ -5919,6 +5930,7 @@
     return signature;
   }
 
+  const settledProfileCache = new WeakMap();
   function preparedSkillProfiles(unit = {}) {
     const cached = preparedSkillProfileCache.get(unit);
     if (cached) return cached;
@@ -5968,13 +5980,24 @@
             applyEquipmentPassivesToSkill(unit, sourceSkill),
           ).skill;
       if (nonExecutableBattlePrototype(skill)) return null;
-      return Object.freeze({
+      const fusionMetadata = preview.fusionSkillMetadata(unit, skill);
+      // 性能（12-01）：消耗只看技能和结算修正给的消耗差（readSkillCostStages），不带融合的按这两样只整理一份。
+      const costDelta = !unitHasSettlementModifier ? 0 : Number(preview.applySkillSettlementModifiers(unit, skill, { attributionOnly: true }).costDelta || 0);
+      const profileKey = `${index}|${costDelta}`, held = !fusionMetadata && r20Scope !== null ? settledProfileCache.get(skill)?.get(profileKey) : undefined;
+      if (held !== undefined && held.sourceSkill === sourceSkill) return held;
+      const profile = Object.freeze({
         sourceSkill,
         index,
         skill,
         costStages: parseSkillCostStages(skill, skillCostParserContext(unit, skill)),
-        fusionMetadata: preview.fusionSkillMetadata(unit, skill),
+        fusionMetadata,
       });
+      if (!fusionMetadata && r20Scope !== null) {
+        let byKey = settledProfileCache.get(skill);
+        if (!byKey) settledProfileCache.set(skill, byKey = new Map());
+        byKey.set(profileKey, profile);
+      }
+      return profile;
     }).filter(Boolean));
     preparedSkillProfileCache.set(unit, profiles);
     return profiles;
@@ -42170,13 +42193,22 @@
   }
   // 性能（11-21）：启动消耗只看出手单位与技能（costActor 的结算修正），与对手无关；r20AnswerPrices 按对手分键，对手换了新对象就
   // 重读一遍。按（单位、技能）记下。
-  const r20StartCostCache = new WeakMap();
+  const r20StartCostCache = new WeakMap(), r20SharedStartCosts = new WeakMap();
   function r20StartCosts(unit, declaration) {
     const skill = declaration.skill;
     const keyed = unit && typeof unit === 'object' && skill && typeof skill === 'object';
     let bySkill = keyed ? r20StartCostCache.get(unit) : null;
     if (bySkill?.has(skill)) return bySkill.get(skill);
-    const costs = preview.readSkillCostStages(skill, { ...declaration, costActor: unit })?.启动 || {};
+    // 性能（12-01）：同一个技能、同一个消耗差（结算修正）、同一种声明读出来的一样，跨单位只读一次。
+    const delta = keyed && r20Scope !== null ? Number(preview.applySkillSettlementModifiers(unit, skill, { attributionOnly: true }).costDelta || 0) : 0;
+    const shared = keyed && r20Scope !== null && Object.keys(declaration).every(key => key === 'actionKind' || key === 'targetIds' || key === 'skill' || key === 'actorId') ? `${declaration.actionKind}|${delta}` : '';
+    const sharedCosts = shared ? r20SharedStartCosts.get(skill)?.get(shared) : undefined;
+    const costs = sharedCosts || preview.readSkillCostStages(skill, { ...declaration, costActor: unit })?.启动 || {};
+    if (shared && !sharedCosts) {
+      let byKey = r20SharedStartCosts.get(skill);
+      if (!byKey) r20SharedStartCosts.set(skill, byKey = new Map());
+      byKey.set(shared, costs);
+    }
     if (keyed) {
       if (!bySkill) r20StartCostCache.set(unit, bySkill = new WeakMap());
       bySkill.set(skill, costs);
