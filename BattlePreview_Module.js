@@ -27336,9 +27336,15 @@ function conditionSubject(condition = {}, actor = {}, target = {}, context = {})
   // The same whole move's damage on `target` as a number (null: not a damaging move) — 接战链 阶段二 compares two of them
   // in a clash.
   function incomingMoveDamage(attacker = {}, declaration = null, target = {}, worldSnapshot = null) {
-    const effects = incomingDamageEffects(declaration);
+    let effects = incomingDamageEffects(declaration);
     if (!effects.length || !target) return null;
     const move = incomingMove(declaration), basic = String(move.actionKind).trim().toUpperCase() === 'BASIC_ATTACK';
+    // 对轰胜负、重击判定、合力对轰震伤按放出来的威力比（Z76，用户 12-01「按你推荐的来」）：此前用技能写着的，没乘魂技消耗成长与驱动属性，真打中时却乘了。
+    if (String(move.actionKind).trim().toUpperCase() === 'RELEASE_SKILL') {
+      const released = releasedSkill(attacker, move.skill);
+      if (released !== move.skill) effects = collectEffects(released || {}).filter(effect => String(effect?.原型 || '').trim() === '伤害结算');
+      if (effects.some(effect => effect?.影响方向)) effects = effects.map(effect => driveScaledEffect(effect, attacker, [target]));
+    }
     const burst = basic ? 1 : collectEffects(move.skill || {}).filter(effect => String(effect?.原型 || '').trim() === '炸环')
       .reduce((product, effect) => product * Math.max(0, Number(effect?.强化倍率 || 1)), 1);
     const declared = Array.isArray(move.targetIds) ? move.targetIds.length : 0;
