@@ -7374,7 +7374,14 @@
   // 软控和减益的强度比双方精神力（Z62-2，用户 11-30「可以」，接 11-25「软控也直接按照精神驱动那套设定」：此前只有命中与应对按精神类，强度还比魂力上限，
   // 同级一样、精神力高也不少吃）。只改对敌、按精神类判、写着魂力上限驱动的控制与减益；吸取、驱散、击退这类照各自写的驱动属性。
   const MENTAL_STRENGTH_PROTOTYPES = new Set(['状态施加', '判定修正', '决策干扰', '属性修正', '结算修正']);
+  const controlDriveKeyMemo = new WeakMap();
   function controlDriveKey(effect = {}) {
+    if (!effect || typeof effect !== 'object') return undefined;
+    let key = controlDriveKeyMemo.get(effect);
+    if (key === undefined) controlDriveKeyMemo.set(effect, key = controlDriveKeyOf(effect) ?? null);
+    return key ?? undefined;
+  }
+  function controlDriveKeyOf(effect = {}) {
     const key = DRIVE_ATTRIBUTE_KEYS[String(effect?.驱动属性 || '').trim()];
     return key === 'sp_max' && MENTAL_STRENGTH_PROTOTYPES.has(String(effect?.原型 || '').trim()) && controlMoveClass(effect) === 'MENTAL' ? 'men_max' : key;
   }
@@ -12455,10 +12462,11 @@ function conditionSubject(condition = {}, actor = {}, target = {}, context = {})
   // that stop or hold it (眩晕、冻结、沉睡、束缚类、麻痹、僵直) and no move laid on it — though damage lands as ever.
   const SUPER_ARMOR_BLOCKS = /眩晕|冻结|沉睡|束缚|禁锢|定身|缠绕|强制绑定|麻痹|僵直|星光停滞/;
   function negativeEffectIsImmune(unit = {}, effect = {}) {
-    if (statePolarity(effect) >= 0) return false;
     const entries = stateEntries(unit, 'CONDITION');
-    if (entries.some(([, state]) => state?.战斗效果?.无视异常 === true)) return true;
-    if (!entries.some(([, state]) => state?.战斗效果?.super_armor === true)) return false;
+    const ignores = entries.some(([, state]) => state?.战斗效果?.无视异常 === true);
+    if (!ignores && !entries.some(([, state]) => state?.战斗效果?.super_armor === true)) return false;
+    if (statePolarity(effect) >= 0) return false;
+    if (ignores) return true;
     return SUPER_ARMOR_BLOCKS.test(String(effect?.状态 || effect?.状态名称 || '')) || String(effect?.原型 || '').trim() === '位移执行';
   }
 
@@ -12483,13 +12491,19 @@ function conditionSubject(condition = {}, actor = {}, target = {}, context = {})
     const base = typeof root.__LWCS_GET_BASE_STATS__ === 'function' ? root.__LWCS_GET_BASE_STATS__(level) : null;
     return Number(base?.[key]) || 0;
   }
+  const effectPolarityMemo = new WeakMap();
+  function effectPolarity(effect) {
+    let polarity = effectPolarityMemo.get(effect);
+    if (polarity === undefined) effectPolarityMemo.set(effect, polarity = statePolarity(effect));
+    return polarity;
+  }
   function driveRatio(actor = null, target = null, effect = {}, selfOnly = false) {
     const key = controlDriveKey(effect);
     if (!key || !actor || typeof actor !== 'object') return null;
     // 魂导器的效果（MVU 换算魂导器效果_V1 记 __魂导器等级）：施法方属性取这一级的标准值，对自己的效果比的也是这一级。
     const toolLevel = Number(effect?.__魂导器等级) > 0 ? Number(effect.__魂导器等级) : 0;
     const own = toolLevel ? driveLevelValue({ 属性: { 等级: toolLevel } }, key) : driveAttributeValue(actor, key);
-    const opposed = !selfOnly && target && typeof target === 'object' && unitId(target) !== unitId(actor) && statePolarity(effect) <= 0;
+    const opposed = !selfOnly && target && typeof target === 'object' && unitId(target) !== unitId(actor) && effectPolarity(effect) <= 0;
     const other = opposed ? driveAttributeValue(target, key) : toolLevel ? own : driveLevelValue(actor, key);
     return own > 0 && other > 0 ? own / other : null;
   }
@@ -21051,17 +21065,25 @@ function conditionSubject(condition = {}, actor = {}, target = {}, context = {})
   }
   // 推演读的技能（格子、控制、应对、维持选项）：这个人现在放出它时的效果。同一倍率的共用一个对象（按技能对象的缓存照常命中）；
   // 已经是放出来的不再乘。此前推演处处读技能写着的效果，结算 11-15 起乘成长（75 级 1.2～1.4、95 级 1.64，最大 2.52），伤害、治疗、护盾、增益都少算。
-  const releasedSkills = new WeakSet(), releasedSkillMemo = new WeakMap(), releasedSkillOfActor = new WeakMap();
+  // 倍率按资源上限记（不按单位对象记：活局面的单位原地改，上限变了还按对象记会用旧倍率——对轰结算也走这里）。
+  const releasedSkills = new WeakSet(), releasedSkillMemo = new WeakMap();
+  function releaseKeyOf(actor) {
+    const memo = readMemoOf(actor);
+    if (memo?.releaseKey !== undefined) return memo.releaseKey;
+    const key = `${readResourceMax(actor, '魂力')}|${readResourceMax(actor, '精神力')}|${readResourceMax(actor, '体力')}`;
+    if (memo) memo.releaseKey = key;
+    return key;
+  }
   function releasedSkill(actor, skill) {
     if (!skill || typeof skill !== 'object' || !Array.isArray(skill._效果数组) || releasedSkills.has(skill)) return skill;
     if (!skill.技能掌控度 && !skill._锚定消耗 && !sausageSkill(skill)) return skill;
-    let bySkill = actor && typeof actor === 'object' ? releasedSkillOfActor.get(actor) : null;
-    if (!bySkill && actor && typeof actor === 'object') releasedSkillOfActor.set(actor, bySkill = new Map());
-    const held = bySkill?.get(skill);
-    if (held && held.effects === skill._效果数组) return held.released;
-    const factors = releaseFactors(actor, skill), key = `${factors.mastery}|${factors.growth}|${factors.sausage}`;
     let memo = releasedSkillMemo.get(skill);
-    if (!memo || memo.effects !== skill._效果数组) releasedSkillMemo.set(skill, memo = { effects: skill._效果数组, byKey: new Map() });
+    if (!memo || memo.effects !== skill._效果数组 || memo.cost !== skill.消耗) releasedSkillMemo.set(skill, memo = { effects: skill._效果数组, cost: skill.消耗, byKey: new Map(), byMax: new Map() });
+    // 只有成长的（绝大多数）：倍率只看资源上限
+    const plain = !skill.技能掌控度 && !sausageSkill(skill), maxKey = plain && actor && typeof actor === 'object' ? releaseKeyOf(actor) : '';
+    const held = maxKey ? memo.byMax.get(maxKey) : undefined;
+    if (held) return held;
+    const factors = releaseFactors(actor, skill), key = `${factors.mastery}|${factors.growth}|${factors.sausage}`;
     let released = memo.byKey.get(key);
     if (!released) {
       const effects = applyReleaseFactors(skill._效果数组, factors);
@@ -21069,7 +21091,7 @@ function conditionSubject(condition = {}, actor = {}, target = {}, context = {})
       if (released !== skill) releasedSkills.add(released);
       memo.byKey.set(key, released);
     }
-    bySkill?.set(skill, { effects: skill._效果数组, released });
+    if (maxKey) { if (memo.byMax.size >= 512) memo.byMax.clear(); memo.byMax.set(maxKey, released); }
     return released;
   }
 

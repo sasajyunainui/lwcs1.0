@@ -41212,7 +41212,17 @@
     const primary = effects?.[0];
     if (!primary || effect !== primary && String(effect?.生效方式 || '').trim() !== '跟随主原型' || /自身|友方|己方/.test(String(primary?.目标 || '')) || !String(primary?.原型 || '').trim()) return 1;
     const damage = String(primary.原型).trim() === '伤害结算';
-    const hit = clamp(preview.estimateHitProbability(caster, other, damage ? primary : { ...primary, 触发概率: undefined, 成功率: undefined }), 0, 1);
+    // 性能（12-01）：一张表里同一对单位、同一条主效果的命中只算一次
+    const scope = r20Scope && r20Scope.reads.has(caster) && r20Scope.reads.has(other) ? r20Scope : null;
+    let byOther = scope ? scope.lands.get(caster) : null, byEffect = byOther?.get(other), hit = byEffect?.get(primary);
+    if (hit === undefined) {
+      hit = clamp(preview.estimateHitProbability(caster, other, damage ? primary : { ...primary, 触发概率: undefined, 成功率: undefined }), 0, 1);
+      if (scope) {
+        if (!byOther) scope.lands.set(caster, byOther = new Map());
+        if (!byEffect) byOther.set(other, byEffect = new Map());
+        byEffect.set(primary, hit);
+      }
+    }
     return effect === primary || damage ? hit : hit * clamp(preview.normalizeEffectProbability(primary.成功率 ?? primary.触发概率, 1), 0, 1);
   }
   function r20Control(unit, other, world = null) {
@@ -41532,6 +41542,36 @@
     for (const key of ['sp', 'men']) if (costs[key] > 0) uses = Math.min(uses, Math.floor(pool.reduce((sum, member) => sum + (Number(member[key]) || 0), 0) / costs[key] + 1e-9));
     return uses;
   }
+  // 性能（12-01，按结算核过）：挂上去之后打出、挨打两头都不会变的改变——只多出 / 少了这四类状态，面板、资源、其它字段都没动。它们不进伤害公式、命中、应对：
+  // 免伤 / 免死次数在结算里单独消（这里由 r20Guard 计），反伤、消耗分摊维持选项本来不读（Z78）。3v3·85 维持选项的视图时间 24% 花在只多免伤次数上。
+  // 必须至少带一个认得的键：只有名字、靠名字起作用的状态（嘲讽、护卫等）不算。
+  const R20_INERT_COMBAT = new Set(['block_count', 'death_save_count', 'counter_attack_ratio', 'cost_share_ratio']);
+  const R20_INERT_SETTLE = new Set(['反伤', '消耗分摊']);
+  const R20_INERT_STATS = ['str', 'def', 'agi', 'men'], R20_INERT_POOLS = ['魂力', '精神力', '体力'];
+  const r20InertStates = new WeakMap();
+  function r20InertState(state) {
+    if (!state || typeof state !== 'object') return false;
+    const known = r20InertStates.get(state);
+    if (known !== undefined) return known;
+    const proto = String(state.原型 || '').trim(), combat = Object.entries(state.战斗效果 || {}).filter(([, value]) => value);
+    const inert = combat.length > 0 && combat.every(([key]) => R20_INERT_COMBAT.has(key)) && !Number(state.shield_value) &&
+      !(Array.isArray(state.授予效果) && state.授予效果.length) && !Object.keys(state.面板修改比例 || {}).length && !Object.keys(state.面板固定修正 || {}).length && !state.属性快照 &&
+      (proto === '结算修正' ? R20_INERT_SETTLE.has(String(state.结算 || '').trim()) : proto === '' || proto === '规则防御');
+    r20InertStates.set(state, inert);
+    return inert;
+  }
+  function r20InertChange(view, original) {
+    const now = view.状态效果 || {}, prior = original.状态效果 || {};
+    let changed = 0;
+    for (const key of Object.keys(now)) if (now[key] !== prior[key]) { if (!r20InertState(now[key]) || prior[key] && !r20InertState(prior[key])) return false; changed += 1; }
+    for (const key of Object.keys(prior)) if (!(key in now)) { if (!r20InertState(prior[key])) return false; changed += 1; }
+    if (!changed) return false;
+    for (const key of Object.keys(view)) if (key !== '状态效果' && key !== '属性' && key !== 'final' && view[key] !== original[key]) return false;
+    for (const key of Object.keys(original)) if (!(key in view)) return false;
+    for (const key of R20_INERT_STATS) if (preview.readCombatStat(view, key) !== preview.readCombatStat(original, key)) return false;
+    for (const key of R20_INERT_POOLS) if (preview.readResource(view, key) !== preview.readResource(original, key) || preview.readResourceMax(view, key) !== preview.readResourceMax(original, key)) return false;
+    return preview.readHpMax(view) === preview.readHpMax(original);
+  }
   function r20Assists(table, request, context, rows = null) {
     const { cellUnits: units, sides, ids, world } = table, count = units.length, tick = Number(world?.当前世界tick ?? world?.当前tick ?? 0);
     const brings = row => Math.max(0, ...table.out[row], ...table.support[row]);
@@ -41583,12 +41623,13 @@
         const prevField = applied || base ? field.slice() : units;
         if (base) prevField[at] = base;
         field[at] = view; applied += 1;
-        let { out, taken } = read(at, view, field, stand);
+        const inert = r20InertChange(view, original);
+        let { out, taken } = inert ? { out: 1, taken: 1 } : read(at, view, field, stand);
         // The unit as it is, read on a copy (the base action values cached for it are the table's, read with the context).
         const priorKey = `${at}|${stand}`;
         const plain = applied === 1 && !base;
-        if (plain && !before.has(priorKey)) before.set(priorKey, read(at, { ...original }, units, stand));
-        const { out: outBefore, taken: takenBefore } = plain ? before.get(priorKey) : read(at, { ...original }, prevField, stand);
+        if (!inert && plain && !before.has(priorKey)) before.set(priorKey, read(at, { ...original }, units, stand));
+        let { out: outBefore, taken: takenBefore } = inert ? { out: 1, taken: 1 } : plain ? before.get(priorKey) : read(at, { ...original }, prevField, stand);
         // A control it gains on an enemy (a 授予技 that stuns): what keeping it up would gain over its own hits (as the race
         // weighs a control: lock × the enemy's worth less the share of its actions it takes × its own), on the best enemy.
         if (table.acts[at]) {
@@ -41598,6 +41639,12 @@
             const kept = r20Control(view, now[other]).control, before = table.control[at][other];
             const value = control => (Number(control?.lock) || 0) * table.worth[other] - (Number(control?.pace) || 0) * brings(at);
             gained = Math.max(gained, value(kept) - Math.max(0, value(before)));
+          }
+          // 控制那一项照旧算；真有增益时才补读格子（结果和不跳过逐位相同）
+          if (inert && gained) {
+            if (plain && !before.has(priorKey)) before.set(priorKey, read(at, { ...original }, units, stand));
+            ({ out, taken } = read(at, view, field, stand));
+            ({ out: outBefore, taken: takenBefore } = plain ? before.get(priorKey) : read(at, { ...original }, prevField, stand));
           }
           out += inverse ? -gained : gained;
         }
@@ -44841,7 +44888,7 @@
   // 与世界有关的（stands / joint / pool / slots）只在 r20World 就是这张表的世界时用。
   const r20Scopes = new WeakMap();
   let r20Scope = null;
-  const r20NewScope = world => ({ world, reads: new WeakMap(), stands: new WeakMap(), hits: new WeakMap(), bits: new WeakMap(), joint: new WeakMap(), slots: new Map(), pool: null });
+  const r20NewScope = world => ({ world, reads: new WeakMap(), stands: new WeakMap(), hits: new WeakMap(), lands: new WeakMap(), bits: new WeakMap(), joint: new WeakMap(), slots: new Map(), pool: null });
   function r20EnterScope(scope) { const before = { scope: r20Scope, reads: preview.enterReadMemo(scope ? scope.reads : null) }; r20Scope = scope || null; return before; }
   function r20LeaveScope(before) { r20Scope = before.scope; preview.enterReadMemo(before.reads); }
   function r20Facts(request) {
