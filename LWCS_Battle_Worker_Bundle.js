@@ -1,6 +1,6 @@
 /* 此文件由 Build_Runtime_Bundles.cjs 生成，禁止直接编辑。 */
 ;
-/* sources-sha256: MVU_Skill_Runtime.js:4f8059e15097cda70dd8a3ab122fd5fcc9878c25688cda72c5f1f4e162af1c30|MVU_Schema_Runtime.js:647d5e91b7c32b1f7479e06ae03b61f221c9a60064a3ab72917badbbfc74e655|BattlePreview_Module.js:ee1095d007071ac20141a9a148afc8e04fdbc83a823368007598103b9c7fac45|BehaviorDecisionPipeline_Module.js:c5bf45e392869a6ab1e0f7c46d9b3277f1517f3e7f090e7fdd8f58a360cb47f7|BattleDecision_Module.js:5c2943671833fabfc58905e971ba828eab8881f97cef5c77a0d727fc78e22da1|BattleRuntime_Module.js:8258fb1e71ce689c0280fec9b49cb3a3ebabb3624e7d89639953fb1f70fbb5c0 */
+/* sources-sha256: MVU_Skill_Runtime.js:4f8059e15097cda70dd8a3ab122fd5fcc9878c25688cda72c5f1f4e162af1c30|MVU_Schema_Runtime.js:647d5e91b7c32b1f7479e06ae03b61f221c9a60064a3ab72917badbbfc74e655|BattlePreview_Module.js:6ad4065d5de495b0dcddd0a9608a1b2a490048f3d53193bd170784eb89d688cd|BehaviorDecisionPipeline_Module.js:c5bf45e392869a6ab1e0f7c46d9b3277f1517f3e7f090e7fdd8f58a360cb47f7|BattleDecision_Module.js:828525f111dc51d7344b711e6c032c3ce5db3a7c30b2846acaf0acef4cb8a83d|BattleRuntime_Module.js:8258fb1e71ce689c0280fec9b49cb3a3ebabb3624e7d89639953fb1f70fbb5c0 */
 ;
 /* source: MVU_Skill_Runtime.js */
 // 从 MVU.js 机械拆分：技能机制注册表、技能生成、COST、预算、技能编译、基础属性与派生结算。
@@ -41409,7 +41409,22 @@ try {
       window: clashWindupBudget(attacker, incomingDeclaration, reactor, {}),
       attackerAgility: naturalActionOrderProfile(attacker).effectiveAgility,
       reactorAgility: naturalActionOrderProfile(reactor).effectiveAgility,
+      besieged: besiegeFactor(reactor, attacker),
+      bounded: [attacker?.__agilityLo, attacker?.__agilityHi, reactor?.__agilityLo, reactor?.__agilityHi].some(bound => Number(bound) > 0),
     });
+  }
+  // 对轰的余地（窗口比自己的前摇宽多少，整体右移 CLASH_LATE_LIMIT）与不看敏捷界限时的把握；敏捷按 a、r 缩放后的余地。
+  const clashMargin = (own, window) => (own > 0 ? (window - own) / own + CLASH_LATE_LIMIT : window >= 0 ? Infinity : -Infinity);
+  const clashLinear = margin => (margin === Infinity ? 1 : margin === -Infinity ? 0 : clamp(0.5 + 0.5 * margin / PREEMPT_SURE_MARGIN, 0, 1));
+  const clashMarginAt = (own, window, windupIn, attackerAgility, room, margin) => (a = 1, r = 1) => {
+    if (windupIn > CONTINUOUS_ACTION_BUDGET || !(attackerAgility > 0) || !(own > 0)) return margin;
+    const scaled = Math.min(CONTINUOUS_ACTION_BUDGET, (window + room) * r / Math.max(1e-9, a)) - room;
+    return (scaled - own) / own + CLASH_LATE_LIMIT;
+  };
+  // 性能（12-01）：只要把握时（BattleDecision r20Engage）：自己那一招的前摇先给出，时机数据用 answerTimingPair 那一份，不建结果对象。
+  function clashConfidence(attacker, reactor, own, pair) {
+    const window = pair.window > 0 && pair.besieged < 1 ? pair.window * pair.besieged : pair.window, margin = clashMargin(own, window), linear = clashLinear(margin);
+    return pair.bounded ? oneSidedTimingConfidence(attacker, reactor, margin, linear, clashMarginAt(own, window, pair.windupIn, pair.attackerAgility, 0, margin)) : linear;
   }
   function clashTiming(attacker = {}, incomingDeclaration = {}, reactor = {}, declaration = {}, options = {}, pair = null) {
     // 围攻：来得及应对的时间 ×besiegeFactor（拦截者不是被围的人，不打折）。
@@ -41417,17 +41432,12 @@ try {
     const besieged = options?.intercept === true ? 1 : besiegeFactor(reactor, attacker), window = rawWindow > 0 && besieged < 1 ? rawWindow * besieged : rawWindow;
     // 晚出手（CLASH_LATE_LIMIT）以内也算对上：把握按「晚到上限还剩多少余地」算，即余地整体右移 CLASH_LATE_LIMIT。
     const late = own > 0 ? clamp((own - window) / own, 0, 1) : 0;
-    const margin = own > 0 ? (window - own) / own + CLASH_LATE_LIMIT : window >= 0 ? Infinity : -Infinity;
-    const linear = margin === Infinity ? 1 : margin === -Infinity ? 0 : clamp(0.5 + 0.5 * margin / PREEMPT_SURE_MARGIN, 0, 1);
+    const margin = clashMargin(own, window), linear = clashLinear(margin);
     // The margin with the attacker's and the answerer's effective agility scaled by `a` and `r` (the window scales with
     // their ratio unless the move is charged past the budget).
     const windupIn = pair ? pair.windupIn : answerWindup(attacker, incomingDeclaration, reactor), attackerAgility = pair ? pair.attackerAgility : naturalActionOrderProfile(attacker).effectiveAgility;
     const room = options?.intercept === true ? INTERCEPT_WINDUP : 0;
-    const marginAt = (a = 1, r = 1) => {
-      if (windupIn > CONTINUOUS_ACTION_BUDGET || !(attackerAgility > 0) || !(own > 0)) return margin;
-      const scaled = Math.min(CONTINUOUS_ACTION_BUDGET, (window + room) * r / Math.max(1e-9, a)) - room;
-      return (scaled - own) / own + CLASH_LATE_LIMIT;
-    };
+    const marginAt = clashMarginAt(own, window, windupIn, attackerAgility, room, margin);
     return Object.freeze({ window, own, margin, late, inTime: own <= window + 1e-9 || (own > 0 && late <= CLASH_LATE_LIMIT + 1e-9),
       confidence: oneSidedTimingConfidence(attacker, reactor, margin, linear, marginAt) });
   }
@@ -66426,19 +66436,26 @@ function conditionSubject(condition = {}, actor = {}, target = {}, context = {})
   // PREEMPT_SURE_MARGIN or more ahead counts as sure (1), level as an even chance (0.5), PREEMPT_SURE_MARGIN or more
   // behind as hopeless (0), linear between.
   const PREEMPT_SURE_MARGIN = 0.15;
+  const preemptMargin = (own, ownTime, theirTime) => (own > CONTINUOUS_ACTION_BUDGET ? -Infinity : theirTime > 0 ? 1 - ownTime / theirTime : ownTime > 0 ? -Infinity : 0);
+  const preemptLinear = margin => clamp(0.5 + 0.5 * margin / PREEMPT_SURE_MARGIN, 0, 1);
+  const preemptMarginAt = (own, ownTime, theirTime, margin) => (a = 1, r = 1) => (own > CONTINUOUS_ACTION_BUDGET ? -Infinity : theirTime > 0 ? 1 - ownTime * a / (theirTime * r) : margin);
+  // 性能（12-01）：同 clashConfidence，抢先的把握。
+  function preemptConfidence(attacker, reactor, own, pair) {
+    const ownTime = own * Math.max(0, Number(pair.attackerAgility) || 0), theirTime = Math.min(CONTINUOUS_ACTION_BUDGET, pair.windupIn) * Math.max(0, Number(pair.reactorAgility) || 0);
+    const margin = preemptMargin(own, ownTime, theirTime), linear = preemptLinear(margin);
+    return pair.bounded ? oneSidedTimingConfidence(attacker, reactor, margin, linear, preemptMarginAt(own, ownTime, theirTime, margin)) : linear;
+  }
   function preemptTiming(reactor = {}, declaration = {}, attacker = {}, incomingDeclaration = {}, pair = null) {
     const own = answerOwnWindup(reactor, declaration);
     const theirs = Math.min(CONTINUOUS_ACTION_BUDGET, pair ? pair.windupIn : answerWindup(attacker, incomingDeclaration, reactor));
     const ownAgility = Math.max(0, Number(pair ? pair.reactorAgility : naturalActionOrderProfile(reactor).effectiveAgility) || 0);
     const theirAgility = Math.max(0, Number(pair ? pair.attackerAgility : naturalActionOrderProfile(attacker).effectiveAgility) || 0);
     const ownTime = own * theirAgility, theirTime = theirs * ownAgility;
-    const margin = own > CONTINUOUS_ACTION_BUDGET ? -Infinity
-      : theirTime > 0 ? 1 - ownTime / theirTime : ownTime > 0 ? -Infinity : 0;
+    const margin = preemptMargin(own, ownTime, theirTime);
     return Object.freeze({ own, theirs, ownAgility, theirAgility, margin,
       // 接战链 阶段 2f: one-sided where an observed bound holds a believed unit (oneSidedTimingConfidence); the margin
       // with the agility scaled: 1 − own × their agility × a ÷ (their windup × own agility × r).
-      confidence: oneSidedTimingConfidence(attacker, reactor, margin, clamp(0.5 + 0.5 * margin / PREEMPT_SURE_MARGIN, 0, 1),
-        (a = 1, r = 1) => own > CONTINUOUS_ACTION_BUDGET ? -Infinity : theirTime > 0 ? 1 - ownTime * a / (theirTime * r) : margin),
+      confidence: oneSidedTimingConfidence(attacker, reactor, margin, preemptLinear(margin), preemptMarginAt(own, ownTime, theirTime, margin)),
       faster: own <= CONTINUOUS_ACTION_BUDGET && ownTime <= theirTime + 1e-9 });
   }
   // The chance a preemption holds, read off the attacker before and after the control's own settlement as the preview
@@ -66625,6 +66642,7 @@ function conditionSubject(condition = {}, actor = {}, target = {}, context = {})
     interceptWindupBudget,
     clashWindupBudget,
     clashTiming,
+    clashConfidence, preemptConfidence,
     answerTimingPair,
     withStrengthKnockback,
     withMentalWear,
@@ -116036,8 +116054,106 @@ function conditionSubject(condition = {}, actor = {}, target = {}, context = {})
       targetCount: 1, actionDamageMultiplier: 1, reactionDamageMultiplier: 1 })?.operands?.rawDamage) || 0;
     return clamp(raw / Math.max(1, preview.readHpMax(victim)), 0, 1);
   }
-  function r20Cell(unit, other, friendly, self, context, world, skipped) {
+  /* 性能（12-01）：跨表复用。一次决策的表和上一次的表里，大半对子两边的内容一个字都没变（7v7 按时间占格子的 41%、应对的 34%，3v3 约 20%），照样重算。
+     这里按内容记：单位 = 内容指纹（含不可枚举）＋对方信念里它露过的招（publicResponses）＋局面签名，同签名的一对就沿用以前的值；只在最外层决策里用
+     （指纹每次决策清一次，世界在一次决策里不变）。和局面有关的：
+     - 局面签名 r20PairSig：各边还能打的人数（群体招单体命中加成、群体伤害按人数）、行动体力规则、这一回合（破防标记、资源影子价）、条件分支会看的时间与环境；
+     - 有融合技的出手者键里再加同边各人的内容（resolveFusionAction 只看他们）；条件看「制作者」的不记；合力对轰看队友，应对沿用时现算合力、和记下的不同就重算。
+     两代各 R20_PAIR_GENERATION 条，满了丢老的一代。__LWCS_DECISION_DEBUG__.verifyPairs = true 时每次沿用都重算比对（onPairMismatch）。 */
+  const R20_PAIR_GENERATION = Number(root.__LWCS_TUNE__?.PAIR_GENERATION ?? 20000);
+  const r20Generations = () => {
+    let young = new Map(), old = new Map();
+    const set = (key, value) => { if (young.size >= R20_PAIR_GENERATION) { old = young; young = new Map(); } young.set(key, value); };
+    return { set, get(key) { let value = young.get(key); if (value === undefined && (value = old.get(key)) !== undefined) set(key, value); return value; } };
+  };
+  const r20PairContents = r20Generations(), r20PairCells = r20Generations(), r20PairControls = r20Generations(), r20PairFills = r20Generations(), r20PairMeets = r20Generations();
+  let r20PairSerial = 0, r20PairRun = null;
+  function r20PairBegin() { r20PairRun = R20_PAIR_GENERATION > 0 && searchBounds?.frozenStaminaPanel !== true ? { sigs: new WeakMap(), beliefs: new Map(), crews: new WeakMap() } : null; }
+  function r20PairEnd() { r20PairRun = null; }
+  const r20PairActive = () => r20PairRun !== null && r20Scope !== null && providerDepth > 0 && !r20FusionNested && !lwcsDebug() && !root.__LWCS_DECISION_DEBUG__?.cellParts;
+  function r20PairSig(world) {
+    if (!world || typeof world !== 'object') return '-';
+    let sig = r20PairRun.sigs.get(world);
+    if (sig === undefined) {
+      const counts = {};
+      for (const { unit, side } of preview.listUnits(world)) if (preview.isBattleCapable(unit)) counts[side] = (counts[side] || 0) + 1;
+      sig = Object.keys(counts).sort().map(side => side + counts[side]).join(',') + (preview.actionStaminaEnabled(world) ? 's' : '') + r20Round + '/' + Number(world?.回合 || 0) +
+        '|' + [world?.时间段, world?.时间, world?.环境, world?.战斗环境, world?.场地].map(value => (value === undefined ? '' : preview.contentFingerprint(value))).join(',');
+      r20PairRun.sigs.set(world, sig);
+    }
+    return sig;
+  }
+  function r20PairId(unit, sig) {
+    // 编号按（信念、签名、单位对象）记：嵌套推测里信念会换成别人的。
+    let bySig = r20PairRun.beliefs.get(r20Belief);
+    if (!bySig) r20PairRun.beliefs.set(r20Belief, bySig = new Map());
+    let byUnit = bySig.get(sig);
+    if (!byUnit) bySig.set(sig, byUnit = new WeakMap());
+    let id = byUnit.get(unit);
+    if (id === undefined) {
+      const key = preview.contentFingerprint(unit) + '|' + sig + '|' + preview.contentFingerprint(r20Belief?.publicResponses?.[preview.unitId(unit)] ?? null);
+      id = r20PairContents.get(key);
+      if (id === undefined) r20PairContents.set(key, id = ++r20PairSerial);
+      byUnit.set(unit, id);
+    }
+    return id;
+  }
+  // 出手者的技能要看什么：0 只看两个人；1 有融合技（看同边的人）；2 条件分支看制作者（不记）。按内容编号记，命中时不用再整理技能表。
+  const r20PairKinds = r20Generations();
+  const r20PairCreator = skill => (skill?._效果数组 || []).some(effect => (effect?.条件分支 || []).some(branch => /制作者/.test(JSON.stringify(branch?.条件 ?? ''))));
+  function r20PairKind(unit, id) {
+    let kind = r20PairKinds.get(id);
+    if (kind === undefined) {
+      const prepared = affordablePreparedSkills(unit);
+      kind = (prepared.length ? prepared.some(entry => r20PairCreator(entry.skill)) : r20Shown(unit).some(r20PairCreator)) ? 2 : prepared.some(entry => entry.fusionMetadata) ? 1 : 0;
+      r20PairKinds.set(id, kind);
+    }
+    return kind;
+  }
+  // 同边各人的内容（有融合技的出手者的键）。
+  function r20PairCrew(world, unit) {
+    let bySide = r20PairRun.crews.get(world);
+    if (!bySide) r20PairRun.crews.set(world, bySide = new Map());
+    const side = sideOf(world, unit);
+    let crew = bySide.get(side);
+    if (crew === undefined) bySide.set(side, crew = preview.listUnits(world).filter(entry => entry.side === side).map(entry => preview.unitId(entry.unit) + preview.contentFingerprint(entry.unit)).join(';'));
+    return crew;
+  }
+  // 出手者的编号：融合技的再按同边的人分；0 = 不记。
+  function r20PairActorId(unit, sig, world) {
+    const id = r20PairId(unit, sig), kind = r20PairKind(unit, id);
+    if (kind === 0) return id;
+    if (kind === 2 || !world || typeof world !== 'object') return 0;
+    const key = 'F' + id + '|' + r20PairCrew(world, unit);
+    let held = r20PairContents.get(key);
+    if (held === undefined) r20PairContents.set(key, held = ++r20PairSerial);
+    return held;
+  }
+  const r20PairVerifying = () => root.__LWCS_DECISION_DEBUG__?.verifyPairs === true;
+  const r20PairVerify = (kind, unit, other, kept, fresh) => {
+    if (JSON.stringify(kept) !== JSON.stringify(fresh)) root.__LWCS_DECISION_DEBUG__?.onPairMismatch?.(kind, unit, other, kept, fresh);
+  };
+  // 格子一律读传进来的单位自己，不用投影上下文（12-01）：上下文按编号取「那个世界里的人」，和传进来的不是同一份内容时（没看清的对手按系别分支推演、
+  // 候选重算里没换的那些行）读的是另一个人的面板，带 ÷ 不带 0.38～1.4；两份内容相同时两种读法逐位相同（3v3 6260 次带上下文的现算里 126 次不同，
+  // 全是内容不同的）。应对、控制、窗口格子本来就读单位自己。
+  function r20Cell(unit, other, friendly, self, unused, world, skipped) {
+    const context = null;
     r20Work.cells += 1;
+    if (!r20PairActive()) return r20CellFresh(unit, other, friendly, self, context, world, skipped);
+    const sig = r20PairSig(world) + (friendly ? 'F' : 'H') + (self ? 'S' : ''), actor = r20PairActorId(unit, sig, world || r20World);
+    if (!actor) return r20CellFresh(unit, other, friendly, self, context, world, skipped);
+    const key = actor * 67108864 + r20PairId(other, sig), kept = r20PairCells.get(key);
+    if (kept !== undefined) {
+      r20Work.pairHits = (r20Work.pairHits || 0) + 1;
+      if (r20PairVerifying()) { const value = r20CellFresh(unit, other, friendly, self, context, world, skipped); r20PairVerify('cell', unit, other, kept, [value, r20Struck]); }
+      r20Struck = kept[1];
+      return kept[0];
+    }
+    const value = r20CellFresh(unit, other, friendly, self, context, world, skipped);
+    r20PairCells.set(key, [value, r20Struck]);
+    return value;
+  }
+  function r20CellFresh(unit, other, friendly, self, context, world, skipped) {
     // A hidden unit (隐匿/隐身/潜行) cannot be aimed at by a single-target action of an enemy that does not see through it.
     const hidden = effect => !friendly && preview.stealthBlocksSingleTarget(unit, other, effect, {}) && !/群体|全场/.test(String(effect?.目标 || '单体'));
     const basic = friendly || hasStateFlag(unit, 'disarm') || hidden({ 目标: '单体' }) ? 0 : cachedBaseActionValue(unit, other, 'BASIC_ATTACK', null, context, world);
@@ -116182,6 +116298,13 @@ function conditionSubject(condition = {}, actor = {}, target = {}, context = {})
   }
   // 对敌的控制 / 减益先过命中（Z75，照结算 BattlePreview primaryHostileRoll）：主效果（第一条）对敌时按命中率；跟随主原型的继承主效果命中与生效的机会；
   // 独立生效的不过这一关。此前推演当必中（精神类命中约 0.75～0.9）。
+  // 性能（12-01）：不带伤害的主效果去掉触发率再算命中，这份副本每条效果只造一次（此前每对单位造一次，按对象的缓存全落空）。
+  const r20BareEffects = new WeakMap();
+  function r20BareEffect(primary) {
+    let bare = r20BareEffects.get(primary);
+    if (!bare) r20BareEffects.set(primary, bare = { ...primary, 触发概率: undefined, 成功率: undefined });
+    return bare;
+  }
   function r20LandChance(caster, other, effects, effect) {
     const primary = effects?.[0];
     if (!primary || effect !== primary && String(effect?.生效方式 || '').trim() !== '跟随主原型' || /自身|友方|己方/.test(String(primary?.目标 || '')) || !String(primary?.原型 || '').trim()) return 1;
@@ -116190,7 +116313,7 @@ function conditionSubject(condition = {}, actor = {}, target = {}, context = {})
     const scope = r20Scope && r20Scope.reads.has(caster) && r20Scope.reads.has(other) ? r20Scope : null;
     let byOther = scope ? scope.lands.get(caster) : null, byEffect = byOther?.get(other), hit = byEffect?.get(primary);
     if (hit === undefined) {
-      hit = clamp(preview.estimateHitProbability(caster, other, damage ? primary : { ...primary, 触发概率: undefined, 成功率: undefined }), 0, 1);
+      hit = clamp(preview.estimateHitProbability(caster, other, damage ? primary : r20BareEffect(primary)), 0, 1);
       if (scope) {
         if (!byOther) scope.lands.set(caster, byOther = new Map());
         if (!byEffect) byOther.set(other, byEffect = new Map());
@@ -116200,6 +116323,19 @@ function conditionSubject(condition = {}, actor = {}, target = {}, context = {})
     return effect === primary || damage ? hit : hit * clamp(preview.normalizeEffectProbability(primary.成功率 ?? primary.触发概率, 1), 0, 1);
   }
   function r20Control(unit, other, world = null) {
+    if (!r20PairActive()) return r20ControlFresh(unit, other, world);
+    const actor = r20PairActorId(unit, '', world || r20World);
+    if (!actor) return r20ControlFresh(unit, other, world);
+    const key = actor * 67108864 + r20PairId(other, ''), kept = r20PairControls.get(key);
+    if (kept !== undefined) {
+      if (r20PairVerifying()) r20PairVerify('control', unit, other, kept, r20ControlFresh(unit, other, world));
+      return kept;
+    }
+    const value = r20ControlFresh(unit, other, world);
+    r20PairControls.set(key, value);
+    return value;
+  }
+  function r20ControlFresh(unit, other, world = null) {
     if (hasStateFlag(unit, 'silence') || preview.isSummonSkillDisabled(unit)) return R20_NO_CONTROL;
     let best = 0, kept = null, keptRounds = 0, expose = 0, exposePace = 0, exposeRounds = 0;
     // An enemy as believed lists no skills: the controls it has shown count.
@@ -116546,6 +116682,21 @@ function conditionSubject(condition = {}, actor = {}, target = {}, context = {})
     for (const key of R20_INERT_POOLS) if (preview.readResource(view, key) !== preview.readResource(original, key) || preview.readResourceMax(view, key) !== preview.readResourceMax(original, key)) return false;
     return preview.readHpMax(view) === preview.readHpMax(original);
   }
+  // 维持选项里挨的那一下按假定的来招接（按内容沿用，同 r20FillPair）。
+  function r20MeetAssumed(unit, attacker, incoming) {
+    if (!r20PairActive() || r20Scope.world !== r20World) return r20Meet(r20PairStand(unit, attacker), r20Weight(incoming)).keep;
+    const sig = r20PairSig(r20World), key = r20PairId(unit, sig) * 67108864 + r20PairId(attacker, sig), kept = r20PairMeets.get(key);
+    const entry = kept !== undefined ? kept.find(item => item.incoming === incoming) : undefined;
+    if (entry && r20JointSame(entry, unit, attacker)) {
+      if (r20PairVerifying()) r20PairVerify('meet', unit, attacker, entry.keep, r20Meet(r20PairStand(unit, attacker), r20Weight(incoming)).keep);
+      return entry.keep;
+    }
+    const stand = r20PairStand(unit, attacker), keep = r20Meet(stand, r20Weight(incoming)).keep;
+    const made = { incoming, joints: stand.jointMove ? [{ move: stand.jointMove, allies: stand.jointAllies, slots: stand.jointSlots }] : [], keep };
+    if (!kept) r20PairMeets.set(key, [made]);
+    else { const at = kept.findIndex(item => item.incoming === incoming); if (at >= 0) kept[at] = made; else if (kept.length < 4) kept.push(made); else kept[0] = made; }
+    return keep;
+  }
   function r20Assists(table, request, context, rows = null) {
     const { cellUnits: units, sides, ids, world } = table, count = units.length, tick = Number(world?.当前世界tick ?? world?.当前tick ?? 0);
     const brings = row => Math.max(0, ...table.out[row], ...table.support[row]);
@@ -116559,6 +116710,8 @@ function conditionSubject(condition = {}, actor = {}, target = {}, context = {})
       // 敌 → 我这一格的变化在敌方出力 off 和我方挨打 def 里各记一遍（一份隐匿记成两份 0.1，ML0，11-30）。
       const now = units.slice(), field = units.slice();
       for (const [at, view] of views) now[at] = view;
+      // 性能（12-01）：视图写好后不再改，同表里的单位一样登记读数缓存；「原样」就是表里那个对象（格子读单位自己之后不用再复制一份）。
+      if (r20Scope) for (const [, view, base] of views) preview.registerReadMemo(r20Scope.reads, base ? [view, base] : [view]);
       let applied = 0;
       const parts = [];
       // Read on the pairs that weigh most in the table (each a cell's whole skill list valued, the dearest part of the
@@ -116585,7 +116738,7 @@ function conditionSubject(condition = {}, actor = {}, target = {}, context = {})
         }
         if (hitBy >= 0 && table.acts[hitBy] && (!table.bound[hitBy] || table.bound[hitBy].has(ids[at]))) {
           const incoming = r20Cell(field[hitBy], unit, false, false, null, world, null);
-          taken = incoming * (!table.acts[at] ? 1 : stand ? r20Meet(r20Stand(unit, field[hitBy]), r20Weight(incoming)).keep : table.keep[at][hitBy]);
+          taken = incoming * (!table.acts[at] ? 1 : stand ? r20MeetAssumed(unit, field[hitBy], incoming) : table.keep[at][hitBy]);
         }
         return { out, taken };
       };
@@ -116599,11 +116752,11 @@ function conditionSubject(condition = {}, actor = {}, target = {}, context = {})
         field[at] = view; applied += 1;
         const inert = r20InertChange(view, original);
         let { out, taken } = inert ? { out: 1, taken: 1 } : read(at, view, field, stand);
-        // The unit as it is, read on a copy (the base action values cached for it are the table's, read with the context).
+        // The unit as it is (the table's own object: cells read a unit by itself, so what the table read is at hand).
         const priorKey = `${at}|${stand}`;
         const plain = applied === 1 && !base;
-        if (!inert && plain && !before.has(priorKey)) before.set(priorKey, read(at, { ...original }, units, stand));
-        let { out: outBefore, taken: takenBefore } = inert ? { out: 1, taken: 1 } : plain ? before.get(priorKey) : read(at, { ...original }, prevField, stand);
+        if (!inert && plain && !before.has(priorKey)) before.set(priorKey, read(at, original, units, stand));
+        let { out: outBefore, taken: takenBefore } = inert ? { out: 1, taken: 1 } : plain ? before.get(priorKey) : read(at, original, prevField, stand);
         // A control it gains on an enemy (a 授予技 that stuns): what keeping it up would gain over its own hits (as the race
         // weighs a control: lock × the enemy's worth less the share of its actions it takes × its own), on the best enemy.
         if (table.acts[at]) {
@@ -116616,9 +116769,9 @@ function conditionSubject(condition = {}, actor = {}, target = {}, context = {})
           }
           // 控制那一项照旧算；真有增益时才补读格子（结果和不跳过逐位相同）
           if (inert && gained) {
-            if (plain && !before.has(priorKey)) before.set(priorKey, read(at, { ...original }, units, stand));
+            if (plain && !before.has(priorKey)) before.set(priorKey, read(at, original, units, stand));
             ({ out, taken } = read(at, view, field, stand));
-            ({ out: outBefore, taken: takenBefore } = plain ? before.get(priorKey) : read(at, { ...original }, prevField, stand));
+            ({ out: outBefore, taken: takenBefore } = plain ? before.get(priorKey) : read(at, original, prevField, stand));
           }
           out += inverse ? -gained : gained;
         }
@@ -117180,6 +117333,54 @@ function conditionSubject(condition = {}, actor = {}, target = {}, context = {})
     if (slots === undefined) scope.slots.set(id, slots = preview.jointClashSlots(r20World, attacker));
     return slots;
   }
+  // 性能（12-01）：一个单位拿得出来的应对（普攻、蓄力迎击、能用的魂技）里和对手、来招无关的部分——放出来的技能、应对时自己的前摇、能不能拿来防——
+  // 登记过的单位在一张表里只整理一次；对每个来招者的每一招只算时机、伤害和代价。
+  function r20EngageMoves(unit) {
+    const scope = r20Scope, keyed = !!scope && scope.reads.has(unit), held = keyed ? scope.engages.get(unit) : null;
+    if (held && held.belief === r20Belief) return held;
+    const moves = [], silenced = hasStateFlag(unit, 'silence');
+    const add = (kind, skill, released, seen, guards) => {
+      const facts = guards && released && typeof released === 'object' && !preview.isPassiveSkill(released) ? immediateReactionFactsOf(released) : null;
+      moves.push({ kind, skill, released, seen, parts: released ? r20ConsiderParts(released) : null, own: preview.answerOwnWindup(unit, { actionKind: kind, skill }), guard: !!facts && !!(facts.late || facts.inTime) });
+    };
+    // The unit's own basic attack, as the candidates offer it (engagementCandidates): its windup decides whether a clash is in
+    // time. 11-14: without it a 精神系 whose basic attack is too slow to clash was taken to clash every basic attack back for
+    // 4.4% (it was never offered one), and a 强攻系 out of 魂力 kept to its stance for 40 rounds.
+    if (!hasStateFlag(unit, 'disarm')) add('BASIC_ATTACK', basicAttackSkill(unit), null, null, false);
+    // 蓄力迎击（11-17）: a unit charging meets the move with the charge itself (BattlePreview chargeMeetSkill) — the threat that
+    // keeps attackers off it (神界传说 88 章「谁去攻击情绪之神，就要承受这一刀的威力」).
+    const meetCharge = !silenced ? preview.chargeMeetSkill(unit) : null;
+    if (meetCharge) add('RELEASE_SKILL', meetCharge, preview.releasedSkill(unit, meetCharge), null, false);
+    if (!silenced && !preview.isSummonSkillDisabled(unit)) {
+      const all = affordablePreparedSkills(unit), own = r20Usable(unit, all);
+      for (const entry of all.length ? own : r20Shown(unit).map(skill => ({ skill, seenCost: r20ShownCost(unit, skill) }))) {
+        if (entry.fusionMetadata || preview.collectEffects(entry.skill).some(effect => effect?.原型 === '炸环')) continue;
+        // 声明里仍是技能本身（对轰、重击判定的结算用它，Z76）；抢先、软控与防御魂技挡多少按放出来的效果。
+        add('RELEASE_SKILL', entry.skill, preview.releasedSkill(unit, entry.skill), entry.seenCost ? { resourceCosts: entry.seenCost } : null, true);
+      }
+    }
+    const list = { belief: r20Belief, moves };
+    if (keyed) scope.engages.set(unit, list);
+    return list;
+  }
+  // 一个技能里能断掉（blocks）或扰乱（soft）某一类已知来招的效果：只看效果与来招的种类，按技能对象记下（效果数组换了就重算）。
+  const r20EngageEffectCache = new WeakMap();
+  function r20EngageEffects(skill, kind) {
+    let held = r20EngageEffectCache.get(skill);
+    if (!held || held.effects !== skill._效果数组) r20EngageEffectCache.set(skill, held = { effects: skill._效果数组, byKind: new Map() });
+    let rows = held.byKind.get(kind);
+    if (!rows) {
+      const incoming = { actionKind: kind };
+      rows = [];
+      for (const effect of preview.collectEffects(skill)) {
+        if (/自身|己方|友方/.test(String(effect?.目标 || ''))) continue;
+        const blocks = preview.effectBlocksMove(effect, incoming), soft = preview.effectDisruptsMove(effect, incoming);
+        if (blocks || soft) rows.push({ effect, chance: preview.normalizeEffectProbability(effect.触发概率, 1), blocks, soft });
+      }
+      held.byKind.set(kind, rows);
+    }
+    return rows;
+  }
   function r20Engage(unit, attacker, incoming = null) {
     // 两档距离（T25）: an attacker not engaged with the unit runs up first (BattlePreview advanceWindupFor) — the move it is met as
     // carries the travel, and every answer window below widens with it. Read on where the two stand now; cached per travel.
@@ -117189,74 +117390,54 @@ function conditionSubject(condition = {}, actor = {}, target = {}, context = {})
     const cached = byAttacker?.get(attacker)?.get(travel);
     if (cached) return cached;
     const move = travel > 0 ? { ...plainMove, advanceWindup: travel } : plainMove, attackerId = preview.unitId(attacker);
-
-    const strikes = [], stops = [];
-    let timingPair;
-    const pairTiming = () => timingPair ??= preview.answerTimingPair ? preview.answerTimingPair(attacker, move, unit) : null;
-    const consider = (declaration, skill) => {
-      let price = null;
-      const priced = () => price ??= r20AnswerPrice(unit, attacker, declaration).price;
-      const parts = skill ? r20ConsiderParts(skill) : null;
-      if (parts && !parts.aimed) return;
-      // 接战链 阶段 2d: a clash by the confidence of its timing (BattlePreview clashTiming, on the agility the unit sees).
-      const clashConfidence = !skill || parts.damage
-        ? preview.clashTiming(attacker, move, unit, declaration, {}, pairTiming()).confidence : 0;
-      if (clashConfidence > 0) {
-        const strike = r20HitDamage(unit, declaration, attacker, r20World);
-        if (strike > 0) strikes.push({ strike, price: priced(), confidence: clashConfidence, move: declaration });
-      }
-      // 接战链 阶段二补充: a control that stops this move's kind (a known move; else a skill or a basic attack), by the
-      // confidence the timing the unit sees gives it (preemptTiming confidence).
-      const confidence = skill ? preview.preemptTiming(unit, declaration, attacker, move, pairTiming()).confidence : 0;
-      let stop = 0;
-      if (confidence > 0 && !incoming) {
-        for (const { effect, chance } of parts.stops) {
-          if (preview.negativeEffectIsImmune(attacker, effect)) continue;
-          stop = Math.max(stop, confidence * chance * preview.stateApplicationProbabilityMultiplier(attacker, effect, unit));
+    const strikes = [], stops = [], guards = [], moves = r20EngageMoves(unit).moves;
+    const pair = moves.length ? preview.answerTimingPair(attacker, move, unit) : null, incomingKind = incoming ? String(incoming?.actionKind || '').trim().toUpperCase() : '';
+    let budget;
+    for (const entry of moves) {
+      const { skill, released, parts, own } = entry;
+      if (!parts || parts.aimed) {
+        let declaration = null, price = null;
+        const declare = () => declaration ??= { actionKind: entry.kind, targetIds: [attackerId], skill, ...(entry.seen || {}) };
+        const priced = () => price ??= r20AnswerPrice(unit, attacker, declare()).price;
+        // 接战链 阶段 2d: a clash by the confidence of its timing (BattlePreview clashTiming, on the agility the unit sees).
+        const clash = !parts || parts.damage ? preview.clashConfidence(attacker, unit, own, pair) : 0;
+        if (clash > 0) {
+          const strike = r20HitDamage(unit, declare(), attacker, r20World);
+          if (strike > 0) strikes.push({ strike, price: priced(), confidence: clash, move: declare() });
         }
-        for (const { effect, chance, soft } of parts.softs) {
-          if (preview.negativeEffectIsImmune(attacker, effect)) continue;
-          const kept = 1 - (1 - Math.max(soft.deflect, soft.blind)) * (soft.slow ? preview.calculateGuardBaseMultiplier(unit, attacker, true) : 1);
-          stop = Math.max(stop, confidence * kept * chance * preview.stateApplicationProbabilityMultiplier(attacker, effect, unit));
+        // 接战链 阶段二补充: a control that stops this move's kind (a known move; else a skill or a basic attack), by the
+        // confidence the timing the unit sees gives it (preemptTiming confidence).
+        // 软控抢先: a state that only gets in the move's way counts by what it keeps off — the move turned away (deflect /
+        // blind) or met braced (slow: the guard out of a stance) — as a share of a stop.
+        const rows = !parts ? null : incoming ? r20EngageEffects(released, incomingKind) : parts;
+        if (rows && (incoming ? rows.length : rows.stops.length || rows.softs.length)) {
+          const confidence = preview.preemptConfidence(attacker, unit, own, pair);
+          let stop = 0;
+          const weigh = (effect, chance, soft) => {
+            if (preview.negativeEffectIsImmune(attacker, effect)) return;
+            const multiplier = preview.stateApplicationProbabilityMultiplier(attacker, effect, unit);
+            if (!soft) { stop = Math.max(stop, confidence * chance * multiplier); return; }
+            const kept = 1 - (1 - Math.max(soft.deflect, soft.blind)) * (soft.slow ? preview.calculateGuardBaseMultiplier(unit, attacker, true) : 1);
+            stop = Math.max(stop, confidence * kept * chance * multiplier);
+          };
+          if (confidence > 0) {
+            if (incoming) {
+              for (const row of rows) if (row.blocks) weigh(row.effect, row.chance, null);
+              for (const row of rows) if (row.soft) weigh(row.effect, row.chance, row.soft);
+            } else {
+              for (const { effect, chance } of rows.stops) weigh(effect, chance, null);
+              for (const { effect, chance, soft } of rows.softs) weigh(effect, chance, soft);
+            }
+          }
+          if (stop > 0) stops.push({ stop: clamp(stop, 0, 1), price: priced() });
         }
-      } else if (confidence > 0) for (const effect of preview.collectEffects(skill)) {
-        if (/自身|己方|友方/.test(String(effect?.目标 || '')) || preview.negativeEffectIsImmune(attacker, effect) ||
-          !(incoming ? preview.effectBlocksMove(effect, incoming) : preview.effectBlocksMove(effect, R20_SKILL_MOVE) || preview.effectBlocksMove(effect, R20_ASSUMED_MOVE))) continue;
-        stop = Math.max(stop, confidence * preview.normalizeEffectProbability(effect.触发概率, 1) * preview.stateApplicationProbabilityMultiplier(attacker, effect, unit));
       }
-      // 软控抢先: a state that only gets in the move's way counts by what it keeps off — the move turned away (deflect /
-      // blind) or met braced (slow: the guard out of a stance) — as a share of a stop.
-      if (confidence > 0 && incoming) for (const effect of preview.collectEffects(skill)) {
-        if (/自身|己方|友方/.test(String(effect?.目标 || '')) || preview.negativeEffectIsImmune(attacker, effect)) continue;
-        const soft = preview.effectDisruptsMove(effect, incoming || null);
-        if (!soft) continue;
-        const kept = 1 - (1 - Math.max(soft.deflect, soft.blind)) * (soft.slow ? preview.calculateGuardBaseMultiplier(unit, attacker, true) : 1);
-        stop = Math.max(stop, confidence * kept * preview.normalizeEffectProbability(effect.触发概率, 1) * preview.stateApplicationProbabilityMultiplier(attacker, effect, unit));
-      }
-      if (stop > 0) stops.push({ stop: clamp(stop, 0, 1), price: priced() });
-    };
-    // The unit's own basic attack, as the candidates offer it (engagementCandidates): its windup decides whether a clash is in
-    // time. 11-14: without it a 精神系 whose basic attack is too slow to clash was taken to clash every basic attack back for
-    // 4.4% (it was never offered one), and a 强攻系 out of 魂力 kept to its stance for 40 rounds.
-    if (!hasStateFlag(unit, 'disarm')) consider({ actionKind: 'BASIC_ATTACK', targetIds: [attackerId], skill: basicAttackSkill(unit) }, null);
-    // 蓄力迎击（11-17）: a unit charging meets the move with the charge itself (BattlePreview chargeMeetSkill) — the threat that
-    // keeps attackers off it (神界传说 88 章「谁去攻击情绪之神，就要承受这一刀的威力」).
-    const meetCharge = !hasStateFlag(unit, 'silence') ? preview.chargeMeetSkill(unit) : null;
-    if (meetCharge) consider({ actionKind: 'RELEASE_SKILL', targetIds: [attackerId], skill: meetCharge }, preview.releasedSkill(unit, meetCharge));
-    const guards = [];
-    if (!hasStateFlag(unit, 'silence') && !preview.isSummonSkillDisabled(unit)) {
-      const all = affordablePreparedSkills(unit), own = r20Usable(unit, all), budget = preview.reactionWindupBudget(attacker, move, unit);
-      for (const entry of all.length ? own : r20Shown(unit).map(skill => ({ skill, seenCost: r20ShownCost(unit, skill) }))) {
-        if (entry.fusionMetadata || preview.collectEffects(entry.skill).some(effect => effect?.原型 === '炸环')) continue;
-        const seen = entry.seenCost ? { resourceCosts: entry.seenCost } : {};
-        // 声明里仍是技能本身（对轰、重击判定的结算用它，Z76）；抢先、软控与防御魂技挡多少按放出来的效果。
-        const released = preview.releasedSkill(unit, entry.skill);
-        consider({ actionKind: 'RELEASE_SKILL', targetIds: [attackerId], skill: entry.skill, ...seen }, released);
-        const guard = r20GuardSkill(unit, released, budget);
-        if (guard) guards.push({ ...guard, price: r20AnswerPrice(unit, attacker, { actionKind: 'RELEASE_SKILL', targetIds: [preview.unitId(unit)], skill: entry.skill, ...seen }).price });
+      if (entry.guard) {
+        const guard = r20GuardSkill(unit, released, budget ??= preview.reactionWindupBudget(attacker, move, unit));
+        if (guard) guards.push({ ...guard, price: r20AnswerPrice(unit, attacker, { actionKind: 'RELEASE_SKILL', targetIds: [preview.unitId(unit)], skill, ...(entry.seen || {}) }).price });
       }
     }
-    const engage = { strikes, stops, guards, travel, jointAllies: r20JointAllies(unit, attacker, move), jointSlots: r20JointSlots(attacker) };
+    const engage = { strikes, stops, guards, travel, jointMove: move, jointAllies: r20JointAllies(unit, attacker, move), jointSlots: r20JointSlots(attacker) };
     if (!incoming) {
       if (!byAttacker) r20Engages.set(unit, byAttacker = new Map());
       if (!byAttacker.has(attacker)) byAttacker.set(attacker, new Map());
@@ -117594,7 +117775,7 @@ function conditionSubject(condition = {}, actor = {}, target = {}, context = {})
   // 按（应对者、来招者、那一招、有没有摆姿态）记在表的作用域里；只用于 r20FillPair 自己造的来招（没有绕后、虚招这些附加）。
   function r20PairStand(unit, attacker, move = null, prepared = false) {
     const scope = r20Scope;
-    if (!scope || scope.world !== r20World || !scope.reads.has(unit) || !scope.reads.has(attacker)) return r20Stand(unit, attacker, move, prepared);
+    if (!scope || scope.world !== r20World || !scope.reads.has(unit) || !scope.reads.has(attacker)) return r20JointNote(r20Stand(unit, attacker, move, prepared));
     let byAttacker = scope.stands.get(unit);
     if (!byAttacker) scope.stands.set(unit, byAttacker = new Map());
     let byMove = byAttacker.get(attacker);
@@ -117602,9 +117783,42 @@ function conditionSubject(condition = {}, actor = {}, target = {}, context = {})
     const memo = byMove[prepared ? 1 : 0], key = move ? (String(move.actionKind || '').toUpperCase() === 'BASIC_ATTACK' ? 'BASIC' : move.skill) : 'ASSUMED';
     let stand = memo.get(key);
     if (!stand) memo.set(key, stand = r20Stand(unit, attacker, move, prepared));
-    return stand;
+    return r20JointNote(stand);
   }
+  // 一对单位的应对五项（r20FillPair）按内容沿用：来招的分量与打回来的分量也在键里；合力的人选和人数现算，和记下的逐个相同才用。
+  const r20JointSame = (entry, unit, attacker) => {
+    for (const { move, allies, slots } of entry.joints) {
+      if (r20JointSlots(attacker) !== slots) return false;
+      const now = r20JointAllies(unit, attacker, move);
+      if (now.length !== allies.length) return false;
+      for (let index = 0; index < now.length; index += 1) if (now[index] !== allies[index]) return false;
+    }
+    return true;
+  };
+  let r20FillJoints = null;
+  const r20JointNote = stand => { if (r20FillJoints && stand.jointMove) r20FillJoints.push({ move: stand.jointMove, allies: stand.jointAllies, slots: stand.jointSlots }); return stand; };
   function r20FillPair(cells, units, acts, row, other) {
+    if (!acts[row] || !r20PairActive() || r20Scope.world !== r20World || root.__LWCS_DECISION_DEBUG__?.onFillPair) { r20FillPairFresh(cells, units, acts, row, other); return; }
+    const unit = units[row], attacker = units[other], out = cells.out[other][row], back = cells.back[other][row], sig = r20PairSig(r20World) + (cells.openBack ? 'A' : 'a');
+    const key = r20PairId(unit, sig) * 67108864 + r20PairId(attacker, sig), kept = r20PairFills.get(key);
+    const entry = kept !== undefined ? kept.find(item => item.out === out && item.back === back) : undefined;
+    if (entry && r20JointSame(entry, unit, attacker)) {
+      r20Work.pairFillHits = (r20Work.pairFillHits || 0) + 1;
+      if (r20PairVerifying()) {
+        r20FillPairFresh(cells, units, acts, row, other);
+        r20PairVerify('fill', unit, attacker, [entry.keep, entry.answerOpen, entry.openBack, entry.keepBack, entry.answer], [cells.keep[row][other], cells.answerOpen[row][other], cells.openBack ? cells.openBack[row][other] : 0, cells.keepBack[row][other], cells.answer[row][other]]);
+      }
+      cells.keep[row][other] = entry.keep; cells.answerOpen[row][other] = entry.answerOpen; if (cells.openBack) cells.openBack[row][other] = entry.openBack; cells.keepBack[row][other] = entry.keepBack; cells.answer[row][other] = entry.answer;
+      return;
+    }
+    r20FillJoints = [];
+    r20FillPairFresh(cells, units, acts, row, other);
+    const made = { out, back, joints: r20FillJoints, keep: cells.keep[row][other], answerOpen: cells.answerOpen[row][other], openBack: cells.openBack ? cells.openBack[row][other] : 0, keepBack: cells.keepBack[row][other], answer: cells.answer[row][other] };
+    r20FillJoints = null;
+    if (!kept) r20PairFills.set(key, [made]);
+    else { const at = kept.findIndex(item => item.out === out && item.back === back); if (at >= 0) kept[at] = made; else if (kept.length < 4) kept.push(made); else kept[0] = made; }
+  }
+  function r20FillPairFresh(cells, units, acts, row, other) {
     if (!acts[row]) { cells.keep[row][other] = 1; cells.keepBack[row][other] = 1; cells.answer[row][other] = 0; cells.answerOpen[row][other] = 0; if (cells.openBack) cells.openBack[row][other] = 0; return; }
     const stand = r20PairStand(units[row], units[other]), raw = r20RawHit(units[other], units[row]);
     // 看得见的戒备姿态（11-27，用户「你自己判断吧」；只用决策时已经摆着的，还没摆的不猜）：对方摆着防御 / 闪避姿态（BattleRuntime
@@ -119862,7 +120076,7 @@ function conditionSubject(condition = {}, actor = {}, target = {}, context = {})
   // 与世界有关的（stands / joint / pool / slots）只在 r20World 就是这张表的世界时用。
   const r20Scopes = new WeakMap();
   let r20Scope = null;
-  const r20NewScope = world => ({ world, reads: new WeakMap(), stands: new WeakMap(), hits: new WeakMap(), lands: new WeakMap(), bits: new WeakMap(), joint: new WeakMap(), slots: new Map(), pool: null });
+  const r20NewScope = world => ({ world, reads: new WeakMap(), stands: new WeakMap(), hits: new WeakMap(), lands: new WeakMap(), bits: new WeakMap(), engages: new WeakMap(), joint: new WeakMap(), slots: new Map(), pool: null });
   function r20EnterScope(scope) { const before = { scope: r20Scope, reads: preview.enterReadMemo(scope ? scope.reads : null) }; r20Scope = scope || null; return before; }
   function r20LeaveScope(before) { r20Scope = before.scope; preview.enterReadMemo(before.reads); }
   function r20Facts(request) {
@@ -124664,6 +124878,7 @@ function conditionSubject(condition = {}, actor = {}, target = {}, context = {})
     if (!providerDepth) {
       cooperativeForecasts.clear();
       preview.clearFingerprints?.();
+      r20PairBegin();
       enemyTargetShareCache = new WeakMap();
       formulaSuccessorCache = new WeakMap();
       r12CastsByContent = new Map();
@@ -124683,6 +124898,7 @@ function conditionSubject(condition = {}, actor = {}, target = {}, context = {})
     try { return runProviderAtDepth(input); } finally {
       providerDepth -= 1;
       if (!providerDepth) { if (r20LedgerCurrent) r20EntryNotes.delete(r20LedgerCurrent); r20LedgerCurrent = null; r20LedgerRequest = null; }
+      if (!providerDepth) r20PairEnd();
       if (!providerDepth) preview.freezeStaminaScales?.(null);
       if (!providerDepth && (searchBoundSides || comparedSearchBounds !== undefined)) searchBounds = searchBoundSides ? null : configuredSearchBounds;
     }
