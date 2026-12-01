@@ -1,12 +1,12 @@
 /* 两只钟 v0（新方案，12-02）：给一个局面读「离这场胜负条件还有多远」。不进打包、不接决策入口，只给第 1 刀量（算式与例子：project-state/lwcs/钟v0-算式与真实数-20261202.md）。
    每个人先填家底（12 样，全部读当场的公式与字段），再让双方从这一刻起按家底往下走：谁先走完自己的胜负条件就是谁赢。
    走的时候只用期望与把握（没有掷骰、没有逐个做法的选择）：挨打累计 D、波动 V、还站着的把握 = Φ((耐久 − D) ÷ √(V + (τD)²))。
-   看不准的那一份（骰子之外：打法好坏、读数不准）用一个公共系数 ε 取 8 点求期望，所以把握不会硬跳。
+   看不准的那一份（骰子之外：打法好坏、读数不准）用一个公共系数 ε 取 8 点、变化大的那段再对分加点求期望，所以把握不会硬跳。
    没有「对每个候选再推一遍」的循环；伤害按每一对人读公式（1v1 2 对、2v2 8 对）。 */
 (function () {
   'use strict';
   const root = typeof globalThis !== 'undefined' ? globalThis : this;
-  const VERSION = 'clock-v0.3';
+  const VERSION = 'clock-v0.4';
   const clamp = (value, low, high) => Math.min(high, Math.max(low, value));
   const num = value => (Number.isFinite(Number(value)) ? Number(value) : 0);
   // 标准正态分布函数（与 BattlePreview standardNormalCdf 同式）。
@@ -639,7 +639,7 @@
     const firsts = byIndex.length <= 3 ? byIndex : foes.slice().sort((x, y) => urgent(y) - urgent(x)).slice(0, 2).map(unit => unit.index);
     return byIndex.length < 2 ? [byIndex] : firsts.map(first => [first, ...byIndex.filter(index => index !== first)]);
   }
-  // 公共系数 ε 的 8 个点（标准差为单位）；点之间按正态分位连直线，团战里赢不赢对 ε 几乎是台阶，点太少读数会只剩几档。
+  // 公共系数 ε 的 8 个点（标准差为单位）；点之间按正态分位连直线。团战里赢不赢对 ε 几乎是台阶，变化大的那段再对分加点（measure）。
   const POINTS = [-2.1, -1.5, -0.9, -0.3, 0.3, 0.9, 1.5, 2.1], CENTER = 4;
   // 正态分位（Acklam 有理近似），夹在 ±5 以内（cdf 的近似误差约 1e-7）。
   function probit(value) {
@@ -652,20 +652,20 @@
     return (((((-39.69683028665376 * r + 220.9460984245205) * r - 275.9285104469687) * r + 138.357751867269) * r - 30.66479806614716) * r + 2.506628277459239) * q /
       (((((-54.47609879822406 * r + 161.5858368580409) * r - 155.6989798598866) * r + 66.80131188771972) * r - 13.28068155288572) * r + 1);
   }
-  const SLICES = 6, GRID = [];
-  for (let at = 0; at + 1 < POINTS.length; at += 1) for (let step = 0; step < SLICES; step += 1) {
-    const from = POINTS[at] + (POINTS[at + 1] - POINTS[at]) * step / SLICES, to = POINTS[at] + (POINTS[at + 1] - POINTS[at]) * (step + 1) / SLICES;
-    GRID.push({ at, part: (step + 0.5) / SLICES, mass: cdf(to) - cdf(from) });
-  }
-  const HEAD = cdf(POINTS[0]), TAIL = 1 - cdf(POINTS[POINTS.length - 1]);
-  // 一串点上的把握 → 对 ε 的期望。
-  function average(values, straight = false) {
-    let sum = HEAD * values[0] + TAIL * values[values.length - 1];
-    if (straight) { for (const cell of GRID) sum += cell.mass * (values[cell.at] + (values[cell.at + 1] - values[cell.at]) * cell.part); return sum; }
-    const marks = values.map(probit);
-    for (const cell of GRID) {
-      const from = values[cell.at], to = values[cell.at + 1];
-      sum += cell.mass * (Math.abs(to - from) < 1e-9 ? from : cdf(marks[cell.at] + (marks[cell.at + 1] - marks[cell.at]) * cell.part));
+  const SLICES = 6, REFINE = 5, REFINE_LINE = 0.004;
+  // 一串点（z 从小到大）上的把握 → 对 ε 的期望：点之间按正态分位连直线。
+  function average(points, read, straight = false) {
+    const values = points.map(point => read(point.out)), marks = straight ? null : values.map(probit);
+    let sum = cdf(points[0].z) * values[0] + (1 - cdf(points[points.length - 1].z)) * values[values.length - 1];
+    for (let at = 0; at + 1 < points.length; at += 1) {
+      const from = values[at], to = values[at + 1], low = points[at].z, wide = points[at + 1].z - low;
+      if (Math.abs(to - from) < 1e-9) { sum += (points[at + 1].mass - points[at].mass) * from; continue; }
+      let before = points[at].mass;
+      for (let step = 1; step <= SLICES; step += 1) {
+        const edge = step === SLICES ? points[at + 1].mass : cdf(low + wide * step / SLICES), part = (step - 0.5) / SLICES;
+        sum += (edge - before) * (straight ? from + (to - from) * part : cdf(marks[at] + (marks[at + 1] - marks[at]) * part));
+        before = edge;
+      }
     }
     return sum;
   }
@@ -690,7 +690,19 @@
       const out = new Array(POINTS.length);
       for (let at = CENTER; at < POINTS.length; at += 1) out[at] = at > CENTER && out[at - 1].win > 1 - 1e-7 ? out[at - 1] : run(ctx, POINTS[at] * config.EPS, null, focus);
       for (let at = CENTER - 1; at >= 0; at -= 1) out[at] = out[at + 1].lose > 1 - 1e-7 ? out[at + 1] : run(ctx, POINTS[at] * config.EPS, null, focus);
-      const win = average(out.map(item => item.win)), lose = average(out.map(item => item.lose)), draw = Math.max(0, 1 - win - lose), rounds = average(out.map(item => item.rounds), true), own = average(out.map(item => item.own.team_player), true), foe = average(out.map(item => item.own.team_enemy), true);
+      const points = POINTS.map((z, at) => ({ z, mass: cdf(z), out: out[at] }));
+      // 变化大又占份额的那段对分加点（团战里输赢对 ε 是台阶，分界落在两点之间哪里要看出来）。
+      for (let step = 0; step < REFINE; step += 1) {
+        let pick = -1, most = REFINE_LINE;
+        for (let at = 0; at + 1 < points.length; at += 1) {
+          const gap = (points[at + 1].mass - points[at].mass) * Math.max(Math.abs(points[at + 1].out.win - points[at].out.win), Math.abs(points[at + 1].out.lose - points[at].out.lose));
+          if (gap > most) { most = gap; pick = at; }
+        }
+        if (pick < 0) break;
+        const z = (points[pick].z + points[pick + 1].z) / 2;
+        points.splice(pick + 1, 0, { z, mass: cdf(z), out: run(ctx, z * config.EPS, null, focus) });
+      }
+      const win = average(points, item => item.win), lose = average(points, item => item.lose), draw = Math.max(0, 1 - win - lose), rounds = average(points, item => item.rounds, true), own = average(points, item => item.own.team_player, true), foe = average(points, item => item.own.team_enemy, true);
       const value = win + 0.5 * draw;
       // 双方比的是同一个数（零和）：把握 + 很小的一份家底之差（这一刻两边各还剩几成，随血单调；把握一样时按它分高下）。
       return { win, lose, draw, rounds, own, foe, value, both: value + config.END_WEIGHT * nowGap };
