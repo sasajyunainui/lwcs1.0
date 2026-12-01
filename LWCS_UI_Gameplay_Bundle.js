@@ -1,6 +1,6 @@
 /* 此文件由 Build_Runtime_Bundles.cjs 生成，禁止直接编辑。 */
 ;
-/* sources-sha256: LWCS_Location_Path.js:d483d4dfbbe0ae338fc379acba9fb7b6a2cdeedb16573650dd58930ab08dd205|TradeUI_Module.js:c0421946e544aa53bc6035e4787ae28e391fa0281d47dd971eb0fb8a879ede74|ProfessionUI_Module.js:ba25aa1b65bb9da7020e3730ee57b7ecb92d06cdad338293cb5cb43ccb541afa|CompetitionPrivilegeUI_Module.js:8f21922d81f3b5b5de09a7e109ed8ad2978495b3910d5a2fb57274736174eca2|BattlePreview_Module.js:e899a033d43c3cdbdc74cdd41373e9758865941eab5b24bc9ae2da0b2c388b69|BehaviorDecisionPipeline_Module.js:c5bf45e392869a6ab1e0f7c46d9b3277f1517f3e7f090e7fdd8f58a360cb47f7|BattleDecision_Module.js:0e7170a100b5b383907047dbb6572b258a58ae268f2950ca31f2ca9bfa04d81d|BattleRuntime_Module.js:8258fb1e71ce689c0280fec9b49cb3a3ebabb3624e7d89639953fb1f70fbb5c0|BattleReport_Module.js:dc1f9ecc6b402bc2d1b690c7fd1189774a2a46e01e776c3f0c97d938e92d7a54|BattleUI_Module.js:6f358d0c235918eee9ae8e74d17527acf455973006e8c173f25527ac07cc5256 */
+/* sources-sha256: LWCS_Location_Path.js:d483d4dfbbe0ae338fc379acba9fb7b6a2cdeedb16573650dd58930ab08dd205|TradeUI_Module.js:c0421946e544aa53bc6035e4787ae28e391fa0281d47dd971eb0fb8a879ede74|ProfessionUI_Module.js:ba25aa1b65bb9da7020e3730ee57b7ecb92d06cdad338293cb5cb43ccb541afa|CompetitionPrivilegeUI_Module.js:8f21922d81f3b5b5de09a7e109ed8ad2978495b3910d5a2fb57274736174eca2|BattlePreview_Module.js:e899a033d43c3cdbdc74cdd41373e9758865941eab5b24bc9ae2da0b2c388b69|BehaviorDecisionPipeline_Module.js:c5bf45e392869a6ab1e0f7c46d9b3277f1517f3e7f090e7fdd8f58a360cb47f7|BattleDecision_Module.js:0e7170a100b5b383907047dbb6572b258a58ae268f2950ca31f2ca9bfa04d81d|BattleRuntime_Module.js:dbc69b526fd962c3f8a13741fa69a812beb76121d4cc375c3757671f9e050c83|BattleReport_Module.js:dc1f9ecc6b402bc2d1b690c7fd1189774a2a46e01e776c3f0c97d938e92d7a54|BattleUI_Module.js:6f358d0c235918eee9ae8e74d17527acf455973006e8c173f25527ac07cc5256 */
 ;
 /* source: LWCS_Location_Path.js */
 /* LWCS 地点路径：存档地点树的共用解析（交易模块、桥接、座舱共用） */
@@ -70404,6 +70404,15 @@ function conditionSubject(condition = {}, actor = {}, target = {}, context = {})
     let insertionSequence = Math.max(0, Number(options?.initialInsertionSequence || 0));
     let actionSequence = Math.max(0, Number(options?.initialActionSequence || 0));
     let fatal = null;
+    // 中局分叉：从快照接着排（对象已是分叉自己的克隆）。
+    if (options?.restore) {
+      options.restore.pending.forEach(node => pending.push(node));
+      options.restore.granted.forEach(id => granted.add(id));
+      options.restore.groupCounts.forEach(([key, value]) => actionGroupNodeCounts.set(key, value));
+      options.restore.opportunities.forEach(([key, value]) => opportunities.set(key, value));
+      insertionSequence = options.restore.insertionSequence;
+      actionSequence = options.restore.actionSequence;
+    }
     const compareNodes = (left, right) =>
       Number(left.round || 0) - Number(right.round || 0) ||
       Number(left.actorTurnSequence || 0) - Number(right.actorTurnSequence || 0) ||
@@ -70581,6 +70590,9 @@ function conditionSubject(condition = {}, actor = {}, target = {}, context = {})
       },
       hasPending(predicate) {
         return typeof predicate === 'function' && pending.some(predicate);
+      },
+      snapshot() {
+        return { pending: pending.slice(), granted: [...granted], groupCounts: [...actionGroupNodeCounts], opportunities: [...opportunities], insertionSequence, actionSequence };
       },
       opportunitySnapshot() {
         return [...opportunities.values()]
@@ -73273,6 +73285,12 @@ function conditionSubject(condition = {}, actor = {}, target = {}, context = {})
     actor.__battleRuntime.dealtLog = [...log.slice(0, -1), Number(log[log.length - 1] || 0) + amount];
   }
 
+  // 从最近往前找一条事件（原写法每条事件整份复制账本再倒序）。
+  function findLastLedgerEvent(ledger, match) {
+    for (let index = ledger.length - 1; index >= 0; index -= 1) if (match(ledger[index])) return ledger[index];
+    return undefined;
+  }
+
   function writeLedgerEvent(combatData = {}, payload = {}, inventoryBefore = null) {
     // 接战链 阶段 2e: stamina deductions queued by writeCombatResource go in first.
     if (pendingStaminaDeductions.length && !flushingStaminaDeductions) flushStaminaDeductions(combatLedgerRoot(combatData));
@@ -73313,7 +73331,7 @@ function conditionSubject(condition = {}, actor = {}, target = {}, context = {})
     const sourceRound = Number(payload.sourceRound || round || 0);
     const explicitActionId = String(payload.actionId || '').trim();
     const matchedActionById = explicitActionId
-      ? [...ledger].reverse().find(event =>
+      ? findLastLedgerEvent(ledger, event =>
           String(event?.actionId || '').trim() === explicitActionId &&
           ['action_start', 'counter'].includes(String(event?.eventKind || '').trim())
         ) || null
@@ -76115,7 +76133,7 @@ function conditionSubject(condition = {}, actor = {}, target = {}, context = {})
       // keeps when its side stands better without it (BattleDecision sustainReleaseChoice: the fee paid and kept against the
       // states lifted, the fee kept and the put-off stamina cut taken).
       const releaseChoice = adapterOptions?.voluntarySustainRelease === true && typeof decisionRuntime?.sustainReleaseChoice === 'function'
-        ? decisionRuntime.sustainReleaseChoice(combatData, previewRuntime.unitId(unit)) : null;
+        ? (activeFork?.choosers?.sustainRelease || decisionRuntime.sustainReleaseChoice)(combatData, previewRuntime.unitId(unit)) : null;
       if (releaseChoice?.end) {
         for (const key of releaseChoice.carriers) {
           const effect = unit.持续效果?.[key];
@@ -83338,7 +83356,7 @@ function conditionSubject(condition = {}, actor = {}, target = {}, context = {})
       !supportsFirst(unit) && interceptorFree(unit) &&
       previewRuntime.interceptWindupBudget(attacker, declaration, unit, target) >= 0);
     if (!candidates.length) return null;
-    const chosen = String(decisionRuntime.chooseInterceptor({
+    const chosen = String((activeFork?.choosers?.interceptor || decisionRuntime.chooseInterceptor)({
       worldSnapshot: combatData, sourceActorId: previewRuntime.unitId(attacker), targetId: previewRuntime.unitId(target), declaration,
       candidateIds: candidates.map(unit => previewRuntime.unitId(unit)),
     }) || '').trim();
@@ -83369,7 +83387,7 @@ function conditionSubject(condition = {}, actor = {}, target = {}, context = {})
     });
     const withScreen = list => Object.assign(list, { screen });
     if (!candidates.length) return withScreen([]);
-    const picked = decisionRuntime.chooseClashJoiners({ worldSnapshot: combatData, sourceActorId: previewRuntime.unitId(attacker), targetId: previewRuntime.unitId(reactor),
+    const picked = (activeFork?.choosers?.clashJoiners || decisionRuntime.chooseClashJoiners)({ worldSnapshot: combatData, sourceActorId: previewRuntime.unitId(attacker), targetId: previewRuntime.unitId(reactor),
       declaration: incomingDeclaration, reactorDeclaration, candidateIds: candidates.map(unit => previewRuntime.unitId(unit)) });
     const joiners = (Array.isArray(picked) ? picked : []).map(entry => {
       const unit = candidates.find(item => previewRuntime.unitId(item) === String(entry?.unitId || ''));
@@ -84793,6 +84811,88 @@ function conditionSubject(condition = {}, actor = {}, target = {}, context = {})
   // R11 (parallel valuation, 2026-11-11): the battle loop pauses at each outermost decision's provider call and hands it
   // to its driver — runStructuredBattle settles it here as before; runStructuredBattleAsync awaits options.runProvider,
   // which may value the candidates on workers. A provider error is thrown back at the paused call, as before.
+  // 中局分叉（新方案窗口 L0，12-02）：从一次决策处把局面、队列、当前节点整图克隆一份，之后照真规则往下走，每次选择由调用方给
+  // （fork.decide），到调用方说停（fork.stop / 决策返回 STOP）或战斗结束为止。真局不受影响；没有 __fork 入参时下面这些一行都不走。
+  // 整图克隆：保持对象之间的互相引用与不可枚举属性（战斗运行态、账本、召唤表都不可枚举）。账本类长数组只深拷最近 FORK_TAIL 条，更早的共用。
+  const FORK_TAIL = 96, FORK_STOP = Object.freeze({ forkStop: true });
+  const FORK_TAIL_KEYS = new Set(['__battleEventLedger', '__battleResolutionTrace', 'actionQueueTrace', 'resourceTimeline', '审计轨迹']);
+  const FORK_SHARED_KEYS = new Set(['decisionResult']);
+  const FORK_NATIVE_TAG = Object.prototype.toString;
+  let activeFork = null;
+  function cloneForkGraph(rootValue) {
+    const seen = new Map();
+    const copyInto = (out, value, key) => {
+      const child = value[key];
+      return child === null || typeof child !== 'object' ? child
+        : FORK_SHARED_KEYS.has(key) ? child
+          : FORK_TAIL_KEYS.has(key) && Array.isArray(child) ? copyTail(child)
+            : copy(child);
+    };
+    const copyTail = list => {
+      const known = seen.get(list);
+      if (known !== undefined) return known;
+      const out = list.slice();
+      seen.set(list, out);
+      for (let index = Math.max(0, out.length - FORK_TAIL); index < out.length; index += 1) out[index] = copy(list[index]);
+      copyHidden(out, list);
+      return out;
+    };
+    const copyHidden = (out, value) => {
+      const names = Object.getOwnPropertyNames(value);
+      for (const key of names) {
+        const descriptor = Object.getOwnPropertyDescriptor(value, key);
+        if (descriptor.enumerable || (key === 'length' && Array.isArray(value))) continue;
+        Object.defineProperty(out, key, descriptor.get || descriptor.set ? descriptor : { ...descriptor, value: copyInto(out, value, key) });
+      }
+    };
+    const copy = value => {
+      if (value === null || typeof value !== 'object') return value;
+      const known = seen.get(value);
+      if (known !== undefined) return known;
+      if (Array.isArray(value)) {
+        const out = new Array(value.length);
+        seen.set(value, out);
+        for (let index = 0; index < value.length; index += 1) out[index] = copy(value[index]);
+        if (Object.getOwnPropertyNames(value).length !== value.length + 1) for (const key of Object.keys(value)) if (!/^\d+$/.test(key)) out[key] = copy(value[key]);
+        return out;
+      }
+      const proto = Object.getPrototypeOf(value);
+      if (proto !== Object.prototype && proto !== null) {
+        const tag = FORK_NATIVE_TAG.call(value);
+        if (tag === '[object Set]') { const out = new Set(); seen.set(value, out); value.forEach(item => out.add(copy(item))); return out; }
+        if (tag === '[object Map]') { const out = new Map(); seen.set(value, out); value.forEach((item, key) => out.set(copy(key), copy(item))); return out; }
+        if (tag === '[object Date]') return new Date(value.getTime());
+        if (tag !== '[object Object]') return value;
+      }
+      const out = proto === Object.prototype ? {} : Object.create(proto);
+      seen.set(value, out);
+      const keys = Object.keys(value);
+      for (const key of keys) out[key] = copyInto(out, value, key);
+      if (Object.getOwnPropertyNames(value).length !== keys.length) copyHidden(out, value);
+      return out;
+    };
+    return copy(rootValue);
+  }
+  // 挂在对象身上（WeakMap）的一次性结果跟着分叉走：守护挡不挡这一下按来招声明记、裁判这回合出手几次按局面记——不带就会在分叉里重掷，后面的骰子全错位。
+  function carryForkRolls(world, forkWorld, nodes, forkNodes) {
+    if (refereeSaves.has(world)) refereeSaves.set(forkWorld, { ...refereeSaves.get(world) });
+    nodes.forEach((node, index) => {
+      const declaration = node?.state?.shared?.declaration;
+      const rolls = declaration && typeof declaration === 'object' ? guardRollsByDeclaration.get(declaration) : null;
+      const target = rolls ? forkNodes[index]?.state?.shared?.declaration : null;
+      if (target) guardRollsByDeclaration.set(target, new Map(rolls));
+    });
+  }
+  function runBattleFork(input, fork) {
+    const before = activeFork;
+    activeFork = fork;
+    try {
+      const step = runStructuredBattleSteps({ ...input, __fork: fork }).next();
+      if (!step.done) throw new Error('battle_fork_unexpected_yield');
+      return step.value;
+    } finally { activeFork = before; }
+  }
+
   function driveBattleSteps(steps) {
     for (let step = steps.next(); ;) {
       if (step.done) return step.value;
@@ -84920,10 +85020,11 @@ function conditionSubject(condition = {}, actor = {}, target = {}, context = {})
         ...fields,
       })}`);
     };
-    const source = input?.combatData && typeof input.combatData === 'object' ? input.combatData : {};
-    const sourceJson = JSON.stringify(source);
-    const combatData = cloneValue(source);
-    rehydrateStateSourceMemory(source, combatData);
+    const fork = input?.__fork && typeof input.__fork === 'object' ? input.__fork : null;
+    const source = fork ? fork.source : input?.combatData && typeof input.combatData === 'object' ? input.combatData : {};
+    const sourceJson = fork ? '' : JSON.stringify(source);
+    const combatData = fork ? fork.combatData : cloneValue(source);
+    if (!fork) rehydrateStateSourceMemory(source, combatData);
     const caseId = String(input?.caseId || 'structured-shadow').trim() || 'structured-shadow';
     const seed = Math.max(1, Math.floor(Number(input?.seed || 1)));
     const roundLimit = Math.max(1, Math.floor(Number(input?.rounds || input?.settings?.maxRounds || 1)));
@@ -84952,20 +85053,22 @@ function conditionSubject(condition = {}, actor = {}, target = {}, context = {})
         throw new Error('battle_decision_provider_unknown:' + providerId);
       }
     }
-    if (input?.battleIntent && typeof input.battleIntent === 'object') {
+    if (!fork && input?.battleIntent && typeof input.battleIntent === 'object') {
       if (input.battleIntent.mode !== undefined) combatData.战斗意图 = cloneValue(input.battleIntent.mode);
       if (input.battleIntent.objectives !== undefined) combatData.胜负条件 = cloneValue(input.battleIntent.objectives);
     }
+    if (!fork) {
     if (input?.referee && typeof input.referee === 'object') combatData.裁判 = cloneValue(input.referee);
     normalizeLatestBattleRuntime(combatData);
     // 装备技能充能：每次执行都按装备上的 充能至tick 重标（可重复执行）。
     prepareEquipmentCharges(combatData);
     // 接战链 阶段三: the referee as a whole character outside both sides (a role given whole, or a level).
     prepareBattleReferee(combatData);
+    }
     performanceTrace('runtime-normalized', {
       unitCount: listCombatUnits(combatData).length,
     });
-    combatData.胜负条件 = cloneValue(previewRuntime.normalizeBattleObjectives(combatData?.胜负条件 || {}, combatData));
+    if (!fork) combatData.胜负条件 = cloneValue(previewRuntime.normalizeBattleObjectives(combatData?.胜负条件 || {}, combatData));
     const sourceRound = Math.max(0, Number(source?.回合 || 0));
     // The battle ends at its objectives' last round, not at the last round of this request: the game settles one round
     // per request (单回合, and every player lock) or up to 20 (连续), and a horizon that ended with the request made every
@@ -84973,8 +85076,9 @@ function conditionSubject(condition = {}, actor = {}, target = {}, context = {})
     const objectiveFinalRound = Number(combatData.胜负条件?.startRound) + Number(combatData.胜负条件?.maxRounds);
     const battleFinalRound = Number.isFinite(objectiveFinalRound) && objectiveFinalRound > sourceRound
       ? objectiveFinalRound : sourceRound + roundLimit;
-    fillObjectiveDamageBaselines(combatData);
+    if (!fork) fillObjectiveDamageBaselines(combatData);
     const runtime = ensureCombatRuntime(combatData);
+    if (!fork) {
     runtime.actionQueueTrace = [];
     runtime.opportunityGraph = {};
     runtime.resourceTimeline = [];
@@ -84988,7 +85092,8 @@ function conditionSubject(condition = {}, actor = {}, target = {}, context = {})
     // 罢手由谁回应（Z49，与回合末 humanResponds 同一判断）：有同意框（truceInteractive）或给了 truceResponse 时我方是真人，否则双方都是 AI。
     // 决策的罢手估值（BattleDecision r9v2LinearTruceValuation）按它判断对方会不会同意：AI 回应且 TRUCE_AI_ACCEPT 关时一律拒绝。
     runtime.truceHumanSides = input?.truceInteractive === true || input?.truceResponse !== undefined ? ['team_player'] : [];
-    const invalidRuntime = validateBattleRuntime(combatData);
+    }
+    const invalidRuntime = fork ? null : validateBattleRuntime(combatData);
     if (invalidRuntime) {
       listCombatUnits(combatData).forEach(clearC2FoodMaintenanceRuntime);
       const finalSnapshot = getBattleSnapshot(combatData);
@@ -85035,7 +85140,7 @@ function conditionSubject(condition = {}, actor = {}, target = {}, context = {})
       };
     }
     // 机制事实（T26 第 2 批）：本次结算开头记下交手约定；界面上一次拒绝的罢手也在这里补记（拒绝发生在两次结算之间）。
-    {
+    if (!fork) {
       const terms = combatData?.交手约定 && typeof combatData.交手约定 === 'object' ? combatData.交手约定 : null;
       const names = value => (Array.isArray(value) ? value : String(value || '').split(/[、,，]/u)).map(item => String(item || '').trim()).filter(Boolean);
       const caps = terms?.压制修为 && typeof terms.压制修为 === 'object' && !Array.isArray(terms.压制修为)
@@ -85104,17 +85209,39 @@ function conditionSubject(condition = {}, actor = {}, target = {}, context = {})
     const previousIdSequence = runtimeIdSequence;
     let randomState = seed % 2147483647;
     if (randomState <= 0) randomState += 2147483646;
-    Math.random = () => {
+    if (fork) randomState = fork.randomState;
+    const battleRandom = () => {
       randomState = (randomState * 16807) % 2147483647;
       return (randomState - 1) / 2147483646;
     };
+    // 分叉给了 randomSeed 时按事件取随机数：钥匙 = 回合 + 节点种类 + 谁 + 对谁 + 这是他第几次，同一把钥匙里按次序取。
+    // 候选之间有人多掷一次，后面别人的骰子不跟着错位（真局仍是一条按顺序走的流）。
+    let forkDrawState = 0;
+    const forkDrawCounts = new Map();
+    const forkDrawKey = key => {
+      if (!fork || !Number.isFinite(fork.randomSeed)) return;
+      const nth = (forkDrawCounts.get(key) || 0) + 1;
+      forkDrawCounts.set(key, nth);
+      let hash = (2166136261 ^ Math.floor(fork.randomSeed)) >>> 0;
+      const text = `${key}|${nth}`;
+      for (let index = 0; index < text.length; index += 1) hash = Math.imul(hash ^ text.charCodeAt(index), 16777619) >>> 0;
+      forkDrawState = hash;
+    };
+    const forkDraw = () => {
+      forkDrawState = (forkDrawState + 0x9e3779b9) >>> 0;
+      let mixed = forkDrawState;
+      mixed = Math.imul(mixed ^ (mixed >>> 16), 0x85ebca6b) >>> 0;
+      mixed = Math.imul(mixed ^ (mixed >>> 13), 0xc2b2ae35) >>> 0;
+      return ((mixed ^ (mixed >>> 16)) >>> 0) / 4294967296;
+    };
+    Math.random = typeof fork?.random === 'function' ? fork.random : fork && Number.isFinite(fork.randomSeed) ? forkDraw : battleRandom;
     // Development hook (absent in play): 分叉回放（11-23）在强制的那一手处换随机流——__LWCS_REPLAY_RESEED__(seed) 重设本场的随机状态。
     if (root.__LWCS_DECISION_DEBUG__) root.__LWCS_DECISION_DEBUG__.reseed = value => {
       randomState = Math.max(1, Math.floor(Number(value) || 1)) % 2147483647;
       if (randomState <= 0) randomState += 2147483646;
     };
-    runtimeIdContext = `structured-shadow-${seed.toString(36)}`;
-    runtimeIdSequence = 0;
+    runtimeIdContext = fork ? fork.idContext : `structured-shadow-${seed.toString(36)}`;
+    runtimeIdSequence = fork ? fork.idSequence : 0;
     const decisions = [];
     const decisionPerformanceDiagnostics = [];
     const recordDecisionPerformance = (decisionResult, fields = {}) => {
@@ -85181,12 +85308,12 @@ function conditionSubject(condition = {}, actor = {}, target = {}, context = {})
       });
     };
     const beliefObservations = [];
-    const beliefByActor = new Map();
-    const predictedEvidenceByActionId = new Map();
-    const strategyByActor = new Map();
-    const strategicHistoryByActor = new Map();
+    const beliefByActor = new Map(fork?.beliefByActor || []);
+    const predictedEvidenceByActionId = new Map(fork?.predictedEvidenceByActionId || []);
+    const strategyByActor = new Map(fork?.strategyByActor || []);
+    const strategicHistoryByActor = new Map((fork?.strategicHistoryByActor || []).map(([id, rows]) => [id, rows.slice()]));
     const logs = [];
-    const initialSnapshot = getBattleSnapshot(combatData);
+    const initialSnapshot = fork ? null : getBattleSnapshot(combatData);
     const eventOwnedEvaluationEnabled = false;
     const verifyEventOwnedFactDelta =
       eventOwnedEvaluationEnabled &&
@@ -85352,7 +85479,8 @@ function conditionSubject(condition = {}, actor = {}, target = {}, context = {})
         batch,
       );
     };
-    let playerLockedActionConsumed = false;
+    let playerLockedActionConsumed = fork ? fork.playerLockedActionConsumed === true : false;
+    let forkStopped = null;
     let roundsExecuted = 0;
     const executedRoundNumbers = [];
     let terminal = null;
@@ -85367,9 +85495,10 @@ function conditionSubject(condition = {}, actor = {}, target = {}, context = {})
         }
         previewRuntime.bindWorldActionContext(combatData, input.worldActionContext);
       }
-      for (let roundOffset = 1; roundOffset <= roundLimit; roundOffset += 1) {
+      for (let roundOffset = fork ? fork.roundOffset : 1; roundOffset <= roundLimit; roundOffset += 1) {
+        const resuming = fork !== null && roundOffset === fork.roundOffset;
         // 中途罢手已在两次结算之间被同意（BattleUI 同意框 → respondToTruce）：不再开新回合，直接按平局收尾。
-        if (combatData.罢手?.状态 === '成立') {
+        if (!resuming && combatData.罢手?.状态 === '成立') {
           terminal = evaluateBattleTerminal({ combatData, currentRound: combatData.回合, rounds: roundOffset - 1, roundCompleted: true }, {});
           break;
         }
@@ -85383,6 +85512,8 @@ function conditionSubject(condition = {}, actor = {}, target = {}, context = {})
           round: Number(combatData?.回合 || 0),
           roundOffset,
         });
+        if (fork) forkDrawKey(`${Number(combatData.回合 || 0)}|ROUND_BEGIN`);
+        if (!resuming) {
         logs.push(...beginBattleRound(combatData, combatData.回合).filter(Boolean));
         ensureArmourUnreleased(combatData);
         carryArchivedInjuries(combatData);
@@ -85392,18 +85523,20 @@ function conditionSubject(condition = {}, actor = {}, target = {}, context = {})
         invalidateRouteUnitHashes(combatData);
         settleStaminaExhaustion(combatData);
         settleSoulExhaustion(combatData);
+        }
         const queueTrace = runtime.actionQueueTrace;
-        const naturalEntries = buildActionQueue(combatData);
+        const naturalEntries = resuming ? [] : buildActionQueue(combatData);
         performanceTrace('queue-built', {
           round: Number(combatData?.回合 || 0),
           naturalEntryCount: naturalEntries.length,
         });
-        initializeNaturalOpportunityStates(naturalEntries, combatData.回合);
+        if (!resuming) initializeNaturalOpportunityStates(naturalEntries, combatData.回合);
         // Original error behind a fatal node failure, kept as the thrown error's cause.
         let structuredNodeFailureCause = null;
         const queue = createActionQueue({
           round: combatData.回合,
           initialEntries: naturalEntries,
+          ...(resuming ? { restore: fork.queue } : {}),
           describeActor: entry => previewRuntime.unitName(entry?.char),
           describeActorId: entry => previewRuntime.unitId(entry?.char),
           isRegisteredActor: actorId => listCombatUnits(combatData).some(unit =>
@@ -85411,9 +85544,10 @@ function conditionSubject(condition = {}, actor = {}, target = {}, context = {})
           ),
           normalizeRole: normalizeActionRole,
           normalizeActionName: normalizeActionDisplayName,
-          onTrace: event => queueTrace.push(cloneAuditSnapshot(event)),
+          onTrace: fork?.lean ? () => {} : event => queueTrace.push(cloneAuditSnapshot(event)),
           onFatal: fatal => { runtime.actionQueueFatal = cloneAuditSnapshot(fatal); },
           onOpportunityChange: opportunity => {
+            if (fork?.lean) return;
             const opportunityId = String(
               opportunity?.opportunityId || '',
             ).trim();
@@ -85492,7 +85626,7 @@ function conditionSubject(condition = {}, actor = {}, target = {}, context = {})
             }
           });
         };
-        let opportunitySequence = 0;
+        let opportunitySequence = resuming ? fork.opportunitySequence : 0;
         const initialBeliefFor = actorId => input?.initialBelief?.[actorId] || input?.initialBelief || {};
         // What a skill shown took of its caster's 魂力 and 精神力, shares of their maxima: the cost itself stays hidden
         // (projectPublicResponseDeclaration), but the enemy sees the drop — BattleDecision r20Shown counts the skill only
@@ -85626,6 +85760,7 @@ function conditionSubject(condition = {}, actor = {}, target = {}, context = {})
           declaration,
           reaction,
         }) => {
+          if (fork?.skipBeliefs) return;
           if (!reactor || !incomingSource || !declaration || !reaction) return;
           const sourceActorId = previewRuntime.unitId(reactor);
           const incomingSourceActorId = previewRuntime.unitId(incomingSource);
@@ -85838,6 +85973,7 @@ function conditionSubject(condition = {}, actor = {}, target = {}, context = {})
           });
         };
         const recordSettledBeliefs = (decisionResult, settlement) => {
+          if (fork?.skipBeliefs) return;
           const actionEvent = settlement?.actionEvent;
           const settlementFacts = Array.isArray(settlement?.facts) ? settlement.facts : [];
           const settledActionRole = String(
@@ -86286,6 +86422,18 @@ function conditionSubject(condition = {}, actor = {}, target = {}, context = {})
           return pressed && node?.nodeKind === 'ACTIVE' && String(pressed.grantId) === String(node?.grantId || '')
             ? Math.max(0, naturalActionBudget - Number(pressed.used || 0)) : naturalActionBudget;
         };
+        // 从这次决策分叉（只在决策暂停着的这一刻有效）：run({ decide, stop, random }) 克隆一份往下走；decide 的第一次就是这次决策。
+        const buildForkState = (node, reactionResume, options = {}) => {
+          const liveQueue = queue.snapshot();
+          const graph = cloneForkGraph({ combatData, node, queue: liveQueue, reactionResume });
+          carryForkRolls(combatData, graph.combatData, [node, ...liveQueue.pending], [graph.node, ...graph.queue.pending]);
+          return { ...graph, source: { 回合: sourceRound }, roundOffset, randomState, random: options.random, idContext: runtimeIdContext, idSequence: runtimeIdSequence,
+            opportunitySequence, playerLockedActionConsumed, beliefByActor: [...beliefByActor], predictedEvidenceByActionId: [...predictedEvidenceByActionId],
+            strategyByActor: [...strategyByActor], strategicHistoryByActor: [...strategicHistoryByActor],
+            decide: options.decide, stop: options.stop, choosers: options.choosers || null, skipBeliefs: options.skipBeliefs === true, lean: options.lean === true, randomSeed: options.randomSeed };
+        };
+        const forkHandle = (node, reactionResume = null) => ({ round: Number(combatData?.回合 || 0), nodeKind: String(node?.nodeKind || ''), actorTurnSequence: Number(node?.actorTurnSequence || 0),
+          run: (options = {}) => runBattleFork(input, buildForkState(node, reactionResume, options)) });
         const decideForNode = function* (actor, node, extras = {}) {
           const decisionStartedAt = performanceNow();
           let routeFactOwnershipSummary = {};
@@ -86380,7 +86528,21 @@ function conditionSubject(condition = {}, actor = {}, target = {}, context = {})
             performanceBreakdown.decisionCount += 1;
           };
           let decisionRuntimeSnapshot = null;
-          if (playerLockedSettlement) {
+          if (fork) {
+            const forkRole = normalizeActionRole(extras.role || node.actionRole);
+            const pick = fork.decide({ actor, actorId, actorSide, node, role: forkRole, decisionInput, combatData, fork: forkHandle(node, forkReactionResume) });
+            if (!pick || pick === 'STOP') throw FORK_STOP;
+            const pickDeclaration = pick.declaration || {};
+            decisionResult = {
+              decisionEngine: 'FORK', providerId: '', actorId, actionRole: forkRole, beliefState: decisionInput.beliefState, teamIntent: pick.teamIntent || {}, strategyMemory: decisionInput.strategyMemory,
+              candidateAudit: [], lostOpportunity: pick.lostOpportunity || null, decisionProfile: {}, alternatives: [],
+              selected: pick.lostOpportunity ? null : {
+                candidateId: String(pick.candidateId || ''), actorId, declaration: pickDeclaration, actionKind: String(pickDeclaration.actionKind || ''), targetIds: (pickDeclaration.targetIds || []).map(String),
+                selected: true, playerLocked: false, selectionMode: 'FORK', actionFamily: String(pick.actionFamily || ''), selectedActionName: String(pick.selectedActionName || ''),
+                mechanicObservations: [], predictedOutcomeEvidence: null, ...(forkRole === 'COUNTER' ? { counterDeclineFallback: pick.counterDeclineFallback === true } : {}),
+              },
+            };
+          } else if (playerLockedSettlement) {
             const lockedDeclaration = extras.playerLockedDeclaration && typeof extras.playerLockedDeclaration === 'object'
               ? cloneValue(extras.playerLockedDeclaration)
               : null;
@@ -86508,7 +86670,7 @@ function conditionSubject(condition = {}, actor = {}, target = {}, context = {})
               ? performanceNow()
               : 0;
             // R11: settled by the battle's driver (runStructuredBattle / runStructuredBattleAsync).
-            const providerResult = yield { providerId, request: preparedRequest, decisionInput };
+            const providerResult = yield Object.defineProperty({ providerId, request: preparedRequest, decisionInput }, 'fork', { value: forkHandle(node, forkReactionResume), enumerable: false });
             decisionResult = providerResult.decisionAudit;
             if (collectPerformanceBreakdown) {
               const providerFinishedAt = performanceNow();
@@ -86644,6 +86806,7 @@ function conditionSubject(condition = {}, actor = {}, target = {}, context = {})
               },
             });
             finalizeDecisionTiming();
+            if (fork) return decisionResult;
             const decisionAuditFields = {
               ...decisionResult,
               round: combatData.回合,
@@ -86749,6 +86912,7 @@ function conditionSubject(condition = {}, actor = {}, target = {}, context = {})
           });
           strategicHistoryByActor.set(actorId, history.slice(-8));
           finalizeDecisionTiming();
+          if (fork) return decisionResult;
           const decisionAuditFields = {
             ...decisionResult,
             round: combatData.回合,
@@ -86981,15 +87145,28 @@ function conditionSubject(condition = {}, actor = {}, target = {}, context = {})
         // T20（11-18）: 接满攻击次数 is judged once the move that fills the count has settled — while a move's settlement node is still
         // queued (its target has answered, tallyAttack has counted it) the count is not read (BattlePreview deferAttacksEndured).
         const settlementQueued = () => queue.hasPending(queued => queued.nodeKind === 'PRIMARY_SETTLEMENT');
-        while (queue.pendingCount > 0 && !queue.fatal) {
+        // 中局分叉：应对决策之前已经定下的东西（看穿来招的掷骰、应对时间窗），续跑时照用、不重做。
+        let forkReactionResume = null;
+        let resumeNode = resuming ? fork.node : null;
+        while ((resumeNode || queue.pendingCount > 0) && !queue.fatal) {
+          const resumed = resumeNode !== null;
+          if (!resumed) {
           terminal = evaluateBattleTerminal({ combatData, currentRound: combatData.回合, rounds: roundOffset, roundCompleted: false, deferAttacksEndured: settlementQueued() }, {});
           if (terminal?.terminal === true) {
             cancelQueueForTerminal();
             break;
           }
-          const node = queue.dequeue();
+          }
+          const node = resumed ? resumeNode : queue.dequeue();
+          resumeNode = null;
           if (!node) break;
-          queue.recordTrace('EXECUTING', node);
+          forkReactionResume = null;
+          if (fork && !resumed && fork.stop?.({ node, round: Number(combatData.回合 || 0), combatData }) === true) {
+            forkStopped = 'NODE';
+            break;
+          }
+          if (fork) forkDrawKey(`${Number(combatData.回合 || 0)}|${node.nodeKind}|${previewRuntime.unitId(node?.actorEntry?.char) || ''}|${String(node.sourceActorId || '')}`);
+          if (!resumed) queue.recordTrace('EXECUTING', node);
           const queuedActor = node?.actorEntry?.char;
           const actorId = previewRuntime.unitId(queuedActor);
           const formalActor = actorId
@@ -87018,7 +87195,7 @@ function conditionSubject(condition = {}, actor = {}, target = {}, context = {})
           const naturalOpportunityStatus = String(naturalOpportunity?.status || '').trim();
           // 融合蓄力（用户 2026-11-12）: a partner's turn goes to the fusion skill its host is charging; a partner that
           // cannot take its turn (stopped or down) breaks the charge and is handled as any unit that cannot act.
-          const fusionChargeHolder = node.nodeKind === 'ACTIVE' && actor ? previewRuntime.fusionChargeHost(combatData, actor) : null;
+          const fusionChargeHolder = !resumed && node.nodeKind === 'ACTIVE' && actor ? previewRuntime.fusionChargeHost(combatData, actor) : null;
           if (fusionChargeHolder && (!actorPresentInBattle || !structuredActorCanAct(actor, node.actionRole))) {
             interruptFusionChargeByPartner({ combatData, partner: actor, host: fusionChargeHolder, reasonCode: 'PARTNER_UNAVAILABLE' });
           } else if (fusionChargeHolder && !['CONSUMED_BY_FUSION', 'CONSUMED_BY_COUNTER', 'CONSUMED_BY_INTERCEPT'].includes(naturalOpportunityStatus)) {
@@ -87116,10 +87293,10 @@ function conditionSubject(condition = {}, actor = {}, target = {}, context = {})
             queue.recordTrace('CANCELLED', node, { reason: 'ENGAGEMENT_PREEMPTED', actionId: actionEvent.actionId });
             continue;
           }
-          if (actor && actorPresentInBattle && node.nodeKind === 'ACTIVE' && normalizeActionRole(node.actionRole) === 'ACTIVE') attemptStructuredStruggle(combatData, actor);
-          const breakout = !!actor && actorPresentInBattle && !structuredActorCanAct(actor, node.actionRole) && structuredBreakoutAllowed(combatData, actor, node);
+          if (!resumed && actor && actorPresentInBattle && node.nodeKind === 'ACTIVE' && normalizeActionRole(node.actionRole) === 'ACTIVE') attemptStructuredStruggle(combatData, actor);
+          const breakout = !resumed && !!actor && actorPresentInBattle && !structuredActorCanAct(actor, node.actionRole) && structuredBreakoutAllowed(combatData, actor, node);
           if (breakout && node.nodeKind === 'ACTIVE') node.state = { ...(node.state || {}), breakoutOnly: true };
-          if (!actor || !actorPresentInBattle || !structuredActorCanAct(actor, node.actionRole) && !breakout) {
+          if (!resumed && (!actor || !actorPresentInBattle || !structuredActorCanAct(actor, node.actionRole) && !breakout)) {
             const actorName = previewRuntime.unitName(actor) || '未知单位';
             const controlSource = structuredControlSource(combatData, actor, node.actionRole);
             if ((node.nodeKind === 'ACTIVE' || node.actionRole === 'ASSIST' && actor?.召唤键) && actor?.蓄力技能) {
@@ -87216,12 +87393,12 @@ function conditionSubject(condition = {}, actor = {}, target = {}, context = {})
             continue;
           }
           // 元素积蓄的窗口（BattlePreview elementAccumNext）：自己的主动机会开始时扣维持、增长或失控，失控到头就自爆（settleElementAccumWindow）。
-          if (node.nodeKind === 'ACTIVE' && node.actionRole === 'ACTIVE' && previewRuntime.elementAccumOf?.(actor)) {
+          if (!resumed && node.nodeKind === 'ACTIVE' && node.actionRole === 'ACTIVE' && previewRuntime.elementAccumOf?.(actor)) {
             settleElementAccumWindow(combatData, actor);
             if (!previewRuntime.isBattleCapable(actor)) { queue.recordTrace('CANCELLED', node, { reason: 'ELEMENT_ACCUM_BURST' }); continue; }
           }
           // 冥想撑到了下次行动（用户 11-23）：没被打断就在这时回魂力、精神力（精神力至多回到上限的 MENTAL_NATURAL_CEILING），状态撤掉。
-          if (node.nodeKind === 'ACTIVE' && node.actionRole === 'ACTIVE' && actor?.状态效果?.[previewRuntime.MEDITATION_KEY]?.__冥想) {
+          if (!resumed && node.nodeKind === 'ACTIVE' && node.actionRole === 'ACTIVE' && actor?.状态效果?.[previewRuntime.MEDITATION_KEY]?.__冥想) {
             const meditation = actor.状态效果[previewRuntime.MEDITATION_KEY], owed = meditation.__冥想回复;
             if (owed && meditation.__冥想中断 !== true) {
               const pools = [['sp', '魂力', 1], ['men', '精神力', Number(owed.精神力上限比) || 1]];
@@ -87240,7 +87417,7 @@ function conditionSubject(condition = {}, actor = {}, target = {}, context = {})
           }
           // 压制（用户 11-23「1v1 也可以全场压制得对方难有主动出手机会」）：主动机会开始时读出被占用的时间并清空围攻记录（pressedTurn 记下这次
           // 行动只剩多少，蓄力、施法与连续行动按它算）；剩下的不够一记普攻就失去这次行动——被压着打，没有出手机会。
-          if (node.nodeKind === 'ACTIVE' && node.actionRole === 'ACTIVE' && actor?.__battleRuntime?.pressure) {
+          if (!resumed && node.nodeKind === 'ACTIVE' && node.actionRole === 'ACTIVE' && actor?.__battleRuntime?.pressure) {
             const budget = typeof previewRuntime.pressedBudget === 'function' ? previewRuntime.pressedBudget(actor) : naturalActionBudget;
             const { pressure, pressedTurn, ...rest } = actor.__battleRuntime;
             actor.__battleRuntime = { ...rest, ...(budget < naturalActionBudget ? { pressedTurn: { grantId: String(node.grantId || ''), used: naturalActionBudget - budget } } : {}) };
@@ -87315,11 +87492,12 @@ function conditionSubject(condition = {}, actor = {}, target = {}, context = {})
               // 应对时顺带开武魂（用户 2026-11-17）: a unit struck before its own turn releases its 武魂 as it answers — no answer
               // spent, no windup — and meets the move at full panel. __battleRuntime.spiritHidden keeps it hidden (信息模型 0b
               // decides when hiding the look is worth the halving).
-              if (actor.__battleRuntime?.spiritHidden !== true) releaseSpiritInPlace(combatData, actor, { actionRole: 'REACTION', actionType: 'EQUIP' });
+              const reactionResume = resumed ? fork.reactionResume : null;
+              if (!reactionResume && actor.__battleRuntime?.spiritHidden !== true) releaseSpiritInPlace(combatData, actor, { actionRole: 'REACTION', actionType: 'EQUIP' });
               const reactionTargetId = String(node?.state?.targetId || actorId).trim();
               const summonGuard = node?.state?.summonGuard === true && !!actor?.召唤键;
               const sourceActorId = previewRuntime.unitId(sourceActor);
-              recordPressure(actor, sourceActor, shared.declaration, false);
+              if (!reactionResume) recordPressure(actor, sourceActor, shared.declaration, false);
               const preparedDefense = actor?.__battleRuntime?.activeDefenseStance || null;
               const sourceActionEvent = shared?.actionContext?.actionEvent;
               const sourceActionId = String(sourceActionEvent?.actionId || '').trim();
@@ -87345,16 +87523,17 @@ function conditionSubject(condition = {}, actor = {}, target = {}, context = {})
                 sourceFactIds: sourceFactIds.slice(),
                 sourceEventIds: sourceEventIds.slice(),
               };
-              const feintMeet = preparedDefense || summonGuard ? null : feintMeetDeclaration(actor, sourceActorId, shared.declaration);
+              const feintMeet = reactionResume || preparedDefense || summonGuard ? null : feintMeetDeclaration(actor, sourceActorId, shared.declaration);
               // 看穿来招（T34 11-19 用户定）: a reactor that reads the move as it starts (BattleDecision foreseeChance, rolled now) answers
               // from its start — the window takes the move's whole windup as the reactor sees it (BattlePreview answerWindup) on top, at
               // most CONTINUOUS_ACTION_BUDGET; an ally stepping in does not (it has the way to cover first).
               const plainBudget = node?.state?.intercept === true
                 ? Math.max(0, previewRuntime.interceptWindupBudget(sourceActor, shared.declaration, actor))
                 : Math.max(0, previewRuntime.reactionWindupBudget(sourceActor, shared.declaration, actor) - Math.max(0, Number(node?.state?.windupSpent) || 0));
-              const foreseeOdds = preparedDefense || summonGuard || feintMeet || node?.state?.intercept === true ? 0
+              const foreseeOdds = reactionResume ? reactionResume.foreseeOdds : preparedDefense || summonGuard || feintMeet || node?.state?.intercept === true ? 0
                 : Math.max(0, Math.min(1, Number(decisionRuntime.foreseeChance?.(combatData, actor, sourceActor, shared.declaration?.skill || {}) ?? 0) || 0));
-              const foresaw = foreseeOdds > 0 && Math.random() < foreseeOdds;
+              const foresaw = reactionResume ? reactionResume.foresaw : foreseeOdds > 0 && Math.random() < foreseeOdds;
+              forkReactionResume = { foreseeOdds, foresaw };
               const foreseeBudget = foresaw
                 ? Math.min(Number(previewRuntime.CONTINUOUS_ACTION_BUDGET) || 40, plainBudget + Math.max(0, Number(previewRuntime.answerWindup(sourceActor, shared.declaration, actor)) || 0))
                 : plainBudget;
@@ -88822,6 +89001,10 @@ function conditionSubject(condition = {}, actor = {}, target = {}, context = {})
             });
             queue.recordTrace('EXECUTED', node, { actionId: actionContext.actionEvent.actionId, result: 'declared' });
           } catch (error) {
+            if (fork && error === FORK_STOP) {
+              forkStopped = 'DECISION';
+              break;
+            }
             structuredNodeFailureCause ||= error;
             const actorName = previewRuntime.unitName(node?.actorEntry?.char);
             const actorId = previewRuntime.unitId(node?.actorEntry?.char);
@@ -88876,6 +89059,7 @@ function conditionSubject(condition = {}, actor = {}, target = {}, context = {})
             break;
           }
         }
+        if (forkStopped) break;
         if (collectPerformanceBreakdown) {
           const queueNestedTimeAfter =
             Number(performanceBreakdown.decisionTotalMs || 0) +
@@ -88898,6 +89082,7 @@ function conditionSubject(condition = {}, actor = {}, target = {}, context = {})
         const roundEndStartedAt = collectPerformanceBreakdown
           ? performanceNow()
           : 0;
+        if (fork) forkDrawKey(`${Number(combatData.回合 || 0)}|ROUND_END`);
         if (terminal?.terminal !== true) {
           settleBattleRoundEnd(combatData, logs, {
             worldActionContext: input?.worldActionContext,
@@ -88997,6 +89182,7 @@ function conditionSubject(condition = {}, actor = {}, target = {}, context = {})
         }
         addPerformanceTime('roundEndMs', roundEndStartedAt);
       }
+      if (fork) return { combatData, terminal, stopped: forkStopped, round: Number(combatData.回合 || 0), roundsExecuted, randomState, beliefByActor };
       const finalStateStartedAt = collectPerformanceBreakdown
         ? performanceNow()
         : 0;
@@ -89198,7 +89384,7 @@ function conditionSubject(condition = {}, actor = {}, target = {}, context = {})
       if (typeof previewRuntime.clearWorldActionContext === 'function') {
         previewRuntime.clearWorldActionContext(combatData);
       }
-      listCombatUnits(combatData).forEach(clearC2FoodMaintenanceRuntime);
+      if (!fork) listCombatUnits(combatData).forEach(clearC2FoodMaintenanceRuntime);
       if (evaluationSession) {
         decisionRuntime.disposeEvaluationSession(evaluationSession);
       }
