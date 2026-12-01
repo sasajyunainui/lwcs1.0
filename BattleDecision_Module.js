@@ -41090,8 +41090,8 @@
      （指纹每次决策清一次，世界在一次决策里不变）。和局面有关的：
      - 局面签名 r20PairSig：各边还能打的人数（群体招单体命中加成、群体伤害按人数）、行动体力规则、这一回合（破防标记、资源影子价）、条件分支会看的时间与环境；
      - 有融合技的出手者键里再加同边各人的内容（resolveFusionAction 只看他们）；条件看「制作者」的不记；合力对轰看队友，应对沿用时现算合力、和记下的不同就重算。
-     两代各 R20_PAIR_GENERATION 条，满了丢老的一代。__LWCS_DECISION_DEBUG__.verifyPairs = true 时每次沿用都重算比对（onPairMismatch）。 */
-  const R20_PAIR_GENERATION = Number(root.__LWCS_TUNE__?.PAIR_GENERATION ?? 20000);
+     两代各 R20_PAIR_GENERATION 条，满了丢老的一代（7v7 上 4000 和 20000 一样快，命中的都是最近几次决策的）。__LWCS_DECISION_DEBUG__.verifyPairs = true 时每次沿用都重算比对（onPairMismatch）。 */
+  const R20_PAIR_GENERATION = Number(root.__LWCS_TUNE__?.PAIR_GENERATION ?? 4000);
   const r20Generations = () => {
     let young = new Map(), old = new Map();
     const set = (key, value) => { if (young.size >= R20_PAIR_GENERATION) { old = young; young = new Map(); } young.set(key, value); };
