@@ -1,6 +1,6 @@
 /* 此文件由 Build_Runtime_Bundles.cjs 生成，禁止直接编辑。 */
 ;
-/* sources-sha256: LWCS_Location_Path.js:d483d4dfbbe0ae338fc379acba9fb7b6a2cdeedb16573650dd58930ab08dd205|LWCS_Message_Semantics.js:e5f1994102ba6f4952bcb26b7738625c71017973f2394702fc741fcb512c074a|LWCS_Host_Compatibility.js:79f8a996a913b1ebd6f50fdbd3e11653e67142c69ddfda4e46f8ac55b7e8a608|LWCS_TT_AutoUpdate_Debug.js:eac053d8254946452ab7dd84782ebd3ef6051da9fdd2cbcff5318e5d22f8847e|LWCS_Database_Adapter.js:bd356163d184e6a6190653498cdc4e7f869cc218300cda0b611dfd26ec3c572a|mvu_logic_bridge.js:7e63b5202771a656c94f692d2313a173b8e33c84d71ec50a5c0abf24ef26dfc9|cockpit/designer-model.js:09c05123dece0cb7693eb567a26e8f0355e684bee918995e2fc989c78e80f112|cockpit/locations.js:643eb8e5b8825c411b5467585e53e126be2f27cd4bf7ce247fe292a085a1ccf7|cockpit/cockpit.js:3918de44bc55238469a281fd0110d658159a97e0dc087f0e5f13c614b414d141|cockpit/pages-role.js:27bf5ed939a8ef0de80a10bb5a6c2114c41cd6f6ce0d8344d37fbfec3b95a0eb|cockpit/designer-sim.js:17f7d4c4048c846074f0ef7c06050b2addd43616466175bd38c370bc00c8dde4|cockpit/designer-ui.js:3186f2fe7ee869fba3ae8c23982d2557a0128152974a1f2763b82690b6be954b|cockpit/pages-ability.js:ea8009c57ae78294a2cd950b702533ac77b0f0c0c8979f0628ac07cf2dcfd710|cockpit/pages-supplies.js:4a0c021d1c0b4e4038dafb49ce66259c6d7230e0ba28cadbb23f833d01b7dfd5|cockpit/pages-map.js:a3cc0f336be9a112c227b6240933b32f12b4dd56fb316bf811fd18adca2d1ea8|cockpit/pages-world.js:14f0089a4d639c1aa625e70295bd5fba84299910f5f7cfe26747547d47adac82|cockpit/pages-terminal.js:8aabecf5ea039b0619e36c13bbb6f2b7b2053e8d730c69cf90b8ff1f6adb6af1|TradeUI_Module.js:c0421946e544aa53bc6035e4787ae28e391fa0281d47dd971eb0fb8a879ede74|ProfessionUI_Module.js:ba25aa1b65bb9da7020e3730ee57b7ecb92d06cdad338293cb5cb43ccb541afa|CompetitionPrivilegeUI_Module.js:8f21922d81f3b5b5de09a7e109ed8ad2978495b3910d5a2fb57274736174eca2|BattlePreview_Module.js:e899a033d43c3cdbdc74cdd41373e9758865941eab5b24bc9ae2da0b2c388b69|BehaviorDecisionPipeline_Module.js:c5bf45e392869a6ab1e0f7c46d9b3277f1517f3e7f090e7fdd8f58a360cb47f7|BattleDecision_Module.js:8906fe2d7a02debb8569b7bc68e0b8a3181cdd7f2ce3aa1b7c926f96047e0581|BattleRuntime_Module.js:8258fb1e71ce689c0280fec9b49cb3a3ebabb3624e7d89639953fb1f70fbb5c0|BattleReport_Module.js:dc1f9ecc6b402bc2d1b690c7fd1189774a2a46e01e776c3f0c97d938e92d7a54|BattleUI_Module.js:6f358d0c235918eee9ae8e74d17527acf455973006e8c173f25527ac07cc5256|Database_Module.js:8d26f2b0aa9d71f29415d5e2b75dce414eeadb9918d10e36db49d54d6829f60f */
+/* sources-sha256: LWCS_Location_Path.js:d483d4dfbbe0ae338fc379acba9fb7b6a2cdeedb16573650dd58930ab08dd205|LWCS_Message_Semantics.js:e5f1994102ba6f4952bcb26b7738625c71017973f2394702fc741fcb512c074a|LWCS_Host_Compatibility.js:79f8a996a913b1ebd6f50fdbd3e11653e67142c69ddfda4e46f8ac55b7e8a608|LWCS_TT_AutoUpdate_Debug.js:eac053d8254946452ab7dd84782ebd3ef6051da9fdd2cbcff5318e5d22f8847e|LWCS_Database_Adapter.js:bd356163d184e6a6190653498cdc4e7f869cc218300cda0b611dfd26ec3c572a|mvu_logic_bridge.js:7e63b5202771a656c94f692d2313a173b8e33c84d71ec50a5c0abf24ef26dfc9|cockpit/designer-model.js:09c05123dece0cb7693eb567a26e8f0355e684bee918995e2fc989c78e80f112|cockpit/locations.js:643eb8e5b8825c411b5467585e53e126be2f27cd4bf7ce247fe292a085a1ccf7|cockpit/cockpit.js:3918de44bc55238469a281fd0110d658159a97e0dc087f0e5f13c614b414d141|cockpit/pages-role.js:27bf5ed939a8ef0de80a10bb5a6c2114c41cd6f6ce0d8344d37fbfec3b95a0eb|cockpit/designer-sim.js:17f7d4c4048c846074f0ef7c06050b2addd43616466175bd38c370bc00c8dde4|cockpit/designer-ui.js:3186f2fe7ee869fba3ae8c23982d2557a0128152974a1f2763b82690b6be954b|cockpit/pages-ability.js:ea8009c57ae78294a2cd950b702533ac77b0f0c0c8979f0628ac07cf2dcfd710|cockpit/pages-supplies.js:4a0c021d1c0b4e4038dafb49ce66259c6d7230e0ba28cadbb23f833d01b7dfd5|cockpit/pages-map.js:a3cc0f336be9a112c227b6240933b32f12b4dd56fb316bf811fd18adca2d1ea8|cockpit/pages-world.js:14f0089a4d639c1aa625e70295bd5fba84299910f5f7cfe26747547d47adac82|cockpit/pages-terminal.js:8aabecf5ea039b0619e36c13bbb6f2b7b2053e8d730c69cf90b8ff1f6adb6af1|TradeUI_Module.js:c0421946e544aa53bc6035e4787ae28e391fa0281d47dd971eb0fb8a879ede74|ProfessionUI_Module.js:ba25aa1b65bb9da7020e3730ee57b7ecb92d06cdad338293cb5cb43ccb541afa|CompetitionPrivilegeUI_Module.js:8f21922d81f3b5b5de09a7e109ed8ad2978495b3910d5a2fb57274736174eca2|BattlePreview_Module.js:e899a033d43c3cdbdc74cdd41373e9758865941eab5b24bc9ae2da0b2c388b69|BehaviorDecisionPipeline_Module.js:c5bf45e392869a6ab1e0f7c46d9b3277f1517f3e7f090e7fdd8f58a360cb47f7|BattleDecision_Module.js:3c6951aa07c136628d5620a673a1e91936c3d706f21142f04a759d42a08658e7|BattleRuntime_Module.js:8258fb1e71ce689c0280fec9b49cb3a3ebabb3624e7d89639953fb1f70fbb5c0|BattleReport_Module.js:dc1f9ecc6b402bc2d1b690c7fd1189774a2a46e01e776c3f0c97d938e92d7a54|BattleUI_Module.js:6f358d0c235918eee9ae8e74d17527acf455973006e8c173f25527ac07cc5256|Database_Module.js:8d26f2b0aa9d71f29415d5e2b75dce414eeadb9918d10e36db49d54d6829f60f */
 ;
 /* source: LWCS_Location_Path.js */
 /* LWCS 地点路径：存档地点树的共用解析（交易模块、桥接、座舱共用） */
@@ -142352,6 +142352,15 @@ function conditionSubject(condition = {}, actor = {}, target = {}, context = {})
     if (lg && soulFold) lg.soulDry = r20LedgerRow(soulFold.dryAt.map(value => Number.isFinite(value) ? value : -1));
     // 受伤与力竭合在一起的倍数（增益那段重乘时除掉它）。
     const wearOff = new Array(count).fill(1), wearDef = new Array(count).fill(1);
+    // 步外直接扣剩余的（收尾补付的反击、先后手修正）照挨打一样走拖尾（Z83，12-01）：期望打穿的托在下限、差额记欠账、累计承受照加（复活的照旧倒下再起）。
+    // 此前直接清零：还有六成概率活着的人被一次补付抹掉，时序差一点又按概率活五回合——同一批现局 ±1% 扰动的方差 3v3 一半、7v7 六成以上来自这里。
+    const takeOff = (unit, amount) => {
+      if (!(left[unit] > 1e-9)) return;
+      const raw = left[unit] - amount;
+      if (!(amount > 0)) { muIn[unit] = Math.max(0, muIn[unit] + amount); left[unit] = raw; return; }
+      muIn[unit] += amount;
+      if (raw < 2e-9 && !(revive && revive[unit] > 0)) { debt[unit] += 2e-9 - raw; left[unit] = 2e-9; } else left[unit] = Math.max(0, raw);
+    };
     for (let step = 0; step < 64 && time < horizon - 1e-9; step += 1) {
       r20Work.steps += 1;
       // DEBUG：这一步的账——每人打谁、为什么、这一下的系数链；步末补挨的、回复、倒下（decided / winMass / loseMass 是到上一步末已分出的）。
@@ -142825,7 +142834,11 @@ function conditionSubject(condition = {}, actor = {}, target = {}, context = {})
         const observedStrikes = observed;
         let exchange = strike > 0 && (observedStrikes || !(help > strike / Math.max(1e-6, hitRate[unit]))) ? open(target) : null;
         if (idleWhy) idleWhy[unit] = !(strike > 0) ? (!(rawStrike > 0) ? (Number(cells(unit, target).out?.[unit]?.[target]) > 0 ? 6 : 1) : !(share > 0) ? (!(pressEff[unit] > 0) ? 4 : heldShare[unit] >= 1 - 1e-9 ? 7 : paceWhy?.[unit] || 8) : 5) : exchange ? 0 : 2;
-        (() => { if (exchange && !(strike + exchange.more > exchange.taken)) {
+        // 划不划算按同一单位比（Z81，12-01）：strike 已乘每回合真正打几下（出手份额 × 伤害份额 × 次数，中位 0.53～0.67），交锋的 more / taken 是每打一下的，照记账
+        // 那步（TAKEN_SHARE）一样折。此前挨回来的按整下算，被判不划算的出手里 3v3 一半、7v7 三成其实划算（反方向 0.1%），推演里凭空换目标或按兵不动。
+        const perBlow = share * hitRate[unit] * countOf[unit];
+        const exchangeNet = (aim, trial) => (trial.more * offMul[unit] * defMul[aim] - trial.taken * offMul[aim] * defMul[unit] * surv[aim]) * perBlow;
+        (() => { if (exchange && !(strike + exchangeNet(target, exchange) > 0)) {
           let best = 0;
           const lgKeep = lgStep ? { ...lgStep.u[unit], unfavorable: true } : null;
           // 按记录估份额的人（不是行动者本人、有出手记录）找不到更划算的目标时照样打（11-23 对账：推演里对手 42% 的出手时间「交换不划算」
@@ -142836,18 +142849,22 @@ function conditionSubject(condition = {}, actor = {}, target = {}, context = {})
           (() => { for (let aim = 0; aim < count; aim += 1) {
             const other = struck(aim);
             if (other === target || sides[other] === sides[unit] || !(left[aim] > 1e-9) || !inRole(aim)) continue;
-            // 换目标也照乘进攻份额与观察校准（此前换了目标就丢了份额）。
-            const hit = cells(unit, other).out[unit][other] * takes(cells(unit, other), other, unit) * share * offMul[unit] * defMul[other] *
-              (hitRate[unit] * observedRatio(unit, other));
+            // 换目标也照乘进攻份额与观察校准（此前换了目标就丢了份额）、每回合次数与围攻（Z81：此前只这条路没乘）。
+            let hit = cells(unit, other).out[unit][other] * takes(cells(unit, other), other, unit) * share * offMul[unit] * defMul[other] *
+              (hitRate[unit] * observedRatio(unit, other) * countOf[unit]), siegeOther = 1;
             if (!(hit > 0)) continue;
-            const trial = open(other), net = hit + trial.more - trial.taken - switchCost(other);
+            if (besiegedBy[other] > 1) {
+              const kept = takes(cells(unit, other), other, unit);
+              if (kept > 1e-9 && kept < 1) { siegeOther = (1 - (1 - kept) * besiegeShare(besiegedBy[other])) / kept; hit *= siegeOther; }
+            }
+            const trial = open(other), net = hit + exchangeNet(other, trial) - switchCost(other);
             if (net > best) {
               best = net; exchange = trial; strike = hit; target = other;
-              // DEBUG：换目标这一下照乘出手份额、攻防倍率、伤害份额与观察校准，没乘每回合次数与围攻（与上面的 strike 不同）。
+              // DEBUG：换目标这一下的系数链（与上面的 strike 同一套）。
               if (lgStep) lgStep.u[unit] = { ...lgKeep, ...r20LedgerStrike(cells(unit, other), unit, other, { takes: takes(cells(unit, other), other, unit), held: heldShare[unit], pace: pace[unit],
                 press: pressEff[unit], surv: surv[unit], burst: burst ? burst[unit] : 1, off: offMul[unit], def: defMul[other],
-                hitRate: hitRate[unit], observed: observedRatio(unit, other), count: 1, strike: hit }, lgIds, lgCtx(cells(unit, other), unit, other), lg),
-                target: lgId(other), why: '换目标（原目标交换不划算）', siege: null, switchCost: r20LedgerNum(switchCost(other)), note: '换目标这一下没乘每回合次数与围攻' };
+                hitRate: hitRate[unit], observed: observedRatio(unit, other), count: countOf[unit], strike: hit }, lgIds, lgCtx(cells(unit, other), unit, other), lg),
+                target: lgId(other), why: '换目标（原目标交换不划算）', siege: siegeOther !== 1 ? r20LedgerNum(siegeOther) : null, switchCost: r20LedgerNum(switchCost(other)) };
             }
           } })();
           if (!exchange && keep) { ({ exchange, strike, target } = keep); if (lgStep) lgStep.u[unit] = { ...lgKeep, kept: '交换不划算也照打（记录的份额已含不打的部分）' }; }
@@ -143049,7 +143066,7 @@ function conditionSubject(condition = {}, actor = {}, target = {}, context = {})
         if (finisher < 0 || !(takenBy[finisher] > 0)) continue;
         const owed = takenBy[finisher] * Math.max(0, 1 - (time + stepTime - aimStart[finisher]));
         if (!(owed > 0)) continue;
-        left[finisher] = Math.max(0, left[finisher] - owed);
+        takeOff(finisher, owed);
         if (stam && Number.isFinite(stam[finisher])) stam[finisher] = Math.max(0, stam[finisher] - r20Injury * owed);
       } })();
       // 同上：前两回合每人承受的（与实际「这回合扣掉行动者本手 + 下回合」同口径，含行动者下回合的出手）。
@@ -143113,7 +143130,7 @@ function conditionSubject(condition = {}, actor = {}, target = {}, context = {})
           const own = cells(unit, unit).turn[unit], theirs = cells(other, other).turn[other];
           before += own < theirs ? landed[other] : own === theirs ? 0.5 * landed[other] : 0;
         }
-        if (total > 0) left[aimed[unit]] = Math.max(0, left[aimed[unit]] - (before / total - 0.5) * landed[unit]);
+        if (total > 0) takeOff(aimed[unit], (before / total - 0.5) * landed[unit]);
       }
       // DEBUG：步末——步长与截步的候选（下一次变化 next、拖尾封顶 tailStep、各人按当前速率倒下 falls）、每人每轮挨的 dealt、回复 mended、
       // 剩余 left、倒下概率 fall、拖尾欠账 debt、没打敌人的原因 idle。
@@ -143159,7 +143176,8 @@ function conditionSubject(condition = {}, actor = {}, target = {}, context = {})
           // D2：蓄力者此刻还站着的概率（拖尾里的人不一定还在）——此前打倒蓄力者让大招落空，在拖尾下几乎不值钱（检验题第 38 题 D2 打蓄力者 0/6）。
           const landing = !strike.self ? delta * surv[strike.from] : delta;
           if (left[to] + landing < 0) debt[to] += -(left[to] + landing);
-          left[to] = Math.max(0, left[to] + landing);
+          // 打穿了的照拖尾留在下限（差额上面已记欠账，Z83）；给人回的、能复活的照旧。
+          left[to] = landing >= 0 || revive && revive[to] > 0 ? Math.max(0, left[to] + landing) : Math.max(2e-9, left[to] + landing);
         }
       } })();
       (() => { {
