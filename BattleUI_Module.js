@@ -2768,13 +2768,13 @@ class BattleUIComponent {
           const 目标名 = (order, id) => 召唤指令对象(combatData, order).find(entry => entry.id === id)?.name || '';
           const 按钮 = ['GUARD', 'FOCUS', 'FOLLOW'].map(order => {
             const chosen = !!此卡选中 && 此卡选中.order === order, 现在 = !此卡选中 && 已下.order === order;
-            const 对象Id = chosen ? 此卡选中.targetId : 现在 ? 已下.targetId : '';
-            const name = 对象Id ? 名称[order] + '·' + 目标名(order, 对象Id) : 名称[order];
-            return `<button class="summon-order-btn${chosen ? ' is-chosen' : 现在 ? ' is-current' : ''}" type="button" data-summon-order="${order}" data-summon-id="${htmlEscapeText(summonId)}" aria-pressed="${chosen ? 'true' : 'false'}" title="${说明[order]}每回合只能改一只，随这回合的动作一起下达。">${htmlEscapeText(name)}</button>`;
+            return `<button class="summon-order-btn${chosen ? ' is-chosen' : 现在 ? ' is-current' : ''}" type="button" data-summon-order="${order}" data-summon-id="${htmlEscapeText(summonId)}" aria-pressed="${chosen ? 'true' : 'false'}" title="${说明[order]}每回合只能改一只，随这回合的动作一起下达。">${名称[order]}</button>`;
           }).join('');
           const 对象 = 打开 && 打开 !== 'FOLLOW' ? 召唤指令对象(combatData, 打开) : [];
           const 对象HTML = 对象.length ? `<div class="summon-order-targets">${对象.map(entry => `<button class="summon-order-target" type="button" data-summon-target="${htmlEscapeText(entry.id)}" data-summon-id="${htmlEscapeText(summonId)}" data-summon-order="${打开}">${htmlEscapeText(entry.self ? entry.name + '（自己）' : entry.name)}</button>`).join('')}</div>` : '';
-          return `<div class="summon-orders">${按钮}</div>${对象HTML}`;
+          const 生效 = 此卡选中 || 已下, 生效对象 = 生效.targetId ? 目标名(生效.order, 生效.targetId) : '';
+          const 对象行 = 生效对象 && !对象HTML ? `<div class="summon-order-now">${名称[生效.order]} <b>${htmlEscapeText(生效对象)}</b></div>` : '';
+          return `<div class="summon-orders">${按钮}</div>${对象HTML}${对象行}`;
         }
 
         function 绑定召唤指令(node, combatData = {}) {
