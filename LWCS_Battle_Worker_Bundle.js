@@ -1,6 +1,6 @@
 /* 此文件由 Build_Runtime_Bundles.cjs 生成，禁止直接编辑。 */
 ;
-/* sources-sha256: MVU_Skill_Runtime.js:4f8059e15097cda70dd8a3ab122fd5fcc9878c25688cda72c5f1f4e162af1c30|MVU_Schema_Runtime.js:647d5e91b7c32b1f7479e06ae03b61f221c9a60064a3ab72917badbbfc74e655|BattlePreview_Module.js:b6a758d2d19dfc0600b4e45236436dad7f1cdeab8fdef90cf92dac0ed02ca818|BehaviorDecisionPipeline_Module.js:c5bf45e392869a6ab1e0f7c46d9b3277f1517f3e7f090e7fdd8f58a360cb47f7|BattleDecision_Module.js:c01c3dc57159edb64456b7d3a3b37a9774dc549c06f2546f064bf0f0d15bdcf5|BattleRuntime_Module.js:6aded0c9f9dc63c8c6a4120f24097c59038d55551c1c9e57137a27697e5c03ab */
+/* sources-sha256: MVU_Skill_Runtime.js:4f8059e15097cda70dd8a3ab122fd5fcc9878c25688cda72c5f1f4e162af1c30|MVU_Schema_Runtime.js:647d5e91b7c32b1f7479e06ae03b61f221c9a60064a3ab72917badbbfc74e655|BattlePreview_Module.js:8c9d647ca0c250c647ef46c2a1ef1ab1164302d8368499faff921039c7d3b435|BehaviorDecisionPipeline_Module.js:c5bf45e392869a6ab1e0f7c46d9b3277f1517f3e7f090e7fdd8f58a360cb47f7|BattleDecision_Module.js:c01c3dc57159edb64456b7d3a3b37a9774dc549c06f2546f064bf0f0d15bdcf5|BattleRuntime_Module.js:8258fb1e71ce689c0280fec9b49cb3a3ebabb3624e7d89639953fb1f70fbb5c0 */
 ;
 /* source: MVU_Skill_Runtime.js */
 // 从 MVU.js 机械拆分：技能机制注册表、技能生成、COST、预算、技能编译、基础属性与派生结算。
@@ -41284,18 +41284,20 @@ try {
   }
   const canRecallStrike = unit => { const thrown = weaponThrownState(unit); return !!thrown && (thrown.__离手 === '器武魂' || canRecallAnywhere(unit)); };
   // 召唤物指令（Z28，纪要第十一节用户按推荐）：主人每回合可免费改一只召唤物的指令——挡刀（守着主人或指定队友，单体攻击先落到它身上，不跟着打）、
-  // 集火（只打指定的敌人）、跟随（原来的模式）；召回占一次普攻前摇的行动，按剩余生命比例退一半召唤消耗；引爆不做指令。
+  // 集火（只打指定的敌人）、跟随（原来的模式）；召回占一次普攻前摇的行动，按剩余生命 × 剩余回合的比例退一半召唤消耗（剩余回合：用户 12-01 按推荐，此前用到最后一回合再收也照退一半；本命待到倒下，不按回合折）；引爆不做指令。
   const SUMMON_RECALL_STATE = '召回召唤物', SUMMON_RECALL_REFUND = 0.5;
   const ownSummonsOf = (world = {}, host = {}) => listUnits(world).map(entry => entry.unit).filter(unit => isSummonUnit(unit) && unit.已消散 !== true &&
     String(unit.宿主ID || '').trim() === unitId(host) && readHp(unit) > 0 && isBattleCapable(unit));
   function summonRecallRefund(summon = {}) {
-    const cost = summon?.__召唤消耗 && typeof summon.__召唤消耗 === 'object' ? summon.__召唤消耗 : {}, share = clamp(readHp(summon) / Math.max(1, readHpMax(summon)), 0, 1);
+    const cost = summon?.__召唤消耗 && typeof summon.__召唤消耗 === 'object' ? summon.__召唤消耗 : {}, total = Number(summon?.__召唤回合) || 0,
+      left = Number(summon?.召唤窗口运行态?.remainingWindows ?? summon?.剩余窗口 ?? total),
+      share = clamp(readHp(summon) / Math.max(1, readHpMax(summon)), 0, 1) * (total > 0 && Number.isFinite(left) ? clamp(left / total, 0, 1) : 1);
     return Object.fromEntries(['魂力', '精神力'].filter(key => Number(cost[key]) > 0).map(key => [key, Math.floor(Number(cost[key]) * SUMMON_RECALL_REFUND * share)]));
   }
   function summonRecallOptions(host = {}, world = {}) {
     if (!host || isSummonUnit(host)) return [];
     return ownSummonsOf(world, host).filter(summon => Object.values(summonRecallRefund(summon)).some(value => value > 0)).map(summon => ({ slot: `召回召唤物·${unitId(summon)}`, name: `召回${unitName(summon)}`, windup: basicAttackWindup(host),
-      description: `把${unitName(summon)}收回来，按它剩下的生命退一半召唤消耗。`,
+      description: `把${unitName(summon)}收回来，按它剩下的生命和回合退一半召唤消耗。`,
       effect: { 原型: '状态施加', 目标: '自身', 状态: SUMMON_RECALL_STATE, 持续回合: 1, 触发方式: '立即触发', 生效方式: '独立生效', __召回: { id: unitId(summon), name: unitName(summon), 退还: summonRecallRefund(summon) } } }));
   }
   const summonRecallOf = effect => String(effect?.原型 || '').trim() === '状态施加' && String(effect?.状态 || '').trim() === SUMMON_RECALL_STATE ? effect.__召回 || {} : null;
@@ -131901,7 +131903,7 @@ function conditionSubject(condition = {}, actor = {}, target = {}, context = {})
     'level', 'str', 'def', 'agi', 'vit', 'vit_max', 'sp', 'sp_max', 'men', 'men_max',
     '状态', '状态效果', '持续效果', '__战斗失能原因', '__技能限制运行态', '__battleRuntime', '__definitionHash',
     '蓄力技能', 'cast_time', 'cast_time_left', '蓄力剩余', '_current_cast_time', 'action_declared', 'is_controlled',
-    '__集火目标', '__原行动模式', '__召唤消耗', '系别', '承伤规则', '__死亡反噬', '__死亡反噬已结算',
+    '__集火目标', '__原行动模式', '__召唤消耗', '__召唤回合', '系别', '承伤规则', '__死亡反噬', '__死亡反噬已结算',
   ]);
   const summonMirrorBattleFields = Object.freeze([
     'naturalOpportunity', 'activeDefenseStance', 'attackOpening', 'guardBroken', 'passiveApplications', 'itemPassiveTriggeredSkills',
@@ -135758,6 +135760,7 @@ function conditionSubject(condition = {}, actor = {}, target = {}, context = {})
         if (standing) {
           const window = ensureSummonWindowRuntime(standing);
           window.remainingWindows = Math.max(Number(window.remainingWindows) || 0, duration);
+          standing.__召唤回合 = Math.max(Number(standing.__召唤回合) || 0, duration);
           standing.剩余窗口 = window.remainingWindows;
           const kept = actor.状态效果?.[`召唤:${displayName}`];
           if (kept && typeof kept === 'object') kept.duration = Math.max(Number(kept.duration) || 0, duration);
@@ -135809,6 +135812,7 @@ function conditionSubject(condition = {}, actor = {}, target = {}, context = {})
         agi: fixed ? fixed.agi : Math.max(1, Math.floor(panelOf('stat', 'agi') * inheritRatio)),
         ...(backlash ? { __死亡反噬: backlash } : {}),
         ...(Object.keys(summonCost).length ? { __召唤消耗: { ...summonCost } } : {}),
+        ...(bonded ? {} : { __召唤回合: duration }),
         状态: { 存活: true }, 状态效果: {}, 持续效果: {},
         __definitionHash: definitionHash,
         技能列表: cloneValue(previewRuntime.summonMoves(effect, fixed?.summonClass)),
