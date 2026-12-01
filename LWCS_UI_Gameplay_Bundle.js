@@ -1,6 +1,6 @@
 /* 此文件由 Build_Runtime_Bundles.cjs 生成，禁止直接编辑。 */
 ;
-/* sources-sha256: LWCS_Location_Path.js:d483d4dfbbe0ae338fc379acba9fb7b6a2cdeedb16573650dd58930ab08dd205|TradeUI_Module.js:c0421946e544aa53bc6035e4787ae28e391fa0281d47dd971eb0fb8a879ede74|ProfessionUI_Module.js:ba25aa1b65bb9da7020e3730ee57b7ecb92d06cdad338293cb5cb43ccb541afa|CompetitionPrivilegeUI_Module.js:8f21922d81f3b5b5de09a7e109ed8ad2978495b3910d5a2fb57274736174eca2|BattlePreview_Module.js:015f943c4e378a7b17f37cc306878f7ccd3e5285776ad8893fac7f8eaa062abc|BehaviorDecisionPipeline_Module.js:c5bf45e392869a6ab1e0f7c46d9b3277f1517f3e7f090e7fdd8f58a360cb47f7|BattleDecision_Module.js:1b77920ae63c5ee08226a640c56e675315d5c06636e2905fe364d6d5b53db5f7|BattleRuntime_Module.js:36686b803419b19e8b3e4b102953f734585db3c5dc9a50ac3784bf7c287b04c9|BattleReport_Module.js:dc1f9ecc6b402bc2d1b690c7fd1189774a2a46e01e776c3f0c97d938e92d7a54|BattleUI_Module.js:7aca012a85fe54adedbd591f8cc731ba27e30338ce97d91375b3d43147444ad2 */
+/* sources-sha256: LWCS_Location_Path.js:d483d4dfbbe0ae338fc379acba9fb7b6a2cdeedb16573650dd58930ab08dd205|TradeUI_Module.js:c0421946e544aa53bc6035e4787ae28e391fa0281d47dd971eb0fb8a879ede74|ProfessionUI_Module.js:ba25aa1b65bb9da7020e3730ee57b7ecb92d06cdad338293cb5cb43ccb541afa|CompetitionPrivilegeUI_Module.js:8f21922d81f3b5b5de09a7e109ed8ad2978495b3910d5a2fb57274736174eca2|BattlePreview_Module.js:015f943c4e378a7b17f37cc306878f7ccd3e5285776ad8893fac7f8eaa062abc|BehaviorDecisionPipeline_Module.js:c5bf45e392869a6ab1e0f7c46d9b3277f1517f3e7f090e7fdd8f58a360cb47f7|BattleDecision_Module.js:1b77920ae63c5ee08226a640c56e675315d5c06636e2905fe364d6d5b53db5f7|BattleRuntime_Module.js:36686b803419b19e8b3e4b102953f734585db3c5dc9a50ac3784bf7c287b04c9|BattleReport_Module.js:dc1f9ecc6b402bc2d1b690c7fd1189774a2a46e01e776c3f0c97d938e92d7a54|BattleUI_Module.js:ada79452ec3678e2f6882eab10479b7d01627389c6c966fa64a6a32725d7796f */
 ;
 /* source: LWCS_Location_Path.js */
 /* LWCS 地点路径：存档地点树的共用解析（交易模块、桥接、座舱共用） */
@@ -131308,13 +131308,13 @@ class BattleUIComponent {
           const 目标名 = (order, id) => 召唤指令对象(combatData, order).find(entry => entry.id === id)?.name || '';
           const 按钮 = ['GUARD', 'FOCUS', 'FOLLOW'].map(order => {
             const chosen = !!此卡选中 && 此卡选中.order === order, 现在 = !此卡选中 && 已下.order === order;
-            const 对象Id = chosen ? 此卡选中.targetId : 现在 ? 已下.targetId : '';
-            const name = 对象Id ? 名称[order] + '·' + 目标名(order, 对象Id) : 名称[order];
-            return `<button class="summon-order-btn${chosen ? ' is-chosen' : 现在 ? ' is-current' : ''}" type="button" data-summon-order="${order}" data-summon-id="${htmlEscapeText(summonId)}" aria-pressed="${chosen ? 'true' : 'false'}" title="${说明[order]}每回合只能改一只，随这回合的动作一起下达。">${htmlEscapeText(name)}</button>`;
+            return `<button class="summon-order-btn${chosen ? ' is-chosen' : 现在 ? ' is-current' : ''}" type="button" data-summon-order="${order}" data-summon-id="${htmlEscapeText(summonId)}" aria-pressed="${chosen ? 'true' : 'false'}" title="${说明[order]}每回合只能改一只，随这回合的动作一起下达。">${名称[order]}</button>`;
           }).join('');
           const 对象 = 打开 && 打开 !== 'FOLLOW' ? 召唤指令对象(combatData, 打开) : [];
           const 对象HTML = 对象.length ? `<div class="summon-order-targets">${对象.map(entry => `<button class="summon-order-target" type="button" data-summon-target="${htmlEscapeText(entry.id)}" data-summon-id="${htmlEscapeText(summonId)}" data-summon-order="${打开}">${htmlEscapeText(entry.self ? entry.name + '（自己）' : entry.name)}</button>`).join('')}</div>` : '';
-          return `<div class="summon-orders">${按钮}</div>${对象HTML}`;
+          const 生效 = 此卡选中 || 已下, 生效对象 = 生效.targetId ? 目标名(生效.order, 生效.targetId) : '';
+          const 对象行 = 生效对象 && !对象HTML ? `<div class="summon-order-now">${名称[生效.order]} <b>${htmlEscapeText(生效对象)}</b></div>` : '';
+          return `<div class="summon-orders">${按钮}</div>${对象HTML}${对象行}`;
         }
 
         function 绑定召唤指令(node, combatData = {}) {
