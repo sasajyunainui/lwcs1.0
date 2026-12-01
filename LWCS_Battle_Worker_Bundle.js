@@ -1,6 +1,6 @@
 /* 此文件由 Build_Runtime_Bundles.cjs 生成，禁止直接编辑。 */
 ;
-/* sources-sha256: MVU_Skill_Runtime.js:c787289985d7fa1caf31a335ecf96b6e3abbf51c6ae62143b5e3a7da58b1b6e3|MVU_Schema_Runtime.js:647d5e91b7c32b1f7479e06ae03b61f221c9a60064a3ab72917badbbfc74e655|BattlePreview_Module.js:015f943c4e378a7b17f37cc306878f7ccd3e5285776ad8893fac7f8eaa062abc|BehaviorDecisionPipeline_Module.js:c5bf45e392869a6ab1e0f7c46d9b3277f1517f3e7f090e7fdd8f58a360cb47f7|BattleDecision_Module.js:1b77920ae63c5ee08226a640c56e675315d5c06636e2905fe364d6d5b53db5f7|BattleRuntime_Module.js:36686b803419b19e8b3e4b102953f734585db3c5dc9a50ac3784bf7c287b04c9 */
+/* sources-sha256: MVU_Skill_Runtime.js:4f8059e15097cda70dd8a3ab122fd5fcc9878c25688cda72c5f1f4e162af1c30|MVU_Schema_Runtime.js:647d5e91b7c32b1f7479e06ae03b61f221c9a60064a3ab72917badbbfc74e655|BattlePreview_Module.js:b6a758d2d19dfc0600b4e45236436dad7f1cdeab8fdef90cf92dac0ed02ca818|BehaviorDecisionPipeline_Module.js:c5bf45e392869a6ab1e0f7c46d9b3277f1517f3e7f090e7fdd8f58a360cb47f7|BattleDecision_Module.js:c01c3dc57159edb64456b7d3a3b37a9774dc549c06f2546f064bf0f0d15bdcf5|BattleRuntime_Module.js:6aded0c9f9dc63c8c6a4120f24097c59038d55551c1c9e57137a27697e5c03ab */
 ;
 /* source: MVU_Skill_Runtime.js */
 // 从 MVU.js 机械拆分：技能机制注册表、技能生成、COST、预算、技能编译、基础属性与派生结算。
@@ -5476,6 +5476,44 @@ function 召唤生成允许普通批量_V1(效果 = {}) {
   return String(效果?.召唤单位类型 || '魂兽').trim() !== '本命召唤兽';
 }
 
+// 召唤按价值曲线计价（Z73，用户 12-01「1 c，重新设计下召唤技能」）：一只召唤物一下打多少、多耐打都大约 ∝ 强度^0.55，原先 COST 按强度线性收，强的一只买不起、
+// 只剩两三只各百分之几面板的小怪。x = 只数 × 持续系数 × 强度^0.55，COST = 0.1355 × (单价 ÷ 30) × x^4.7（对着伤害魂技每 COST 打多少拟合，召一次要抵得上一次
+// 攻击魂技：13 COST 约一只强度 2（主人七成）、3 回合，60 COST 约一只主人级、4 回合，或两只三成半、三只一成八）。伤害魂技的 COST 越高越不划算，所以这条也陡。附体是给主人加属性、分身继承主人，照旧线性。
+var 召唤价值曲线_V1 = Object.freeze({ 强度指数: 0.55, 只数回合指数: 4.7, 基价: 0.1355, 基准单价: 30, 基准继承比例: 0.35 });
+// 本命召唤兽召来待到倒下（用户 12-01）：唯一、倒下反噬三成、本场不能再召，抵掉待得久，计价按 3 回合的持续系数。
+var 本命召唤兽计价回合_V1 = 3;
+function 召唤按价值曲线计价_V1(效果 = {}) {
+  return String(效果?.原型 || '').trim() === '召唤生成' && String(效果?.行动模式 || '').trim() !== '附体' && String(效果?.召唤单位类型 || '').trim() !== '分身';
+}
+function 是上场本命召唤_V1(效果 = {}) {
+  return 召唤按价值曲线计价_V1(效果) && String(效果?.召唤单位类型 || '').trim() === '本命召唤兽';
+}
+function 计算召唤曲线COST_V1(效果 = {}, 单价 = 30, 持续系数 = 1) {
+  const 数量 = Math.max(1, Number(效果?.数量 || 1));
+  const 强度 = Math.max(0.03, 召唤生成使用继承属性比例_V1(效果) ? 读取召唤生成平均继承比例_V1(效果) / 召唤价值曲线_V1.基准继承比例 : Number(效果?.强度 || 1));
+  const 系数 = 是上场本命召唤_V1(效果) ? 读取技能效果持续系数_V1({ 持续回合: 本命召唤兽计价回合_V1 }) : Math.max(0.01, Number(持续系数) || 1);
+  const 价值 = 数量 * 系数 * Math.pow(强度, 召唤价值曲线_V1.强度指数);
+  return 召唤价值曲线_V1.基价 * (Math.max(1, Number(单价) || 召唤价值曲线_V1.基准单价) / 召唤价值曲线_V1.基准单价) * Math.pow(价值, 召唤价值曲线_V1.只数回合指数);
+}
+// 按 COST 倍率改强度 / 继承比例：曲线上 COST ∝ 强度^(0.55 × 2.64)，倍率要开这个次方；线性的照乘。
+function 召唤强度按COST倍率_V1(效果 = {}, 倍率 = 1) {
+  const 安全倍率 = Math.max(0, Number(倍率) || 0);
+  return 召唤按价值曲线计价_V1(效果) ? Math.pow(安全倍率, 1 / (召唤价值曲线_V1.强度指数 * 召唤价值曲线_V1.只数回合指数)) : 安全倍率;
+}
+// 一只能有多强（强度 2.86 = 同级召唤系典型面板，再乘主人精神力比例）：单只到 4（约主人 1.4 倍，早期百年、千年魂兽比人强），两只各 2，三只以上各 1.4。
+function 读取召唤强度上限_V1(效果 = {}) {
+  if (!召唤按价值曲线计价_V1(效果)) return 8;
+  const 数量 = Math.max(1, Math.floor(Number(效果?.数量 || 1)));
+  return 数量 <= 1 ? 4 : 数量 === 2 ? 2 : 1.4;
+}
+// 召唤物自带的一招（BattlePreview SUMMON_CLASS_MOVES，名字要一致）：描述里报名字。
+var 召唤物招式名_V1 = Object.freeze({ 强攻系: '扑杀', 敏攻系: '连扑', 防御系: '硬甲冲撞', 控制系: '缠绕', 元素系: '吐息', 精神系: '精神冲击', 辅助系: '扑击', 治疗系: '扑击', 召唤系: '扑击', 食物系: '扑击' });
+function 读取召唤物招式文本_V1(效果 = {}) {
+  if (String(效果?.原型 || '').trim() !== '召唤生成' || !召唤按价值曲线计价_V1(效果) || Array.isArray(效果?.技能列表) && 效果.技能列表.length) return '';
+  const 名称 = [...new Set(读取召唤系别列表_V1(效果).map(系别 => 召唤物招式名_V1[系别] || '扑击'))];
+  return `，会${(名称.length ? 名称 : ['扑击']).map(名 => `【${名}】`).join('或')}`;
+}
+
 function 读取召唤生成继承比例表_V1(效果 = {}) {
   const 统一比例 = Number(效果?.继承属性比例 || 0);
   const 读取 = () => Math.max(0, Math.min(1, Number(统一比例 || 0)));
@@ -8217,6 +8255,11 @@ function 读取技能机制原型条目基础预算档_V1(条目 = {}, 上下文
     // 原先常规上限 = 单价 × 3（魂兽 90 COST），第 8–9 环的最低 COST 线高于它，召唤在预筛阶段就被过滤，
     // 召唤系高环抽不到召唤。按可达参数取常规上限：强度 2、持续 6 回合，可批量的单位最多 3 只。
     const 数量上限 = 类型 === '分身' || 召唤生成允许普通批量_V1(条目) ? 3 : 1;
+    if (类型 !== '分身') {
+      // 价值曲线：最低按一只弱的、最高按三只各 1.4 / 单只 4 打 6 回合（本命按继承满）。
+      const 最高 = 类型 === '本命召唤兽' ? { 数量: 1, 继承属性比例: 1 } : { 数量: 3, 强度: 1.4 };
+      return 可调(单位 * 0.2, 计算召唤曲线COST_V1({ 原型: '召唤生成', 召唤单位类型: 类型, ...最高 }, 单位, 读取技能效果持续系数_V1({ 持续回合: 6 })), ['强度', '继承属性比例'], ['数量', '持续回合']);
+    }
     return 可调(单位 * 0.5, 单位 * 数量上限 * 2 * 读取技能效果持续系数_V1({ 持续回合: 6 }), ['强度', '继承属性比例'], ['数量', '持续回合']);
   }
   if (原型 === '修炼增益') {
@@ -14593,10 +14636,14 @@ function buildSkillCombatProfile(blueprint, qualityCtx = {}) {
     if (archetype === '召唤') {
       战斗.技能分类 = '辅助';
       战斗.对象 = '自身';
-      const 召唤数量 = Math.min({ F: 1, D: 1, C: 2, B: 3, A: 5, S: 8, 'S+': 12 }[grade] || 3, Math.max(1, gradeFactor + 1));
-      const 召唤强度 = Number(({ F: 0.45, D: 0.55, C: 0.7, B: 0.9, A: 1.1, S: 1.35, 'S+': 1.65 }[grade] || 0.9).toFixed(2));
+      // 形态（Z73，用户 12-01「重新设计下召唤技能」）：单只强兽为主，品质和魂环位越高越常是群兽（原作钱磊：前几环一门一只，第四环三门）；
+      // 高位的召唤系有一成五是护卫兽。强弱只给起点，最后由 COST 定（读取召唤强度上限_V1 封顶）。
+      const 群召 = Math.random() < ({ F: 0.05, D: 0.08, C: 0.15, B: 0.22, A: 0.3, S: 0.35, 'S+': 0.4 }[grade] ?? 0.2) + (Number(ringIndex) >= 4 ? 0.1 : 0);
+      const 召唤数量 = 群召 ? ({ F: 2, D: 2, C: 2, B: 2, A: 3, S: 3, 'S+': 3 }[grade] || 2) : 1;
+      const 召唤强度 = Number((群召 ? 1.2 : { F: 1.2, D: 1.5, C: 1.8, B: 2.2, A: 2.6, S: 3, 'S+': 3.5 }[grade] || 2.2).toFixed(2));
+      const 护卫兽 = type === '防御系' || type === '召唤系' && Number(ringIndex) >= 4 && gradeFactor >= 2 && Math.random() < 0.15;
       效果意图.状态 = '召唤物';
-      效果意图.持续回合 = { F: 1, D: 1, C: 2, B: 3, A: 4, S: 5, 'S+': 6 }[grade] || 3;
+      效果意图.持续回合 = { F: 3, D: 3, C: 3, B: 3, A: 4, S: 4, 'S+': 4 }[grade] || 3;
       // 召唤系别（用户 11-26：写在技能里，放招时选一个，每多一个可选系别 COST +5）：从强攻、敏攻、防御、控制里抽一个，三成概率多给一个可选。
       const 召唤系别池 = ['强攻系', '敏攻系', '防御系', '控制系'];
       const 首选召唤系别 = 召唤系别池[Math.floor(Math.random() * 召唤系别池.length)];
@@ -14608,9 +14655,10 @@ function buildSkillCombatProfile(blueprint, qualityCtx = {}) {
         召唤数量,
         强度: 召唤强度,
         召唤系别,
-        行动模式: type === '防御系' ? '护卫' : '协同攻击',
+        // 单只强兽自己行动（自己的出手次序；协同攻击只在主人轮到出手时跟着打，主人被压着丢了行动它就站着），群兽跟着主人打。
+        行动模式: 护卫兽 ? '护卫' : 群召 ? '协同攻击' : '自主行动',
         // 防御系护卫召唤替宿主整下挡（11-15 用户「改成护卫承伤」）；召唤物自身的受伤降低保留。
-        承伤规则: type === '防御系' ? '护卫承伤' : '不替主承伤',
+        承伤规则: 护卫兽 ? '护卫承伤' : '不替主承伤',
       };
       // 本命召唤兽（Z63，用户 12-01「其他先按你的定吧」：召唤系约三成带本命召唤兽）：每个召唤魂技 9%，一个召唤系 70 级以上平均三到五个召唤魂技。
       // 系别以强攻、防御、敏攻为主；唯一、自己行动，三成五是附体（召来融进主人身体，BattlePreview attachEffects）；面板 = 主人等级的等级表 × 继承属性比例（BattlePreview bondedSummonPanel），反哺主人（读取本命反哺倍率_V1）。
@@ -17230,8 +17278,12 @@ function 计算单项效果COST_V1(效果 = {}, 上下文 = {}) {
       : String(效果?.召唤单位类型 || '').trim() === '分身' ? 0.9 : 1;
   // 召唤系别（用户 11-26「每多一个系别，增加 5 cost」）：可选系别第二个起每个 +5，固定加价，不乘目标与持续系数。
   const 召唤系别加价 = 原型 === '召唤生成' ? 5 * Math.max(0, 读取召唤系别列表_V1(效果).length - 1) : 0;
+  // 没有计价版本戳的旧技能（角色库手写的等）照旧线性，读档不会被新曲线压缩。
+  const 召唤曲线COST = 召唤按价值曲线计价_V1(效果) && !技能预算沿用旧版授予壳与有效期计价_V1(上下文) ? 计算召唤曲线COST_V1(效果, 实际单位COST, 持续系数) : null;
   return {
-    COST: (实际单位COST * 数值倍率 * 属性数量系数 * 规则次数系数 + 附加规则COST) * 目标系数 * 持续系数 * 召唤反噬折扣 + 召唤系别加价,
+    COST: (召唤曲线COST !== null
+      ? (召唤曲线COST + 附加规则COST * 持续系数) * 目标系数
+      : (实际单位COST * 数值倍率 * 属性数量系数 * 规则次数系数 + 附加规则COST) * 目标系数 * 持续系数) * 召唤反噬折扣 + 召唤系别加价,
     ...(召唤系别加价 > 0 ? { 召唤系别加价 } : {}),
     百分比,
     数值类型,
@@ -18189,7 +18241,7 @@ function 缩减技能效果数值份额_V1(效果数组 = [], 份额 = 0, 评估
       if (召唤生成使用继承属性比例_V1(效果)) {
         const 原比例 = Number(效果.继承属性比例);
         if (Number.isFinite(原比例) && 原比例 > 0.01) {
-          const 新比例 = Number(Math.max(0.01, 原比例 * 缩放).toFixed(3));
+          const 新比例 = Number(Math.max(0.01, 原比例 * 召唤强度按COST倍率_V1(效果, 缩放)).toFixed(3));
           if (新比例 < 原比例) {
             效果.继承属性比例 = 新比例;
             改动数 += 1;
@@ -18198,7 +18250,7 @@ function 缩减技能效果数值份额_V1(效果数组 = [], 份额 = 0, 评估
       } else {
         const 原强度 = Number(效果.强度);
         if (Number.isFinite(原强度) && 原强度 > 0.1) {
-          const 新强度 = Number(Math.max(0.1, 原强度 * 缩放).toFixed(3));
+          const 新强度 = Number(Math.max(0.1, 原强度 * 召唤强度按COST倍率_V1(效果, 缩放)).toFixed(3));
           if (新强度 < 原强度) {
             效果.强度 = 新强度;
             改动数 += 1;
@@ -18275,7 +18327,7 @@ function 读取生成补强数值通用上限_V1(效果 = {}, 字段名 = '数�
   const 原型 = String(效果?.原型 || '').trim();
   if (字段名 === '威力倍率') return 5000;
   if (字段名 === '继承属性比例') return 1;
-  if (字段名 === '强度') return 8;
+  if (字段名 === '强度') return 原型 === '召唤生成' ? 读取召唤强度上限_V1(效果) : 8;
   if (字段名 === '副数值') return 300;
   if (字段名 === '数值' && 原型 === '护盾变化' && ['斩盾', '窃盾'].includes(String(效果.护盾模式 || '').trim()) && 技能原型字段值是百分比修正_V1(效果.数值)) return 技能负向护盾百分比上限_V1;
   if (字段名 === '数值' && 原型 === '位移执行' && 技能原型字段值是百分比修正_V1(效果.数值)) return 技能位移收益强度百分比上限_V1;
@@ -18330,14 +18382,14 @@ function 提高生成补强数值字段_V1(效果 = {}, 倍率 = 1) {
   if (原型 === '召唤生成') {
     if (召唤生成使用继承属性比例_V1(效果)) {
       const 原比例 = Math.max(0.01, Number(效果.继承属性比例 || 0));
-      const 新比例 = Number(Math.min(读取生成补强数值上限_V1(效果, '继承属性比例'), 原比例 * 倍率).toFixed(3));
+      const 新比例 = Number(Math.min(读取生成补强数值上限_V1(效果, '继承属性比例'), 原比例 * 召唤强度按COST倍率_V1(效果, 倍率)).toFixed(3));
       if (新比例 > 原比例 + 0.001) {
         效果.继承属性比例 = 新比例;
         改动数 += 1;
       }
     } else {
       const 原强度 = Math.max(0.1, Number(效果.强度 || 1));
-      const 新强度 = Number(Math.min(读取生成补强数值上限_V1(效果, '强度'), 原强度 * 倍率).toFixed(3));
+      const 新强度 = Number(Math.min(读取生成补强数值上限_V1(效果, '强度'), 原强度 * 召唤强度按COST倍率_V1(效果, 倍率)).toFixed(3));
       if (新强度 > 原强度 + 0.001) {
         效果.强度 = 新强度;
         改动数 += 1;
@@ -18398,6 +18450,8 @@ function 读取生成补强数字字段通用上限_V1(效果 = {}, 字段名 = 
     if (原型 === '位移执行' && 技能原型字段值是百分比修正_V1(效果.数值) && parseSkillSignedChangeNumber(效果.数值) === 0) return 0;
     if (原型 === '护盾变化' && ['斩盾', '窃盾'].includes(String(效果.护盾模式 || '').trim())) return 0;
     if (原型 === '状态施加' && ['群体', '全场'].includes(String(效果.目标 || '').trim()) && 读取状态施加分类_V1(效果.状态) === '硬控封禁类') return 1;
+    // 本命召唤兽上场后待到倒下，回合数只在附体时有用，补强不动；其余召唤最多 6 回合。
+    if (原型 === '召唤生成' && 召唤按价值曲线计价_V1(效果)) return 是上场本命召唤_V1(效果) ? 0 : 6;
     if (['资源变化', '资源转移', '护盾变化', '属性修正', '判定修正', '结算修正', '状态施加', '状态移除', '规则防御', '状态转移', '状态交换', '资源锁定', '规则改写', '机制抹消', '位移执行', '决策干扰', '召唤生成'].includes(原型)) return 10;
     if (原型 === '机制授予' && 效果.持续回合 !== undefined) return 10;
     return 0;
@@ -18408,6 +18462,8 @@ function 读取生成补强数字字段通用上限_V1(效果 = {}, 字段名 = 
   if (字段名 === '数量') {
     if (原型 === '状态移除' && 伤势治疗状态选项_V1.includes(String(效果.状态 || '').trim())) return 6;
     if (原型 === '状态移除' || 原型 === '状态转移') return 3;
+    // 单只强兽（魂兽、数量 1）补强只加强度和回合，不变成一群；群兽到 3 只。
+    if (原型 === '召唤生成' && 召唤按价值曲线计价_V1(效果) && Math.max(1, Number(效果.数量 || 1)) <= 1) return 1;
     if (原型 === '召唤生成' && 召唤生成允许普通批量_V1(效果)) return 3;
     if (原型 === '结算修正' && ['伤害分摊', '消耗分摊'].includes(String(效果?.结算 || '').trim())) return 3;
   }
@@ -19985,9 +20041,10 @@ function 生成阶段按目标COST填充效果强度_V1(技能 = {}, 上下文 =
     const 倍率 = Math.max(1, 分配COST / Math.max(0.01, 项.COST));
     if (项.类型 === '召唤') {
       if (召唤生成使用继承属性比例_V1(项.效果)) {
-        项.效果.继承属性比例 = Number(Math.min(1, 读取召唤生成平均继承比例_V1(项.效果) * 倍率).toFixed(3));
+        项.效果.继承属性比例 = Number(Math.min(1, 读取召唤生成平均继承比例_V1(项.效果) * 召唤强度按COST倍率_V1(项.效果, 倍率)).toFixed(3));
       } else {
-        项.效果.强度 = Number(Math.min(5, Math.max(0.1, Number(项.效果.强度 || 1) * 倍率)).toFixed(3));
+        const 强度上限 = Math.max(Number(项.效果.强度 || 1), Math.min(5, 读取召唤强度上限_V1(项.效果)));
+        项.效果.强度 = Number(Math.min(强度上限, Math.max(0.1, Number(项.效果.强度 || 1) * 召唤强度按COST倍率_V1(项.效果, 倍率))).toFixed(3));
       }
       return;
     }
@@ -20232,7 +20289,7 @@ function 缩减效果数值百分比_V1(效果数组 = [], 缩放 = 1) {
       if (召唤生成使用继承属性比例_V1(效果)) {
         const 原比例 = Number(效果.继承属性比例);
         if (Number.isFinite(原比例) && 原比例 > 0.01) {
-          const 新比例 = Number(Math.max(0.01, 原比例 * 缩放).toFixed(3));
+          const 新比例 = Number(Math.max(0.01, 原比例 * 召唤强度按COST倍率_V1(效果, 缩放)).toFixed(3));
           if (新比例 < 原比例) {
             效果.继承属性比例 = 新比例;
             改动数 += 1;
@@ -20241,7 +20298,7 @@ function 缩减效果数值百分比_V1(效果数组 = [], 缩放 = 1) {
       } else {
         const 原强度 = Number(效果.强度);
         if (Number.isFinite(原强度) && 原强度 > 0.1) {
-          const 新强度 = Number(Math.max(0.1, 原强度 * 缩放).toFixed(3));
+          const 新强度 = Number(Math.max(0.1, 原强度 * 召唤强度按COST倍率_V1(效果, 缩放)).toFixed(3));
           if (新强度 < 原强度) {
             效果.强度 = 新强度;
             改动数 += 1;
@@ -21237,7 +21294,7 @@ function 转译技能结构附加语义_V1(效果 = {}, 深度 = 0) {
   const 触发限制 = 转译技能触发限制_V1(效果?.触发限制);
   const 隐藏生效条件 = String(效果?.__隐藏生效条件 || '').trim();
   const 消耗 = 格式化技能结构转译字段_V1(效果?.消耗, '');
-  const 持续回合 = Math.max(0, Number(效果?.持续回合 || 0));
+  const 持续回合 = 是上场本命召唤_V1(效果) ? 0 : Math.max(0, Number(效果?.持续回合 || 0));
   const 持续tick = Math.max(0, Number(效果?.持续tick || 0));
   const 驱动属性 = 格式化技能结构转译字段_V1(效果?.驱动属性, '');
   const 影响方向 = 格式化技能结构转译字段_V1(效果?.影响方向, '');
@@ -21513,11 +21570,12 @@ function 转译单条执行效果_V1(效果 = {}, 选项 = {}) {
       const 强度文本 = !使用继承属性 && 效果.强度 ? `，模板强度约${formatSkillNumber(效果.强度)}` : '';
       const 召唤系别列表 = 使用继承属性 ? [] : 读取召唤系别列表_V1(效果);
       const 系别文本 = 召唤系别列表.length > 1 ? `，可选${召唤系别列表.join('/')}` : 召唤系别列表.length ? `，${召唤系别列表[0]}` : '';
+      const 招式文本 = 读取召唤物招式文本_V1(效果), 本命文本 = 是上场本命召唤_V1(效果) ? '，召来不耗魂力、待到倒下（倒下后本场不能再召）' : '';
       const 继承文本 = 使用继承属性 ? `，平均继承施术者约${转译技能比例描述_V1(读取召唤生成平均继承比例_V1(效果))}属性` : '';
       const 承伤文本 = String(效果.行动模式 || '').trim() === '护卫'
         ? ({ 护卫承伤: '（替宿主挡下单体攻击）', 分摊承伤: '（与宿主分摊单体攻击伤害各一半）', 可承伤: '（不替宿主挡攻击）' }[String(效果.承伤规则 || '护卫承伤').trim()] || '') : '';
       if (String(效果.行动模式 || '').trim() === '附体') return `${召唤单位类型}【${名称}】附体：融进自己身体，按它的属性增加力量、防御、敏捷，挨打算自己的${强度文本}${读取召唤系别列表_V1(效果)[0] ? `，${读取召唤系别列表_V1(效果)[0]}` : ''}${继承文本}${附加}`;
-      return `召唤${召唤单位类型}【${名称}】×${formatSkillNumber(效果.数量 || 1)}${效果.行动模式 ? `，${效果.行动模式}${承伤文本}` : ''}${强度文本}${系别文本}${继承文本}${附加}`;
+      return `召唤${召唤单位类型}【${名称}】×${formatSkillNumber(效果.数量 || 1)}${效果.行动模式 ? `，${效果.行动模式}${承伤文本}` : ''}${强度文本}${系别文本}${继承文本}${招式文本}${本命文本}${附加}`;
     }
     default: {
       const 注册原型 = SKILL_PROTOTYPE_REGISTRY_V1[原型];
@@ -22013,7 +22071,7 @@ function buildSingleSkillEffectSummary(effect) {
       const 使用继承属性 = 召唤生成使用继承属性比例_V1(effect);
       const 强度文本 = !使用继承属性 && effect.强度 ? '，模板强度约' + formatSkillNumber(effect.强度) : '';
       const 继承文本 = 使用继承属性 ? '，平均继承约' + Math.round(读取召唤生成平均继承比例_V1(effect) * 100) + '%属性' : '';
-      return '召唤' + 召唤单位类型 + '【' + String(effect.召唤物名称 || '召唤物') + '】×' + formatSkillNumber(effect.数量 || 1) + 强度文本 + 继承文本 + 持续文本;
+      return '召唤' + 召唤单位类型 + '【' + String(effect.召唤物名称 || '召唤物') + '】×' + formatSkillNumber(effect.数量 || 1) + 强度文本 + 继承文本 + 读取召唤物招式文本_V1(effect) + (是上场本命召唤_V1(effect) ? '，召来不耗魂力、待到倒下（倒下后本场不能再召）' : 持续文本);
     }
   }
   const 机甲 = 原型;
@@ -38734,7 +38792,7 @@ try {
       ? skill
       : context?.技能 || context?.skill || context?.技能数据 || {};
     const rawCost = isSkill
-      ? skill.消耗
+      ? skillCostSource(skill)
       : skillOrCost;
     const costDelta = isSkill && context?.costActor
       ? Number(applySkillSettlementModifiers(context.costActor, contextSkill, { attributionOnly: true }).costDelta || 0)
@@ -42074,6 +42132,87 @@ try {
   function summonClassList(effect = {}) {
     const raw = effect?.召唤系别;
     return (Array.isArray(raw) ? raw : String(raw ?? '').split(/[、,，\s|/]+/)).map(value => String(value || '').trim()).filter(value => value && summonClassShape(value));
+  }
+  // 召唤物会出招（Z73，用户 12-01「1 带」）：每只兽带一招同系别的招，用它自己的魂力付（每次 45%，约放得起两次），放不起就普攻。原先模板召唤
+  // 的 技能列表 一直是空的，一回合只跟着普攻一下。写了 技能列表 的（魂兽转化的本命）照写的；分身学主人的样子，不带。名字与 MVU_Skill 召唤物招式名_V1 一致。
+  const SUMMON_MOVE_SOUL_SHARE = '45%';
+  const summonStrike = (type, power, extra = {}) => ({ 原型: '伤害结算', 目标: '单体', 威力倍率: power, 伤害类型: type, 攻击段数: 1, 生效方式: '独立生效', 结算标签: '标准伤害',
+    抗性类型: type === '精神攻击' ? '精神抗性' : type === '远程攻击' ? '元素抗性' : '物理抗性', ...extra });
+  const SUMMON_CLASS_MOVES = Object.freeze(Object.fromEntries(Object.entries({
+    强攻系: ['扑杀', 14, [summonStrike('近身攻击', 200)], '扑上去撕咬'],
+    敏攻系: ['连扑', 8, [summonStrike('近身攻击', 150, { 攻击段数: 2 })], '连扑两下'],
+    防御系: ['硬甲冲撞', 16, [summonStrike('近身攻击', 140), { 原型: '结算修正', 目标: '自身', 持续回合: 1, 结算: '受到伤害', 数值: '-15%', 生效方式: '独立生效' }], '顶着一身硬甲撞过去，这回合挨打更轻'],
+    控制系: ['缠绕', 14, [summonStrike('近身攻击', 110), { 原型: '判定修正', 目标: '单体', 持续回合: 1, 判定: '闪避', 数值: '-15%', 生效方式: '跟随主原型', 驱动属性: '魂力上限', 影响方向: '成功率' }], '缠住对方，让它更难闪开'],
+    元素系: ['吐息', 16, [summonStrike('远程攻击', 180)], '远远吐出一口元素吐息'],
+    精神系: ['精神冲击', 16, [summonStrike('精神攻击', 150)], '以精神力冲击对方'],
+    通用: ['扑击', 12, [summonStrike('近身攻击', 170)], '扑上去撞一下'],
+  }).map(([name, [move, windup, effects, text]]) => {
+    const skill = { id: `summon-move:${name}`, 魂技名: move, name: move, 承载方式: '直接生效', 技能分类: '输出', 效果描述: `${text}。`, 消耗: { 魂力: SUMMON_MOVE_SOUL_SHARE }, 前摇: windup, 附带属性: [], _效果数组: effects };
+    return [name, Object.freeze({ ...skill, _效果数组: Object.freeze(effects.map(effect => Object.freeze(effect))) })];
+  })));
+  function summonClassMove(className = '') {
+    const text = String(className || '').trim();
+    return SUMMON_CLASS_MOVES[text] || SUMMON_CLASS_MOVES[`${text}系`] || SUMMON_CLASS_MOVES.通用;
+  }
+  function summonMoves(effect = {}, className = '') {
+    if (Array.isArray(effect?.技能列表) && effect.技能列表.length) return effect.技能列表;
+    if (String(effect?.召唤单位类型 || effect?.召唤类型 || '').trim() === '分身' || String(effect?.行动模式 || '').trim() === '附体') return [];
+    return [summonClassMove(className || summonClassList(effect)[0] || '')];
+  }
+  // 召唤物的名字：生成的技能写的是占位名「待命召唤物」，按魂技取名，不同魂技召来的不算同一只（同名的在场只刷新回合、不多一只）。
+  function summonBaseName(effect = {}, skill = {}) {
+    const written = String(effect?.召唤物名称 || '').trim(), move = String(skill?.魂技名 || skill?.name || '').trim();
+    return written && written !== '待命召唤物' ? written : move ? `${move}·兽` : written;
+  }
+  // 敌人的召唤物：什么系别的兽看得见，它会哪一招也就知道（技能列表不公开时按系别）。
+  function summonMovesSeen(unit = {}) {
+    return !isSummonUnit(unit) || /分身/.test(String(unit?.召唤单位类型 || unit?.类型 || '')) ? [] : [summonClassMove(String(unit?.系别 || ''))];
+  }
+  // 本命召唤兽（Z73，用户 12-01「召它不耗魂力、整场都在」「2a」）：上场后待到倒下；召它不耗魂力；倒下后本场不能再召。附体不在此列。
+  const BONDED_STAY_ROUNDS = 12, BONDED_FALLEN_STATE = '本命召唤兽倒下';
+  function isBondedFieldSummon(effect = {}) {
+    return String(effect?.原型 || '').trim() === '召唤生成' && String(effect?.召唤单位类型 || effect?.召唤类型 || '').trim() === '本命召唤兽' && String(effect?.行动模式 || '').trim() !== '附体';
+  }
+  function isBondedFieldSkill(skill = {}) {
+    return (Array.isArray(skill?._效果数组) ? skill._效果数组 : []).some(isBondedFieldSummon);
+  }
+  function summonDuration(effect = {}) {
+    return isBondedFieldSummon(effect) ? BONDED_STAY_ROUNDS : Math.max(1, Math.floor(Number(effect?.持续回合 || 1)) || 1);
+  }
+  function bondedFallen(host = {}) {
+    return Object.values(host?.状态效果 || {}).some(state => state?.__本命倒下 === true);
+  }
+  // 现在召不了：已经在场，或本场倒下过。
+  function bondedSummonBlocked(world = {}, host = {}, skill = {}) {
+    if (!isBondedFieldSkill(skill)) return '';
+    if (bondedFallen(host)) return 'BONDED_SUMMON_FALLEN';
+    return ownSummonsOf(world, host).some(unit => String(unit.召唤单位类型 || unit.类型 || '').trim() === '本命召唤兽') ? 'BONDED_SUMMON_STANDING' : '';
+  }
+  // 召它不耗魂力：带上场本命的技能消耗里去掉魂力（精神力、体力照付）；在场或倒下后这一招放不出来，不会白放附带的效果。
+  const bondedCostCache = new WeakMap();
+  function skillCostSource(skill = {}) {
+    const cost = skill?.消耗;
+    if (!isBondedFieldSkill(skill)) return cost;
+    const known = bondedCostCache.get(skill);
+    if (known && known.from === cost) return known.cost;
+    let free = cost;
+    if (typeof cost === 'string') free = cost.replace(/魂力\s*[:：]?\s*[\d.]+(?:\s*%)?(?:\s*\+\s*[\d.]+\s*%)?/g, '').replace(/(^|[\s;；,，、])+(?=维持|$)/g, ' ').trim() || '无';
+    else if (cost && typeof cost === 'object' && !Array.isArray(cost)) {
+      const strip = row => row && typeof row === 'object' && !Array.isArray(row) ? Object.fromEntries(Object.entries(row).filter(([key]) => key !== '魂力').map(([key, value]) => [key, strip(value)])) : row;
+      free = strip(cost);
+      if (!Object.keys(free).length) free = '无';
+    }
+    bondedCostCache.set(skill, { from: cost, cost: free });
+    return free;
+  }
+  // 「之后再召」一轮带来多少（推演用）：按它该有的面板造出来的一只，普攻与那一招都能算。
+  function summonProbeUnit(actor = {}, effect = {}) {
+    const panel = summonFixedPanel(effect) || bondedSummonPanel(actor, effect) || templateSummonPanel(actor, effect);
+    if (!panel) return null;
+    const unit = { id: `summon-probe:${stableHash([unitId(actor), panel])}`, name: '召唤物', 单位性质: '召唤物', level: panel.level ?? 1, 等级: panel.level ?? 1, ...(panel.summonClass ? { 系别: panel.summonClass } : {}),
+      hp: panel.hp, hp_max: panel.hp, HP: panel.hp, HP上限: panel.hp, vit: panel.vit, vit_max: panel.vit, 体力: panel.vit, 体力上限: panel.vit, sp: panel.sp, sp_max: panel.sp, 魂力: panel.sp, 魂力上限: panel.sp,
+      men: panel.men, men_max: panel.men, 精神力: panel.men, 精神力上限: panel.men, str: panel.str, def: panel.def, agi: panel.agi, 状态: { 存活: true }, 状态效果: {}, 持续效果: {}, 技能列表: [] };
+    return { unit, skill: summonMoves(effect, panel.summonClass)[0] || null };
   }
   // 召唤强度挂主人精神力（Z63，用户 12-01「召唤强度和精神力挂钩」）：同级召唤系典型面板（力、防、敏、生命上限）的几何平均 ×（主人精神力上限 ÷ 同级召唤系
   // 典型精神力上限），不再看主人自己的力防敏命（原作 钱磊：自己没有战斗力、精神力全班第一；反哺改的是主人身体，不该连着把召来的也抬高）。
@@ -56528,10 +56667,10 @@ function conditionSubject(condition = {}, actor = {}, target = {}, context = {})
           });
           return;
         }
-        const summonName = String(effect?.召唤物名称 || '').trim();
+        const summonName = summonBaseName(effect, context.declaration?.skill);
         if (!summonName) throw new Error('battle_preview_summon_name_missing');
         const count = Math.max(1, Math.floor(Number(effect?.数量 || 1)) || 1);
-        const duration = Math.max(1, Math.floor(Number(effect?.持续回合 || 1)) || 1);
+        const duration = summonDuration(effect);
         const actionMode = String(effect?.行动模式 || '协同攻击').trim() || '协同攻击';
         const summonType = String(effect?.召唤单位类型 || effect?.召唤类型 || '魂兽').trim() || '魂兽';
         const inheritRatio = clamp(Number(
@@ -56642,9 +56781,7 @@ function conditionSubject(condition = {}, actor = {}, target = {}, context = {})
             状态: { 存活: true },
             状态效果: {},
             持续效果: {},
-            技能列表: Array.isArray(effect?.技能列表) && effect.技能列表.length
-              ? cloneValue(effect.技能列表)
-              : [],
+            技能列表: cloneValue(summonMoves(effect, fixed?.summonClass)),
           };
           const summonDefinitionHash = stableHash({
             summonName: displayName,
@@ -56653,7 +56790,7 @@ function conditionSubject(condition = {}, actor = {}, target = {}, context = {})
             duration,
             inheritRatio,
             mentalLoad: summonUnit.精神负载,
-            skills: Array.isArray(effect?.技能列表) ? effect.技能列表 : [],
+            skills: summonUnit.技能列表.map(skill => skill?.id || skill?.魂技名 || skill?.name || ''),
           });
           summonUnit.__definitionHash = summonDefinitionHash;
           summonDefinitions.push(cloneValue(summonUnit));
@@ -66461,6 +66598,7 @@ function conditionSubject(condition = {}, actor = {}, target = {}, context = {})
     summonFixedPanel,
     templateSummonPanel, templateSummonHostPower, bondedSummonPanel,
     summonClassList,
+    summonBaseName, summonMoves, summonMovesSeen, summonDuration, summonProbeUnit, isBondedFieldSummon, isBondedFieldSkill, bondedSummonBlocked, bondedFallen, BONDED_FALLEN_STATE,
     chargedShare,
     chargeMeetSkill,
     isCharging,
@@ -77316,7 +77454,8 @@ function conditionSubject(condition = {}, actor = {}, target = {}, context = {})
         // the equipment itself (its passives) stays unknown.
         ...(() => { const sealable = preview.sealableEquipment(sourceUnit); return Object.keys(sealable).length ? { __可封装备: sealable } : {}; })(),
         状态效果: states,
-        技能列表: [],
+        // 召唤物会哪一招看系别就知道（Z73）；其余人的技能列表看不见。
+        技能列表: preview.summonMovesSeen(sourceUnit),
         // The skill it released last was seen by everyone (复制执行 copies it: BattlePreview copySourceSkill).
         // How long it has kept to stances is seen too (久守必失: BattlePreview passiveStreakFactor).
         // So is whether its 体力 has already been halved for running low on 魂力 / 精神力 (资源低位砍体力).
@@ -82643,6 +82782,11 @@ function conditionSubject(condition = {}, actor = {}, target = {}, context = {})
           actionKind: 'RELEASE_SKILL', sourceActionId: `${actorId}:skill:${sourceSkillId}`,
           rejectionCode: 'REACTION_TRIGGER_UNAVAILABLE', skillId: sourceSkillId, skillName: sourceSkillName,
         });
+        return;
+      }
+      const bondedBlock = preview.bondedSummonBlocked?.(worldSnapshot, actor, skill) || '';
+      if (bondedBlock) {
+        recordRejected({ actionKind: 'RELEASE_SKILL', sourceActionId: `${actorId}:skill:${sourceSkillId}`, rejectionCode: bondedBlock, skillId: sourceSkillId, skillName: sourceSkillName });
         return;
       }
       const costCheck = checkSkillCostAffordable(actor, skill, {
@@ -113594,7 +113738,7 @@ function conditionSubject(condition = {}, actor = {}, target = {}, context = {})
     const effects = Array.isArray(declaration?.skill?._效果数组) ? declaration.skill._效果数组 : [];
     const simpleCooperativeGenerator = effect => effect?.原型 === '召唤生成' &&
       String(effect?.行动模式 || '').trim() === '协同攻击' &&
-      !(Array.isArray(effect?.技能列表) && effect.技能列表.length > 0);
+      preview.summonMoves(effect).length === 0;
     const rootIsSafe = ['PASS_OPPORTUNITY', 'DEFEND', 'EVADE'].includes(actionKind) ||
       actionKind === 'USE_ITEM' && effects.length > 0 && effects.every(simpleCooperativeGenerator) &&
         !(declaration.skill?.副作用列表 || []).length;
@@ -115845,7 +115989,8 @@ function conditionSubject(condition = {}, actor = {}, target = {}, context = {})
       // those rounds and the basic attack (nothing, for a support) for the rest — so spending them shows in the cells.
       // A fusion is paid by all its participants together, once only when it is written so, and not while a partner is held.
       const costs = r9v2LinearCapacityCostVector(unit, startupCosts);
-      let uses = R20_HORIZON;
+      const horizon = r20UnitHorizon(unit);
+      let uses = horizon;
       const pool = crew ? [unit, ...crew].map(member => r20CapacityResources(member)) : null;
       if (costs.valid) for (const key of ['sp', 'men']) {
         if (!(costs[key] > 0)) continue;
@@ -115856,7 +116001,7 @@ function conditionSubject(condition = {}, actor = {}, target = {}, context = {})
         if (r20FusionOnce(fusion)) uses = Math.min(uses, 1);
         if (!(uses >= 1)) continue;
       }
-      const mix = friendly ? Math.max(1, uses) / R20_HORIZON : r20SkillShare(unit, Math.max(1, uses) / R20_HORIZON), kept = basic + (value - basic) * mix;
+      const mix = friendly ? Math.max(1, uses) / horizon : r20SkillShare(unit, Math.max(1, uses) / horizon), kept = basic + (value - basic) * mix;
       if (kept > best) { cellFrom = 'skill'; if (note) Object.assign(note, { skill, value: value / 100, share: mix }); }
       best = Math.max(best, kept);
       // A strike back is one release, at what it lands now (the skill is affordable now): not the per-round average the
@@ -116286,7 +116431,7 @@ function conditionSubject(condition = {}, actor = {}, target = {}, context = {})
           return;
         }
         options.push(Object.freeze({ ...option,
-          ...(extra?.whileUp ? { whileUp: Object.freeze(extra.whileUp) } : {}), ...(extra?.hosted ? { hosted: true } : {}), ...(crew ? { crew } : {}) }));
+          ...(extra?.whileUp ? { whileUp: Object.freeze(extra.whileUp) } : {}), ...(extra?.hosted ? { hosted: extra.hosted } : {}), ...(crew ? { crew } : {}) }));
       };
       for (const entry of shown || own) {
         crew = null;
@@ -116351,10 +116496,20 @@ function conditionSubject(condition = {}, actor = {}, target = {}, context = {})
               const many = Math.max(1, Math.floor(Number(effect?.数量) || 1));
               let foe = -1;
               for (let other = 0; other < count; other += 1) if (sides[other] !== sides[row] && table.remaining[other] > 0 && (foe < 0 || table.out[row][other] > table.out[row][foe])) foe = other;
-              const basic = foe >= 0 ? cachedBaseActionValue(unit, units[foe], 'BASIC_ATTACK', null, context, world) / 100 : 0;
-              if (!(ratio > 0) || !(basic > 0) || !(brings(row) > 0)) continue;
-              add('self', [{ self: true, off: 1, def: 1, tick: 0, extra: many * ratio * basic }], Math.max(1, Number(effect?.持续回合) || R20_UPKEEP_ROUNDS), 1, [],
-                `${skillId(skill)}:召唤`, { hosted: true });
+              if (preview.bondedSummonBlocked?.(world, unit, skill)) continue;
+              // 召来的一只一回合打多少（Z73）：造出那一只按自己的面板算普攻与那一招（付得起两次，摊到在场的回合）；原先按 面板比 × 主人普攻，
+              // 小面板少算（伤害大约 ∝ 面板^0.55）、又没有那一招。造不出面板的（分身、没写系别的本命）照旧按比例。
+              const stay = preview.isBondedFieldSummon?.(effect) ? R20_HORIZON : Math.max(1, Number(effect?.持续回合) || R20_UPKEEP_ROUNDS);
+              const probe = foe >= 0 ? preview.summonProbeUnit?.(unit, effect) : null;
+              let each = foe >= 0 ? ratio * cachedBaseActionValue(unit, units[foe], 'BASIC_ATTACK', null, context, world) / 100 : 0;
+              if (probe) {
+                const strike = cachedBaseActionValue(probe.unit, units[foe], 'BASIC_ATTACK', null, context, world) / 100;
+                const move = probe.skill ? cachedBaseActionValue(probe.unit, units[foe], 'RELEASE_SKILL', probe.skill, context, world) / 100 : 0;
+                each = strike + Math.max(0, move - strike) * Math.min(1, 2 / stay);
+              }
+              if (!(ratio > 0) || !(each > 0) || !(brings(row) > 0)) continue;
+              add('self', [{ self: true, off: 1, def: 1, tick: 0, extra: many * each }], stay, 1, [],
+                `${skillId(skill)}:召唤`, { hosted: preview.summonBaseName?.(effect, skill) || true });
             }
           }
         }
@@ -116598,8 +116753,10 @@ function conditionSubject(condition = {}, actor = {}, target = {}, context = {})
   // 控制 / 治疗 0.10～0.18 见底。改按「这一池这场会不会用到见底」定价：能撑的回合 T = ln(剩 ÷ 0.1) ÷ λ，λ =（ln(1 ÷ 剩) + 0.25）÷（已打回合 + 2），
   // 见底的可能 1 ÷（1 + T ÷ 8）——70～89 级 3v3 40 局 3365 次决策对终局魂力 < 15%：Brier 0.148（常数 0.215），均值 0.35 对 0.31。× 2.9 使平均单价不变。
   const R20_RESOURCE_SHADOW = Math.max(0, Number(root.__LWCS_TUNE__?.RESOURCE_SHADOW ?? 2.9));
+  // 召唤物自己的魂力带不走（离场就没了），只够放那一招两次：花它不收价（Z73；收价时协同召唤物 35 次出手 35 次普攻，一次没放）。
   function r20ResourceShadow(unit, resource) {
     if (!unit) return 1;
+    if (preview.isSummonUnit(unit)) return 0;
     const max = preview.readResourceMax(unit, resource);
     if (!(max > 0)) return 1;
     const left = clamp(preview.readResource(unit, resource) / max, 0.01, 1);
@@ -117183,17 +117340,24 @@ function conditionSubject(condition = {}, actor = {}, target = {}, context = {})
   }
   // 接法按招式份额时魂技那一份（与格子同一个 r20SkillShare）：看得见技能列表的按这一招用得起几次 ÷ R20_HORIZON 作先验（r20Cell 同算法），
   // 看不见的（按看到过的技能）按 R20_UNSEEN_SKILL_SHARE；再按观察到的出招记录（moveLog）收缩。
+  // 一个单位的技能摊到几回合：召唤物只摊到它还在场的回合（Z73；在场 2 回合放得起两次，就是每回合都放），其余人 R20_HORIZON。
+  function r20UnitHorizon(unit) {
+    if (!preview.isSummonUnit(unit)) return R20_HORIZON;
+    const left = Number(unit?.召唤窗口运行态?.remainingWindows ?? unit?.剩余窗口 ?? unit?.__battleRuntime?.summonWindow?.remainingWindows ?? R20_HORIZON);
+    return clamp(Number.isFinite(left) ? left : R20_HORIZON, 1, R20_HORIZON);
+  }
   function r20AnswerSkillShare(attacker, move) {
     let base = R20_UNSEEN_SKILL_SHARE;
     const entry = affordablePreparedSkills(attacker).find(item => item?.skill === move?.skill) || null;
     if (entry) {
       const costs = r9v2LinearCapacityCostVector(attacker, entry.startupCosts);
-      let uses = R20_HORIZON;
+      const horizon = r20UnitHorizon(attacker);
+      let uses = horizon;
       if (costs.valid) {
         const resources = r20CapacityResources(attacker);
         for (const key of ['sp', 'men']) if (costs[key] > 0) uses = Math.min(uses, Math.floor((Number(resources[key]) || 0) / costs[key] + 1e-9));
       }
-      base = Math.max(1, uses) / R20_HORIZON;
+      base = Math.max(1, uses) / horizon;
     }
     return clamp(r20SkillShare(attacker, base), 0, 1);
   }
@@ -118709,8 +118873,13 @@ function conditionSubject(condition = {}, actor = {}, target = {}, context = {})
           // Z44-1 方案 A：别人不带伤害那份里维持增益的份额（supportShare）不再从出手里扣，只有超出的部分（paid）扣；全由它出时门槛就是收益 > 0。
           const spare = supportShare[unit];
           for (const option of assist[unit]) {
-            // a summoner recalls only once its summons are gone.
-            if (option.hosted && host && host.some((hostRow, other) => hostRow === unit && left[other] > 1e-9)) continue;
+            // 轮到自己决策的人，基准里不算「我以后会召」（Z73）：算上的话「先普攻、下回合再召」和「现在召」在推演里一样好，现在召还多扣一份魂力价，
+            // 就一直拖着不召（z73 3v3 种子 1：两招召唤整局没放）。别人以后会召照算。
+            if (option.hosted && unit === base.actorRow) continue;
+            // a summoner recalls only once its summons are gone — those of the same skill (Z73：此前任何一只在场都挡住所有召唤，推演看成把在场的
+            // 收回来再召更划算，3v3 40 局召回从 6 次涨到 24 次，有刚召出来当回合就收的)。这一手新召的没有名字，照旧挡。
+            if (option.hosted && host && host.some((hostRow, other) => hostRow === unit && left[other] > 1e-9 &&
+              (option.hosted === true || !rateUnits?.[other] || preview.unitName(rateUnits[other]).split('#')[0] === option.hosted))) continue;
             const crew = option.crew ? crewRows(option) : R20_NO_CREW;
             if (!crew) continue;
             const info = assistInfoOf(option), self = option.kind === 'self', ally = option.kind === 'ally', parts = option.parts;
@@ -121373,7 +121542,8 @@ function conditionSubject(condition = {}, actor = {}, target = {}, context = {})
     const budgetLeft = followMatches > 0 ? r20MatchBudgetLeft(request, table.units[actorRow], Number(follow.remaining) || 0) : null;
     const overBudget = budgetLeft ? ['魂力', '精神力'].reduce((sum, resource) => sum + Math.max(0, spentBy[resource] - budgetLeft[resource]), 0) : spent;
     // 影子价：各资源按见底的可能加权；后面还有场次时资源带得走，至少按一口价。
-    const shadowBy = resource => { const value = actorRow !== undefined ? r20ResourceShadow(table.units[actorRow], resource) : 1; return follow ? Math.max(1, value) : value; };
+    const actorSummoned = actorRow !== undefined && preview.isSummonUnit(table.units[actorRow]);
+    const shadowBy = resource => { const value = actorRow !== undefined ? r20ResourceShadow(table.units[actorRow], resource) : 1; return follow && !actorSummoned ? Math.max(1, value) : value; };
     const spentPriced = answerPaid ? (answerPaid.sp > 0 ? answerPaid.sp * shadowBy('魂力') : 0) + (answerPaid.men > 0 ? answerPaid.men * shadowBy('精神力') : 0) + answerPaid.vit
       : (spentBy.魂力 > 0 ? spentBy.魂力 * shadowBy('魂力') : 0) + (spentBy.精神力 > 0 ? spentBy.精神力 * shadowBy('精神力') : 0) + Math.max(0, spent - spentBy.魂力 - spentBy.精神力);
     // 势均力敌的程度（PROBE_TENSION）：减试探溢价与亮底牌。
@@ -121408,7 +121578,7 @@ function conditionSubject(condition = {}, actor = {}, target = {}, context = {})
     // and nothing when it has seen the skill already: released in this battle (the ledger), or in earlier ones (战斗暴露) when it
     // knows of them (beliefKnowsExposure). Each half takes half the base and of the bigger card's share.
     // 蓄力迎击 (BattlePreview chargeMeetSkill) is that charge too: shown when it began.
-    const releasing = declaration?.actionKind === 'RELEASE_SKILL' && request.actionOpportunity?.forcedChargeRelease !== true &&
+    const releasing = !actorSummoned && declaration?.actionKind === 'RELEASE_SKILL' && request.actionOpportunity?.forcedChargeRelease !== true &&
       declaration.skill?.__chargeRelease !== true && race + tempo > 0;
     let learn = 0;
     if (releasing && actorRow !== undefined && foes.length) {
@@ -122875,7 +123045,10 @@ function conditionSubject(condition = {}, actor = {}, target = {}, context = {})
     const earlyPruned = r20EarlyPruned(request, candidateIds);
     // 蓄满放出时只给蓄着的那一招（可以按目标分几个候选），它这会儿什么也改变不了也照样放出（11-30 3v3-2189-o1：蓄满的召唤已经生不出新的，被判
     // 无效果〔NO_EFFECT_ACTION〕后没有合法候选，整局报错）：全是强制放出的候选时不按无效果剪。
-    const forcedReleaseOnly = request.frozenCandidates.length > 0 && request.frozenCandidates.every(candidate => /:forced-skill:/.test(String(candidate.candidateId || '')));
+    // 召唤协同没有「让过」：兵器被卸、普攻打不了时只剩它那一招，同样不按无效果剪（12-01 wr|849654754：缠绕打不动目标，整局报错）。
+    const assistReleaseOnly = String(request.actionOpportunity?.role || '').trim().toUpperCase() === 'ASSIST' &&
+      request.frozenCandidates.every(candidate => String(candidate.declaration?.actionKind || '').trim().toUpperCase() === 'RELEASE_SKILL');
+    const forcedReleaseOnly = request.frozenCandidates.length > 0 && (assistReleaseOnly || request.frozenCandidates.every(candidate => /:forced-skill:/.test(String(candidate.candidateId || ''))));
     for (const candidate of request.frozenCandidates) {
       if (parallelShare && !r11ParallelPlan.projectAll && !parallelShare.has(candidate.candidateId)) continue;
       const candidatePreparationStartedAt = collectPerformanceBreakdown
@@ -131728,7 +131901,7 @@ function conditionSubject(condition = {}, actor = {}, target = {}, context = {})
     'level', 'str', 'def', 'agi', 'vit', 'vit_max', 'sp', 'sp_max', 'men', 'men_max',
     '状态', '状态效果', '持续效果', '__战斗失能原因', '__技能限制运行态', '__battleRuntime', '__definitionHash',
     '蓄力技能', 'cast_time', 'cast_time_left', '蓄力剩余', '_current_cast_time', 'action_declared', 'is_controlled',
-    '__集火目标', '__原行动模式', '__召唤消耗',
+    '__集火目标', '__原行动模式', '__召唤消耗', '系别', '承伤规则', '__死亡反噬', '__死亡反噬已结算',
   ]);
   const summonMirrorBattleFields = Object.freeze([
     'naturalOpportunity', 'activeDefenseStance', 'attackOpening', 'guardBroken', 'passiveApplications', 'itemPassiveTriggeredSkills',
@@ -132278,6 +132451,12 @@ function conditionSubject(condition = {}, actor = {}, target = {}, context = {})
       if (!kind || summon.__死亡反噬已结算 === true || summon.已消散 === true || previewRuntime.readHp(summon) > 0) return;
       summon.__死亡反噬已结算 = true;
       const host = summon.__宿主;
+      // 本命倒下后本场不能再召（Z73，用户 12-01「2a」）：记一条不能驱散的状态，跨回合存着。
+      if (kind === '本命' && host && typeof host === 'object') {
+        host.状态效果 = host.状态效果 && typeof host.状态效果 === 'object' ? host.状态效果 : {};
+        host.状态效果[previewRuntime.BONDED_FALLEN_STATE] = { 状态: previewRuntime.BONDED_FALLEN_STATE, 状态名称: previewRuntime.BONDED_FALLEN_STATE, 类型: '', duration: 1000000, 持续回合: 1000000,
+          __本命倒下: true, 描述: `${previewRuntime.unitName(summon)}倒下了，本场不能再召` };
+      }
       if (!host || !(previewRuntime.readHp(host) > 0)) return;
       const lost = {};
       if (kind === '物理' || kind === '本命') {
@@ -132344,6 +132523,8 @@ function conditionSubject(condition = {}, actor = {}, target = {}, context = {})
     const windowGrantId = String(grantId || `${runtime?.windowId || 'summon'}:${Math.max(0, Number(combatData?.回合 || 0))}:window`).trim();
     if (runtime?.consumedWindowGrantIds.has(windowGrantId)) return '';
     runtime?.consumedWindowGrantIds.add(windowGrantId);
+    // 本命召唤兽待到倒下（Z73）：窗口不扣。
+    if (String(summon.召唤单位类型 || summon.类型 || '').trim() === '本命召唤兽') return '';
     const remainingWindows = Math.max(0, Number(
       runtime?.remainingWindows ??
       summon?.剩余窗口 ??
@@ -135499,10 +135680,10 @@ function conditionSubject(condition = {}, actor = {}, target = {}, context = {})
     effectIndex = 0,
     outcomeSample = null,
   ) {
-    const baseName = String(effect?.召唤物名称 || '').trim();
+    const baseName = previewRuntime.summonBaseName(effect, declaration?.skill);
     if (!baseName) throw new Error('battle_structured_summon_name_missing');
     const count = Math.max(1, Math.floor(Number(effect?.数量 || 1)) || 1);
-    const duration = Math.max(1, Math.floor(Number(effect?.持续回合 || 1)) || 1);
+    const duration = previewRuntime.summonDuration(effect);
     const mode = String(effect?.行动模式 || '协同攻击').trim() || '协同攻击';
     const summonType = String(effect?.召唤单位类型 || effect?.召唤类型 || '魂兽').trim() || '魂兽';
     const inheritRatio = Math.max(0.01, Math.min(2, Number(effect?.继承属性比例 || effect?.强度 || effect?.召唤强度 || 0.35) || 0.35));
@@ -135550,7 +135731,7 @@ function conditionSubject(condition = {}, actor = {}, target = {}, context = {})
         mode,
         duration,
         inheritRatio,
-        skills: Array.isArray(effect?.技能列表) ? effect.技能列表 : [],
+        skills: previewRuntime.summonMoves(effect, declaration?.summonClass).map(skill => skill?.id || skill?.魂技名 || skill?.name || ''),
       });
       if (table[key] && table[key].已消散 !== true) {
         if (String(table[key]?.__definitionHash || '').trim() !== definitionHash) {
@@ -135630,9 +135811,7 @@ function conditionSubject(condition = {}, actor = {}, target = {}, context = {})
         ...(Object.keys(summonCost).length ? { __召唤消耗: { ...summonCost } } : {}),
         状态: { 存活: true }, 状态效果: {}, 持续效果: {},
         __definitionHash: definitionHash,
-        技能列表: Array.isArray(effect?.技能列表) && effect.技能列表.length
-          ? cloneValue(effect.技能列表)
-          : [],
+        技能列表: cloneValue(previewRuntime.summonMoves(effect, fixed?.summonClass)),
       };
       summon.final = buildCombatFinalStats(summon);
       table[key] = summon;
