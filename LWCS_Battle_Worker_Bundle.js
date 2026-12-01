@@ -1,6 +1,6 @@
 /* 此文件由 Build_Runtime_Bundles.cjs 生成，禁止直接编辑。 */
 ;
-/* sources-sha256: MVU_Skill_Runtime.js:4f8059e15097cda70dd8a3ab122fd5fcc9878c25688cda72c5f1f4e162af1c30|MVU_Schema_Runtime.js:647d5e91b7c32b1f7479e06ae03b61f221c9a60064a3ab72917badbbfc74e655|BattlePreview_Module.js:4ca6b328e5d2d1ae5bb023d3bb50eaa67ccc82f307569a40029bf445602ff788|BehaviorDecisionPipeline_Module.js:c5bf45e392869a6ab1e0f7c46d9b3277f1517f3e7f090e7fdd8f58a360cb47f7|BattleDecision_Module.js:0e7170a100b5b383907047dbb6572b258a58ae268f2950ca31f2ca9bfa04d81d|BattleRuntime_Module.js:dbc69b526fd962c3f8a13741fa69a812beb76121d4cc375c3757671f9e050c83 */
+/* sources-sha256: MVU_Skill_Runtime.js:4f8059e15097cda70dd8a3ab122fd5fcc9878c25688cda72c5f1f4e162af1c30|MVU_Schema_Runtime.js:647d5e91b7c32b1f7479e06ae03b61f221c9a60064a3ab72917badbbfc74e655|BattlePreview_Module.js:8a2ac1918dc8d0cb8af68fa9e8236bf21b01a7ceff0818991013d4a16380dde3|BehaviorDecisionPipeline_Module.js:c5bf45e392869a6ab1e0f7c46d9b3277f1517f3e7f090e7fdd8f58a360cb47f7|BattleDecision_Module.js:0e7170a100b5b383907047dbb6572b258a58ae268f2950ca31f2ca9bfa04d81d|BattleRuntime_Module.js:dbc69b526fd962c3f8a13741fa69a812beb76121d4cc375c3757671f9e050c83 */
 ;
 /* source: MVU_Skill_Runtime.js */
 // 从 MVU.js 机械拆分：技能机制注册表、技能生成、COST、预算、技能编译、基础属性与派生结算。
@@ -61963,7 +61963,21 @@ function conditionSubject(condition = {}, actor = {}, target = {}, context = {})
     return matches.length === 1 ? matches[0][0] : key;
   }
 
+  // 新系统专用（新方案 L0）：runtimeFork（运行时决策处给的分叉句柄）在时，这一步不在预演里另算，直接照运行时走到下一次主动决策或终局——
+  // 回合开头结算、压制等字段、出手日志、控制掷骰都是运行时同一份代码。answer 给应对 / 反击怎么选，不给就让过、放弃反击。
+  function projectByRuntimeFork(input) {
+    let first = true, paused = null;
+    const out = input.runtimeFork.run({ ...(input.forkOptions || {}), decide: call => {
+      if (first) { first = false; return { candidateId: String(input.candidateId || ''), declaration: input.declaration, counterDeclineFallback: input.counterDeclineFallback === true, actionFamily: String(input.actionFamily || ''), selectedActionName: String(input.selectedActionName || '') }; }
+      if (String(call?.role || '').toUpperCase() === 'ACTIVE') { paused = call; return 'STOP'; }
+      if (typeof input.answer === 'function') return input.answer(call);
+      const actorId = String(call?.actorId || '');
+      return { candidateId: `${actorId}:PASS`, counterDeclineFallback: true, declaration: { actorId, targetIds: [actorId], actionKind: String(call?.role || '').toUpperCase() === 'COUNTER' ? 'DEFEND' : 'PASS_OPPORTUNITY' } };
+    } });
+    return { afterSnapshot: paused ? paused.combatData : out.combatData, terminal: out.terminal || null, nextActorId: paused ? String(paused.actorId || '') : '', round: paused ? Number(paused.combatData?.回合) : out.round, source: 'RUNTIME_FORK' };
+  }
   function projectConditionedAction(input = {}) {
+    if (typeof input?.runtimeFork?.run === 'function') return projectByRuntimeFork(input);
     // 新系统专用：controlOdds true 时这一次预演里的控制按概率读（上面 controlChance）；不进缓存，旧路径不受影响。
     if (input?.controlOdds === true && !controlOddsOn) return withControlOdds(true, () => projectConditionedAction({ ...input, cacheResult: false, captureDependencies: false }));
     // 接战链 阶段二: an answer that meets the move settles as the clash does (engagementPreviewInput).
