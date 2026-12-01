@@ -1,6 +1,6 @@
 /* 此文件由 Build_Runtime_Bundles.cjs 生成，禁止直接编辑。 */
 ;
-/* sources-sha256: LWCS_Location_Path.js:d483d4dfbbe0ae338fc379acba9fb7b6a2cdeedb16573650dd58930ab08dd205|TradeUI_Module.js:c0421946e544aa53bc6035e4787ae28e391fa0281d47dd971eb0fb8a879ede74|ProfessionUI_Module.js:ba25aa1b65bb9da7020e3730ee57b7ecb92d06cdad338293cb5cb43ccb541afa|CompetitionPrivilegeUI_Module.js:8f21922d81f3b5b5de09a7e109ed8ad2978495b3910d5a2fb57274736174eca2|BattlePreview_Module.js:e899a033d43c3cdbdc74cdd41373e9758865941eab5b24bc9ae2da0b2c388b69|BehaviorDecisionPipeline_Module.js:c5bf45e392869a6ab1e0f7c46d9b3277f1517f3e7f090e7fdd8f58a360cb47f7|BattleDecision_Module.js:0e7170a100b5b383907047dbb6572b258a58ae268f2950ca31f2ca9bfa04d81d|BattleRuntime_Module.js:dbc69b526fd962c3f8a13741fa69a812beb76121d4cc375c3757671f9e050c83|BattleReport_Module.js:dc1f9ecc6b402bc2d1b690c7fd1189774a2a46e01e776c3f0c97d938e92d7a54|BattleUI_Module.js:6f358d0c235918eee9ae8e74d17527acf455973006e8c173f25527ac07cc5256 */
+/* sources-sha256: LWCS_Location_Path.js:d483d4dfbbe0ae338fc379acba9fb7b6a2cdeedb16573650dd58930ab08dd205|TradeUI_Module.js:c0421946e544aa53bc6035e4787ae28e391fa0281d47dd971eb0fb8a879ede74|ProfessionUI_Module.js:ba25aa1b65bb9da7020e3730ee57b7ecb92d06cdad338293cb5cb43ccb541afa|CompetitionPrivilegeUI_Module.js:8f21922d81f3b5b5de09a7e109ed8ad2978495b3910d5a2fb57274736174eca2|BattlePreview_Module.js:4ca6b328e5d2d1ae5bb023d3bb50eaa67ccc82f307569a40029bf445602ff788|BehaviorDecisionPipeline_Module.js:c5bf45e392869a6ab1e0f7c46d9b3277f1517f3e7f090e7fdd8f58a360cb47f7|BattleDecision_Module.js:0e7170a100b5b383907047dbb6572b258a58ae268f2950ca31f2ca9bfa04d81d|BattleRuntime_Module.js:dbc69b526fd962c3f8a13741fa69a812beb76121d4cc375c3757671f9e050c83|BattleReport_Module.js:dc1f9ecc6b402bc2d1b690c7fd1189774a2a46e01e776c3f0c97d938e92d7a54|BattleUI_Module.js:6f358d0c235918eee9ae8e74d17527acf455973006e8c173f25527ac07cc5256 */
 ;
 /* source: LWCS_Location_Path.js */
 /* LWCS 地点路径：存档地点树的共用解析（交易模块、桥接、座舱共用） */
@@ -8130,7 +8130,25 @@ window.mountProfessionUI = function(containerElement, snapshot, options = {}) {
   }
   function enterReadMemo(store) { const before = readMemoStore; readMemoStore = store || null; return before; }
   function registerReadMemo(store, units) { for (const unit of units) if (unit && typeof unit === 'object' && !store.has(unit)) store.set(unit, new UnitReads()); }
-  const readMemoOf = unit => (readMemoStore !== null && !activePreviewDependencyCapture && unit !== null && typeof unit === 'object' ? readMemoStore.get(unit) : undefined);
+  /* 控制状态的唯一读法（新方案 L0-3，12-02）：不能行动（skip_turn / cannot_act）、不能应对（cannot_react）都从这里读。
+     旧路径：挂着就算控住。新系统的入参开关（projectConditionedAction 的 controlOdds、withControlOdds）开着时按概率：预演挂上去的状态带
+     __previewApplicationProbability，真局面里的状态没有这个字段、算 1；要判是非的地方过半才算控住（同守护按概率挡的写法 hold >= 0.5）。 */
+  const CONTROL_ACT = Object.freeze(['skip_turn', 'cannot_act']), CONTROL_HOLD = Object.freeze(['skip_turn', 'cannot_react']), CONTROL_REACT = Object.freeze(['cannot_react']);
+  let controlOddsOn = false;
+  function withControlOdds(on, run) { const before = controlOddsOn; controlOddsOn = on === true; try { return run(); } finally { controlOddsOn = before; } }
+  const controlOddsOf = carrier => (controlOddsOn ? clamp(Number(carrier?.__previewApplicationProbability ?? 1), 0, 1) : 1);
+  function controlChance(effects, kinds, carrier = null) {
+    for (const kind of kinds) if (effects?.[kind] === true) return controlOddsOf(carrier);
+    return 0;
+  }
+  const controlStops = (effects, kinds, carrier = null) => controlChance(effects, kinds, carrier) >= 0.5;
+  // 一个人身上的状态合起来控住他的概率。
+  function unitControlChance(states, kinds) {
+    let free = 1;
+    for (const state of states) free *= 1 - controlChance(state?.战斗效果, kinds, state);
+    return 1 - free;
+  }
+  const readMemoOf = unit => (readMemoStore !== null && !controlOddsOn && !activePreviewDependencyCapture && unit !== null && typeof unit === 'object' ? readMemoStore.get(unit) : undefined);
   function unitId(unit = {}) {
     if (unit && typeof unit === 'object') {
       const cached = unitIdCache.get(unit);
@@ -11944,7 +11962,7 @@ window.mountProfessionUI = function(containerElement, snapshot, options = {}) {
     // Only while it can release it now (11-18 边界): the release on offer (spiritReleaseOptions, the path the decision offers 开武魂
     // by) and nothing holding the unit from acting — one that cannot release its 武魂 is weighed as it stands.
     const unopened = !escapes && spiritReleaseOptions(actor).length > 0 && actor?.__battleRuntime?.spiritHidden !== true &&
-      !Object.values(actor?.状态效果 || {}).some(state => state?.战斗效果?.cannot_act === true || state?.战斗效果?.skip_turn === true);
+      !Object.values(actor?.状态效果 || {}).some(state => controlStops(state?.战斗效果, CONTROL_ACT, state));
     return Object.freeze({ kind: rules.exit, fate, win: outlook.win, lose: outlook.lose, withoutWin: without.win, withoutLose: without.lose,
       others, stay, left, escapes, success, pursuit, pursuitInjury, unopened, ...(follow ? { followStay, followLeft } : {}), delta: unopened ? -1 : success * (left - stay) - pursuit - pursuitInjury });
   }
@@ -14152,7 +14170,7 @@ window.mountProfessionUI = function(containerElement, snapshot, options = {}) {
   function hardControlEffect(effect = {}) {
     if (String(effect?.原型 || '').trim() !== '状态施加') return false;
     const stops = deriveStateCombatEffect(effect) || {};
-    return stops.cannot_act === true || stops.skip_turn === true;
+    return controlStops(stops, CONTROL_ACT);
   }
   // 持续伤害（流血、中毒、灼烧、冻伤、持续创伤）单独成招的（Z62-3，用户 11-30「可以」）：是身上的伤，不是精神类减益，和硬控一样按驱动属性分——
   // 精神力驱动的按精神类，其余按物理远程（能闪、能防、给应对）。
@@ -18326,7 +18344,7 @@ function conditionSubject(condition = {}, actor = {}, target = {}, context = {})
       const polarity = statePolarity(effect);
       if (polarity !== 0) return polarity > 0;
       const combatEffect = deriveStateCombatEffect(effect);
-      if (combatEffect.skip_turn === true || combatEffect.cannot_act === true ||
+      if (controlStops(combatEffect, CONTROL_ACT) ||
         Number(combatEffect.dodge_penalty || 0) > 0 || Number(combatEffect.reaction_penalty || 0) > 0 ||
         Number(combatEffect.lock_level || 0) > 0 || Number(combatEffect.dot_damage || 0) > 0 ||
         Number(combatEffect.heal_reduction || 0) > 0) return false;
@@ -18370,8 +18388,9 @@ function conditionSubject(condition = {}, actor = {}, target = {}, context = {})
       const guardName = String(state?.来源角色 || '').trim();
       const guard = guardName && guardUnitOf(worldSnapshot, state, target);
       if (!guard || sideOf(worldSnapshot, guard) !== side || !isBattleCapable(guard) || unitId(guard) === unitId(actor)) continue;
-      if (stateEntries(guard).some(([, entry]) => entry?.战斗效果?.skip_turn === true || entry?.战斗效果?.cannot_act === true)) continue;
-      const hold = Number.isFinite(Number(state?.__守护挡下)) ? clamp(Number(state.__守护挡下), 0, 1) : 1;
+      const free = 1 - unitControlChance(stateEntries(guard).map(([, entry]) => entry), CONTROL_ACT);
+      if (!(free > 0)) continue;
+      const hold = (Number.isFinite(Number(state?.__守护挡下)) ? clamp(Number(state.__守护挡下), 0, 1) : 1) * free;
       if (hold < 1 && !(typeof options?.guardRoll === 'function' ? options.guardRoll(unitId(target), hold) : hold >= 0.5)) continue;
       return [guard];
     }
@@ -18387,8 +18406,9 @@ function conditionSubject(condition = {}, actor = {}, target = {}, context = {})
     const guard = guardUnitOf(worldSnapshot, state, target);
     if (!guard || sideOf(worldSnapshot, guard) !== side || !isBattleCapable(guard)) return { kind: 'guardDown', hold: 0 };
     if (unitId(guard) === unitId(actor)) return { kind: 'guardIsActor', hold: 0 };
-    if (stateEntries(guard).some(([, entry]) => entry?.战斗效果?.skip_turn === true || entry?.战斗效果?.cannot_act === true)) return { kind: 'guardControlled', hold: 0 };
-    const hold = Number.isFinite(Number(state?.__守护挡下)) ? clamp(Number(state.__守护挡下), 0, 1) : 1;
+    const free = 1 - unitControlChance(stateEntries(guard).map(([, entry]) => entry), CONTROL_ACT);
+    if (!(free > 0)) return { kind: 'guardControlled', hold: 0 };
+    const hold = (Number.isFinite(Number(state?.__守护挡下)) ? clamp(Number(state.__守护挡下), 0, 1) : 1) * free;
     return { kind: hold < 1 ? 'partial' : 'full', hold };
   }
   // 护卫召唤的承伤规则（11-15 用户定）: a summon of 行动模式 护卫 standing for its host — 护卫承伤 takes a single-target hostile
@@ -18402,7 +18422,7 @@ function conditionSubject(condition = {}, actor = {}, target = {}, context = {})
       String(unit?.行动模式 || '').trim() === '护卫' && String(unit?.承伤规则 || '').trim() === rule &&
       String(unit?.宿主ID || '').trim() === hostId && unitId(unit) !== unitId(actor) && sideOf(worldSnapshot, unit) === side &&
       readHp(unit) > 0 && isBattleCapable(unit) &&
-      !stateEntries(unit).some(([, entry]) => entry?.战斗效果?.skip_turn === true || entry?.战斗效果?.cannot_act === true))
+      !stateEntries(unit).some(([, entry]) => controlStops(entry?.战斗效果, CONTROL_ACT, entry)))
       .sort((left, right) => readHp(right) - readHp(left) || (unitId(left) < unitId(right) ? -1 : 1))[0] || null;
   }
   // A single-target hit resolveTargets split between a host and its 分摊承伤 summon: each takes half, at its own defence.
@@ -24371,7 +24391,7 @@ function conditionSubject(condition = {}, actor = {}, target = {}, context = {})
                 root.__LWCS_BATTLE_RUNTIME__.stableSerialize(unit.状态效果[existingStateEntry[0]]));
           });
           const combatEffect = deriveStateCombatEffect(effect);
-          const cancelsAction = marginal && (combatEffect?.skip_turn === true || combatEffect?.cannot_act === true);
+          const cancelsAction = marginal && controlStops(combatEffect, CONTROL_ACT, { __previewApplicationProbability: effectiveApplicationProbability });
           const outcomeKind = cancelsAction ? 'ACTION_CANCELLED' : prototype === '状态施加' ? 'STATE_CHANGED' : 'NEXT_ACTION_QUALITY_CHANGED';
           const effectEvidence = {
             ...(prototype === '位移执行'
@@ -25447,7 +25467,9 @@ function conditionSubject(condition = {}, actor = {}, target = {}, context = {})
     return Object.freeze(applications);
   }
 
-  function structuredControlConsumesActiveOpportunity(state = {}) {
+  function structuredControlConsumesActiveOpportunity(state = {}) { return statesFullStop(state) && controlOddsOf(state) >= 0.5; }
+  // 这个状态本身是不是占掉行动的控制（不看概率；调用处自己按概率算的用它）。
+  function statesFullStop(state = {}) {
     const effects = state?.战斗效果;
     const calculation = state?.计算层效果;
     const stateName = String(state?.状态 || state?.状态名称 || state?.name || '').trim();
@@ -25622,7 +25644,7 @@ function conditionSubject(condition = {}, actor = {}, target = {}, context = {})
         const host = overlay.readUnit(event.actorId || actorId || declaration.actorId);
         for (const [unit, reaction] of [[host, false], [summon, true]]) {
           for (const [stateKey, state] of stateEntries(unit || {})) {
-            if (structuredControlConsumesActiveOpportunity(state) || reaction &&
+            if (statesFullStop(state) || reaction &&
                 (state.cannot_react === true || (state.战斗效果?.cannot_react ?? state.计算层效果?.cannot_react) === true)) {
               let probability = clamp(Number(state.__previewApplicationProbability ?? 1), 0, 1);
               if (probability <= 0) continue;
@@ -26590,10 +26612,7 @@ function conditionSubject(condition = {}, actor = {}, target = {}, context = {})
           const combatEffect = deriveStateCombatEffect(effect);
           const cancelsAction =
             marginal &&
-            (
-              combatEffect?.skip_turn === true ||
-              combatEffect?.cannot_act === true
-            );
+            controlStops(combatEffect, CONTROL_ACT, projectedEffect);
           const requestedDuration = Math.max(
             1,
             Number(effect?.持续回合 || 1),
@@ -29201,7 +29220,7 @@ function conditionSubject(condition = {}, actor = {}, target = {}, context = {})
         threatValue: 0,
         evidence: {
           state: stateName,
-          ...(!deferredRisk && (structuredControlConsumesActiveOpportunity(stateEntry) || combatEffects.cannot_react === true)
+          ...(!deferredRisk && (structuredControlConsumesActiveOpportunity(stateEntry) || controlStops(combatEffects, CONTROL_REACT, stateEntry))
             ? { projectedStateKey: stateName } : {}),
           duration: stateEntry.duration,
           sideEffectIndex,
@@ -30259,6 +30278,8 @@ function conditionSubject(condition = {}, actor = {}, target = {}, context = {})
   }
 
   function projectConditionedAction(input = {}) {
+    // 新系统专用：controlOdds true 时这一次预演里的控制按概率读（上面 controlChance）；不进缓存，旧路径不受影响。
+    if (input?.controlOdds === true && !controlOddsOn) return withControlOdds(true, () => projectConditionedAction({ ...input, cacheResult: false, captureDependencies: false }));
     // 接战链 阶段二: an answer that meets the move settles as the clash does (engagementPreviewInput).
     if (input?.declaration?.engagement) input = engagementPreviewInput(input);
     const worldSnapshot = input?.worldSnapshot;
@@ -32685,9 +32706,8 @@ function conditionSubject(condition = {}, actor = {}, target = {}, context = {})
       const hostControlled = host && stateEntries(host).some(([, state]) => {
         const effects = state?.战斗效果 || state?.计算层效果 || {};
         const name = stateName(state);
-        return effects?.skip_turn === true ||
-          effects?.cannot_act === true ||
-          isFullStopState(name, state);
+        return controlStops(effects, CONTROL_ACT, state) ||
+          isFullStopState(name, state) && controlOddsOf(state) >= 0.5;
       });
       if (!host || !isBattleCapable(host) || hostControlled) return false;
       const summon = cloneValue(payload?.summon || {});
@@ -33823,7 +33843,7 @@ function conditionSubject(condition = {}, actor = {}, target = {}, context = {})
     const staminaRatio = clamp(stamina / Math.max(1, staminaMax), 0, 1);
     const stateEffects = stateEntries(unit, 'WITHDRAWAL').map(([stateKey, state]) => ({
       source: stateName(state) || String(stateKey || '状态效果').trim(),
-      effect: state?.战斗效果 || {},
+      effect: state?.战斗效果 || {}, state,
     }));
     const effectContributions = [];
     // 位移重做: a one-shot incoming-only dodge (瞬移's 95%, an ally swapped out) counts in the hit roll alone, not in the reaction contest.
@@ -33837,7 +33857,7 @@ function conditionSubject(condition = {}, actor = {}, target = {}, context = {})
       if (value) effectContributions.push({ kind: 'add', value, source: `${entry.source}·反应修正` });
       return sum + value;
     }, 0);
-    const hardControlSource = stateEffects.find(entry => entry.effect?.skip_turn === true || entry.effect?.cannot_react === true);
+    const hardControlSource = stateEffects.find(entry => controlStops(entry.effect, CONTROL_HOLD, entry.state));
     const hardControlPenalty = hardControlSource ? 999999 : 0;
     if (hardControlSource) effectContributions.push({ kind: 'subtract', value: hardControlPenalty, source: `${hardControlSource.source}·无法反应` });
     const base = agility * 0.72 + spirit * 0.012 + spiritMax * 0.025;
@@ -35405,7 +35425,7 @@ function conditionSubject(condition = {}, actor = {}, target = {}, context = {})
     lateDefenseSkill,
     struggleChance,
     isBreakoutSkill,
-    projectConditionedAction,
+    projectConditionedAction, withControlOdds, controlChance, unitControlChance,
     delayedStateRegistration,
     visitActionOutcomes,
     visitProjectedUpkeepOutcomes,
