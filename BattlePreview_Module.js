@@ -2989,7 +2989,22 @@
       window: clashWindupBudget(attacker, incomingDeclaration, reactor, {}),
       attackerAgility: naturalActionOrderProfile(attacker).effectiveAgility,
       reactorAgility: naturalActionOrderProfile(reactor).effectiveAgility,
+      besieged: besiegeFactor(reactor, attacker),
+      bounded: [attacker?.__agilityLo, attacker?.__agilityHi, reactor?.__agilityLo, reactor?.__agilityHi].some(bound => Number(bound) > 0),
     });
+  }
+  // 对轰的余地（窗口比自己的前摇宽多少，整体右移 CLASH_LATE_LIMIT）与不看敏捷界限时的把握；敏捷按 a、r 缩放后的余地。
+  const clashMargin = (own, window) => (own > 0 ? (window - own) / own + CLASH_LATE_LIMIT : window >= 0 ? Infinity : -Infinity);
+  const clashLinear = margin => (margin === Infinity ? 1 : margin === -Infinity ? 0 : clamp(0.5 + 0.5 * margin / PREEMPT_SURE_MARGIN, 0, 1));
+  const clashMarginAt = (own, window, windupIn, attackerAgility, room, margin) => (a = 1, r = 1) => {
+    if (windupIn > CONTINUOUS_ACTION_BUDGET || !(attackerAgility > 0) || !(own > 0)) return margin;
+    const scaled = Math.min(CONTINUOUS_ACTION_BUDGET, (window + room) * r / Math.max(1e-9, a)) - room;
+    return (scaled - own) / own + CLASH_LATE_LIMIT;
+  };
+  // 性能（12-01）：只要把握时（BattleDecision r20Engage）：自己那一招的前摇先给出，时机数据用 answerTimingPair 那一份，不建结果对象。
+  function clashConfidence(attacker, reactor, own, pair) {
+    const window = pair.window > 0 && pair.besieged < 1 ? pair.window * pair.besieged : pair.window, margin = clashMargin(own, window), linear = clashLinear(margin);
+    return pair.bounded ? oneSidedTimingConfidence(attacker, reactor, margin, linear, clashMarginAt(own, window, pair.windupIn, pair.attackerAgility, 0, margin)) : linear;
   }
   function clashTiming(attacker = {}, incomingDeclaration = {}, reactor = {}, declaration = {}, options = {}, pair = null) {
     // 围攻：来得及应对的时间 ×besiegeFactor（拦截者不是被围的人，不打折）。
@@ -2997,17 +3012,12 @@
     const besieged = options?.intercept === true ? 1 : besiegeFactor(reactor, attacker), window = rawWindow > 0 && besieged < 1 ? rawWindow * besieged : rawWindow;
     // 晚出手（CLASH_LATE_LIMIT）以内也算对上：把握按「晚到上限还剩多少余地」算，即余地整体右移 CLASH_LATE_LIMIT。
     const late = own > 0 ? clamp((own - window) / own, 0, 1) : 0;
-    const margin = own > 0 ? (window - own) / own + CLASH_LATE_LIMIT : window >= 0 ? Infinity : -Infinity;
-    const linear = margin === Infinity ? 1 : margin === -Infinity ? 0 : clamp(0.5 + 0.5 * margin / PREEMPT_SURE_MARGIN, 0, 1);
+    const margin = clashMargin(own, window), linear = clashLinear(margin);
     // The margin with the attacker's and the answerer's effective agility scaled by `a` and `r` (the window scales with
     // their ratio unless the move is charged past the budget).
     const windupIn = pair ? pair.windupIn : answerWindup(attacker, incomingDeclaration, reactor), attackerAgility = pair ? pair.attackerAgility : naturalActionOrderProfile(attacker).effectiveAgility;
     const room = options?.intercept === true ? INTERCEPT_WINDUP : 0;
-    const marginAt = (a = 1, r = 1) => {
-      if (windupIn > CONTINUOUS_ACTION_BUDGET || !(attackerAgility > 0) || !(own > 0)) return margin;
-      const scaled = Math.min(CONTINUOUS_ACTION_BUDGET, (window + room) * r / Math.max(1e-9, a)) - room;
-      return (scaled - own) / own + CLASH_LATE_LIMIT;
-    };
+    const marginAt = clashMarginAt(own, window, windupIn, attackerAgility, room, margin);
     return Object.freeze({ window, own, margin, late, inTime: own <= window + 1e-9 || (own > 0 && late <= CLASH_LATE_LIMIT + 1e-9),
       confidence: oneSidedTimingConfidence(attacker, reactor, margin, linear, marginAt) });
   }
@@ -28006,19 +28016,26 @@ function conditionSubject(condition = {}, actor = {}, target = {}, context = {})
   // PREEMPT_SURE_MARGIN or more ahead counts as sure (1), level as an even chance (0.5), PREEMPT_SURE_MARGIN or more
   // behind as hopeless (0), linear between.
   const PREEMPT_SURE_MARGIN = 0.15;
+  const preemptMargin = (own, ownTime, theirTime) => (own > CONTINUOUS_ACTION_BUDGET ? -Infinity : theirTime > 0 ? 1 - ownTime / theirTime : ownTime > 0 ? -Infinity : 0);
+  const preemptLinear = margin => clamp(0.5 + 0.5 * margin / PREEMPT_SURE_MARGIN, 0, 1);
+  const preemptMarginAt = (own, ownTime, theirTime, margin) => (a = 1, r = 1) => (own > CONTINUOUS_ACTION_BUDGET ? -Infinity : theirTime > 0 ? 1 - ownTime * a / (theirTime * r) : margin);
+  // 性能（12-01）：同 clashConfidence，抢先的把握。
+  function preemptConfidence(attacker, reactor, own, pair) {
+    const ownTime = own * Math.max(0, Number(pair.attackerAgility) || 0), theirTime = Math.min(CONTINUOUS_ACTION_BUDGET, pair.windupIn) * Math.max(0, Number(pair.reactorAgility) || 0);
+    const margin = preemptMargin(own, ownTime, theirTime), linear = preemptLinear(margin);
+    return pair.bounded ? oneSidedTimingConfidence(attacker, reactor, margin, linear, preemptMarginAt(own, ownTime, theirTime, margin)) : linear;
+  }
   function preemptTiming(reactor = {}, declaration = {}, attacker = {}, incomingDeclaration = {}, pair = null) {
     const own = answerOwnWindup(reactor, declaration);
     const theirs = Math.min(CONTINUOUS_ACTION_BUDGET, pair ? pair.windupIn : answerWindup(attacker, incomingDeclaration, reactor));
     const ownAgility = Math.max(0, Number(pair ? pair.reactorAgility : naturalActionOrderProfile(reactor).effectiveAgility) || 0);
     const theirAgility = Math.max(0, Number(pair ? pair.attackerAgility : naturalActionOrderProfile(attacker).effectiveAgility) || 0);
     const ownTime = own * theirAgility, theirTime = theirs * ownAgility;
-    const margin = own > CONTINUOUS_ACTION_BUDGET ? -Infinity
-      : theirTime > 0 ? 1 - ownTime / theirTime : ownTime > 0 ? -Infinity : 0;
+    const margin = preemptMargin(own, ownTime, theirTime);
     return Object.freeze({ own, theirs, ownAgility, theirAgility, margin,
       // 接战链 阶段 2f: one-sided where an observed bound holds a believed unit (oneSidedTimingConfidence); the margin
       // with the agility scaled: 1 − own × their agility × a ÷ (their windup × own agility × r).
-      confidence: oneSidedTimingConfidence(attacker, reactor, margin, clamp(0.5 + 0.5 * margin / PREEMPT_SURE_MARGIN, 0, 1),
-        (a = 1, r = 1) => own > CONTINUOUS_ACTION_BUDGET ? -Infinity : theirTime > 0 ? 1 - ownTime * a / (theirTime * r) : margin),
+      confidence: oneSidedTimingConfidence(attacker, reactor, margin, preemptLinear(margin), preemptMarginAt(own, ownTime, theirTime, margin)),
       faster: own <= CONTINUOUS_ACTION_BUDGET && ownTime <= theirTime + 1e-9 });
   }
   // The chance a preemption holds, read off the attacker before and after the control's own settlement as the preview
@@ -28205,6 +28222,7 @@ function conditionSubject(condition = {}, actor = {}, target = {}, context = {})
     interceptWindupBudget,
     clashWindupBudget,
     clashTiming,
+    clashConfidence, preemptConfidence,
     answerTimingPair,
     withStrengthKnockback,
     withMentalWear,
