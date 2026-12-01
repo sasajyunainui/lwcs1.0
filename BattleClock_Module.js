@@ -482,9 +482,10 @@
     function act(index, weight, foes, table, round, loser = -1) {
       actCount[index] += weight * alive[index] * (loser >= 0 ? alive[loser] : 1);
       const unit = units[index], factor = scale[unit.side] * outMul[index];
-      // 抢来的那一下打回被压的人（拿去打别人的话，「他还站着」反而更值钱，对面掉血会让我方更差）。
+      // 抢来的那一下：只有两个对手时打回被压的人（拿去打另一个的话，「他还站着」反而更值钱，对面掉血会让我方更差）；三个以上照集火次序打，打别人的乘他站着的把握（丢行动要那个人还站着）。
+      const back = loser >= 0 && seats[unit.side] <= 2;
       // 集火次序整场固定（focus：每边各一张「先打谁」的名次），不按残血临时换——换来换去会让「对面掉血」反而更差。
-      const place = focus?.[unit.side], rank = (loser >= 0 ? [loser] : foes).map(target => ({ target, value: place ? -place.indexOf(target) : 0 })).sort((x, y) => y.value - x.value);
+      const place = focus?.[unit.side], rank = (back ? [loser] : foes).map(target => ({ target, value: place ? -place.indexOf(target) : 0 })).sort((x, y) => y.value - x.value);
       const main = table[index][rank[0].target];
       // 第 12 样：蓄着的招——没到点的行动只是接着蓄，到点那次放出去。
       if (unit.charge && round >= 0) {
@@ -496,7 +497,7 @@
         const open = (1 - formed[index]) * Math.min(1, weight);
         formed[index] += open; soul[index] -= unit.form.soul * open; men[index] -= unit.form.mental * open;
       }
-      const standing = crowd(index), theta = seats[unit.side] < 2 || loser >= 0 ? 0 : clamp(standing - 1, 0, 1);
+      const standing = crowd(index), theta = seats[unit.side] < 2 || back ? 0 : clamp(standing - 1, 0, 1);
       const planFor = target => {
         const plan = [];
         for (const [rows, whole, many] of [[table[index][target].many, theta, true], [table[index][target].rows, 1 - theta, false]]) {
@@ -576,7 +577,7 @@
       const any = Math.max(1e-9, 1 - rank.reduce((value, item) => value * (1 - alive[item.target]), 1));
       for (const item of rank) {
         if (reach <= 1e-4) break;
-        const share = reach * weight, pay = share * alive[item.target] / (loser >= 0 ? 1 : any), pair = table[index][item.target];
+        const share = reach * weight * (loser >= 0 && item.target !== loser ? alive[loser] : 1), pay = share * alive[item.target] / (back ? 1 : any), pair = table[index][item.target];
         const up = alive[item.target];
         for (const { row, part, boost } of item === rank[0] ? plan : planFor(item.target)) {
           const targets = row.group ? rank.map(entry => entry.target) : [item.target];
