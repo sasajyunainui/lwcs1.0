@@ -1369,7 +1369,7 @@
   function UnitReads() {
     this.stats = null; this.maxima = null; this.pools = null; this.states = undefined; this.hpMax = undefined; this.order = undefined; this.incapacity = undefined; this.martial = undefined;
     this.basicWindup = undefined; this.releaseKey = undefined; this.pressure = undefined; this.dealing = undefined; this.taking = undefined; this.hitStates = undefined; this.immunity = undefined;
-    this.resistance = undefined; this.lockSpirit = undefined; this.answerWindow = undefined; this.bodyElement = undefined; this.wuxing = undefined;
+    this.resistance = undefined; this.lockSpirit = undefined; this.answerWindow = undefined; this.bodyElement = undefined; this.wuxing = undefined; this.pressParts = undefined; this.surprise = undefined;
   }
   let readMemoStore = null;
   // 登记过的单位：只看它自己的派生量按名字各算一次（抓依赖、没登记的照旧现算）。
@@ -27029,7 +27029,8 @@ function conditionSubject(condition = {}, actor = {}, target = {}, context = {})
     if (!byStance) byOpponent.set(opponent, byStance = {});
     return byStance[stance] || (byStance[stance] = calculateWithdrawalPressureDetailsUncached(unit, opponent, stance));
   }
-  function calculateWithdrawalPressureDetailsUncached(unit, opponent, stance) {
+  // 反应压力里只看一个单位的部分。contributions：各状态的加减来源（明细用）。
+  function pressurePartsOf(unit) {
     const agilityBreakdown = readCombatStatBreakdown(unit, 'agi');
     const agility = agilityBreakdown.value;
     const spirit = readResource(unit, '精神力');
@@ -27059,38 +27060,45 @@ function conditionSubject(condition = {}, actor = {}, target = {}, context = {})
     if (hardControlSource) effectContributions.push({ kind: 'subtract', value: hardControlPenalty, source: `${hardControlSource.source}·无法反应` });
     const base = agility * 0.72 + spirit * 0.012 + spiritMax * 0.025;
     const conditionFactor = 0.35 + spiritRatio * 0.4 + staminaRatio * 0.25;
-    const opposingSpirit = readResource(opponent, '精神力');
+    // 位移重做: 击退 / 换位 leave the unit's next reaction cut by a share (reaction_mult_penalty, one-shot), multiplicative on the base.
+    const reactionScale = clamp(stateEffects.reduce((scale, entry) => scale * (1 - clamp(Number(entry.effect?.reaction_mult_penalty || 0), 0, 0.9)), 1), 0.1, 1);
     // 联合锁定（MENTAL_LOCK_JOINT，用户 2026-11-24「锁定应该靠精神力强度（上限）+ 精神力当前 联合体现」「上限体现的是质，当前体现的是量」）：
     // 每人的有效精神力 = 上限^(1 − MENTAL_LOCK_QTY) × 当前^MENTAL_LOCK_QTY（质与量按权重相乘），按双方有效精神力之比的次方。
     // 11-24 定默认开（关回旧式：只按双方当前之比再乘自身当前份额）。
-    const effectiveSpirit = (current, maximum) => Math.pow(Math.max(1, maximum), 1 - MENTAL_LOCK_QTY) * Math.pow(Math.max(1, Math.min(current, maximum)), MENTAL_LOCK_QTY);
-    const resourcePressure = clamp(
-      // 精神力锁定（用户 2026-11-24「加强一点精神力锁定的作用」）：双方精神力之比的次方 MENTAL_LOCK_EXP（提议 0.6）、夹 MENTAL_LOCK_FLOOR～CAP（提议 0.25～2），11-24 定 0.6、0.25～1.65（上限 2 对照 J5C 无差别）。
-      Math.pow(effectiveSpirit(spirit, spiritMax) / effectiveSpirit(opposingSpirit, readResourceMax(opponent, '精神力')), MENTAL_LOCK_EXP),
-      MENTAL_LOCK_FLOOR,
-      MENTAL_LOCK_CAP,
-    );
-    const stanceMultiplier = stance === 'PURSUIT' ? 1.08 : 1;
-    // 位移重做: 击退 / 换位 leave the unit's next reaction cut by a share (reaction_mult_penalty, one-shot), multiplicative on the base.
-    const reactionScale = clamp(stateEffects.reduce((scale, entry) => scale * (1 - clamp(Number(entry.effect?.reaction_mult_penalty || 0), 0, 0.9)), 1), 0.1, 1);
-    const value = Math.max(0, base * conditionFactor * resourcePressure * stanceMultiplier * reactionScale + dodgeModifier + reactionModifier - hardControlPenalty);
+    const effectiveSpirit = Math.pow(Math.max(1, spiritMax), 1 - MENTAL_LOCK_QTY) * Math.pow(Math.max(1, Math.min(spirit, spiritMax)), MENTAL_LOCK_QTY);
+    return { agilityBreakdown, spirit, spiritMax, stamina, staminaMax, spiritRatio, staminaRatio, effectContributions, dodgeModifier, reactionModifier, hardControlPenalty, base, conditionFactor, reactionScale, effectiveSpirit };
+  }
+  // 精神力锁定（用户 2026-11-24「加强一点精神力锁定的作用」）：双方精神力之比的次方 MENTAL_LOCK_EXP（提议 0.6）、夹 MENTAL_LOCK_FLOOR～CAP（提议 0.25～2）。
+  const pressureLock = (own, theirs) => clamp(Math.pow(own.effectiveSpirit / theirs.effectiveSpirit, MENTAL_LOCK_EXP), MENTAL_LOCK_FLOOR, MENTAL_LOCK_CAP);
+  const pressureStance = stance => (stance === 'PURSUIT' ? 1.08 : 1);
+  const pressureValue = (own, resourcePressure, stanceMultiplier) =>
+    Math.max(0, own.base * own.conditionFactor * resourcePressure * stanceMultiplier * own.reactionScale + own.dodgeModifier + own.reactionModifier - own.hardControlPenalty);
+  // 只要值（应对、闪避）：不建明细。
+  function withdrawalPressureValue(unit, opponent, stance) {
+    const own = unitOnce(unit, 'pressParts', pressurePartsOf), theirs = unitOnce(opponent, 'pressParts', pressurePartsOf);
+    return pressureValue(own, pressureLock(own, theirs), pressureStance(stance));
+  }
+  function calculateWithdrawalPressureDetailsUncached(unit, opponent, stance) {
+    const own = unitOnce(unit, 'pressParts', pressurePartsOf), theirs = unitOnce(opponent, 'pressParts', pressurePartsOf);
+    const opposingSpirit = readResource(opponent, '精神力');
+    const resourcePressure = pressureLock(own, theirs), stanceMultiplier = pressureStance(stance), value = pressureValue(own, resourcePressure, stanceMultiplier);
     return Object.freeze({
       value,
-      reactionScale,
+      reactionScale: own.reactionScale,
       stance,
-      agility: agilityBreakdown,
-      spirit,
-      spiritMax,
-      stamina,
-      staminaMax,
+      agility: own.agilityBreakdown,
+      spirit: own.spirit,
+      spiritMax: own.spiritMax,
+      stamina: own.stamina,
+      staminaMax: own.staminaMax,
       opposingSpirit,
-      spiritRatio,
-      staminaRatio,
-      base,
-      conditionFactor,
+      spiritRatio: own.spiritRatio,
+      staminaRatio: own.staminaRatio,
+      base: own.base,
+      conditionFactor: own.conditionFactor,
       resourcePressure,
       stanceMultiplier,
-      effectContributions: Object.freeze(effectContributions.map(item => Object.freeze({ ...item }))),
+      effectContributions: Object.freeze(own.effectContributions.map(item => Object.freeze({ ...item }))),
     });
   }
 
@@ -27393,9 +27401,21 @@ function conditionSubject(condition = {}, actor = {}, target = {}, context = {})
     const move = incomingMove(declaration);
     if (!move) return [];
     if (String(move.actionKind).trim().toUpperCase() === 'BASIC_ATTACK') return [BASIC_ATTACK_EFFECT];
-    return collectEffects(move.skill || {}).filter(effect => String(effect?.原型 || '').trim() === '伤害结算');
+    return damageEffectsOf(collectEffects(move.skill || {})).list;
+  }
+  const damageEffectLists = new WeakMap();
+  function damageEffectsOf(effects) {
+    let held = damageEffectLists.get(effects);
+    if (!held) {
+      const list = effects.filter(effect => String(effect?.原型 || '').trim() === '伤害结算');
+      held = { list, area: list.some(effect => /群体|全场/.test(String(effect?.目标 || ''))), length: effects.length };
+      if (Object.isFrozen(effects)) damageEffectLists.set(effects, held);
+    }
+    return held;
   }
   function incomingIsArea(declaration = null) {
+    const move = incomingMove(declaration);
+    if (move && String(move.actionKind).trim().toUpperCase() !== 'BASIC_ATTACK') return damageEffectsOf(collectEffects(move.skill || {})).area;
     return incomingDamageEffects(declaration).some(effect => /群体|全场/.test(String(effect?.目标 || '')));
   }
   // The weight of a hit: the whole move's damage on `target` if every segment lands and nothing answers it, a share of
@@ -27438,15 +27458,17 @@ function conditionSubject(condition = {}, actor = {}, target = {}, context = {})
     return Math.max(0, damage);
   }
 
-  function calculateReactionContest(reactor = {}, sourceActor = {}, declaration = null) {
-    const reactionDetails = calculateWithdrawalPressureDetails(reactor, sourceActor, 'WITHDRAW');
-    const attackDetails = calculateWithdrawalPressureDetails(sourceActor, reactor, 'PURSUIT');
+  const surpriseOf = unit => stateEntries(unit, 'WITHDRAWAL').reduce((sum, [, state]) => sum + Math.max(0, Number(state?.战斗效果?.target_reaction_penalty || 0)), 0);
+  // rawOnly：只要概率（calculateDodgeProbability），不建明细；算式同一份。
+  function calculateReactionContest(reactor = {}, sourceActor = {}, declaration = null, rawOnly = false) {
+    const reactionDetails = rawOnly ? null : calculateWithdrawalPressureDetails(reactor, sourceActor, 'WITHDRAW');
+    const attackDetails = rawOnly ? null : calculateWithdrawalPressureDetails(sourceActor, reactor, 'PURSUIT');
     // 位移重做: the source's one-shot "target reaction −X%" (瞬移's突袭 −30%) cuts the reactor's pressure in this contest.
     // 绕后（T30）：被绕到侧后的目标这一击措手不及，同样扣 FLANK_SURPRISE。
     const flanked = declaration?.flank === true && (Array.isArray(declaration?.targetIds) ? declaration.targetIds : []).map(String).includes(String(unitId(reactor))) ? FLANK_SURPRISE : 0;
-    const surpriseCut = clamp(stateEntries(sourceActor, 'WITHDRAWAL').reduce((sum, [, state]) => sum + Math.max(0, Number(state?.战斗效果?.target_reaction_penalty || 0)), 0) + flanked, 0, 0.9);
-    const reactionPressure = reactionDetails.value * (1 - surpriseCut);
-    const attackPressure = attackDetails.value;
+    const surpriseCut = clamp(unitOnce(sourceActor, 'surprise', surpriseOf) + flanked, 0, 0.9);
+    const reactionPressure = (rawOnly ? withdrawalPressureValue(reactor, sourceActor, 'WITHDRAW') : reactionDetails.value) * (1 - surpriseCut);
+    const attackPressure = rawOnly ? withdrawalPressureValue(sourceActor, reactor, 'PURSUIT') : attackDetails.value;
     const share = reactionPressure / Math.max(1, reactionPressure + attackPressure);
     // 战斗经验：双方经验差 × EXPERIENCE_DODGE_SLOPE（差 0.3 约 ±9%）。
     const seasoned = (battleExperience(reactor) - battleExperience(sourceActor)) * EXPERIENCE_DODGE_SLOPE;
@@ -27455,10 +27477,12 @@ function conditionSubject(condition = {}, actor = {}, target = {}, context = {})
     const move = incomingMove(declaration);
     const windupSwing = move ? incomingWindupSwing(sourceActor, move, reactor) : 0;
     const area = move ? incomingIsArea(move) : false;
+    const probability = move
+      ? clamp(baseProbability + windupSwing * DODGE_WINDUP_SWING - (area ? DODGE_AREA_PENALTY : 0), DODGE_FLOOR, DODGE_CAP)
+      : baseProbability;
+    if (rawOnly) return probability;
     return Object.freeze({
-      probability: move
-        ? clamp(baseProbability + windupSwing * DODGE_WINDUP_SWING - (area ? DODGE_AREA_PENALTY : 0), DODGE_FLOOR, DODGE_CAP)
-        : baseProbability,
+      probability,
       baseProbability,
       // 经验差那一项（DEBUG 对账：推演与掷骰的闪避率按项对比，11-27）
       seasoned,
@@ -27714,7 +27738,7 @@ function conditionSubject(condition = {}, actor = {}, target = {}, context = {})
   }
 
   function calculateDodgeProbability(reactor = {}, sourceActor = {}, prepared = false, declaration = null) {
-    const ordinary = calculateReactionContest(reactor, sourceActor, declaration).probability;
+    const ordinary = calculateReactionContest(reactor, sourceActor, declaration, true);
     const dodge = prepared ? clamp(ordinary + (1 - ordinary) * 0.25 * passiveStreakFactor(reactor), 0.03, 0.92) : ordinary;
     const strikeClass = declaration ? declarationDamageClass(declaration) : null;
     const ranged = strikeClass === 'RANGED' ? clamp(dodge * RANGED_DODGE_MULT, 0, 0.95) : strikeClass === 'MENTAL' ? dodge * MENTAL_DODGE_MULT
@@ -27730,15 +27754,7 @@ function conditionSubject(condition = {}, actor = {}, target = {}, context = {})
   }
 
   function reactionDodgeStateAdjustment(reactor = {}, sourceActor = {}) {
-    const avoidance = stateEntries(reactor, 'INCOMING_HIT').reduce((sum, [, state]) => {
-      const stateEffect = state?.战斗效果 || {};
-      return sum + Number(stateEffect?.dodge_bonus || 0) - Math.max(Number(stateEffect?.dodge_penalty || 0), Number(stateEffect?.lock_level || 0));
-    }, 0);
-    const hit = stateEntries(sourceActor, 'OUTGOING_HIT').reduce((sum, [, state]) => {
-      const stateEffect = state?.战斗效果 || {};
-      return sum + Number(stateEffect?.hit_bonus || 0) - Number(stateEffect?.hit_penalty || 0);
-    }, 0);
-    const total = avoidance - hit;
+    const total = unitOnce(reactor, 'hitStates', hitStatesOf).avoidance - unitOnce(sourceActor, 'hitStates', hitStatesOf).outgoing;
     return Number.isFinite(total) && Math.abs(total) > 1e-9 ? total : 0;
   }
 

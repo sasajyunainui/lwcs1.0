@@ -42343,13 +42343,23 @@
   }
   // 性能（12-01）：一个单位拿得出来的应对（普攻、蓄力迎击、能用的魂技）里和对手、来招无关的部分——放出来的技能、应对时自己的前摇、能不能拿来防——
   // 登记过的单位在一张表里只整理一次；对每个来招者的每一招只算时机、伤害和代价。
+  const r20EngageSkillCache = new WeakMap();
+  function r20EngageSkill(released) {
+    let held = r20EngageSkillCache.get(released);
+    if (!held || held.effects !== released._效果数组) {
+      const facts = !preview.isPassiveSkill(released) ? immediateReactionFactsOf(released) : null;
+      r20EngageSkillCache.set(released, held = { effects: released._效果数组, parts: r20ConsiderParts(released), guard: !!facts && !!(facts.late || facts.inTime),
+        burst: preview.collectEffects(released).some(effect => effect?.原型 === '炸环') });
+    }
+    return held;
+  }
   function r20EngageMoves(unit) {
     const scope = r20Scope, keyed = !!scope && scope.reads.has(unit), held = keyed ? scope.engages.get(unit) : null;
     if (held && held.belief === r20Belief) return held;
     const moves = [], silenced = hasStateFlag(unit, 'silence');
     const add = (kind, skill, released, seen, guards) => {
-      const facts = guards && released && typeof released === 'object' && !preview.isPassiveSkill(released) ? immediateReactionFactsOf(released) : null;
-      moves.push({ kind, skill, released, seen, parts: released ? r20ConsiderParts(released) : null, own: preview.answerOwnWindup(unit, { actionKind: kind, skill }), guard: !!facts && !!(facts.late || facts.inTime) });
+      const fixed = released ? r20EngageSkill(released) : null;
+      moves.push({ kind, skill, released, seen, parts: fixed ? fixed.parts : null, own: preview.answerOwnWindup(unit, { actionKind: kind, skill }), guard: guards && !!fixed && fixed.guard });
     };
     // The unit's own basic attack, as the candidates offer it (engagementCandidates): its windup decides whether a clash is in
     // time. 11-14: without it a 精神系 whose basic attack is too slow to clash was taken to clash every basic attack back for
@@ -42362,7 +42372,7 @@
     if (!silenced && !preview.isSummonSkillDisabled(unit)) {
       const all = affordablePreparedSkills(unit), own = r20Usable(unit, all);
       for (const entry of all.length ? own : r20Shown(unit).map(skill => ({ skill, seenCost: r20ShownCost(unit, skill) }))) {
-        if (entry.fusionMetadata || preview.collectEffects(entry.skill).some(effect => effect?.原型 === '炸环')) continue;
+        if (entry.fusionMetadata || r20EngageSkill(entry.skill).burst) continue;
         // 声明里仍是技能本身（对轰、重击判定的结算用它，Z76）；抢先、软控与防御魂技挡多少按放出来的效果。
         add('RELEASE_SKILL', entry.skill, preview.releasedSkill(unit, entry.skill), entry.seenCost ? { resourceCosts: entry.seenCost } : null, true);
       }
