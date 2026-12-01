@@ -21031,6 +21031,9 @@
               });
               if (handleLostDecisionNode(decisionResult, node)) continue;
               declaration = cloneValue(decisionResult?.selected?.declaration || {});
+              // 玩家选的指令（Z71）：召唤物指令随这一招下达；「等队友」让这一招排到那名队友之后再放。候选匹配不看它们，从声明取回。
+              if (lockedDeclaration.summonCommand) declaration.summonCommand = cloneValue(lockedDeclaration.summonCommand);
+              if (String(lockedDeclaration.waitFor?.unitId || '').trim()) declaration.waitFor = { unitId: String(lockedDeclaration.waitFor.unitId).trim() };
               playerLockedActionConsumed = true;
               node.actorControl = 'PLAYER_LOCKED';
             } else if (isCooperativeAssist) {
@@ -21213,7 +21216,11 @@
               }
             }
             // 等待连携（Z26）：这次主动机会排到队友出手之后（同一回合、每回合一次）；等的时候照常应对，被控住 / 被压得丢行动照现有规则。
-            if (node.nodeKind === 'ACTIVE' && declaration?.waitFor?.unitId && node.state?.waited !== true && requeueForAlly(actor, node, naturalOpportunity, declaration)) continue;
+            if (node.nodeKind === 'ACTIVE' && declaration?.waitFor?.unitId && node.state?.waited !== true && requeueForAlly(actor, node, naturalOpportunity, declaration)) {
+              // 玩家等的是自己选好的这一招：留到队友之后再用（AI 的等待是让过，轮到时重新决策）。
+              if (useLockedDeclaration) playerLockedActionConsumed = false;
+              continue;
+            }
             const declarationTargetIds = Array.isArray(declaration?.targetIds) ? declaration.targetIds : [];
             // A fusion skill whose partner cannot take part when its charge starts or when it is released fizzles in place.
             const fizzleFusion = (reasonCode, reasonText, detail = '') => {

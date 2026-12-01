@@ -163,6 +163,13 @@
 .lwcs-ck-battle .summon-card-head{display:flex;align-items:center;justify-content:space-between;gap:.4em;font-weight:900;font-size:.88em}
 .lwcs-ck-battle .summon-card-meta,.lwcs-ck-battle .summon-card-foot{font-size:max(10.5px,.74em);color:var(--ink3);font-weight:700}
 .lwcs-ck-battle .summon-hp{height:5px;background:#1f2a40}
+.lwcs-ck-battle .summon-orders{display:flex;gap:.3em;margin-top:.1em}
+.lwcs-ck-battle .summon-order-btn,.lwcs-ck-battle .summon-order-target{appearance:none;border:0;cursor:pointer;flex:1 1 0;min-width:0;padding:.35em .3em;font:inherit;font-size:max(10.5px,.74em);font-weight:900;color:var(--ink);background:linear-gradient(180deg,#fff,#d7dfe9);box-shadow:0 2px 0 #8391a6;clip-path:polygon(4px 0,100% 0,100% calc(100% - 4px),calc(100% - 4px) 100%,0 100%,0 4px);white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.lwcs-ck-battle .summon-order-btn:active,.lwcs-ck-battle .summon-order-target:active{transform:translateY(1px);box-shadow:0 1px 0 #8391a6}
+.lwcs-ck-battle .summon-order-btn.is-current{color:#1a5ad6}
+.lwcs-ck-battle .summon-order-btn.is-chosen{color:#fff;background:linear-gradient(180deg,#5aa5ff,#1a5ad6);box-shadow:0 2px 0 #0d3384}
+.lwcs-ck-battle .summon-order-targets{display:flex;flex-wrap:wrap;gap:.3em}
+.lwcs-ck-battle .summon-order-target{flex:0 1 auto;max-width:100%}
 .lwcs-ck-battle .tower-settlement-panel{display:flex;flex-direction:column;gap:.4em}
 .lwcs-ck-battle .tower-settlement-card{display:flex;flex-direction:column;gap:.4em;padding:.6em .7em;background:linear-gradient(180deg,rgba(255,231,166,.5),rgba(242,193,78,.18));box-shadow:inset 0 0 0 1px rgba(200,150,30,.45)}
 .lwcs-ck-battle .tower-settlement-head{font-weight:900;color:#7a4f00}

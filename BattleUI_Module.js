@@ -2065,6 +2065,9 @@ class BattleUIComponent {
             // 砸控制物（T29，BattlePreview controlStrikeOptions）: the same path, 砸 what holds oneself or an ally.
             const meta = actionKind === 'EQUIP' && ['冥想', '前压', '后撤'].includes(String(declaration.releaseSlot || ''))
               ? { type: 'tactical', actionType: declaration.releaseSlot, name: declaration.releaseSlot, category: '特殊动作' }
+              // 召回召唤物（Z28）：占一次普攻前摇的行动，也算收回召唤。
+              : actionKind === 'EQUIP' && /^召回召唤物·/.test(String(declaration.releaseSlot || ''))
+                ? { type: 'tactical', actionType: '收回召唤', name: String(declaration.skill?.name || '召回召唤物'), category: '召唤' }
               // 卸力（T31，BattlePreview deflectOutcome）: a DEFEND that turns the hit aside.
               : actionKind === 'DEFEND' && declaration.deflect === true
                 ? { type: 'tactical', actionType: '卸力', name: '卸力', category: '战术' }
@@ -2701,9 +2704,11 @@ class BattleUIComponent {
         function renderUiSummonQueue(combatData) {
           const node = byId('ui-summon-queue');
           if (!node) return;
+          const 行动单位 = 读取玩家行动单位();
+          const 可指挥 = new Set(行动单位 ? BATTLE_PREVIEW.ownSummonsOf(combatData, 行动单位).map(unit => BATTLE_PREVIEW.unitId(unit)) : []);
           const 召唤列表 = 读取界面召唤单位列表(combatData)
             .filter(单位 => !/分身/.test(String(单位?.类型 || 单位?.召唤单位类型 || '')))
-            .map(flattenUiCombatant);
+            .map(单位 => ({ ...flattenUiCombatant(单位), __指挥Id: 可指挥.has(BATTLE_PREVIEW.unitId(单位)) ? BATTLE_PREVIEW.unitId(单位) : '', __现指令: 读取召唤物现指令(combatData, 单位) }));
           node.hidden = 召唤列表.length === 0;
           if (!召唤列表.length) {
             node.innerHTML = '';
@@ -2728,10 +2733,69 @@ class BattleUIComponent {
                   <div class="summon-card-meta">${htmlEscapeText(基础属性)} · ${htmlEscapeText(基础动作)}</div>
                   <div class="summon-hp"><span style="width:${hpRatio}%"></span></div>
                   <div class="summon-card-foot">${Math.round(单位.hp)} / ${Math.round(单位.hp_max)}</div>
+                  ${构建召唤指令HTML(combatData, 单位)}
                 </div>
               `;
             })
             .join('');
+          绑定召唤指令(node, combatData);
+        }
+
+        // 召唤物指令（Z28 / Z71）：每回合改一只、不占行动、不耗资源，随这回合的主动作一起下达。
+        function 读取召唤物现指令(combatData = {}, 召唤物 = {}) {
+          const id = BATTLE_PREVIEW.unitId(召唤物);
+          if (String(召唤物.__集火目标 || '').trim()) return { order: 'FOCUS', targetId: String(召唤物.__集火目标).trim() };
+          const 被守 = BATTLE_PREVIEW.listUnits(combatData).map(entry => entry.unit).find(unit => Object.values(unit?.状态效果 || {}).some(state => String(state?.__召唤指令 || '') === id));
+          return 被守 ? { order: 'GUARD', targetId: BATTLE_PREVIEW.unitId(被守) } : { order: 'FOLLOW', targetId: '' };
+        }
+
+        function 召唤指令对象(combatData = {}, order = '') {
+          if (order !== 'GUARD' && order !== 'FOCUS') return [];
+          const actor = 读取玩家行动单位(), actorId = actor ? BATTLE_PREVIEW.unitId(actor) : '';
+          return ((order === 'GUARD' ? combatData?.参战者?.team_player : combatData?.参战者?.team_enemy) || []).filter(unit => unit && BATTLE_PREVIEW.isBattleCapable(unit) && !BATTLE_PREVIEW.isSummonUnit(unit))
+            .map(unit => ({ id: BATTLE_PREVIEW.unitId(unit), name: 读取战斗单位名(unit), self: BATTLE_PREVIEW.unitId(unit) === actorId }));
+        }
+
+        function 构建召唤指令HTML(combatData = {}, 单位 = {}) {
+          const summonId = 单位.__指挥Id;
+          if (!summonId) return '';
+          const state = window.BattleUI?.state || {}, round = 当前战斗回合(combatData);
+          const 选中 = state.summonCommand && Number(state.summonCommand.round) === round ? state.summonCommand : null;
+          const 此卡选中 = 选中 && 选中.summonId === summonId ? 选中 : null, 打开 = state.summonCommandOpen?.summonId === summonId ? state.summonCommandOpen.order : '';
+          const 已下 = 单位.__现指令 || { order: 'FOLLOW', targetId: '' };
+          const 名称 = { GUARD: '挡刀', FOCUS: '集火', FOLLOW: '跟随' };
+          const 说明 = { GUARD: '守在某个自己人身前，打他的单体攻击先落到这只召唤物身上；守着的时候不跟着打。', FOCUS: '跟着打的时候只打指定的敌人。', FOLLOW: '撤掉指令，恢复原来的行动模式。' };
+          const 目标名 = (order, id) => 召唤指令对象(combatData, order).find(entry => entry.id === id)?.name || '';
+          const 按钮 = ['GUARD', 'FOCUS', 'FOLLOW'].map(order => {
+            const chosen = !!此卡选中 && 此卡选中.order === order, 现在 = !此卡选中 && 已下.order === order;
+            const 对象Id = chosen ? 此卡选中.targetId : 现在 ? 已下.targetId : '';
+            const name = 对象Id ? 名称[order] + '·' + 目标名(order, 对象Id) : 名称[order];
+            return `<button class="summon-order-btn${chosen ? ' is-chosen' : 现在 ? ' is-current' : ''}" type="button" data-summon-order="${order}" data-summon-id="${htmlEscapeText(summonId)}" aria-pressed="${chosen ? 'true' : 'false'}" title="${说明[order]}每回合只能改一只，随这回合的动作一起下达。">${htmlEscapeText(name)}</button>`;
+          }).join('');
+          const 对象 = 打开 && 打开 !== 'FOLLOW' ? 召唤指令对象(combatData, 打开) : [];
+          const 对象HTML = 对象.length ? `<div class="summon-order-targets">${对象.map(entry => `<button class="summon-order-target" type="button" data-summon-target="${htmlEscapeText(entry.id)}" data-summon-id="${htmlEscapeText(summonId)}" data-summon-order="${打开}">${htmlEscapeText(entry.self ? entry.name + '（自己）' : entry.name)}</button>`).join('')}</div>` : '';
+          return `<div class="summon-orders">${按钮}</div>${对象HTML}`;
+        }
+
+        function 绑定召唤指令(node, combatData = {}) {
+          const state = () => window.BattleUI?.state || {};
+          const 刷新 = () => renderUiSummonQueue(state().combatData || combatData);
+          node.querySelectorAll('.summon-order-btn').forEach(button => button.addEventListener('click', () => {
+            const order = button.getAttribute('data-summon-order'), summonId = button.getAttribute('data-summon-id'), 战斗状态 = state(), round = 当前战斗回合(战斗状态.combatData || {});
+            const 已选 = 战斗状态.summonCommand && Number(战斗状态.summonCommand.round) === round && 战斗状态.summonCommand.summonId === summonId && 战斗状态.summonCommand.order === order;
+            if (已选) { 战斗状态.summonCommand = null; 战斗状态.summonCommandOpen = null; return 刷新(); }
+            if (order === 'FOLLOW') { 战斗状态.summonCommand = { summonId, order, targetId: '', round }; 战斗状态.summonCommandOpen = null; return 刷新(); }
+            const 对象 = 召唤指令对象(战斗状态.combatData || {}, order);
+            if (对象.length === 1) { 战斗状态.summonCommand = { summonId, order, targetId: 对象[0].id, round }; 战斗状态.summonCommandOpen = null; }
+            else 战斗状态.summonCommandOpen = 战斗状态.summonCommandOpen?.summonId === summonId && 战斗状态.summonCommandOpen.order === order ? null : { summonId, order };
+            return 刷新();
+          }));
+          node.querySelectorAll('.summon-order-target').forEach(button => button.addEventListener('click', () => {
+            const 战斗状态 = state();
+            战斗状态.summonCommand = { summonId: button.getAttribute('data-summon-id'), order: button.getAttribute('data-summon-order'), targetId: button.getAttribute('data-summon-target'), round: 当前战斗回合(战斗状态.combatData || {}) };
+            战斗状态.summonCommandOpen = null;
+            刷新();
+          }));
         }
 
         function findUiSkillCost(skill = {}, context = {}) {
@@ -3169,7 +3233,8 @@ class BattleUIComponent {
           }
           写入普通动作目标(action, state);
           const candidates = 读取动作目标候选(action, state);
-          if (!candidates.length) {
+          const 可等队友 = 允许等待队友(action) ? 读取可等队友() : [];
+          if (!candidates.length && !可等队友.length) {
             node.hidden = true;
             node.innerHTML = '';
             return;
@@ -3177,11 +3242,27 @@ class BattleUIComponent {
           const 当前目标 = String(action.target_name || '').trim();
           const 目标选项 = candidates.map(unit => 读取战斗单位名(unit)).filter(Boolean).map(name => ({ 值: name, 文本: name }));
           node.hidden = false;
-          node.innerHTML = 构建战斗下拉控件({
+          node.innerHTML = (candidates.length ? 构建战斗下拉控件({
             标签: '施放目标',
             当前值: 当前目标,
             属性名: 'target-name',
             选项列表: 目标选项,
+          }) : '') + (可等队友.length ? 构建战斗下拉控件({
+            标签: '出手次序',
+            当前值: 读取等待队友Id(),
+            属性名: 'wait-for',
+            选项列表: [{ 值: '', 文本: '按自己的次序' }, ...可等队友.map(ally => ({ 值: ally.id, 文本: '等' + ally.name + '出手' }))],
+          }) : '');
+          node.querySelectorAll('[data-wait-for]').forEach(button => {
+            button.title = button.getAttribute('data-wait-for')
+              ? '这名队友出手之后立刻放出选好的这一招；等的时候照常应对来招，队友先出手了或出不了手就按原来的次序。'
+              : '轮到自己就出手。';
+            button.addEventListener('click', () => {
+              const unitId = String(button.getAttribute('data-wait-for') || '').trim();
+              const 战斗状态 = window.BattleUI?.state || {};
+              战斗状态.waitFor = unitId ? { unitId, round: 当前战斗回合(战斗状态.combatData || {}) } : null;
+              renderUiTargetControls(action);
+            });
           });
           node.querySelectorAll('[data-target-name]').forEach(button => {
             button.addEventListener('click', () => {
@@ -3424,6 +3505,9 @@ class BattleUIComponent {
               selectedAction,
               selectedSkillActions: selectedAction ? [selectedAction] : [],
               selectedPreActions: [],
+              summonCommand: previousState.summonCommand || null,
+              summonCommandOpen: previousState.summonCommandOpen || null,
+              waitFor: previousState.waitFor || null,
               currentMode: previousState.currentMode || 'single_round',
               currentIntentMode,
               autoContinueConfig,
@@ -3550,7 +3634,54 @@ class BattleUIComponent {
             state.selectedSkillActions?.[state.selectedSkillActions.length - 1] || state.selectedAction,
           ].filter(Boolean);
           const sourceActions = Array.isArray(actions) && actions.length ? actions : fallbackActions;
-          return buildActionDeclarationEntry(sourceActions.at(-1) || null);
+          return 附加玩家战术选择(buildActionDeclarationEntry(sourceActions.at(-1) || null));
+        }
+
+        // 玩家的两个附加选择（Z71）：本回合的召唤物指令、等哪名队友先出手。都随主动作一起提交，不单独占行动。
+        function 附加玩家战术选择(declaration) {
+          const state = window.BattleUI?.state || {}, combatData = state.combatData || {};
+          if (!declaration || typeof declaration !== 'object') return declaration;
+          const actor = 读取玩家行动单位();
+          const order = state.summonCommand;
+          if (actor && order && Number(order.round) === 当前战斗回合(combatData) && 可下召唤指令(actor, order.summonId)) {
+            declaration.summonCommand = { summonId: order.summonId, order: order.order, ...(order.targetId ? { targetId: order.targetId } : {}) };
+          }
+          const waitId = 读取等待队友Id();
+          if (waitId && 允许等待队友(state.selectedAction)) declaration.waitFor = { unitId: waitId };
+          return declaration;
+        }
+
+        function 当前战斗回合(combatData = {}) {
+          return Number(combatData?.回合 || 0);
+        }
+
+        function 读取玩家行动单位() {
+          const state = window.BattleUI?.state || {};
+          const name = String(state.player?.name || '').trim();
+          return (name ? BATTLE_PREVIEW.findUnit(state.combatData || {}, name) : null) || state.combatData?.参战者?.team_player?.[0] || null;
+        }
+
+        function 可下召唤指令(actor, summonId) {
+          return BATTLE_PREVIEW.ownSummonsOf(window.BattleUI?.state?.combatData || {}, actor).some(unit => BATTLE_PREVIEW.unitId(unit) === summonId);
+        }
+
+        // 能等的只有自己这边、还站着、不是召唤物的队友；等不到（先出手了、倒了、被控住）就按原来的次序出手。
+        function 读取可等队友() {
+          const combatData = window.BattleUI?.state?.combatData || {}, actor = 读取玩家行动单位();
+          if (!actor) return [];
+          const actorId = BATTLE_PREVIEW.unitId(actor);
+          return (combatData?.参战者?.team_player || []).filter(unit => unit && BATTLE_PREVIEW.unitId(unit) !== actorId && !BATTLE_PREVIEW.isSummonUnit(unit) && BATTLE_PREVIEW.isBattleCapable(unit))
+            .map(unit => ({ id: BATTLE_PREVIEW.unitId(unit), name: 读取战斗单位名(unit) }));
+        }
+
+        function 读取等待队友Id() {
+          const state = window.BattleUI?.state || {};
+          const wait = state.waitFor;
+          return wait && Number(wait.round) === 当前战斗回合(state.combatData || {}) && 读取可等队友().some(ally => ally.id === wait.unitId) ? wait.unitId : '';
+        }
+
+        function 允许等待队友(action) {
+          return !!action && !/撤离|认输|提议罢手|冥想|佯装蓄力/.test(String(action.action_type || ''));
         }
 
         function 读取可提交战斗动作队列(state = {}) {
