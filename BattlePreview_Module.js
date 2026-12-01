@@ -12497,6 +12497,7 @@ function conditionSubject(condition = {}, actor = {}, target = {}, context = {})
     return ratio === null || !Number.isFinite(ratio) ? 1 : clamp(Math.sqrt(ratio), low, high);
   }
   // An effect's numbers and rounds as its caster's drive scales them on `targets` (the mean factor over them).
+  const driveScaledMemo = new WeakMap();
   function driveScaledEffect(effect = {}, actor = null, targets = []) {
     const directions = driveDirections(effect);
     const strength = directions.includes('效果强度'), lasting = directions.includes('持续时间');
@@ -12504,8 +12505,15 @@ function conditionSubject(condition = {}, actor = {}, target = {}, context = {})
     const list = (Array.isArray(targets) && targets.length ? targets : [actor]).filter(Boolean);
     const factor = list.reduce((sum, target) => sum + driveFactor(driveRatio(actor, target, effect), 0.5, 1.5), 0) / Math.max(1, list.length);
     if (Math.abs(factor - 1) <= 1e-9) return effect;
-    let scaled = strength ? scaleSkillEffectTree(effect, factor) : { ...effect };
+    // 性能（Z75）：推演对每一对单位都读，同一条效果同一个倍率只放大一次。
+    let memo = driveScaledMemo.get(effect);
+    if (!memo) driveScaledMemo.set(effect, memo = new Map());
+    let scaled = memo.get(factor);
+    if (scaled) return scaled;
+    scaled = strength ? scaleSkillEffectTree(effect, factor) : { ...effect };
     if (lasting && Number(effect?.持续回合) > 0) scaled = { ...scaled, 持续回合: Math.max(1, Math.round(Number(effect.持续回合) * factor)) };
+    if (memo.size >= 256) memo.clear();
+    memo.set(factor, scaled);
     return scaled;
   }
   // The caster's own drive on its skill's cost and windup (the first effect in it driving each).
@@ -14916,6 +14924,29 @@ function conditionSubject(condition = {}, actor = {}, target = {}, context = {})
     };
   }
 
+  // 属性修正挂在谁身上、按哪招认（来源技能）：结算与推演同一个写法。
+  function attributeSourceSkillId(skill = {}, effect = {}) {
+    return String(effect?.__来源技能ID || skill?.id || skill?.技能ID || skill?.魂技ID || skill?.name || skill?.魂技名 || skill?.技能名称 || '').trim();
+  }
+  // 挂一条属性修正（改 unit）：别人给的（每轴最多三个来源）→ foreign；自己同一招还在 → active；否则挂状态并按数值写面板。Z75（12-01）从结算里抽出来，推演的
+  // 维持选项（BattleDecision r20Imprint）也走这里——此前它只调 addState 那一步，面板比例一直是空的，属性增益在推演里记 0（11-16 起）。
+  function layAttributeModifier(unit, effect, source, tick = 0, actor = null, declaration = {}, castKey = '') {
+    const foreign = applyForeignAttributeModifier(unit, effect, source, tick);
+    if (foreign) return { foreign };
+    // R01 compares casts, not effects: other effects of the same cast (appended branches) still apply.
+    const ownCastOf = state => { try { return castIdentity(JSON.parse(String(state.状态ID || '').slice('本人辅助:'.length))[1]); } catch { return ''; } };
+    if (effect.原型 === '属性修正' && source.skillId && unitId(unit) === source.actorId &&
+      stateEntries(unit).some(([, state]) => state.原型 === '属性修正' && state.sourceActorId === source.actorId &&
+        state.sourceSkillId === source.skillId && ownCastOf(state) !== castIdentity(source.actionId) &&
+        Number(state.duration ?? state.持续回合 ?? 0) > 0)) return { active: true };
+    const sourced = ownAttributeStateIdentity(unit, effect, source) ? effect : { ...effect,
+      ...stateApplicationSourceNames(actor, declaration, effect), 来源动作ID: castKey };
+    const existing = findStateEntry(unit, sourced, source);
+    const previousDuration = existing ? Math.max(0, Number(existing[1]?.duration ?? existing[1]?.持续回合 ?? 0)) : 0;
+    const marginal = addState(unit, sourced, source.effectId, null, '', source);
+    return { sourced, existing, previousDuration, marginal, changes: existing ? null : applyStatModifier(unit, sourced, tick, source) };
+  }
+
   function applyStatModifier(unit, effect, currentTick = 0, source = {}) {
     const aliases = attributeStatAliases;
     const attributes = (Array.isArray(effect?.属性) ? effect.属性 : [effect?.属性])
@@ -17188,35 +17219,25 @@ function conditionSubject(condition = {}, actor = {}, target = {}, context = {})
           let evidence;
           const sourceSkill = context.declaration?.skill || {};
           const attributeSource = { actorId: unitId(context.actor), actionId: context.rootActionId, effectId: context.effectInstanceId,
-            skillId: String(scaledEffect.__来源技能ID || sourceSkill.id || sourceSkill.技能ID || sourceSkill.魂技ID || sourceSkill.name || sourceSkill.魂技名 || sourceSkill.技能名称 || '').trim() };
+            skillId: attributeSourceSkillId(sourceSkill, scaledEffect) };
           overlay.changeUnit(unitId(target), unit => {
-            const foreign = applyForeignAttributeModifier(unit, scaledEffect, attributeSource, Number(overlay.baseWorld?.当前世界tick ?? overlay.baseWorld?.当前tick ?? 0));
-            if (foreign) {
-              evidence = { ...buildEffectEvidence(scaledEffect, prototype, deriveStateCombatEffect(scaledEffect)), ...foreign,
+            const laid = layAttributeModifier(unit, scaledEffect, attributeSource, Number(overlay.baseWorld?.当前世界tick ?? overlay.baseWorld?.当前tick ?? 0),
+              context.actor, context.declaration, castIdentity(context?.declaration?.__castIdentity || context.rootActionId));
+            if (laid.foreign) {
+              evidence = { ...buildEffectEvidence(scaledEffect, prototype, deriveStateCombatEffect(scaledEffect)), ...laid.foreign,
                 applicationProbability, ownApplicationProbability: probabilityProfile.ownApplicationProbability,
                 ...outcomeDependencyEvidence(context, unitId(target)), projectedEffect: cloneValue(effect) };
               return;
             }
-            // R01 compares casts, not effects: other effects of the same cast (appended branches) still apply.
-            const ownCastOf = state => { try { return castIdentity(JSON.parse(String(state.状态ID || '').slice('本人辅助:'.length))[1]); } catch { return ''; } };
-            if (scaledEffect.原型 === '属性修正' && attributeSource.skillId && unitId(unit) === attributeSource.actorId &&
-              stateEntries(unit).some(([, state]) => state.原型 === '属性修正' && state.sourceActorId === attributeSource.actorId &&
-                state.sourceSkillId === attributeSource.skillId && ownCastOf(state) !== castIdentity(attributeSource.actionId) &&
-                Number(state.duration ?? state.持续回合 ?? 0) > 0)) {
+            if (laid.active) {
               evidence = { ...buildEffectEvidence(scaledEffect, prototype, deriveStateCombatEffect(scaledEffect)), reason: 'SAME_SKILL_ACTIVE', marginal: false, changes: [],
                 applicationProbability, ownApplicationProbability: probabilityProfile.ownApplicationProbability, ...outcomeDependencyEvidence(context, unitId(target)), projectedEffect: cloneValue(effect) };
               return;
             }
-            const sourcedAttribute = ownAttributeStateIdentity(unit, scaledEffect, attributeSource) ? scaledEffect : { ...scaledEffect,
-              ...stateApplicationSourceNames(context.actor, context.declaration, scaledEffect), 来源动作ID: castIdentity(context?.declaration?.__castIdentity || context.rootActionId) };
+            const { sourced: sourcedAttribute, existing, previousDuration, marginal } = laid;
             const stateSourceNames = sourcedAttribute === scaledEffect ? null
               : { 来源角色: sourcedAttribute.来源角色, 来源技能: sourcedAttribute.来源技能, 来源动作ID: sourcedAttribute.来源动作ID };
-            const existing = findStateEntry(unit, sourcedAttribute, attributeSource);
-            const previousDuration = existing
-              ? Math.max(0, Number(existing[1]?.duration ?? existing[1]?.持续回合 ?? 0))
-              : 0;
             const requestedDuration = Math.max(1, Number(scaledEffect?.持续回合 || 1));
-            const marginal = addState(unit, sourcedAttribute, context.effectInstanceId, null, '', attributeSource);
             evidence = existing
               ? {
                   ...buildEffectEvidence(scaledEffect, prototype, deriveStateCombatEffect(scaledEffect), {
@@ -17244,7 +17265,7 @@ function conditionSubject(condition = {}, actor = {}, target = {}, context = {})
                     prototype,
                     deriveStateCombatEffect(scaledEffect),
                   ),
-                  ...applyStatModifier(unit, sourcedAttribute, Number(overlay.baseWorld?.当前世界tick ?? overlay.baseWorld?.当前tick ?? 0), attributeSource),
+                  ...laid.changes,
                   ...(stateSourceNames ? { stateSourceNames } : {}),
                   applicationProbability,
                   ownApplicationProbability:
@@ -20633,7 +20654,8 @@ function conditionSubject(condition = {}, actor = {}, target = {}, context = {})
     let remainingShieldAbsorptionCap = Number.isFinite(Number(declaration?.shieldAbsorptionCap))
       ? Math.max(0, Number(declaration.shieldAbsorptionCap))
       : Number.POSITIVE_INFINITY;
-    return (target ? withMentalWear(actor, declaration, effects, null, [target]) : effects).filter(effect => effectConditionEnabled(effect, declaration?.worldSnapshot || {}, actor, target, { declaration })).reduce((sum, effect) => {
+    const driven = effects.some(effect => effect?.影响方向) ? effects.map(effect => driveScaledEffect(effect, actor, target ? [target] : [])) : effects;
+    return (target ? withMentalWear(actor, declaration, driven, null, [target]) : driven).filter(effect => effectConditionEnabled(effect, declaration?.worldSnapshot || {}, actor, target, { declaration })).reduce((sum, effect) => {
       if (String(effect?.原型 || '').trim() === '伤害结算' && target) {
         const expectedDamage = calculateBaseDamage(skillBoundEffect(effect, declaration?.skill), actor, target, projectionContext, {
           targetCount: declaration?.targetCount ?? declaration?.targetIds?.length,
@@ -20993,19 +21015,62 @@ function conditionSubject(condition = {}, actor = {}, target = {}, context = {})
   function releaseSkillEffectsOwn(actor, declaration, effects, actionRole) {
     if (String(declaration?.actionKind || '').trim().toUpperCase() !== 'RELEASE_SKILL' ||
         String(actionRole || declaration?.actionRole || '').trim().toUpperCase() === 'STATE_TICK') return effects;
+    return applyReleaseFactors(effects, releaseFactors(actor, declaration?.skill));
+  }
+  // 放出来的效果 = 技能写着的效果 × 掌控度 × 魂技消耗成长 × 香肠自用倍率（Z75，12-01）：倍率只在这里算，结算（releaseSkillEffects）与推演（releasedSkill）共用。
+  function releaseFactors(actor, skill) {
     const rules = root.__LWCS_C2_CONSUMER_RULES_V1__;
-    if (declaration?.skill?.技能掌控度 && typeof declaration.skill.技能掌控度 === 'object' && !Array.isArray(declaration.skill.技能掌控度)) {
+    let mastery = 1, sausage = 1;
+    if (skill?.技能掌控度 && typeof skill.技能掌控度 === 'object' && !Array.isArray(skill.技能掌控度)) {
       if (typeof rules?.计算技能掌控度完整度_V1 !== 'function' || typeof rules?.应用技能掌控度效果数组_V1 !== 'function') throw new Error('skill_mastery_runtime_missing');
-      effects = rules.应用技能掌控度效果数组_V1(effects, rules.计算技能掌控度完整度_V1(declaration.skill, actor));
+      mastery = rules.计算技能掌控度完整度_V1(skill, actor);
     }
-    const growth = soulSkillGrowthMultiplier(actor, declaration?.skill);
+    const growth = soulSkillGrowthMultiplier(actor, skill);
+    if (sausageSkill(skill) && typeof rules?.读取坚挺金苍蝇自用倍率_V1 === 'function' && typeof rules?.缩放技能效果数组_V1 === 'function') {
+      const ratio = rules.读取坚挺金苍蝇自用倍率_V1(actor).产物效果倍率;
+      if (ratio > 1) sausage = ratio;
+    }
+    return { mastery, growth, sausage };
+  }
+  function applyReleaseFactors(effects, { mastery, growth, sausage }) {
+    const rules = root.__LWCS_C2_CONSUMER_RULES_V1__;
+    if (mastery !== 1) effects = rules.应用技能掌控度效果数组_V1(effects, mastery);
     if (growth > 1 + 1e-9 && typeof rules?.放大魂技消耗成长效果数组_V1 === 'function') effects = rules.放大魂技消耗成长效果数组_V1(effects, growth);
-    if (String(declaration?.skill?.魂技名 || declaration?.skill?.name || '').trim() === '坚挺金苍蝇' ||
-        !/食物属性|香肠/.test([...(Array.isArray(declaration?.skill?.附带属性) ? declaration.skill.附带属性 : []),
-          declaration?.skill?.效果描述, declaration?.skill?.画面描述].map(value => String(value || '')).join('|'))) return effects;
-    if (typeof rules?.读取坚挺金苍蝇自用倍率_V1 !== 'function' || typeof rules?.缩放技能效果数组_V1 !== 'function') return effects;
-    const ratio = rules.读取坚挺金苍蝇自用倍率_V1(actor).产物效果倍率;
-    return ratio > 1 ? rules.缩放技能效果数组_V1(effects, ratio) : effects;
+    return sausage > 1 ? rules.缩放技能效果数组_V1(effects, sausage) : effects;
+  }
+  const sausageSkillMemo = new WeakMap();
+  function sausageSkill(skill) {
+    if (!skill || typeof skill !== 'object') return false;
+    let known = sausageSkillMemo.get(skill);
+    if (known === undefined) {
+      known = String(skill.魂技名 || skill.name || '').trim() !== '坚挺金苍蝇' &&
+        /食物属性|香肠/.test([...(Array.isArray(skill.附带属性) ? skill.附带属性 : []), skill.效果描述, skill.画面描述].map(value => String(value || '')).join('|'));
+      sausageSkillMemo.set(skill, known);
+    }
+    return known;
+  }
+  // 推演读的技能（格子、控制、应对、维持选项）：这个人现在放出它时的效果。同一倍率的共用一个对象（按技能对象的缓存照常命中）；
+  // 已经是放出来的不再乘。此前推演处处读技能写着的效果，结算 11-15 起乘成长（75 级 1.2～1.4、95 级 1.64，最大 2.52），伤害、治疗、护盾、增益都少算。
+  const releasedSkills = new WeakSet(), releasedSkillMemo = new WeakMap(), releasedSkillOfActor = new WeakMap();
+  function releasedSkill(actor, skill) {
+    if (!skill || typeof skill !== 'object' || !Array.isArray(skill._效果数组) || releasedSkills.has(skill)) return skill;
+    if (!skill.技能掌控度 && !skill._锚定消耗 && !sausageSkill(skill)) return skill;
+    let bySkill = actor && typeof actor === 'object' ? releasedSkillOfActor.get(actor) : null;
+    if (!bySkill && actor && typeof actor === 'object') releasedSkillOfActor.set(actor, bySkill = new Map());
+    const held = bySkill?.get(skill);
+    if (held && held.effects === skill._效果数组) return held.released;
+    const factors = releaseFactors(actor, skill), key = `${factors.mastery}|${factors.growth}|${factors.sausage}`;
+    let memo = releasedSkillMemo.get(skill);
+    if (!memo || memo.effects !== skill._效果数组) releasedSkillMemo.set(skill, memo = { effects: skill._效果数组, byKey: new Map() });
+    let released = memo.byKey.get(key);
+    if (!released) {
+      const effects = applyReleaseFactors(skill._效果数组, factors);
+      released = effects === skill._效果数组 ? skill : { ...skill, _效果数组: effects };
+      if (released !== skill) releasedSkills.add(released);
+      memo.byKey.set(key, released);
+    }
+    bySkill?.set(skill, { effects: skill._效果数组, released });
+    return released;
   }
 
   // Resolve before inventory debit: the selected physical batch, not the
@@ -28013,7 +28078,7 @@ function conditionSubject(condition = {}, actor = {}, target = {}, context = {})
     inventoryItemAvailable,
     DELIVERY_WINDUP, deliveryEaters, deliveryAccess, withDeliveryWindup, creationEatable, creationShares, deliveredEatDeclaration, receiveInventoryPortion, creationFirstPortionActive,
     inventoryUseEffects,
-    releaseSkillEffects, attachEffects,
+    releaseSkillEffects, attachEffects, releasedSkill, driveScaledEffect, layAttributeModifier, attributeSourceSkillId, stateApplicationSourceNames,
     soulSkillGrowthMultiplier,
     settleInventoryItemUse,
     creationInventoryStock,
