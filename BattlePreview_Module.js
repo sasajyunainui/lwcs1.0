@@ -1384,7 +1384,7 @@
   function UnitReads() {
     this.stats = null; this.maxima = null; this.pools = null; this.states = undefined; this.hpMax = undefined; this.order = undefined; this.incapacity = undefined; this.martial = undefined;
     this.basicWindup = undefined; this.releaseKey = undefined; this.pressure = undefined; this.dealing = undefined; this.taking = undefined; this.hitStates = undefined; this.immunity = undefined;
-    this.resistance = undefined; this.lockSpirit = undefined; this.answerWindow = undefined; this.bodyElement = undefined; this.wuxing = undefined; this.pressParts = undefined; this.surprise = undefined; this.dealCard = undefined; this.takeCard = undefined;
+    this.resistance = undefined; this.lockSpirit = undefined; this.answerWindow = undefined; this.bodyElement = undefined; this.wuxing = undefined; this.pressParts = undefined; this.surprise = undefined;
   }
   let readMemoStore = null;
   // 登记过的单位：只看它自己的派生量按名字各算一次（抓依赖、没登记的照旧现算）。
@@ -8187,59 +8187,16 @@
     projectionContext = null,
     options = {},
   ) {
-    const multiplier = Math.max(0, Number(options?.actionDamageMultiplier ?? 1)) * damageCoverageMultiplier(damageScopeOf(effect), Math.max(1, Math.floor(Number(options?.targetCount || 1))));
-    const drive = options?.resourceDriveEnabled !== false;
-    if (projectionContext !== null || readMemoOf(actor) === undefined || readMemoOf(target) === undefined || !effect || typeof effect !== 'object') return calculateDamageFormula(effect, actor, target, projectionContext, multiplier, drive, false, true);
-    const deal = unitOnce(actor, 'dealCard', dealCardOf), take = unitOnce(target, 'takeCard', takeCardOf);
-    if (deal === 0 || take === 0 || Number(effect.引爆倍率 || 0) > 0) return calculateDamageFormula(effect, actor, target, projectionContext, multiplier, drive, false, true);
-    const spec = damageSpecIdOf(effect);
-    let byPair = damageBySpec.get(spec);
-    if (byPair === undefined) damageBySpec.set(spec, byPair = new Map());
-    const key = deal * 67108864 + take;
-    let held = byPair.get(key);
-    if (held === undefined) { if (byPair.size >= 2000) byPair.clear(); byPair.set(key, held = []); }
-    for (let index = 0; index < held.length; index += 1) if (held[index].multiplier === multiplier && held[index].drive === drive) return held[index].value;
-    const value = calculateDamageFormula(effect, actor, target, projectionContext, multiplier, drive, false, true);
-    held.push({ multiplier, drive, value });
-    return value;
-  }
-  /* 性能（12-01，用户「主要看计算次数」）：伤害公式只认它读的那几个数。一次决策里 3000 多次伤害公式，真正不同的结果 400 来种——多个护盾、少点魂力这类
-     改动让单位对象变了，打它的伤害一个数都没变。两边和效果各编一个号（公式从这一边读的全部数拼成一串，相同的同号；效果对象一次决策要新造近千个，
-     数一样的只有几十种），三个编号都一样就直接取上次的值。
-     有限定条目的（限定元素 / 攻击类型 / 来源，要看效果与对方身份）编 0 号，照旧现算；引爆看目标身上的状态，引爆效果照旧现算。 */
-  const damageBySpec = new Map(), damageSpecIds = new WeakMap();
-  function damageSpecIdOf(effect) {
-    let id = damageSpecIds.get(effect);
-    if (id === undefined) {
-      damageSpecIds.set(effect, id = damageCardId(`E${classifyDamageType(effect.伤害类型)}|${effect.基础动作 === '普攻' ? 1 : 0}|${typeof effect.魂力强化 === 'boolean' ? effect.魂力强化 : ''}|${Number(effect.威力倍率 ?? effect.数值 ?? 0)}|${
-        Number(effect.对应等级)}|${Number(effect.攻击段数 ?? effect.段数 ?? 1)}|${flatPenetrationOf(effect)}|${healStrikeDamageShare(effect)}|${attackElementsOf(effect).join('')}|${mentalGuardApplies(effect) ? 1 : 0}`));
-    }
-    return id;
-  }
-  let damageCards = new Map(), damageCardSerial = 0;
-  function damageCardId(text) {
-    let id = damageCards.get(text);
-    if (id === undefined) {
-      if (damageCards.size >= 20000) { damageCards = new Map(); damageBySpec.clear(); }
-      damageCards.set(text, id = ++damageCardSerial);
-    }
-    return id;
-  }
-  const cardLevel = unit => `${Number(unit?.属性?.等级 ?? unit?.等级 ?? unit?.level ?? 0)}/${unitLevelOf(unit)}/${readEffectiveUnitLevel(unit)}`;
-  const cardExtreme = unit => counterElementTokens([unit?.极致属性, ...unitSpirits(unit).map(spirit => spirit.极致属性)]).join('');
-  function dealCardOf(unit) {
-    const dealing = unitOnce(unit, 'dealing', dealingOf);
-    if (dealing.limited.length) return 0;
-    const wuxing = unitOnce(unit, 'wuxing', wuxingElementsOf);
-    return damageCardId(`D${readCombatStat(unit, 'str')}|${readCombatStat(unit, 'men')}|${readCombatStat(unit, 'agi')}|${readResourceMax(unit, '魂力')}|${readResourceMax(unit, '精神力')}|${cardLevel(unit)}|${isSummonUnit(unit) ? 1 : 0}|${
-      dealing.multiplier}|${dealing.armorPen}|${basicSoulReady(unit, 'BASIC_ATTACK')}|${silverDragonLine(unit)}|${wuxing === null ? '' : wuxing.join('')}|${cardExtreme(unit)}`);
-  }
-  function takeCardOf(unit) {
-    const taking = unitOnce(unit, 'taking', takingOf);
-    if (taking.limited.length) return 0;
-    const guards = mentalGuardsOf(unit);
-    return damageCardId(`T${readCombatStat(unit, 'def')}|${readCombatStat(unit, 'men')}|${readResourceMax(unit, '魂力')}|${readResourceMax(unit, '精神力')}|${readHpMax(unit)}|${cardLevel(unit)}|${
-      taking.multiplier}|${taking.defenseStrip}|${taking.spiritStrip}|${unitOnce(unit, 'bodyElement', bodyElementOf)}|${cardExtreme(unit)}|${attributeIsolated(unit) ? 1 : 0}|${guards.length ? JSON.stringify(guards) : ''}`);
+    return calculateDamageFormula(
+      effect,
+      actor,
+      target,
+      projectionContext,
+      Math.max(0, Number(options?.actionDamageMultiplier ?? 1)) * damageCoverageMultiplier(damageScopeOf(effect), Math.max(1, Math.floor(Number(options?.targetCount || 1)))),
+      options?.resourceDriveEnabled !== false,
+      false,
+      true,
+    );
   }
 
   const flatPenetrationOf = effect => Math.max(0, Number(effect?.防穿 ?? effect?.穿透 ?? effect?.防御穿透 ?? 0));
