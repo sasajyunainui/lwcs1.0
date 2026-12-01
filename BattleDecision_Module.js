@@ -42530,19 +42530,23 @@
   }
   // 每种接法这一下的结果分布 outs：[[概率, 留下的份额（同 keep 的单位）], …]，概率合计 1、加权等于 keep（K7a 离线验证用，11-27，外部意见：
   // lands 不是「这一下扣血」的概率——对轰平手原招没落下却吃震伤，防御魂技的盾可以把整击吃掉）。只记录，不影响取舍。
+  // 性能（12-01）：各接法项同一个形状（字段齐、顺序同），按接法的份额用下标不用对象键。
+  const r20MeetOption = (kind, keep, share, lands, answer, back, price, outs, move = undefined, joint = undefined) => ({ kind, keep, share, lands, answer, back, price, outs, move, joint, loss: undefined });
+  const R20_ANSWER_KINDS = Object.freeze(Object.keys(R20_ANSWER_KIND_PRIOR)), R20_ANSWER_KIND_INDEX = new Map(R20_ANSWER_KINDS.map((kind, index) => [kind, index]));
+  const R20_ANSWER_KIND_WEIGHTS = R20_ANSWER_KINDS.map(kind => R20_ANSWER_KIND_PRIOR[kind]);
+  const R20_KIND_DEFEND = R20_ANSWER_KIND_INDEX.get('DEFEND'), R20_KIND_GUARD_SKILL = R20_ANSWER_KIND_INDEX.get('GUARD_SKILL'), R20_KIND_TAKE = R20_ANSWER_KIND_INDEX.get('TAKE');
   const r20Meet = (stand, weight, held = '', follow = null, light = false) => {
     if (stand.blocked) return { kind: 'NONE', keep: stand.soak, share: 1, lands: 1, defends: false, answer: 0, back: 0, outs: [[1, stand.soak]] };
     const guard = preview.applyGuardWeight(stand.guard, weight, stand.exhausted ? stand.unit : null);
     const options = [
-      { kind: 'DEFEND', keep: stand.soak * guard, share: guard, lands: 1, answer: preview.guardHolds(weight, guard * stand.soak) ? stand.catch : 0, back: 0, price: stand.defendPrice || 0,
-        outs: [[1, stand.soak * guard]] },
-      { kind: 'EVADE', keep: stand.soak * (1 - stand.dodge), share: 1 - stand.dodge, lands: 1 - stand.dodge, answer: stand.dodge * stand.catch, back: 0, price: stand.evadePrice || 0,
-        outs: [[stand.dodge, 0], [1 - stand.dodge, stand.soak]] },
+      r20MeetOption('DEFEND', stand.soak * guard, guard, 1, preview.guardHolds(weight, guard * stand.soak) ? stand.catch : 0, 0, stand.defendPrice || 0, [[1, stand.soak * guard]]),
+      r20MeetOption('EVADE', stand.soak * (1 - stand.dodge), 1 - stand.dodge, 1 - stand.dodge, stand.dodge * stand.catch, 0, stand.evadePrice || 0,
+        [[stand.dodge, 0], [1 - stand.dodge, stand.soak]]),
     ];
     // 卸力（T31）: priced as defending; off balance the opening is caught DEFLECT_CATCH_BONUS more often.
-    if (stand.deflect) options.push({ kind: 'DEFLECT', keep: stand.soak * stand.deflect.multiplier, share: stand.deflect.multiplier, lands: 1,
-      answer: stand.deflect.failed ? 0 : clamp(stand.catch + (stand.deflect.unbalance > 0 ? Number(preview.DEFLECT_CATCH_BONUS) || 0 : 0), 0, 1), back: 0, price: stand.defendPrice || 0,
-      outs: [[1, stand.soak * stand.deflect.multiplier]] });
+    if (stand.deflect) options.push(r20MeetOption('DEFLECT', stand.soak * stand.deflect.multiplier, stand.deflect.multiplier, 1,
+      stand.deflect.failed ? 0 : clamp(stand.catch + (stand.deflect.unbalance > 0 ? Number(preview.DEFLECT_CATCH_BONUS) || 0 : 0), 0, 1), 0, stand.defendPrice || 0,
+      [[1, stand.soak * stand.deflect.multiplier]]));
     if (held) { const chosen = options.find(option => option.kind === held) || options[0]; return { ...chosen, defends: chosen.kind === 'DEFEND' }; }
     // stand.theirs：来招整招伤害（r20RawHit），对轰按它比；没有时按格子份额 × 生命上限。
     const theirs = Number(stand.theirs) > 0 ? Number(stand.theirs) : Number(weight) > 0 ? Number(weight) * stand.hpMax : 0;
@@ -42557,8 +42561,8 @@
           : { keep: stand.soak * (1 - ratio), share: 1 - ratio, lands: 1, answer: 0, back: 0 };
       // 接战链 阶段 2d: thrown too late (1 − confidence) it comes to nothing and the hit lands whole, unguarded.
       const late = 1 - confidence;
-      options.push({ kind: 'CLASH', keep: confidence * met.keep + late * stand.soak, share: confidence * met.share + late,
-        lands: confidence * met.lands + late, answer: confidence * met.answer, back: confidence * met.back, price, move, outs: [[confidence, met.keep], [late, stand.soak]] });
+      options.push(r20MeetOption('CLASH', confidence * met.keep + late * stand.soak, confidence * met.share + late,
+        confidence * met.lands + late, confidence * met.answer, confidence * met.back, price, light ? null : [[confidence, met.keep], [late, stand.soak]], move));
       // 合力对轰（r20JointAllies）：队友出力 ≥ 来招 JOINT_CLASH_MIN_SHARE 的计入（人数上限 jointSlots），合计比 CLASH_WIN；
       // 赢：攻击者挨 合计 − 来招；平手：目标吃 震伤 ÷ 人数、攻击者挨 震伤 × 合计；输：目标吃差额。
       if (!stand.jointAllies?.length || !(stand.jointSlots > 0)) continue;
@@ -42570,25 +42574,25 @@
       const joint = jointRatio >= win ? { keep: 0, share: 0, lands: 0, answer: stand.catch, back: (total - theirs) / stand.attackerHpMax }
         : jointRatio > 1 / win ? { keep: stand.soak * shock / n, share: shock / n, lands: 0, answer: stand.catch, back: shock * total / stand.attackerHpMax }
           : { keep: stand.soak * (1 - jointRatio), share: 1 - jointRatio, lands: 1, answer: 0, back: 0 };
-      options.push({ kind: 'CLASH', joint: n, keep: confidence * joint.keep + late * stand.soak, share: confidence * joint.share + late,
-        lands: confidence * joint.lands + late, answer: confidence * joint.answer, back: confidence * joint.back, price, move, outs: [[confidence, joint.keep], [late, stand.soak]] });
+      options.push(r20MeetOption('CLASH', confidence * joint.keep + late * stand.soak, confidence * joint.share + late,
+        confidence * joint.lands + late, confidence * joint.answer, confidence * joint.back, price, light ? null : [[confidence, joint.keep], [late, stand.soak]], move, n));
     }
     // 换伤（推演—实际对账 11-23）：不挡，整招吃下，同时放一个来得及的伤害魂技打回去（应对时放魂技、不对轰）——实际应对里
     // 「放魂技」占 23～46%（敏攻吃强攻一下回第 3 魂技：推演 +0.31，对轰 −0.02），表里没有这项，就估成对轰（推演 47%、实际 9～13%），
     // 连带承受低估、反击高估。按它的把握（来不来得及）计，挨的照不应对算，没有反击。
     if (theirs > 0) for (const { strike, price, confidence = 1, move } of stand.strikes || []) {
       if (String(move?.actionKind || '').toUpperCase() !== 'RELEASE_SKILL' || !(strike > 0)) continue;
-      options.push({ kind: 'TRADE', keep: stand.soak, share: 1, lands: 1, answer: 0, back: confidence * strike / stand.attackerHpMax, price, move, outs: [[1, stand.soak]] });
+      options.push(r20MeetOption('TRADE', stand.soak, 1, 1, 0, confidence * strike / stand.attackerHpMax, price, light ? null : [[1, stand.soak]], move));
     }
     // 硬吃还手（11-24）：普攻换血，只对留在面前的近身来招（r20TradeBasic）。
-    if (theirs > 0 && Number(stand.tradeBasic) > 0) options.push({ kind: 'TRADE', keep: stand.soak, share: 1, lands: 1, answer: 0, back: Number(stand.tradeBasic) / stand.attackerHpMax, price: Number(stand.tradeBasicPrice) || 0, outs: [[1, stand.soak]] });
+    if (theirs > 0 && Number(stand.tradeBasic) > 0) options.push(r20MeetOption('TRADE', stand.soak, 1, 1, 0, Number(stand.tradeBasic) / stand.attackerHpMax, Number(stand.tradeBasicPrice) || 0, light ? null : [[1, stand.soak]]));
     for (const { stop, price } of stand.stops || []) {
-      options.push({ kind: 'PREEMPT', keep: stand.soak * (1 - stop), share: 1 - stop, lands: 1 - stop, answer: stop * stand.catch, back: 0, price, outs: [[stop, 0], [1 - stop, stand.soak]] });
+      options.push(r20MeetOption('PREEMPT', stand.soak * (1 - stop), 1 - stop, 1 - stop, stop * stand.catch, 0, price, light ? null : [[stop, 0], [1 - stop, stand.soak]]));
     }
     // 防御魂技应对 (r20GuardSkill): the hit cut, then what is left of it into the shield (a hit of unknown weight: the cut only).
     for (const { cut, shield, price } of stand.guards || []) {
       const hit = Number(weight) > 0 ? Number(weight) : 0, share = hit > 0 ? Math.max(0, hit * cut - shield) / hit : cut;
-      options.push({ kind: 'GUARD_SKILL', keep: stand.soak * share, share, lands: cut > 0 ? 1 : 0, answer: 0, back: 0, price, outs: [[1, stand.soak * share]] });
+      options.push(r20MeetOption('GUARD_SKILL', stand.soak * share, share, cut > 0 ? 1 : 0, 0, 0, price, light ? null : [[1, stand.soak * share]]));
     }
     // 接战链 阶段 2c: what the answer costs counts against it (r20AnswerPrice, on R20's value scale).
     const scale = Number(weight) > 0 ? Number(weight) : 1, ratioHp = stand.attackerHpMax / stand.hpMax;
@@ -42621,28 +42625,32 @@
     // ANSWER_PRIOR_MIX（11-24 对账：推演接法 对轰 31%、实际 7～17%，防御 21% / 43%；按每次应对平均的打回推演多 1.6～1.8 倍）：先验那
     // R20_ANSWER_PRIOR 份不再全压在公式首选上，按实际各接法的比例（R20_ANSWER_KIND_PRIOR，眼下没有的接法不算、余下的重新归一）分给各接法里
     // 最省的那项；没有观察记录时也这样混合。11-24 转正（对账、2×2 分叉、检验题三关）。
-    const counts = {};
-    for (const kind of observed || []) counts[kind] = (counts[kind] || 0) + 1;
-    const byKind = {};
-    // 防御类魂技单独对上（运行时 answerLog 记 GUARD_SKILL）；这人眼下没有这类选项时退回防御。GUARD_SKILL_MERGE 恢复并入防御。
-    const kindLoss = {};
-    for (let index = 0; index < options.length; index += 1) {
-      const option = options[index], kind = option.kind;
-      if (!byKind[kind] || losses[index] < kindLoss[kind] - 1e-12) { byKind[kind] = option; kindLoss[kind] = losses[index]; }
+    const seenKinds = [], seenCounts = [];
+    if (observed) for (let index = 0; index < observed.length; index += 1) {
+      const kind = String(observed[index]), at = seenKinds.indexOf(kind);
+      if (at < 0) { seenKinds.push(kind); seenCounts.push(1); } else seenCounts[at] += 1;
     }
-    byKind.GUARD_SKILL ||= byKind.DEFEND;
-    byKind.TAKE ||= { kind: 'TAKE', keep: stand.soak, share: 1, lands: 1, answer: 0, back: 0, price: 0, outs: [[1, stand.soak]] };
+    // 防御类魂技单独对上（运行时 answerLog 记 GUARD_SKILL）；这人眼下没有这类选项时退回防御。GUARD_SKILL_MERGE 恢复并入防御。
+    const byKind = new Array(R20_ANSWER_KINDS.length).fill(null), kindLoss = new Array(R20_ANSWER_KINDS.length).fill(0);
+    for (let index = 0; index < options.length; index += 1) {
+      const option = options[index], kind = R20_ANSWER_KIND_INDEX.get(option.kind);
+      if (byKind[kind] === null || losses[index] < kindLoss[kind] - 1e-12) { byKind[kind] = option; kindLoss[kind] = losses[index]; }
+    }
+    byKind[R20_KIND_GUARD_SKILL] ||= byKind[R20_KIND_DEFEND];
+    byKind[R20_KIND_TAKE] ||= r20MeetOption('TAKE', stand.soak, 1, 1, 0, 0, 0, light ? null : [[1, stand.soak]]);
     // parts: [接法项, 权重, 记账用的接法名]。
     const parts = [];
-    const usable = Object.entries(R20_ANSWER_KIND_PRIOR).filter(([kind]) => byKind[kind]);
-    const mass = usable.reduce((sum, [, weight]) => sum + weight, 0);
-    if (mass > 0) for (const [kind, weight] of usable) parts.push([byKind[kind], R20_ANSWER_PRIOR * weight / mass, kind]);
+    let mass = 0;
+    for (let kind = 0; kind < byKind.length; kind += 1) if (byKind[kind]) mass += R20_ANSWER_KIND_WEIGHTS[kind];
+    if (mass > 0) { for (let kind = 0; kind < byKind.length; kind += 1) if (byKind[kind]) parts.push([byKind[kind], R20_ANSWER_PRIOR * R20_ANSWER_KIND_WEIGHTS[kind] / mass, R20_ANSWER_KINDS[kind]]); }
     else parts.push([best, R20_ANSWER_PRIOR, best.kind]);
-    for (const [kind, count] of Object.entries(counts)) parts.push([byKind[kind] || best, count, kind]);
-    const total = parts.reduce((sum, [, weight]) => sum + weight, 0);
+    for (let index = 0; index < seenKinds.length; index += 1) { const kind = R20_ANSWER_KIND_INDEX.get(seenKinds[index]); parts.push([(kind === undefined ? null : byKind[kind]) || best, seenCounts[index], seenKinds[index]]); }
+    let total = 0;
+    for (let index = 0; index < parts.length; index += 1) total += parts[index][1];
     // COUNTER_SCALE：反击概率按各接法分别打折（对轰除外）再混合。
     let mixKeep = 0, mixShare = 0, mixLands = 0, mixAnswer = 0, mixBack = 0, mixDefend = 0;
-    for (const [option, weight] of parts) {
+    for (let index = 0; index < parts.length; index += 1) {
+      const option = parts[index][0], weight = parts[index][1];
       mixKeep += (Number(option.keep) || 0) * weight; mixShare += (Number(option.share) || 0) * weight; mixLands += (Number(option.lands) || 0) * weight;
       mixAnswer += (Number(option.answer) || 0) * (option.kind !== 'CLASH' ? counterScale : 1) * weight; mixBack += (Number(option.back) || 0) * weight;
       mixDefend += option.kind === 'DEFEND' ? weight : 0;
@@ -43703,6 +43711,8 @@
     const before = r20EnterScope(r20Scopes.get(plan?.base || facts) || null);
     try { return r20RaceCore(facts, own, plan, baseLedger); } finally { r20LeaveScope(before); }
   }
+  // 性能（12-01）：主循环里的大段各包成就地调用的小函数 (() => { … })()——整个函数字节码 5 万多，V8 只编到中间档，哪一处没见过的对象形状都让整个
+  // 函数退回解释执行（一局 14 次，再编要 60 毫秒），拆开后只有那一小段退回；推演每步 78 → 52 微秒。新写的大段也照此包（段内不许 return / 跳出外层循环）。
   function r20RaceCore(facts, own, plan = null, baseLedger = null) {
     r20Work.races += 1;
     const { sides, remaining, alive } = facts, count = sides.length, cover = facts.cover || null;
@@ -44060,7 +44070,7 @@
         fellAt[unit] = { at: time, mu: muIn[unit], vr: vrIn[unit], d: left[unit] - debt[unit], rate: dealt[unit] || 0, vrate: varIn[unit] || 0, net: (dealt[unit] || 0) - (mended[unit] || 0) };
         left[unit] = 0; surv[unit] = 0;
       }
-      if (pressUnits && step > 0) {
+      (() => { if (pressUnits && step > 0) {
         used.fill(0); topBy.fill(-1); topUsed.fill(0); judged.fill(0);
         for (let row = 0; row < count; row += 1) { partsBy[row].length = 0; distBy[row].length = 0; pressTransfers[row].length = 0; }
         besiegedBy.fill(0);
@@ -44077,7 +44087,7 @@
         // 剩余时间交给共用的 pressedOpportunityOutcome 判定、再按概率加权——先判定再平均。此前每个攻击者都当一定出手、占用直接相加，推演里被打的
         // 单位四成的步整次丢行动（press-band），实际丢行动少得多。transfers[row]：[[压制者, 概率]]。攻击者超过 6 个时退回一定出手。
         const transfers = pressTransfers;
-        for (let row = 0; row < Math.min(count, pressRows); row += 1) {
+        (() => { for (let row = 0; row < Math.min(count, pressRows); row += 1) {
           const seedHere = !pressSeen[row] && distBy[row].length === partsBy[row].length && (partsBy[row].length > 0 || seedBase[row] > 0 || plan?.pressSeed?.row === row);
           if (seedHere || distBy[row].length && distBy[row].length === partsBy[row].length) {
             // 按分布：瞄着它的攻击者各按进攻份额出手或不出手（混合），占用叠加成分布，每格交共用判定。丢掉的那份归按期望占用排第一的能接的压制者。
@@ -44085,7 +44095,7 @@
             const seedRow = seedHere && plan?.pressSeed?.row === row ? plan.pressSeed : null;
             if (seedHere) pressSeen[row] = 1;
             judged[row] = 1;
-            if (seedRow) {
+            (() => { if (seedRow) {
               const actor = seedRow.actor, speed = clamp((Number(pressAgility[actor]) || 1) / Math.max(1e-9, Number(pressAgility[row]) || 1), Number(preview.PRESS_SPEED_MIN) || 0.5, Number(preview.PRESS_SPEED_MAX) || 2);
               const formulaHit = pressWindup[actor] * speed * pressShare * clamp((Number(landTable.out?.[actor]?.[row]) || 0) / pressThreatBase, 0, 1);
               const answer = r20PressValues(pressUnits[row]?.__battleRuntime?.answerTimeLog, r20AnswerMoveShare(pressUnits[row]) * pressWindup[row]);
@@ -44098,7 +44108,7 @@
                 let base = mix; for (let n = 0; n < whole; n += 1) base = r20PressConv(base, one);
                 mix = frac > 1e-9 ? r20PressConv(base, one).map((value, at) => frac * value + (1 - frac) * base[at]) : base;
               }
-            }
+            } })();
             for (const [attacker, dist] of distBy[row]) r20PressBlend(mix, dist, clamp(Number(attackRate[attacker] ?? 1) * surv[attacker], 0, 1));
             const ranked = partsBy[row].slice().sort((a, b) => b[1] - a[1]).map(([attacker]) => ({ id: attacker, eligible: left[attacker] > 1e-9 }));
             if (seedRow && !ranked.some(entry => entry.id === seedRow.actor)) ranked.unshift({ id: seedRow.actor, eligible: left[seedRow.actor] > 1e-9 });
@@ -44133,9 +44143,9 @@
             continue;
           }
           pressEff[row] = effOf(pressBudget - used[row], pressWindup[row], basicOf(row));
-        }
+        } })();
         // 节奏转移（BattleRuntime 同规则）：被压掉的那份行动归占它时间最多的压制者。
-        for (let row = 0; row < Math.min(count, pressRows); row += 1) {
+        (() => { for (let row = 0; row < Math.min(count, pressRows); row += 1) {
           if (!partsBy[row].length && !judged[row]) continue;
           if (partsBy[row].length <= 6 || distBy[row].length === partsBy[row].length) {
             let lostShare = 0;
@@ -44150,8 +44160,8 @@
           const outcome = pressLost(pressBudget - used[row], row, ranked);
           if (outcome.lost && outcome.presserId !== null) pressEff[outcome.presserId] += 1;
           root.__LWCS_DECISION_DEBUG__?.onPressTransfer?.({ row, remaining: pressBudget - used[row], basic: basicOf(row), windup: pressWindup[row], eff: pressEff[row], lost: outcome.lost, to: outcome.presserId, time });
-        }
-      }
+        } })();
+      } })();
       // Which cells a pair reads now: a unit the candidate brought, the candidate's; a unit it changed, the candidate's
       // while that change lasts; anyone else the table's — from R20_LATE_ROUNDS on the table's late cells.
       const later = base.late && time >= R20_LATE_ROUNDS - 1e-9 ? base.late : base;
@@ -44207,7 +44217,7 @@
       // What each unit brings in a round, and what its enemies could land on it together.
       // 性能（11-30）：一对单位读哪张格子与先后无关（cells 两个方向同一张），每对只取一次；能不能出手按人先判好。
       for (let unit = 0; unit < count; unit += 1) { upNow[unit] = left[unit] > 1e-9; strikingNow[unit] = striking(unit); }
-      for (let unit = 0; unit < count; unit += 1) {
+      (() => { for (let unit = 0; unit < count; unit += 1) {
         worth[unit] = 0; latent[unit] = 0; pressed[unit] = 0; dealt[unit] = 0; mended[unit] = 0; hits[unit] = 0; aimed[unit] = -1; landed[unit] = 0;
         if (varIn) varIn[unit] = 0;
         if (!upNow[unit]) continue;
@@ -44224,7 +44234,7 @@
         }
         latent[unit] = most; pressed[unit] = sum;
         if (seen && strikingNow[unit]) worth[unit] = most;
-      }
+      } })();
       // 控制（11-16 行为检查目录第 58 题「面对控制先打控制者」：推演原先只按伤害与治疗出手，控制者只值它那点伤害）: a unit
       // with a control on an enemy keeps it up when what it keeps off (lock × the enemy's worth, a round) is more than the
       // share of its own actions it takes (lock ÷ stop of them × its own worth) — on the enemy it pays most against; held
@@ -44241,7 +44251,7 @@
         const rows = kept.crew.map(id => base.index?.get(String(id)));
         return rows.every(row => row !== undefined && striking(row) && pace[row] < 1) ? rows : null;
       };
-      for (let unit = 0; unit < count; unit += 1) {
+      (() => { for (let unit = 0; unit < count; unit += 1) {
         if (!striking(unit)) continue;
         let bestGain = 0, bestTarget = -1, bestPace = 0, bestCrew = [];
         for (let other = 0; other < count; other += 1) {
@@ -44261,7 +44271,7 @@
         heldShare[bestTarget] = 1 - (1 - heldShare[bestTarget]) * (1 - kept.lock);
         heldHard[bestTarget] = 1 - (1 - heldHard[bestTarget]) * (1 - kept.hard);
         ctlWorth[unit] = worth[unit] + bestGain;
-      }
+      } })();
       for (let unit = 0; unit < count; unit += 1) worth[unit] = ctlWorth[unit];
       const pickFocus = () => {
         const focus = {};
@@ -44294,7 +44304,7 @@
       // class pairs). The changed shares carry into the strikes, the help and the periodic HP of this step; the side turns
       // again with the worth they leave.
       offMul.fill(1); defMul.fill(1); tickAdd.fill(0); summonOut.fill(0); keptFree.fill(false);
-      if (injuryFold || soulFold) {
+      (() => { if (injuryFold || soulFold) {
         injuryFold?.apply();
         soulFold?.apply(time);
         for (let unit = 0; unit < count; unit += 1) {
@@ -44305,9 +44315,9 @@
         }
         if (lgRow && soulFold) { lgRow.dryOff = r20LedgerRow(soulFold.off); lgRow.dryDef = r20LedgerRow(soulFold.def); }
         if (lgRow && injuryFold) { lgRow.injOff = r20LedgerRow(injuryFold.off); lgRow.injDef = r20LedgerRow(injuryFold.def); if (injuryFold.now.some(v => v > 0)) lgRow.injNow = r20LedgerRow(injuryFold.now); }
-      }
+      } })();
       // Z31 方案 A：打它按已开（pressed 上面已乘过，这里只进 defMul，后面增益那段除掉它）
-      if (assist && Object.keys(focus).length >= 2) {
+      (() => { if (assist && Object.keys(focus).length >= 2) {
         const brings = {}, takesIn = {};
         for (let unit = 0; unit < count; unit += 1) if (left[unit] > 1e-9 && striking(unit)) brings[sides[unit]] = (brings[sides[unit]] || 0) + worth[unit] * free(unit);
         for (const side of Object.keys(focus)) takesIn[side] = pressed[focus[side].unit] || 0;
@@ -44329,7 +44339,7 @@
           for (let other = 0; other < count; other += 1) if (other !== at && sides[other] === sides[at] && rankOf[other] > second) second = rankOf[other];
           return Math.max(first.rank * def, second) / first.rank;
         };
-        for (let unit = 0; unit < count; unit += 1) {
+        (() => { for (let unit = 0; unit < count; unit += 1) {
           // The deciding unit's action this round is the one being valued (a summon or a buff cast now): it keeps nothing else up
           // before the round ends — else every other action of its looked as good, with the same summon called for free at 0.
           if (!assist[unit] || !striking(unit) || pace[unit] > 0 || unit === (base.actorRow ?? -1) && time < 1 - 1e-9) continue;
@@ -44339,7 +44349,7 @@
           let best = 0, pick = null, up = 0;
           // Z44-1 方案 A：别人不带伤害那份里维持增益的份额（supportShare）不再从出手里扣，只有超出的部分（paid）扣；全由它出时门槛就是收益 > 0。
           const spare = supportShare[unit];
-          for (const option of assist[unit]) {
+          (() => { for (const option of assist[unit]) {
             // 轮到自己决策的人，基准里不算「我以后会召」（Z73）：算上的话「先普攻、下回合再召」和「现在召」在推演里一样好，现在召还多扣一份魂力价，
             // 就一直拖着不召（z73 3v3 种子 1：两招召唤整局没放）。别人以后会召照算。
             if (option.hosted && unit === base.actorRow) continue;
@@ -44355,7 +44365,7 @@
             const group = option.group === true && !self;
             let groupGain = 0, groupOwn = 0, groupUp = 0, groupTos = null;
             const priceOf = able => able * Math.min(paid, pressEff[unit]) * (1 - heldShare[unit]) * surv[unit] * (burst ? burst[unit] : 1) * worth[unit] / ownOut + able * option.pace * crewWorth / ownOut;
-            for (let to = self ? unit : 0, last = self ? unit : count - 1; to <= last; to += 1) {
+            (() => { for (let to = self ? unit : 0, last = self ? unit : count - 1; to <= last; to += 1) {
               if (!(left[to] > 1e-9) || (!self && (sides[to] === mine) !== ally)) continue;
               // The candidate's own lasting change on that unit is in its cells already, and so is a state of the change it still has up.
               // 只挡候选挂上的同名改变（它已在格子里）：此前只要那人被候选改过（出手者花了资源也算、一直算到推演结束），谁都不能再给他挂任何持续效果——
@@ -44388,7 +44398,7 @@
               gain = gain * option.chance * able - priceOf(able);
               if ((info.ends[to] || 0) > time + 1e-9) up = Math.max(up, gain);
               else if (gain > best) { best = gain; pick = [option, to, crew]; }
-            }
+            } })();
             // 群体的防一起变：所有人都乘过之后再看对方最好的那个目标。
             if (group && groupTos) {
               const def = parts.reduce((product, part) => part.self ? product : product * part.def, 1), side = sides[groupTos[0]], first = focus[side];
@@ -44402,7 +44412,7 @@
               const able = affordOf(option, mine), gain = (groupTos ? groupGain + groupOwn : groupUp) * option.chance * able - priceOf(able);
               if (!groupTos) up = Math.max(up, gain); else if (gain > best) { best = gain; pick = [option, groupTos, crew]; }
             }
-          }
+          } })();
           // In its side's hits (the scale of worth).
           if (!pick) { if (up > 0) { worth[unit] += up * ownOut; kept = true; if (lgStep) (lgStep.keepUp ||= []).push({ unit: lgId(unit), already: r20LedgerNum(up) }); } continue; }
           const [option, reach, crew] = pick, able = affordOf(option, mine), chanceNow = option.chance * able, tos = Array.isArray(reach) ? reach : [reach], to = tos[0];
@@ -44421,19 +44431,19 @@
           }
           worth[unit] += best * ownOut;
           kept = true;
-        }
+        } })();
         if (kept) {
           // 受伤的那份上面已乘进 worth / pressed，这里只乘增益改变的部分
           for (let unit = 0; unit < count; unit += 1) { worth[unit] *= offMul[unit] / wearOff[unit]; pressed[unit] *= defMul[unit] / wearDef[unit]; }
           focus = pickFocus();
         }
-      }
+      } })();
       const sideNames = Object.keys(focus);
       if (sideNames.length < 2) break;
       // 破防（11-16 第 58 题：生成的控制系多是迟缓、判定修正、标记）: a unit not keeping a control up may keep a 破防 on the
       // enemy its side turns on, when what its allies then land past that enemy's guard (expose × their hits × what the
       // enemy keeps off them) is more than the share of its own actions that takes.
-      for (let unit = 0; unit < count; unit += 1) {
+      (() => { for (let unit = 0; unit < count; unit += 1) {
         if (!striking(unit) || pace[unit] > 0 || keptFree[unit]) continue;
         const foe = sideNames.find(side => side !== sides[unit]), target = focus[foe].unit;
         const kept = cells(unit, target).control?.[unit]?.[target];
@@ -44449,7 +44459,7 @@
           if (paceWhy) paceWhy[unit] = 10;
           exposed[target] = 1 - (1 - exposed[target]) * (1 - kept.expose);
         }
-      }
+      } })();
       // A hit on a unit under 护卫 lands on its guard while the guard stands, can act and the state lasts (r20Cover).
       const struck = row => { const by = cover?.[row];
         if (!(by && by.row >= 0 && time < by.until - 1e-9 && left[by.row] > 1e-9 && acting(by.row))) return row;
@@ -44459,7 +44469,7 @@
       if (srcHit) for (const row of srcHit) row.fill(0);
       // 对账：已有状态的每回合结算（tick，见上）在清零后补记到「持续」一栏（11-25：此前清零在后，持续一栏永远是 0）。
       if (srcHit && tick) for (let unit = 0; unit < count; unit += 1) if (left[unit] > 1e-9 && tick[unit] < 0 && !(tickRounds && time >= tickRounds[unit] - 1e-9)) srcHit[unit][5] -= tick[unit];
-      for (let unit = 0; unit < count; unit += 1) {
+      (() => { for (let unit = 0; unit < count; unit += 1) {
         if (!striking(unit)) continue;
         const foe = sideNames.find(side => side !== sides[unit]), ally = focus[sides[unit]].unit;
         // 分工（r20RaceRoleSets）：集火目标不在自己分工里，就打分工里排序最高的（还站着的）。
@@ -44519,7 +44529,7 @@
         const observedStrikes = observed;
         let exchange = strike > 0 && (observedStrikes || !(help > strike / Math.max(1e-6, hitRate[unit]))) ? open(target) : null;
         if (idleWhy) idleWhy[unit] = !(strike > 0) ? (!(rawStrike > 0) ? (Number(cells(unit, target).out?.[unit]?.[target]) > 0 ? 6 : 1) : !(share > 0) ? (!(pressEff[unit] > 0) ? 4 : heldShare[unit] >= 1 - 1e-9 ? 7 : paceWhy?.[unit] || 8) : 5) : exchange ? 0 : 2;
-        if (exchange && !(strike + exchange.more > exchange.taken)) {
+        (() => { if (exchange && !(strike + exchange.more > exchange.taken)) {
           let best = 0;
           const lgKeep = lgStep ? { ...lgStep.u[unit], unfavorable: true } : null;
           // 按记录估份额的人（不是行动者本人、有出手记录）找不到更划算的目标时照样打（11-23 对账：推演里对手 42% 的出手时间「交换不划算」
@@ -44527,7 +44537,7 @@
           const keep = (unit !== rateActor) && Array.isArray(rateUnits?.[unit]?.__battleRuntime?.attackLog) && rateUnits[unit].__battleRuntime.attackLog.length > 0
             ? { exchange, strike, target } : null;
           exchange = null;
-          for (let aim = 0; aim < count; aim += 1) {
+          (() => { for (let aim = 0; aim < count; aim += 1) {
             const other = struck(aim);
             if (other === target || sides[other] === sides[unit] || !(left[aim] > 1e-9) || !inRole(aim)) continue;
             // 换目标也照乘进攻份额与观察校准（此前换了目标就丢了份额）。
@@ -44543,11 +44553,11 @@
                 hitRate: hitRate[unit], observed: observedRatio(unit, other), count: 1, strike: hit }, lgIds, lgCtx(cells(unit, other), unit, other), lg),
                 target: lgId(other), why: '换目标（原目标交换不划算）', siege: null, switchCost: r20LedgerNum(switchCost(other)), note: '换目标这一下没乘每回合次数与围攻' };
             }
-          }
+          } })();
           if (!exchange && keep) { ({ exchange, strike, target } = keep); if (lgStep) lgStep.u[unit] = { ...lgKeep, kept: '交换不划算也照打（记录的份额已含不打的部分）' }; }
-        }
+        } })();
         if (idleWhy && !exchange && idleWhy[unit] === 0) idleWhy[unit] = 3;
-        if (!exchange) { if (help > 0) { mended[ally] += help; aimed[unit] = ally; landed[unit] = -help; if (lgStep) lgStep.u[unit].help = { ally: lgId(ally), amount: r20LedgerNum(help) }; } }
+        (() => { if (!exchange) { if (help > 0) { mended[ally] += help; aimed[unit] = ally; landed[unit] = -help; if (lgStep) lgStep.u[unit].help = { ally: lgId(ally), amount: r20LedgerNum(help) }; } }
         else {
           // 交锋按次（TAKEN_SHARE，11-25 对账：一例对手进攻挨行动者反击推演 0.055/回合、实际约 0.006——exchange 是「每打一下」引出的收支，
           // 这一行的 strike 已乘出手份额 share × 伤害份额 × 每回合次数，more / taken 却按每回合整下算，被压、拖尾、少出手的人照样挨满反击）：
@@ -44633,8 +44643,8 @@
           }
           // 开发钩子（对账）：推演每一步谁打谁、落下多少、自己挨回多少（按步，未乘步长）。
           root.__LWCS_DECISION_DEBUG__?.onRaceHit?.({ unit, target, ward, strike, more, taken, openTaken, time });
-        }
-      }
+        } })();
+      } })();
       for (let unit = 0; unit < count; unit += 1) {
         lastAimed[unit] = landed[unit] > 0 ? aimed[unit] : -1;
         if (aimed[unit] !== aimPrev[unit]) { aimPrev[unit] = aimed[unit]; aimStart[unit] = time; }
@@ -44651,7 +44661,7 @@
         for (let unit = 0; unit < count; unit += 1) if (!plan.firstAim[unit] && landed[unit] > 0 && aimed[unit] >= 0) plan.firstAim[unit] = { aim: aimed[unit], at: Number(time.toFixed(3)) };
       }
       // The summons kept called strike the enemy their side turns on.
-      if (assist) for (let unit = 0; unit < count; unit += 1) {
+      (() => { if (assist) for (let unit = 0; unit < count; unit += 1) {
         if (!(summonOut[unit] > 0) || !(left[unit] > 1e-9)) continue;
         const foe = sideNames.find(side => side !== sides[unit]), target = foe !== undefined ? struck(focus[foe].unit) : -1;
         if (target >= 0 && left[target] > 1e-9) {
@@ -44659,7 +44669,7 @@
           if (lgStep) (lgStep.summon ||= []).push({ from: lgId(unit), target: lgId(target), out: r20LedgerNum(summonOut[unit]), def: r20LedgerNum(defMul[target]), surv: r20LedgerNum(surv[unit]),
             amount: r20LedgerNum(summonOut[unit] * defMul[target] * surv[unit]) });
         }
-      }
+      } })();
       // The periodic HP the kept changes bring (r20Assists tick).
       if (assist) for (let unit = 0; unit < count; unit += 1) {
         if (!(left[unit] > 1e-9) || !tickAdd[unit]) continue;
@@ -44667,7 +44677,7 @@
       }
       let stepTime = nextChange - time;
       const falls = new Array(count).fill(Infinity), floored = new Array(count).fill(false);
-      for (let unit = 0; unit < count; unit += 1) {
+      (() => { for (let unit = 0; unit < count; unit += 1) {
         hpFalls[unit] = Infinity;
         if (!(left[unit] > 1e-9)) continue;
         const net = dealt[unit] - mended[unit];
@@ -44691,7 +44701,7 @@
         }
         if (stam && Number.isFinite(stam[unit]) && dealt[unit] > 1e-9) falls[unit] = Math.min(falls[unit], ((sh?.[unit] || 0) + stam[unit] / r20Injury) / dealt[unit]);
         stepTime = Math.min(stepTime, falls[unit]);
-      }
+      } })();
       stepTime = Math.min(stepTime, tailStep);
       if (!(stepTime > 0) || !Number.isFinite(stepTime)) break;
       const upStep = left.map(value => value > 1e-9);
@@ -44700,7 +44710,7 @@
       // 倒下那一整步记成了「已倒」，两回合窗口的已倒时长多算约 1.5 倍、出手时间少算）。
       const traceUp = plan?.falls ? left.map(value => value > 1e-9) : null;
       const strikingStep = unit => traceUp[unit] && !(denied && time < denied[unit]) && !(busy && time < busy[unit]) && !(idle && time < idle[unit]);
-      for (let unit = 0; unit < count; unit += 1) {
+      (() => { for (let unit = 0; unit < count; unit += 1) {
         const net = dealt[unit] - mended[unit];
         if (!(left[unit] > 1e-9)) continue;
         if (net > 1e-9) {
@@ -44723,17 +44733,17 @@
           stam[unit] = Math.max(0, stam[unit] - r20Injury * past);
           if (!(stam[unit] > 1e-9)) { if (stamOut && left[unit] > 1e-9) stamOut[unit] = true; if (stamFell && left[unit] > 1e-9) stamFell[unit] = true; left[unit] = 0; }
         }
-      }
+      } })();
       // 受击解除：这一步掉了血（护盾全吃下的不算）的心神控制中的人，按「这一步至少被打中一下」的概率 1 − (1 − R20_WAKE_LAND)^(来袭数 × 步长)
       // 把控制期缩回到解不掉的那部分（期望写法，同 BattlePreview wakeOnHit 按落下份额留状态）。
-      if (leftBefore) for (let unit = 0; unit < count; unit += 1) {
+      (() => { if (leftBefore) for (let unit = 0; unit < count; unit += 1) {
         if (!wakeable(unit) || !(leftBefore[unit] - left[unit] > 1e-9)) continue;
         const wake = 1 - (1 - R20_WAKE_LAND) ** Math.max(1e-6, Math.max(1, hits[unit]) * stepTime);
         if (deniedFixed && denied[unit] > time + 1e-9) { const to = Math.max(time + stepTime, Math.min(denied[unit], deniedFixed[unit] || 0)); denied[unit] -= wake * Math.max(0, denied[unit] - to); }
         if (untilFixed && Number.isFinite(until[unit]) && until[unit] > time + 1e-9) { const to = Math.max(time + stepTime, untilFixed[unit]); until[unit] -= wake * Math.max(0, until[unit] - to); }
         root.__LWCS_DECISION_DEBUG__?.onRaceWake?.({ unit, wake, time, stepTime });
-      }
-      for (let unit = 0; unit < count; unit += 1) {
+      } })();
+      (() => { for (let unit = 0; unit < count; unit += 1) {
         if (!standingBefore[unit] || left[unit] > 1e-9) continue;
         let finisher = -1;
         for (let other = 0; other < count; other += 1) {
@@ -44745,14 +44755,14 @@
         if (!(owed > 0)) continue;
         left[finisher] = Math.max(0, left[finisher] - owed);
         if (stam && Number.isFinite(stam[finisher])) stam[finisher] = Math.max(0, stam[finisher] - r20Injury * owed);
-      }
+      } })();
       // 同上：前两回合每人承受的（与实际「这回合扣掉行动者本手 + 下回合」同口径，含行动者下回合的出手）。
       if (plan?.falls && time < 2 - 1e-9) {
         const part2 = Math.min(stepTime, 2 - time) * (plan.traceWeight ?? 1), acc2 = plan.dealt2 ||= new Array(count).fill(0);
         for (let unit = 0; unit < count; unit += 1) acc2[unit] += dealt[unit] * part2;
       }
       // 同上：推演时间 1～3（对应实际下回合、下下回合）每人打出的（按打向谁）、在出手的时间、进攻份额——拆「出手次数」与「每次打多疼」。
-      if (plan?.falls && time + stepTime > 1 + 1e-9 && time < 3 - 1e-9) {
+      (() => { if (plan?.falls && time + stepTime > 1 + 1e-9 && time < 3 - 1e-9) {
         const part = (Math.min(time + stepTime, 3) - Math.max(time, 1)) * (plan.traceWeight ?? 1), acc = plan.window13 ||= { to: Array.from({ length: count }, () => ({})), acts: new Array(count).fill(0), rate: attackRate.slice(), count: countOf.slice(), hold: new Array(count).fill(0), help: new Array(count).fill(0), free: new Array(count).fill(0), aim: new Array(count).fill(0) };
         for (let unit = 0; unit < count; unit += 1) {
           if (strikingStep(unit)) acc.acts[unit] += part;
@@ -44770,7 +44780,7 @@
           else if (strikingStep(unit) && idleWhy) (acc.why ||= Array.from({ length: count }, () => new Array(11).fill(0)))[unit][idleWhy[unit]] += part;
           if (aimed[unit] >= 0 && landed[unit] > 0 && sides[aimed[unit]] !== sides[unit]) acc.to[unit][aimed[unit]] = (acc.to[unit][aimed[unit]] || 0) + landed[unit] * part;
         }
-      }
+      } })();
       // 对账用：推演时间 0～1（实际决策回合余下）与 1～2（下一回合）每人挨的按来源（srcHit）。
       if (srcHit) for (const [from, to, key] of [[0, 1, 'src01'], [1, 2, 'src12']]) {
         if (!(time + stepTime > from + 1e-9 && time < to - 1e-9)) continue;
@@ -44786,7 +44796,7 @@
         }
       }
       // 推演—实际对账（只在理由记录重算时）：第一整回合里每人承受、回复、被按住、发挥、打向各人的量，与回合末的体力、护盾、生命。
-      if (plan?.falls && !plan.round1?.sealed && time < 1 - 1e-9) {
+      (() => { if (plan?.falls && !plan.round1?.sealed && time < 1 - 1e-9) {
         const part = Math.min(stepTime, 1 - time) * (plan.traceWeight ?? 1), acc = plan.round1 ||= { dealt: new Array(count).fill(0), mended: new Array(count).fill(0), held: new Array(count).fill(0),
           eff: new Array(count).fill(0), acts: new Array(count).fill(0), to: Array.from({ length: count }, () => ({})) };
         for (let unit = 0; unit < count; unit += 1) {
@@ -44795,7 +44805,7 @@
           if (aimed[unit] >= 0 && landed[unit] > 0) acc.to[unit][aimed[unit]] = (acc.to[unit][aimed[unit]] || 0) + landed[unit] * part;
         }
         if (time + stepTime >= 1 - 1e-9 && (!acc.left || (plan.traceWeight ?? 1) >= 0.5)) { acc.left = left.slice(); acc.stam = stam ? stam.slice() : null; acc.shield = sh ? sh.slice() : null; acc.charges = charges.slice(); }
-      }
+      } })();
       // Who goes first: the flow gives a unit that falls about half of its last round; in turns it acts that round if
       // it goes before those who bring it down, and not at all if after them. The difference goes to whom it aimed at.
       for (let unit = 0; unit < count; unit += 1) {
@@ -44811,7 +44821,7 @@
       }
       // DEBUG：步末——步长与截步的候选（下一次变化 next、拖尾封顶 tailStep、各人按当前速率倒下 falls）、每人每轮挨的 dealt、回复 mended、
       // 剩余 left、倒下概率 fall、拖尾欠账 debt、没打敌人的原因 idle。
-      if (lgRow) {
+      (() => { if (lgRow) {
         const why = unit => !(lgRow.left0[unit] > 1e-9) ? '已倒' : denied && time < denied[unit] ? '没轮到或被打断' : busy && time < busy[unit] ? '在出招（前摇）'
           : idle && time < idle[unit] ? '让过这一回合' : idleWhy ? R20_LEDGER_IDLE[idleWhy[unit]] || String(idleWhy[unit]) : '';
         // 系数链窗口之外的步只留常用的整列数（挨的、回复、剩余、倒下概率、拖尾欠账、没打敌人的原因）。
@@ -44824,7 +44834,7 @@
           tick: tick ? r20LedgerRow(tick) : null, tickAdd: r20LedgerRow(tickAdd), off: r20LedgerRow(offMul), def: r20LedgerRow(defMul), summonOut: r20LedgerRow(summonOut),
           press: r20LedgerRow(pressEff), ...(paceWhy ? { paceWhy: paceWhy.map(code => ({ 8: '维持控制', 9: '维持增益或召唤', 10: '维持破防' })[code] || '') } : {}),
           idle: Array.from({ length: count }, (value, unit) => why(unit)) });
-      }
+      } })();
       time += stepTime;
       // 出招记录（plan.falls，只在记录重算时给）: who falls when in the flow.
       if (plan?.falls) for (let unit = 0; unit < count; unit += 1) if (!(left[unit] > 1e-9) && !plan.falls.some(entry => entry.row === unit)) plan.falls.push({ row: unit, time: Number(time.toFixed(2)) });
@@ -44834,7 +44844,7 @@
         if (Number.isFinite(stam[cut.row]) && left[cut.row] > 1e-9) stam[cut.row] *= cut.factor;
       });
       // A charge released: it lands if its caster still stands.
-      if (strikes) for (; released < strikes.length && strikes[released].at <= time + 1e-9; released += 1) {
+      (() => { if (strikes) for (; released < strikes.length && strikes[released].at <= time + 1e-9; released += 1) {
         const strike = strikes[released];
         // 守护挡大招（11-22，检查目录第 36 题）：敌方的蓄力一击落在被掩护的人身上时由守护者承受（struck），伤害按出手者平时打两人的输出之比换算
         // （守护者防御更高就少掉）；此前蓄力一击直接扣在原目标头上，守护挡不了大招。自身反噬不转。
@@ -44855,8 +44865,8 @@
           if (left[to] + landing < 0) debt[to] += -(left[to] + landing);
           left[to] = Math.max(0, left[to] + landing);
         }
-      }
-      {
+      } })();
+      (() => { {
         // 这一步倒下的（按生命）：记下倒下时的状态与这一步的速率。
         for (let unit = 0; unit < count; unit += 1) if (upStep[unit] && !(left[unit] > 1e-9) && !fellAt[unit] && !stamFell[unit])
           fellAt[unit] = { at: time, mu: muIn[unit], vr: vrIn[unit], d: left[unit] - debt[unit], rate: dealt[unit], vrate: varIn[unit], net: dealt[unit] - mended[unit] };
@@ -44869,7 +44879,7 @@
           surv[unit] = left[unit] > 1e-9 ? 1 - fall : 0;
         }
         const pair = Object.values(down);
-        if (pair.length === 2) {
+        (() => { if (pair.length === 2) {
           const now = pair[0] + pair[1] - pair[0] * pair[1];
           const mine = down[own] ?? 0, theirs = pair[0] + pair[1] - mine;
           if (now > decided) {
@@ -44889,11 +44899,11 @@
             discountMass += (now - decided) * R20_RACE_DISCOUNT ** time; decided = now;
           }
           ownDown = Math.max(ownDown, mine); foeDown = Math.max(foeDown, theirs);
-        }
+        } })();
         // 对账用（只在理由记录重算时）：推演时间 2、4（实际下回合末、第三回合末）每人已倒下的概率。
         if (plan?.falls) for (const [at, key] of [[2, 'pfall2'], [4, 'pfall4']]) if (!plan[key] && time >= at - 1e-9) plan[key] = Array.from({ length: count }, (value, unit) =>
           oddsAt(unit, at, dealt[unit], varIn[unit], dealt[unit] - mended[unit], at - time).fall);
-      }
+      } })();
     }
     if (plan?.round1) plan.round1.sealed = true;
     if (plan?.falls) for (const [at, key] of [[2, 'pfall2'], [4, 'pfall4']]) if (!plan[key]) plan[key] = Array.from({ length: count }, (value, unit) => oddsAt(unit, at, 0, 0, 0, at - time).fall);
