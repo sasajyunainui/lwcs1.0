@@ -1,6 +1,6 @@
 /* 此文件由 Build_Runtime_Bundles.cjs 生成，禁止直接编辑。 */
 ;
-/* sources-sha256: MVU_Skill_Runtime.js:c787289985d7fa1caf31a335ecf96b6e3abbf51c6ae62143b5e3a7da58b1b6e3|MVU_Schema_Runtime.js:647d5e91b7c32b1f7479e06ae03b61f221c9a60064a3ab72917badbbfc74e655|BattlePreview_Module.js:015f943c4e378a7b17f37cc306878f7ccd3e5285776ad8893fac7f8eaa062abc|BehaviorDecisionPipeline_Module.js:c5bf45e392869a6ab1e0f7c46d9b3277f1517f3e7f090e7fdd8f58a360cb47f7|BattleDecision_Module.js:1b77920ae63c5ee08226a640c56e675315d5c06636e2905fe364d6d5b53db5f7|BattleRuntime_Module.js:c42baa9c3b67c630ec461f925dd49130348ffee2f7fbcaebed68758f34edc596 */
+/* sources-sha256: MVU_Skill_Runtime.js:c787289985d7fa1caf31a335ecf96b6e3abbf51c6ae62143b5e3a7da58b1b6e3|MVU_Schema_Runtime.js:647d5e91b7c32b1f7479e06ae03b61f221c9a60064a3ab72917badbbfc74e655|BattlePreview_Module.js:015f943c4e378a7b17f37cc306878f7ccd3e5285776ad8893fac7f8eaa062abc|BehaviorDecisionPipeline_Module.js:c5bf45e392869a6ab1e0f7c46d9b3277f1517f3e7f090e7fdd8f58a360cb47f7|BattleDecision_Module.js:1b77920ae63c5ee08226a640c56e675315d5c06636e2905fe364d6d5b53db5f7|BattleRuntime_Module.js:36686b803419b19e8b3e4b102953f734585db3c5dc9a50ac3784bf7c287b04c9 */
 ;
 /* source: MVU_Skill_Runtime.js */
 // 从 MVU.js 机械拆分：技能机制注册表、技能生成、COST、预算、技能编译、基础属性与派生结算。
@@ -145604,6 +145604,9 @@ function conditionSubject(condition = {}, actor = {}, target = {}, context = {})
               });
               if (handleLostDecisionNode(decisionResult, node)) continue;
               declaration = cloneValue(decisionResult?.selected?.declaration || {});
+              // 玩家选的指令（Z71）：召唤物指令随这一招下达；「等队友」让这一招排到那名队友之后再放。候选匹配不看它们，从声明取回。
+              if (lockedDeclaration.summonCommand) declaration.summonCommand = cloneValue(lockedDeclaration.summonCommand);
+              if (String(lockedDeclaration.waitFor?.unitId || '').trim()) declaration.waitFor = { unitId: String(lockedDeclaration.waitFor.unitId).trim() };
               playerLockedActionConsumed = true;
               node.actorControl = 'PLAYER_LOCKED';
             } else if (isCooperativeAssist) {
@@ -145786,7 +145789,11 @@ function conditionSubject(condition = {}, actor = {}, target = {}, context = {})
               }
             }
             // 等待连携（Z26）：这次主动机会排到队友出手之后（同一回合、每回合一次）；等的时候照常应对，被控住 / 被压得丢行动照现有规则。
-            if (node.nodeKind === 'ACTIVE' && declaration?.waitFor?.unitId && node.state?.waited !== true && requeueForAlly(actor, node, naturalOpportunity, declaration)) continue;
+            if (node.nodeKind === 'ACTIVE' && declaration?.waitFor?.unitId && node.state?.waited !== true && requeueForAlly(actor, node, naturalOpportunity, declaration)) {
+              // 玩家等的是自己选好的这一招：留到队友之后再用（AI 的等待是让过，轮到时重新决策）。
+              if (useLockedDeclaration) playerLockedActionConsumed = false;
+              continue;
+            }
             const declarationTargetIds = Array.isArray(declaration?.targetIds) ? declaration.targetIds : [];
             // A fusion skill whose partner cannot take part when its charge starts or when it is released fizzles in place.
             const fizzleFusion = (reasonCode, reasonText, detail = '') => {
