@@ -1,6 +1,6 @@
 /* 此文件由 Build_Runtime_Bundles.cjs 生成，禁止直接编辑。 */
 ;
-/* sources-sha256: MVU_Skill_Runtime.js:4f8059e15097cda70dd8a3ab122fd5fcc9878c25688cda72c5f1f4e162af1c30|MVU_Schema_Runtime.js:647d5e91b7c32b1f7479e06ae03b61f221c9a60064a3ab72917badbbfc74e655|BattlePreview_Module.js:22688df0404f2a1a50fedb0d0dc1156a69d93db318927637c9a4f611f0da895b|BehaviorDecisionPipeline_Module.js:c5bf45e392869a6ab1e0f7c46d9b3277f1517f3e7f090e7fdd8f58a360cb47f7|BattleDecision_Module.js:e1afc2bdd9b8b4a6d80f2b2ea941f87f56546f1c52e82970ed24d8b306f91fcb|BattleRuntime_Module.js:8258fb1e71ce689c0280fec9b49cb3a3ebabb3624e7d89639953fb1f70fbb5c0 */
+/* sources-sha256: MVU_Skill_Runtime.js:4f8059e15097cda70dd8a3ab122fd5fcc9878c25688cda72c5f1f4e162af1c30|MVU_Schema_Runtime.js:647d5e91b7c32b1f7479e06ae03b61f221c9a60064a3ab72917badbbfc74e655|BattlePreview_Module.js:0f53dd7985fde5665868f0f74a5dbaeb1f87470f877a603746e1de0c8f5dd356|BehaviorDecisionPipeline_Module.js:c5bf45e392869a6ab1e0f7c46d9b3277f1517f3e7f090e7fdd8f58a360cb47f7|BattleDecision_Module.js:e1afc2bdd9b8b4a6d80f2b2ea941f87f56546f1c52e82970ed24d8b306f91fcb|BattleRuntime_Module.js:8258fb1e71ce689c0280fec9b49cb3a3ebabb3624e7d89639953fb1f70fbb5c0 */
 ;
 /* source: MVU_Skill_Runtime.js */
 // 从 MVU.js 机械拆分：技能机制注册表、技能生成、COST、预算、技能编译、基础属性与派生结算。
@@ -65756,9 +65756,15 @@ function conditionSubject(condition = {}, actor = {}, target = {}, context = {})
   // The same whole move's damage on `target` as a number (null: not a damaging move) — 接战链 阶段二 compares two of them
   // in a clash.
   function incomingMoveDamage(attacker = {}, declaration = null, target = {}, worldSnapshot = null) {
-    const effects = incomingDamageEffects(declaration);
+    let effects = incomingDamageEffects(declaration);
     if (!effects.length || !target) return null;
     const move = incomingMove(declaration), basic = String(move.actionKind).trim().toUpperCase() === 'BASIC_ATTACK';
+    // 对轰胜负、重击判定、合力对轰震伤按放出来的威力比（Z76，用户 12-01「按你推荐的来」）：此前用技能写着的，没乘魂技消耗成长与驱动属性，真打中时却乘了。
+    if (String(move.actionKind).trim().toUpperCase() === 'RELEASE_SKILL') {
+      const released = releasedSkill(attacker, move.skill);
+      if (released !== move.skill) effects = collectEffects(released || {}).filter(effect => String(effect?.原型 || '').trim() === '伤害结算');
+      if (effects.some(effect => effect?.影响方向)) effects = effects.map(effect => driveScaledEffect(effect, attacker, [target]));
+    }
     const burst = basic ? 1 : collectEffects(move.skill || {}).filter(effect => String(effect?.原型 || '').trim() === '炸环')
       .reduce((product, effect) => product * Math.max(0, Number(effect?.强化倍率 || 1)), 1);
     const declared = Array.isArray(move.targetIds) ? move.targetIds.length : 0;

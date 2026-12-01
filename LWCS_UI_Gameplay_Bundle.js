@@ -1,6 +1,6 @@
 /* 此文件由 Build_Runtime_Bundles.cjs 生成，禁止直接编辑。 */
 ;
-/* sources-sha256: LWCS_Location_Path.js:d483d4dfbbe0ae338fc379acba9fb7b6a2cdeedb16573650dd58930ab08dd205|TradeUI_Module.js:c0421946e544aa53bc6035e4787ae28e391fa0281d47dd971eb0fb8a879ede74|ProfessionUI_Module.js:ba25aa1b65bb9da7020e3730ee57b7ecb92d06cdad338293cb5cb43ccb541afa|CompetitionPrivilegeUI_Module.js:8f21922d81f3b5b5de09a7e109ed8ad2978495b3910d5a2fb57274736174eca2|BattlePreview_Module.js:22688df0404f2a1a50fedb0d0dc1156a69d93db318927637c9a4f611f0da895b|BehaviorDecisionPipeline_Module.js:c5bf45e392869a6ab1e0f7c46d9b3277f1517f3e7f090e7fdd8f58a360cb47f7|BattleDecision_Module.js:e1afc2bdd9b8b4a6d80f2b2ea941f87f56546f1c52e82970ed24d8b306f91fcb|BattleRuntime_Module.js:8258fb1e71ce689c0280fec9b49cb3a3ebabb3624e7d89639953fb1f70fbb5c0|BattleReport_Module.js:dc1f9ecc6b402bc2d1b690c7fd1189774a2a46e01e776c3f0c97d938e92d7a54|BattleUI_Module.js:6f358d0c235918eee9ae8e74d17527acf455973006e8c173f25527ac07cc5256 */
+/* sources-sha256: LWCS_Location_Path.js:d483d4dfbbe0ae338fc379acba9fb7b6a2cdeedb16573650dd58930ab08dd205|TradeUI_Module.js:c0421946e544aa53bc6035e4787ae28e391fa0281d47dd971eb0fb8a879ede74|ProfessionUI_Module.js:ba25aa1b65bb9da7020e3730ee57b7ecb92d06cdad338293cb5cb43ccb541afa|CompetitionPrivilegeUI_Module.js:8f21922d81f3b5b5de09a7e109ed8ad2978495b3910d5a2fb57274736174eca2|BattlePreview_Module.js:0f53dd7985fde5665868f0f74a5dbaeb1f87470f877a603746e1de0c8f5dd356|BehaviorDecisionPipeline_Module.js:c5bf45e392869a6ab1e0f7c46d9b3277f1517f3e7f090e7fdd8f58a360cb47f7|BattleDecision_Module.js:e1afc2bdd9b8b4a6d80f2b2ea941f87f56546f1c52e82970ed24d8b306f91fcb|BattleRuntime_Module.js:8258fb1e71ce689c0280fec9b49cb3a3ebabb3624e7d89639953fb1f70fbb5c0|BattleReport_Module.js:dc1f9ecc6b402bc2d1b690c7fd1189774a2a46e01e776c3f0c97d938e92d7a54|BattleUI_Module.js:6f358d0c235918eee9ae8e74d17527acf455973006e8c173f25527ac07cc5256 */
 ;
 /* source: LWCS_Location_Path.js */
 /* LWCS 地点路径：存档地点树的共用解析（交易模块、桥接、座舱共用） */
@@ -34070,9 +34070,15 @@ function conditionSubject(condition = {}, actor = {}, target = {}, context = {})
   // The same whole move's damage on `target` as a number (null: not a damaging move) — 接战链 阶段二 compares two of them
   // in a clash.
   function incomingMoveDamage(attacker = {}, declaration = null, target = {}, worldSnapshot = null) {
-    const effects = incomingDamageEffects(declaration);
+    let effects = incomingDamageEffects(declaration);
     if (!effects.length || !target) return null;
     const move = incomingMove(declaration), basic = String(move.actionKind).trim().toUpperCase() === 'BASIC_ATTACK';
+    // 对轰胜负、重击判定、合力对轰震伤按放出来的威力比（Z76，用户 12-01「按你推荐的来」）：此前用技能写着的，没乘魂技消耗成长与驱动属性，真打中时却乘了。
+    if (String(move.actionKind).trim().toUpperCase() === 'RELEASE_SKILL') {
+      const released = releasedSkill(attacker, move.skill);
+      if (released !== move.skill) effects = collectEffects(released || {}).filter(effect => String(effect?.原型 || '').trim() === '伤害结算');
+      if (effects.some(effect => effect?.影响方向)) effects = effects.map(effect => driveScaledEffect(effect, attacker, [target]));
+    }
     const burst = basic ? 1 : collectEffects(move.skill || {}).filter(effect => String(effect?.原型 || '').trim() === '炸环')
       .reduce((product, effect) => product * Math.max(0, Number(effect?.强化倍率 || 1)), 1);
     const declared = Array.isArray(move.targetIds) ? move.targetIds.length : 0;
