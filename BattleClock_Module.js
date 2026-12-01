@@ -6,7 +6,7 @@
 (function () {
   'use strict';
   const root = typeof globalThis !== 'undefined' ? globalThis : this;
-  const VERSION = 'clock-v0.2';
+  const VERSION = 'clock-v0.3';
   const clamp = (value, low, high) => Math.min(high, Math.max(low, value));
   const num = value => (Number.isFinite(Number(value)) ? Number(value) : 0);
   // 标准正态分布函数（与 BattlePreview standardNormalCdf 同式）。
@@ -229,7 +229,9 @@
       const cells = row.filter(Boolean);
       for (const cell of cells) {
         for (const move of cell.rows) move.total = move.group ? cells.reduce((sum, other) => sum + (other.summonTarget ? 0 : other.rows.find(entry => entry.key === move.key)?.mean || 0), 0) : move.mean;
+        const seat = cells.filter(other => !other.summonTarget).length, solo = move => (move.group ? move.mean / Math.min(1, move.cover / Math.max(1, seat)) : move.mean);
         cell.many = cell.rows.slice().sort((x, y) => y.total - x.total);
+        cell.rows.sort((x, y) => solo(y) - solo(x));
       }
     }
     // 真身开了之后：自己打人 ×out、挨打 ×in（按第 0 段最重那招对第一个敌人读）。
@@ -378,6 +380,7 @@
     const foesOf = (index, table) => { const list = []; for (let other = 0; other < n; other += 1) if (units[other].side !== units[index].side && !units[other].summon && alive[other] > 1e-4 && table[index][other]) list.push(other); return list; };
     const horizon = Math.min(config.HORIZON, cap);
     settle();
+    let rates0 = null;
     for (let round = 0; round < horizon; round += 1) {
       now = round;
       if (round > 0) for (let index = 0; index < n; index += 1) if (!units[index].summon) { fit[index] = Math.min(fit[index], clamp((sta[index] - 0.9 * swing[index]) / (0.2 * swing[index]), 0, 1)); refresh(index); }
@@ -401,6 +404,7 @@
         }
         rates[index] = (sum + reach * tail) * scale[units[index].side] * outMul[index];
       }
+      if (!rates0) rates0 = Float64Array.from(rates);
       const table = rateTable;
       for (const index of order) {
         const unit = units[index];
@@ -478,8 +482,9 @@
     function act(index, weight, foes, table, round, loser = -1) {
       actCount[index] += weight * alive[index] * (loser >= 0 ? alive[loser] : 1);
       const unit = units[index], factor = scale[unit.side] * outMul[index];
+      // 抢来的那一下打回被压的人（拿去打别人的话，「他还站着」反而更值钱，对面掉血会让我方更差）。
       // 集火次序整场固定（focus：每边各一张「先打谁」的名次），不按残血临时换——换来换去会让「对面掉血」反而更差。
-      const place = focus?.[unit.side], rank = foes.map(target => ({ target, value: place ? -place.indexOf(target) : 0 })).sort((x, y) => y.value - x.value);
+      const place = focus?.[unit.side], rank = (loser >= 0 ? [loser] : foes).map(target => ({ target, value: place ? -place.indexOf(target) : 0 })).sort((x, y) => y.value - x.value);
       const main = table[index][rank[0].target];
       // 第 12 样：蓄着的招——没到点的行动只是接着蓄，到点那次放出去。
       if (unit.charge && round >= 0) {
@@ -491,7 +496,7 @@
         const open = (1 - formed[index]) * Math.min(1, weight);
         formed[index] += open; soul[index] -= unit.form.soul * open; men[index] -= unit.form.mental * open;
       }
-      const standing = crowd(index), theta = seats[unit.side] < 2 ? 0 : clamp(standing - 1, 0, 1);
+      const standing = crowd(index), theta = seats[unit.side] < 2 || loser >= 0 ? 0 : clamp(standing - 1, 0, 1);
       const planFor = target => {
         const plan = [];
         for (const [rows, whole, many] of [[table[index][target].many, theta, true], [table[index][target].rows, 1 - theta, false]]) {
@@ -511,8 +516,9 @@
       // 帮人 / 控人 划不划算：两边都按速率走时，谁先走完由「我方总输出 ÷ 对方总输出」定。改去帮人 = 我方少掉自己这一下、对方每回合少打进来 help；
       // 打、帮、控三样各有一个「改完之后的比」，按比的 MODE_POWER 次幂分这次行动（差得远就几乎全归大的，差不多就各占一点，不会硬跳）。
       let ownRate = 0, foeRate = 0;
-      for (let at = 0; at < n; at += 1) { if (units[at].summon && windows[at] <= 1e-6) continue; if (units[at].side === unit.side) { if (at !== index) ownRate += rates[at]; } else foeRate += rates[at]; }
-      const strikeValue = (ownRate + strike) / Math.max(1e-6, foeRate), ease = amount => ownRate / Math.max(0.02 * foeRate + 1e-6, foeRate - amount);
+      // 取舍按开局那一刻的速率算一次，整段不变（不随谁快倒了来回换）。
+      for (let at = 0; at < n; at += 1) { if (units[at].side === unit.side) { if (at !== index) ownRate += rates0[at]; } else foeRate += rates0[at]; }
+      const strikeValue = (ownRate + rates0[index]) / Math.max(1e-6, foeRate), ease = amount => ownRate / Math.max(0.02 * foeRate + 1e-6, foeRate - amount);
       const modes = [];
       for (const heal of unit.kit.heals) {
         const pay = afford(index, heal.soul, heal.mental);
@@ -520,8 +526,8 @@
         const rows = [];
         for (let at = 0; at < n; at += 1) {
           if (units[at].side !== unit.side || units[at].summon || (heal.self && at !== index)) continue;
-          const full = heal.full[at] * alive[at];
-          if (full > 1e-6) rows.push({ at, full, room: (heal.shield ? Math.max(0, heal.full[at] - shield[at]) : Math.max(0, damage[at] + units[at].hpMax - units[at].hp)) * alive[at] });
+          const full = heal.full[at];
+          if (full > 1e-6) rows.push({ at, full, room: (heal.shield ? Math.max(0, heal.full[at] - shield[at]) : Math.max(0, damage[at] + units[at].hpMax - units[at].hp)) });
         }
         if (!rows.length) continue;
         const face = heal.group ? rows.reduce((sum, item) => sum + item.full, 0) : Math.max(...rows.map(item => item.full));
@@ -539,7 +545,7 @@
         const pay = afford(index, row.soul, row.mental);
         if (!(chance > 0.02) || !(pay > 1e-6)) continue;
         const target = rank[0].target, gain = Math.max(0, row.rounds - controlled[target]) * chance / row.turns;
-        if (gain > 1e-6) modes.push({ kind: 'CONTROL', row, target, gain, pay, value: ease(gain * rates[target]) });
+        if (gain > 1e-6) modes.push({ kind: 'CONTROL', row, target, gain, pay, value: ease(row.rounds * chance / row.turns * rates0[target]) });
       }
       if (modes.length) {
         const top = Math.max(strikeValue, ...modes.map(mode => mode.value)), power = mode => mode.pay * Math.pow(Math.max(0, mode.value) / Math.max(1e-9, top), config.MODE_POWER);
@@ -551,7 +557,7 @@
           if (mode.kind === 'HELP') {
             const filled = Math.max(1e-9, mode.part);
             for (const item of mode.rows) {
-              const given = item.amount / mode.heal.turns * share / filled * (item.at === index ? 1 : alive[index]) / Math.max(1e-9, alive[item.at]);
+              const given = item.amount / mode.heal.turns * share / filled * (item.at === index ? 1 : alive[index]);
               if (!(given > 0)) continue;
               if (mode.heal.shield) shield[item.at] += given; else damage[item.at] = Math.max(Math.min(damage[item.at], units[item.at].hp - units[item.at].hpMax), damage[item.at] - given);
               refresh(item.at);
@@ -570,7 +576,7 @@
       const any = Math.max(1e-9, 1 - rank.reduce((value, item) => value * (1 - alive[item.target]), 1));
       for (const item of rank) {
         if (reach <= 1e-4) break;
-        const gate = loser >= 0 && item.target !== loser ? alive[loser] : 1, share = reach * weight * gate, pay = share * alive[item.target] / any, pair = table[index][item.target];
+        const share = reach * weight, pay = share * alive[item.target] / (loser >= 0 ? 1 : any), pair = table[index][item.target];
         const up = alive[item.target];
         for (const { row, part, boost } of item === rank[0] ? plan : planFor(item.target)) {
           const targets = row.group ? rank.map(entry => entry.target) : [item.target];
@@ -581,7 +587,8 @@
           soul[index] = Math.max(0, soul[index] - (row.skill ? row.soul / row.turns : unit.soulBasic) * part * pay); men[index] = Math.max(0, men[index] - row.mental / row.turns * part * pay);
           sta[index] = Math.max(0, sta[index] - (row.skill ? pair.skillStamina : pair.stamina) * part * pay);
         }
-        reach *= 1 - alive[item.target];
+        // 这一下打他之前他已经倒了的那份才轮到后面的人（打完再看会把「刚打倒他」的这一下又算给下一个）。
+        reach *= 1 - up;
       }
       refresh(index);
     }
@@ -675,14 +682,17 @@
     const ctx = prepare(world, options), { config } = ctx;
     // 两边各挑对自己最好的集火次序：我方在「对方挑完之后」里取最大。
     const mineOrders = focusOrders(ctx, 'team_player'), theirOrders = focusOrders(ctx, 'team_enemy');
+    // 这一刻两边各还能挨几成。
+    const left = key => { const list = ctx.units.filter(unit => unit.side === key && !unit.summon), total = Math.max(1, ctx.all[key].length); return list.reduce((sum, unit) => sum + clamp((unit.hp - unit.floor + unit.extra) / unit.hpMax, 0, 2), 0) / total; };
+    const nowGap = left('team_player') - left('team_enemy');
     const measure = focus => {
       const out = new Array(POINTS.length);
       for (let at = CENTER; at < POINTS.length; at += 1) out[at] = at > CENTER && out[at - 1].win > 1 - 1e-7 ? out[at - 1] : run(ctx, POINTS[at] * config.EPS, null, focus);
       for (let at = CENTER - 1; at >= 0; at -= 1) out[at] = out[at + 1].lose > 1 - 1e-7 ? out[at + 1] : run(ctx, POINTS[at] * config.EPS, null, focus);
       const win = average(out.map(item => item.win)), lose = average(out.map(item => item.lose)), draw = Math.max(0, 1 - win - lose), rounds = average(out.map(item => item.rounds), true), own = average(out.map(item => item.own.team_player), true), foe = average(out.map(item => item.own.team_enemy), true);
       const value = win + 0.5 * draw;
-      // 双方比的是同一个数（零和）：把握 + 很小的一份战后家底（我剩的减对方剩的；输得慢、赢得快的好一点）。
-      return { win, lose, draw, rounds, own, foe, value, both: value + config.END_WEIGHT * (own - foe + 0.25 * (lose - win) * Math.min(1, rounds / config.HORIZON)) };
+      // 双方比的是同一个数（零和）：把握 + 很小的一份家底之差（这一刻两边各还剩几成，随血单调；把握一样时按它分高下）。
+      return { win, lose, draw, rounds, own, foe, value, both: value + config.END_WEIGHT * nowGap };
     };
     let best = null;
     for (const mine of mineOrders) {
