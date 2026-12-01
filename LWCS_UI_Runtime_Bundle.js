@@ -1,6 +1,6 @@
 /* 此文件由 Build_Runtime_Bundles.cjs 生成，禁止直接编辑。 */
 ;
-/* sources-sha256: LWCS_Location_Path.js:d483d4dfbbe0ae338fc379acba9fb7b6a2cdeedb16573650dd58930ab08dd205|LWCS_Message_Semantics.js:e5f1994102ba6f4952bcb26b7738625c71017973f2394702fc741fcb512c074a|LWCS_Host_Compatibility.js:79f8a996a913b1ebd6f50fdbd3e11653e67142c69ddfda4e46f8ac55b7e8a608|LWCS_TT_AutoUpdate_Debug.js:eac053d8254946452ab7dd84782ebd3ef6051da9fdd2cbcff5318e5d22f8847e|LWCS_Database_Adapter.js:bd356163d184e6a6190653498cdc4e7f869cc218300cda0b611dfd26ec3c572a|mvu_logic_bridge.js:7e63b5202771a656c94f692d2313a173b8e33c84d71ec50a5c0abf24ef26dfc9|cockpit/designer-model.js:09c05123dece0cb7693eb567a26e8f0355e684bee918995e2fc989c78e80f112|cockpit/locations.js:643eb8e5b8825c411b5467585e53e126be2f27cd4bf7ce247fe292a085a1ccf7|cockpit/cockpit.js:3918de44bc55238469a281fd0110d658159a97e0dc087f0e5f13c614b414d141|cockpit/pages-role.js:27bf5ed939a8ef0de80a10bb5a6c2114c41cd6f6ce0d8344d37fbfec3b95a0eb|cockpit/designer-sim.js:17f7d4c4048c846074f0ef7c06050b2addd43616466175bd38c370bc00c8dde4|cockpit/designer-ui.js:3186f2fe7ee869fba3ae8c23982d2557a0128152974a1f2763b82690b6be954b|cockpit/pages-ability.js:ea8009c57ae78294a2cd950b702533ac77b0f0c0c8979f0628ac07cf2dcfd710|cockpit/pages-supplies.js:4a0c021d1c0b4e4038dafb49ce66259c6d7230e0ba28cadbb23f833d01b7dfd5|cockpit/pages-map.js:a3cc0f336be9a112c227b6240933b32f12b4dd56fb316bf811fd18adca2d1ea8|cockpit/pages-world.js:14f0089a4d639c1aa625e70295bd5fba84299910f5f7cfe26747547d47adac82|cockpit/pages-terminal.js:8aabecf5ea039b0619e36c13bbb6f2b7b2053e8d730c69cf90b8ff1f6adb6af1|TradeUI_Module.js:c0421946e544aa53bc6035e4787ae28e391fa0281d47dd971eb0fb8a879ede74|ProfessionUI_Module.js:ba25aa1b65bb9da7020e3730ee57b7ecb92d06cdad338293cb5cb43ccb541afa|CompetitionPrivilegeUI_Module.js:8f21922d81f3b5b5de09a7e109ed8ad2978495b3910d5a2fb57274736174eca2|BattlePreview_Module.js:0f53dd7985fde5665868f0f74a5dbaeb1f87470f877a603746e1de0c8f5dd356|BehaviorDecisionPipeline_Module.js:c5bf45e392869a6ab1e0f7c46d9b3277f1517f3e7f090e7fdd8f58a360cb47f7|BattleDecision_Module.js:e1afc2bdd9b8b4a6d80f2b2ea941f87f56546f1c52e82970ed24d8b306f91fcb|BattleRuntime_Module.js:8258fb1e71ce689c0280fec9b49cb3a3ebabb3624e7d89639953fb1f70fbb5c0|BattleReport_Module.js:dc1f9ecc6b402bc2d1b690c7fd1189774a2a46e01e776c3f0c97d938e92d7a54|BattleUI_Module.js:6f358d0c235918eee9ae8e74d17527acf455973006e8c173f25527ac07cc5256|Database_Module.js:8d26f2b0aa9d71f29415d5e2b75dce414eeadb9918d10e36db49d54d6829f60f */
+/* sources-sha256: LWCS_Location_Path.js:d483d4dfbbe0ae338fc379acba9fb7b6a2cdeedb16573650dd58930ab08dd205|LWCS_Message_Semantics.js:e5f1994102ba6f4952bcb26b7738625c71017973f2394702fc741fcb512c074a|LWCS_Host_Compatibility.js:79f8a996a913b1ebd6f50fdbd3e11653e67142c69ddfda4e46f8ac55b7e8a608|LWCS_TT_AutoUpdate_Debug.js:eac053d8254946452ab7dd84782ebd3ef6051da9fdd2cbcff5318e5d22f8847e|LWCS_Database_Adapter.js:bd356163d184e6a6190653498cdc4e7f869cc218300cda0b611dfd26ec3c572a|mvu_logic_bridge.js:7e63b5202771a656c94f692d2313a173b8e33c84d71ec50a5c0abf24ef26dfc9|cockpit/designer-model.js:09c05123dece0cb7693eb567a26e8f0355e684bee918995e2fc989c78e80f112|cockpit/locations.js:643eb8e5b8825c411b5467585e53e126be2f27cd4bf7ce247fe292a085a1ccf7|cockpit/cockpit.js:3918de44bc55238469a281fd0110d658159a97e0dc087f0e5f13c614b414d141|cockpit/pages-role.js:27bf5ed939a8ef0de80a10bb5a6c2114c41cd6f6ce0d8344d37fbfec3b95a0eb|cockpit/designer-sim.js:17f7d4c4048c846074f0ef7c06050b2addd43616466175bd38c370bc00c8dde4|cockpit/designer-ui.js:3186f2fe7ee869fba3ae8c23982d2557a0128152974a1f2763b82690b6be954b|cockpit/pages-ability.js:ea8009c57ae78294a2cd950b702533ac77b0f0c0c8979f0628ac07cf2dcfd710|cockpit/pages-supplies.js:4a0c021d1c0b4e4038dafb49ce66259c6d7230e0ba28cadbb23f833d01b7dfd5|cockpit/pages-map.js:a3cc0f336be9a112c227b6240933b32f12b4dd56fb316bf811fd18adca2d1ea8|cockpit/pages-world.js:14f0089a4d639c1aa625e70295bd5fba84299910f5f7cfe26747547d47adac82|cockpit/pages-terminal.js:8aabecf5ea039b0619e36c13bbb6f2b7b2053e8d730c69cf90b8ff1f6adb6af1|TradeUI_Module.js:c0421946e544aa53bc6035e4787ae28e391fa0281d47dd971eb0fb8a879ede74|ProfessionUI_Module.js:ba25aa1b65bb9da7020e3730ee57b7ecb92d06cdad338293cb5cb43ccb541afa|CompetitionPrivilegeUI_Module.js:8f21922d81f3b5b5de09a7e109ed8ad2978495b3910d5a2fb57274736174eca2|BattlePreview_Module.js:ee1095d007071ac20141a9a148afc8e04fdbc83a823368007598103b9c7fac45|BehaviorDecisionPipeline_Module.js:c5bf45e392869a6ab1e0f7c46d9b3277f1517f3e7f090e7fdd8f58a360cb47f7|BattleDecision_Module.js:5c2943671833fabfc58905e971ba828eab8881f97cef5c77a0d727fc78e22da1|BattleRuntime_Module.js:8258fb1e71ce689c0280fec9b49cb3a3ebabb3624e7d89639953fb1f70fbb5c0|BattleReport_Module.js:dc1f9ecc6b402bc2d1b690c7fd1189774a2a46e01e776c3f0c97d938e92d7a54|BattleUI_Module.js:6f358d0c235918eee9ae8e74d17527acf455973006e8c173f25527ac07cc5256|Database_Module.js:8d26f2b0aa9d71f29415d5e2b75dce414eeadb9918d10e36db49d54d6829f60f */
 ;
 /* source: LWCS_Location_Path.js */
 /* LWCS 地点路径：存档地点树的共用解析（交易模块、桥接、座舱共用） */
@@ -68947,7 +68947,14 @@ window.mountProfessionUI = function(containerElement, snapshot, options = {}) {
   // 软控和减益的强度比双方精神力（Z62-2，用户 11-30「可以」，接 11-25「软控也直接按照精神驱动那套设定」：此前只有命中与应对按精神类，强度还比魂力上限，
   // 同级一样、精神力高也不少吃）。只改对敌、按精神类判、写着魂力上限驱动的控制与减益；吸取、驱散、击退这类照各自写的驱动属性。
   const MENTAL_STRENGTH_PROTOTYPES = new Set(['状态施加', '判定修正', '决策干扰', '属性修正', '结算修正']);
+  const controlDriveKeyMemo = new WeakMap();
   function controlDriveKey(effect = {}) {
+    if (!effect || typeof effect !== 'object') return undefined;
+    let key = controlDriveKeyMemo.get(effect);
+    if (key === undefined) controlDriveKeyMemo.set(effect, key = controlDriveKeyOf(effect) ?? null);
+    return key ?? undefined;
+  }
+  function controlDriveKeyOf(effect = {}) {
     const key = DRIVE_ATTRIBUTE_KEYS[String(effect?.驱动属性 || '').trim()];
     return key === 'sp_max' && MENTAL_STRENGTH_PROTOTYPES.has(String(effect?.原型 || '').trim()) && controlMoveClass(effect) === 'MENTAL' ? 'men_max' : key;
   }
@@ -74028,10 +74035,11 @@ function conditionSubject(condition = {}, actor = {}, target = {}, context = {})
   // that stop or hold it (眩晕、冻结、沉睡、束缚类、麻痹、僵直) and no move laid on it — though damage lands as ever.
   const SUPER_ARMOR_BLOCKS = /眩晕|冻结|沉睡|束缚|禁锢|定身|缠绕|强制绑定|麻痹|僵直|星光停滞/;
   function negativeEffectIsImmune(unit = {}, effect = {}) {
-    if (statePolarity(effect) >= 0) return false;
     const entries = stateEntries(unit, 'CONDITION');
-    if (entries.some(([, state]) => state?.战斗效果?.无视异常 === true)) return true;
-    if (!entries.some(([, state]) => state?.战斗效果?.super_armor === true)) return false;
+    const ignores = entries.some(([, state]) => state?.战斗效果?.无视异常 === true);
+    if (!ignores && !entries.some(([, state]) => state?.战斗效果?.super_armor === true)) return false;
+    if (statePolarity(effect) >= 0) return false;
+    if (ignores) return true;
     return SUPER_ARMOR_BLOCKS.test(String(effect?.状态 || effect?.状态名称 || '')) || String(effect?.原型 || '').trim() === '位移执行';
   }
 
@@ -74056,13 +74064,19 @@ function conditionSubject(condition = {}, actor = {}, target = {}, context = {})
     const base = typeof root.__LWCS_GET_BASE_STATS__ === 'function' ? root.__LWCS_GET_BASE_STATS__(level) : null;
     return Number(base?.[key]) || 0;
   }
+  const effectPolarityMemo = new WeakMap();
+  function effectPolarity(effect) {
+    let polarity = effectPolarityMemo.get(effect);
+    if (polarity === undefined) effectPolarityMemo.set(effect, polarity = statePolarity(effect));
+    return polarity;
+  }
   function driveRatio(actor = null, target = null, effect = {}, selfOnly = false) {
     const key = controlDriveKey(effect);
     if (!key || !actor || typeof actor !== 'object') return null;
     // 魂导器的效果（MVU 换算魂导器效果_V1 记 __魂导器等级）：施法方属性取这一级的标准值，对自己的效果比的也是这一级。
     const toolLevel = Number(effect?.__魂导器等级) > 0 ? Number(effect.__魂导器等级) : 0;
     const own = toolLevel ? driveLevelValue({ 属性: { 等级: toolLevel } }, key) : driveAttributeValue(actor, key);
-    const opposed = !selfOnly && target && typeof target === 'object' && unitId(target) !== unitId(actor) && statePolarity(effect) <= 0;
+    const opposed = !selfOnly && target && typeof target === 'object' && unitId(target) !== unitId(actor) && effectPolarity(effect) <= 0;
     const other = opposed ? driveAttributeValue(target, key) : toolLevel ? own : driveLevelValue(actor, key);
     return own > 0 && other > 0 ? own / other : null;
   }
@@ -82624,17 +82638,25 @@ function conditionSubject(condition = {}, actor = {}, target = {}, context = {})
   }
   // 推演读的技能（格子、控制、应对、维持选项）：这个人现在放出它时的效果。同一倍率的共用一个对象（按技能对象的缓存照常命中）；
   // 已经是放出来的不再乘。此前推演处处读技能写着的效果，结算 11-15 起乘成长（75 级 1.2～1.4、95 级 1.64，最大 2.52），伤害、治疗、护盾、增益都少算。
-  const releasedSkills = new WeakSet(), releasedSkillMemo = new WeakMap(), releasedSkillOfActor = new WeakMap();
+  // 倍率按资源上限记（不按单位对象记：活局面的单位原地改，上限变了还按对象记会用旧倍率——对轰结算也走这里）。
+  const releasedSkills = new WeakSet(), releasedSkillMemo = new WeakMap();
+  function releaseKeyOf(actor) {
+    const memo = readMemoOf(actor);
+    if (memo?.releaseKey !== undefined) return memo.releaseKey;
+    const key = `${readResourceMax(actor, '魂力')}|${readResourceMax(actor, '精神力')}|${readResourceMax(actor, '体力')}`;
+    if (memo) memo.releaseKey = key;
+    return key;
+  }
   function releasedSkill(actor, skill) {
     if (!skill || typeof skill !== 'object' || !Array.isArray(skill._效果数组) || releasedSkills.has(skill)) return skill;
     if (!skill.技能掌控度 && !skill._锚定消耗 && !sausageSkill(skill)) return skill;
-    let bySkill = actor && typeof actor === 'object' ? releasedSkillOfActor.get(actor) : null;
-    if (!bySkill && actor && typeof actor === 'object') releasedSkillOfActor.set(actor, bySkill = new Map());
-    const held = bySkill?.get(skill);
-    if (held && held.effects === skill._效果数组) return held.released;
-    const factors = releaseFactors(actor, skill), key = `${factors.mastery}|${factors.growth}|${factors.sausage}`;
     let memo = releasedSkillMemo.get(skill);
-    if (!memo || memo.effects !== skill._效果数组) releasedSkillMemo.set(skill, memo = { effects: skill._效果数组, byKey: new Map() });
+    if (!memo || memo.effects !== skill._效果数组 || memo.cost !== skill.消耗) releasedSkillMemo.set(skill, memo = { effects: skill._效果数组, cost: skill.消耗, byKey: new Map(), byMax: new Map() });
+    // 只有成长的（绝大多数）：倍率只看资源上限
+    const plain = !skill.技能掌控度 && !sausageSkill(skill), maxKey = plain && actor && typeof actor === 'object' ? releaseKeyOf(actor) : '';
+    const held = maxKey ? memo.byMax.get(maxKey) : undefined;
+    if (held) return held;
+    const factors = releaseFactors(actor, skill), key = `${factors.mastery}|${factors.growth}|${factors.sausage}`;
     let released = memo.byKey.get(key);
     if (!released) {
       const effects = applyReleaseFactors(skill._效果数组, factors);
@@ -82642,7 +82664,7 @@ function conditionSubject(condition = {}, actor = {}, target = {}, context = {})
       if (released !== skill) releasedSkills.add(released);
       memo.byKey.set(key, released);
     }
-    bySkill?.set(skill, { effects: skill._效果数组, released });
+    if (maxKey) { if (memo.byMax.size >= 512) memo.byMax.clear(); memo.byMax.set(maxKey, released); }
     return released;
   }
 
@@ -139317,7 +139339,17 @@ function conditionSubject(condition = {}, actor = {}, target = {}, context = {})
     const primary = effects?.[0];
     if (!primary || effect !== primary && String(effect?.生效方式 || '').trim() !== '跟随主原型' || /自身|友方|己方/.test(String(primary?.目标 || '')) || !String(primary?.原型 || '').trim()) return 1;
     const damage = String(primary.原型).trim() === '伤害结算';
-    const hit = clamp(preview.estimateHitProbability(caster, other, damage ? primary : { ...primary, 触发概率: undefined, 成功率: undefined }), 0, 1);
+    // 性能（12-01）：一张表里同一对单位、同一条主效果的命中只算一次
+    const scope = r20Scope && r20Scope.reads.has(caster) && r20Scope.reads.has(other) ? r20Scope : null;
+    let byOther = scope ? scope.lands.get(caster) : null, byEffect = byOther?.get(other), hit = byEffect?.get(primary);
+    if (hit === undefined) {
+      hit = clamp(preview.estimateHitProbability(caster, other, damage ? primary : { ...primary, 触发概率: undefined, 成功率: undefined }), 0, 1);
+      if (scope) {
+        if (!byOther) scope.lands.set(caster, byOther = new Map());
+        if (!byEffect) byOther.set(other, byEffect = new Map());
+        byEffect.set(primary, hit);
+      }
+    }
     return effect === primary || damage ? hit : hit * clamp(preview.normalizeEffectProbability(primary.成功率 ?? primary.触发概率, 1), 0, 1);
   }
   function r20Control(unit, other, world = null) {
@@ -139637,6 +139669,36 @@ function conditionSubject(condition = {}, actor = {}, target = {}, context = {})
     for (const key of ['sp', 'men']) if (costs[key] > 0) uses = Math.min(uses, Math.floor(pool.reduce((sum, member) => sum + (Number(member[key]) || 0), 0) / costs[key] + 1e-9));
     return uses;
   }
+  // 性能（12-01，按结算核过）：挂上去之后打出、挨打两头都不会变的改变——只多出 / 少了这四类状态，面板、资源、其它字段都没动。它们不进伤害公式、命中、应对：
+  // 免伤 / 免死次数在结算里单独消（这里由 r20Guard 计），反伤、消耗分摊维持选项本来不读（Z78）。3v3·85 维持选项的视图时间 24% 花在只多免伤次数上。
+  // 必须至少带一个认得的键：只有名字、靠名字起作用的状态（嘲讽、护卫等）不算。
+  const R20_INERT_COMBAT = new Set(['block_count', 'death_save_count', 'counter_attack_ratio', 'cost_share_ratio']);
+  const R20_INERT_SETTLE = new Set(['反伤', '消耗分摊']);
+  const R20_INERT_STATS = ['str', 'def', 'agi', 'men'], R20_INERT_POOLS = ['魂力', '精神力', '体力'];
+  const r20InertStates = new WeakMap();
+  function r20InertState(state) {
+    if (!state || typeof state !== 'object') return false;
+    const known = r20InertStates.get(state);
+    if (known !== undefined) return known;
+    const proto = String(state.原型 || '').trim(), combat = Object.entries(state.战斗效果 || {}).filter(([, value]) => value);
+    const inert = combat.length > 0 && combat.every(([key]) => R20_INERT_COMBAT.has(key)) && !Number(state.shield_value) &&
+      !(Array.isArray(state.授予效果) && state.授予效果.length) && !Object.keys(state.面板修改比例 || {}).length && !Object.keys(state.面板固定修正 || {}).length && !state.属性快照 &&
+      (proto === '结算修正' ? R20_INERT_SETTLE.has(String(state.结算 || '').trim()) : proto === '' || proto === '规则防御');
+    r20InertStates.set(state, inert);
+    return inert;
+  }
+  function r20InertChange(view, original) {
+    const now = view.状态效果 || {}, prior = original.状态效果 || {};
+    let changed = 0;
+    for (const key of Object.keys(now)) if (now[key] !== prior[key]) { if (!r20InertState(now[key]) || prior[key] && !r20InertState(prior[key])) return false; changed += 1; }
+    for (const key of Object.keys(prior)) if (!(key in now)) { if (!r20InertState(prior[key])) return false; changed += 1; }
+    if (!changed) return false;
+    for (const key of Object.keys(view)) if (key !== '状态效果' && key !== '属性' && key !== 'final' && view[key] !== original[key]) return false;
+    for (const key of Object.keys(original)) if (!(key in view)) return false;
+    for (const key of R20_INERT_STATS) if (preview.readCombatStat(view, key) !== preview.readCombatStat(original, key)) return false;
+    for (const key of R20_INERT_POOLS) if (preview.readResource(view, key) !== preview.readResource(original, key) || preview.readResourceMax(view, key) !== preview.readResourceMax(original, key)) return false;
+    return preview.readHpMax(view) === preview.readHpMax(original);
+  }
   function r20Assists(table, request, context, rows = null) {
     const { cellUnits: units, sides, ids, world } = table, count = units.length, tick = Number(world?.当前世界tick ?? world?.当前tick ?? 0);
     const brings = row => Math.max(0, ...table.out[row], ...table.support[row]);
@@ -139688,12 +139750,13 @@ function conditionSubject(condition = {}, actor = {}, target = {}, context = {})
         const prevField = applied || base ? field.slice() : units;
         if (base) prevField[at] = base;
         field[at] = view; applied += 1;
-        let { out, taken } = read(at, view, field, stand);
+        const inert = r20InertChange(view, original);
+        let { out, taken } = inert ? { out: 1, taken: 1 } : read(at, view, field, stand);
         // The unit as it is, read on a copy (the base action values cached for it are the table's, read with the context).
         const priorKey = `${at}|${stand}`;
         const plain = applied === 1 && !base;
-        if (plain && !before.has(priorKey)) before.set(priorKey, read(at, { ...original }, units, stand));
-        const { out: outBefore, taken: takenBefore } = plain ? before.get(priorKey) : read(at, { ...original }, prevField, stand);
+        if (!inert && plain && !before.has(priorKey)) before.set(priorKey, read(at, { ...original }, units, stand));
+        let { out: outBefore, taken: takenBefore } = inert ? { out: 1, taken: 1 } : plain ? before.get(priorKey) : read(at, { ...original }, prevField, stand);
         // A control it gains on an enemy (a 授予技 that stuns): what keeping it up would gain over its own hits (as the race
         // weighs a control: lock × the enemy's worth less the share of its actions it takes × its own), on the best enemy.
         if (table.acts[at]) {
@@ -139703,6 +139766,12 @@ function conditionSubject(condition = {}, actor = {}, target = {}, context = {})
             const kept = r20Control(view, now[other]).control, before = table.control[at][other];
             const value = control => (Number(control?.lock) || 0) * table.worth[other] - (Number(control?.pace) || 0) * brings(at);
             gained = Math.max(gained, value(kept) - Math.max(0, value(before)));
+          }
+          // 控制那一项照旧算；真有增益时才补读格子（结果和不跳过逐位相同）
+          if (inert && gained) {
+            if (plain && !before.has(priorKey)) before.set(priorKey, read(at, { ...original }, units, stand));
+            ({ out, taken } = read(at, view, field, stand));
+            ({ out: outBefore, taken: takenBefore } = plain ? before.get(priorKey) : read(at, { ...original }, prevField, stand));
           }
           out += inverse ? -gained : gained;
         }
@@ -142946,7 +143015,7 @@ function conditionSubject(condition = {}, actor = {}, target = {}, context = {})
   // 与世界有关的（stands / joint / pool / slots）只在 r20World 就是这张表的世界时用。
   const r20Scopes = new WeakMap();
   let r20Scope = null;
-  const r20NewScope = world => ({ world, reads: new WeakMap(), stands: new WeakMap(), hits: new WeakMap(), bits: new WeakMap(), joint: new WeakMap(), slots: new Map(), pool: null });
+  const r20NewScope = world => ({ world, reads: new WeakMap(), stands: new WeakMap(), hits: new WeakMap(), lands: new WeakMap(), bits: new WeakMap(), joint: new WeakMap(), slots: new Map(), pool: null });
   function r20EnterScope(scope) { const before = { scope: r20Scope, reads: preview.enterReadMemo(scope ? scope.reads : null) }; r20Scope = scope || null; return before; }
   function r20LeaveScope(before) { r20Scope = before.scope; preview.enterReadMemo(before.reads); }
   function r20Facts(request) {
