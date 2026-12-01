@@ -2934,16 +2934,26 @@
     return multiplier;
   }
   function reactionWindupBudget(attacker = {}, declaration = {}, reactor = {}) {
-    const windup = answerWindup(attacker, declaration, reactor), multiplier = unitOnce(reactor, 'answerWindow', reactionWindowMultiplier);
+    return reactionBudgetAt(answerWindup(attacker, declaration, reactor), naturalActionOrderProfile(attacker).effectiveAgility, declarationIsRanged(declaration), reactor);
+  }
+  function reactionBudgetAt(windup, attackerAgility, ranged, reactor) {
+    const multiplier = unitOnce(reactor, 'answerWindow', reactionWindowMultiplier);
     if (windup > CONTINUOUS_ACTION_BUDGET) return CONTINUOUS_ACTION_BUDGET * multiplier;
-    const attackerAgility = naturalActionOrderProfile(attacker).effectiveAgility;
     if (!(attackerAgility > 0)) return CONTINUOUS_ACTION_BUDGET * multiplier;
     return multiplier * Math.min(
       CONTINUOUS_ACTION_BUDGET,
       windup * (naturalActionOrderProfile(reactor).effectiveAgility / attackerAgility) * (1 + REACTION_DEFENDER_MARGIN) *
-        (declarationIsRanged(declaration) ? RANGED_REACTION_WINDOW_MULT : 1),
+        (ranged ? RANGED_REACTION_WINDOW_MULT : 1),
     );
   }
+  // 性能（12-01）：一招的节奏（前摇、出手者有效敏捷、是不是远程）与谁来应对无关；没有绕后、虚招时先取一份，逐个队友只算他那一半
+  // （BattleDecision r20JointAllies 每一对单位、每一招都要把队友问一遍）。有绕后、虚招的返回 null，照旧现算。
+  function movePace(attacker = {}, declaration = {}) {
+    if (Number(declaration?.flankDetour) > 0 || declaration?.feintStrike) return null;
+    return { windup: Math.max(0, actionWindup(attacker, declaration)), agility: naturalActionOrderProfile(attacker).effectiveAgility, ranged: declarationIsRanged(declaration) };
+  }
+  const interceptBudgetAt = (pace, interceptor, target) => reactionBudgetAt(pace.windup, pace.agility, pace.ranged, interceptor) - INTERCEPT_WINDUP - interceptRunUp(interceptor, target);
+  const interceptClashAt = (pace, interceptor) => clashSpanAt(pace.windup, pace.agility, interceptor) - INTERCEPT_WINDUP;
 
   // 援护 (用户 2026-11-11："C可以代替B应对A……考察A和C的敏捷度和各自释放技能的前摇，决定C能否赶得上"): stepping in front of an
   // ally takes INTERCEPT_WINDUP of the windup a reactor has against the attack (reactionWindupBudget); what is left is the
@@ -2953,8 +2963,10 @@
   // (ADVANCE_WINDUP_BASE more); one in front, or beside a target held back, does not. A strike that runs up to a target held
   // back carries its travel (advanceWindup), so the front line has that much longer to cut it off.
   function interceptWindupBudget(attacker = {}, declaration = {}, interceptor = {}, target = null) {
-    const runUp = target && unitPosition(interceptor) === POSITION_BACK && unitPosition(target) === POSITION_FRONT ? ADVANCE_WINDUP_BASE : 0;
-    return reactionWindupBudget(attacker, declaration, interceptor) - INTERCEPT_WINDUP - runUp;
+    return reactionWindupBudget(attacker, declaration, interceptor) - INTERCEPT_WINDUP - interceptRunUp(interceptor, target);
+  }
+  function interceptRunUp(interceptor, target) {
+    return target && unitPosition(interceptor) === POSITION_BACK && unitPosition(target) === POSITION_FRONT ? ADVANCE_WINDUP_BASE : 0;
   }
 
   // 接战链 阶段 2c (方案 §9.5; the coordinator set the number with the user's leave, 2026-11-12): meeting a move with one's
@@ -2976,10 +2988,11 @@
   const CLASH_LATE_LIMIT = Number(root.__LWCS_TUNE__?.CLASH_LATE_LIMIT ?? 0.2);
   function clashWindupBudget(attacker = {}, declaration = {}, reactor = {}, options = {}) {
     const windup = answerWindup(attacker, declaration, reactor), intercept = options?.intercept === true ? INTERCEPT_WINDUP : 0;
-    const attackerAgility = naturalActionOrderProfile(attacker).effectiveAgility;
-    const span = windup > CONTINUOUS_ACTION_BUDGET || !(attackerAgility > 0) ? CONTINUOUS_ACTION_BUDGET
+    return clashSpanAt(windup, naturalActionOrderProfile(attacker).effectiveAgility, reactor) - intercept;
+  }
+  function clashSpanAt(windup, attackerAgility, reactor) {
+    return windup > CONTINUOUS_ACTION_BUDGET || !(attackerAgility > 0) ? CONTINUOUS_ACTION_BUDGET
       : Math.min(CONTINUOUS_ACTION_BUDGET, windup * (naturalActionOrderProfile(reactor).effectiveAgility / attackerAgility) * (1 + CLASH_READ_MARGIN));
-    return span - intercept;
   }
   // 接战链 阶段 2d (方案 §11.3: 对轰也要算"看走眼"的把握): whether `reactor`'s `declaration` fits the clash window against
   // `attacker`'s move (`inTime`: the rule, read on whatever agility the units carry — the runtime's are true, a decision's
@@ -28295,6 +28308,7 @@ function conditionSubject(condition = {}, actor = {}, target = {}, context = {})
     clashWindupBudget,
     clashTiming,
     clashConfidence, preemptConfidence,
+    movePace, interceptBudgetAt, interceptClashAt,
     answerTimingPair,
     withStrengthKnockback,
     withMentalWear,

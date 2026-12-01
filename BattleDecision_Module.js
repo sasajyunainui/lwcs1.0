@@ -42301,12 +42301,12 @@
     const world = r20World, side = sideOf(world, unit), unitId = preview.unitId(unit), attackerId = preview.unitId(attacker);
     if (!side) return [];
     const scope = r20Scope && r20Scope.world === world ? r20Scope : null;
-    const pool = scope ? scope.pool || (scope.pool = r20JointPool(world)) : r20JointPool(world);
+    const pool = scope ? scope.pool || (scope.pool = r20JointPool(world)) : r20JointPool(world), pace = scope ? preview.movePace(attacker, move) : null;
     const allies = [];
     for (const { ally, id: allyId, side: allySide, locked } of pool) {
-      if (allyId === unitId || allyId === attackerId || allySide !== side || !(Number(preview.interceptWindupBudget?.(attacker, move, ally, unit)) >= 0)) continue;
+      if (allyId === unitId || allyId === attackerId || allySide !== side || !(Number(pace ? preview.interceptBudgetAt(pace, ally, unit) : preview.interceptWindupBudget?.(attacker, move, ally, unit)) >= 0)) continue;
       if (!locked.every(otherId => otherId === attackerId)) continue;
-      const best = r20JointBest(scope, ally, attacker, move, world);
+      const best = r20JointBest(scope, ally, attacker, move, world, pace);
       if (best > 0) allies.push(best);
     }
     return allies.sort((left, right) => right - left);
@@ -42335,14 +42335,14 @@
     }
     return list;
   }
-  function r20JointBest(scope, ally, attacker, move, world) {
+  function r20JointBest(scope, ally, attacker, move, world, pace = null) {
     let best = 0;
     if (scope && scope.reads.has(ally) && scope.reads.has(attacker)) {
       let byAttacker = scope.joint.get(ally);
       if (!byAttacker) scope.joint.set(ally, byAttacker = new Map());
       let memo = byAttacker.get(attacker);
       if (!memo) byAttacker.set(attacker, memo = { moves: null, byWindow: new Map() });
-      const window = preview.clashWindupBudget(attacker, move, ally, R20_INTERCEPT_OPTIONS), known = memo.byWindow.get(window);
+      const window = pace ? preview.interceptClashAt(pace, ally) : preview.clashWindupBudget(attacker, move, ally, R20_INTERCEPT_OPTIONS), known = memo.byWindow.get(window);
       if (known !== undefined) return known;
       if (!memo.moves) memo.moves = r20JointMoves(ally, preview.unitId(attacker)).map(declaration => ({ own: preview.answerOwnWindup(ally, declaration), declaration, whole: -1 }));
       const limit = preview.CLASH_LATE_LIMIT, cap = Number(root.__LWCS_TUNE__?.CLASH_LATE_LIMIT ?? 0.2);
