@@ -6,7 +6,7 @@
 (function () {
   'use strict';
   const root = typeof globalThis !== 'undefined' ? globalThis : this;
-  const VERSION = 'clock-v0.6.1';
+  const VERSION = 'clock-v0.7';
   const clamp = (value, low, high) => Math.min(high, Math.max(low, value));
   const num = value => (Number.isFinite(Number(value)) ? Number(value) : 0);
   // 标准正态分布函数（与 BattlePreview standardNormalCdf 同式）。
@@ -20,7 +20,7 @@
   // 可调的只有这几个（在随机中局对真打胜率的 Brier 上校过，不在第 1 刀的题上校）：TAU 挨打累计的相对不确定、EPS 双方公共系数的标准差、PRESS_W 压满没压满的模糊度、
   // MODE_POWER 打 / 帮 / 控分行动的陡度、HORIZON 最多往后看几回合、END_WEIGHT 把握一样时按战后家底分高下的小系数、STA_W 体力花销的相对不确定（力竭那条线的模糊度 = STA_W × 累计花掉的体力）、ANSWER_PRIOR 接招习惯里掺几次「挑挨得少的」。FORM false = 不算真身。
   const ANSWER_PRIOR = 2;
-  const DEFAULTS = Object.freeze({ FORM: true, PRESS_W: 0.5, MODE_POWER: 8, TAU: 0.25, EPS: 1.3, HORIZON: 100, END_WEIGHT: 0.02, STA_W: 1 });
+  const DEFAULTS = Object.freeze({ FORM: true, PRESS_W: 0.5, MODE_POWER: 8, TAU: 0.25, EPS: 1.3, HORIZON: 30, END_WEIGHT: 0.02, STA_W: 1 });
   const modules = () => ({ P: root.__LWCS_BATTLE_PREVIEW__, D: root.__LWCS_BATTLE_DECISION__ });
   const DAMAGE = '伤害结算';
   const isGroup = effect => /群体|全场/.test(String(effect?.目标 || ''));
@@ -643,12 +643,12 @@
     const open = foe => own.reduce((sum, unit) => sum + (pairs[0][unit.index][foe.index]?.rows[0]?.mean || 0), 0) / foe.hpMax;
     const byIndex = foes.slice().sort((x, y) => threat(y) * open(y) - threat(x) * open(x)).map(unit => unit.index);
     // 多人只试前两名，按不随血变的次序取（候选集合随血变会让读数跳：对面一掉血就把我方原本最好的次序挤掉）。
-    const firsts = byIndex.length <= 3 ? byIndex : byIndex.slice(0, 2);
+    const firsts = byIndex.slice(0, 2); // v0.7：不论几个对手，每边只试前两名当头一个（3v3 从 9 种配对降到 4 种；单价，12-02）
     return byIndex.length < 2 ? [byIndex] : firsts.map(first => [first, ...byIndex.filter(index => index !== first)]);
   }
-  // 公共系数 ε 的点（标准差为单位），固定 14 个、中间密；点之间按正态分位连直线。
+  // 公共系数 ε 的点（标准差为单位），固定 10 个（v0.6～v0.6.1 是 14 个；v0.7 为单价减到 10，6 个会让 2v2 n=42 出 0.0028 的单调违反）；点之间按正态分位连直线。
   // v0.4～v0.5 按读数在变化大的那段对分加点：只差一点血的两个局面会在不同处加点，积分出来反而不单调（1v1 n=100 差 0.008），v0.6 改成固定点。
-  const POINTS = [-2.1, -1.5, -1.1, -0.8, -0.55, -0.35, -0.15, 0.05, 0.25, 0.45, 0.7, 1, 1.4, 2.1], CENTER = 7;
+  const POINTS = [-2, -1.4, -0.9, -0.5, -0.15, 0.15, 0.5, 0.9, 1.4, 2], CENTER = 5;
   // 正态分位（Acklam 有理近似），夹在 ±5 以内（cdf 的近似误差约 1e-7）。
   function probit(value) {
     const p = clamp(value, 2.9e-7, 1 - 2.9e-7), low = 0.02425;
