@@ -1151,6 +1151,9 @@
           ...(state?.面板固定修正 && Object.keys(state.面板固定修正).length ? { panelFixed: cloneValue(state.面板固定修正) } : {}),
           // 装备、魂骨被动属于物品，驱散不掉也转不走（BattlePreview conditionMatchesFilter / transferProjectedStates），一眼可见。
           ...(state?.__equipmentPassiveState === true ? { equipmentPassive: true } : {}),
+          // 刚挂上的状态（本回合新附加）一样看得见。推演按这个标记让它撑过本回合末那一跳（BattlePreview stateOutlastsRound、回合末扣时），
+          // 投影不带的话，对面身上刚挂的增益 / 控制在推演里少算一回合（12-03 两只钟 v0.7.8 规则时序探针查出）。
+          ...(state?.__本回合新附加 === true ? { fresh: true } : {}),
           applicationProbability: clamp(
             Number(
               state?.__previewApplicationProbability ?? 1,
@@ -1958,6 +1961,7 @@
         ...(state?.panelRatios ? { 面板修改比例: cloneValue(state.panelRatios) } : {}),
         ...(state?.panelFixed ? { 面板固定修正: cloneValue(state.panelFixed) } : {}),
         ...(state?.equipmentPassive === true ? { __equipmentPassiveState: true } : {}),
+        ...(state?.fresh === true ? { __本回合新附加: true } : {}),
         __previewApplicationProbability: clamp(Number(state?.applicationProbability ?? 1), 0, 1),
         ...(Number(state?.shieldRatio || 0) > 1e-12
           ? {
@@ -2328,7 +2332,8 @@
     }
     if (targetCache.has(targetId)) return targetCache.get(targetId);
     const states = beliefState?.units?.[targetId]?.visibleStates || [];
-    const result = preview.stableHash(states.map(state => [state.name, state.duration, state.type]));
+    // 刚挂上的（fresh）多撑一回合，和同样剩余回合的旧状态推演结果不同，算进指纹。
+    const result = preview.stableHash(states.map(state => state.fresh === true ? [state.name, state.duration, state.type, 1] : [state.name, state.duration, state.type]));
     targetCache.set(targetId, result);
     return result;
   }
