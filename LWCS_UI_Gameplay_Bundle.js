@@ -1,6 +1,6 @@
 /* 此文件由 Build_Runtime_Bundles.cjs 生成，禁止直接编辑。 */
 ;
-/* sources-sha256: LWCS_Location_Path.js:d483d4dfbbe0ae338fc379acba9fb7b6a2cdeedb16573650dd58930ab08dd205|TradeUI_Module.js:c0421946e544aa53bc6035e4787ae28e391fa0281d47dd971eb0fb8a879ede74|ProfessionUI_Module.js:ba25aa1b65bb9da7020e3730ee57b7ecb92d06cdad338293cb5cb43ccb541afa|CompetitionPrivilegeUI_Module.js:8f21922d81f3b5b5de09a7e109ed8ad2978495b3910d5a2fb57274736174eca2|BattlePreview_Module.js:8a2ac1918dc8d0cb8af68fa9e8236bf21b01a7ceff0818991013d4a16380dde3|BehaviorDecisionPipeline_Module.js:c5bf45e392869a6ab1e0f7c46d9b3277f1517f3e7f090e7fdd8f58a360cb47f7|BattleDecision_Module.js:0e7170a100b5b383907047dbb6572b258a58ae268f2950ca31f2ca9bfa04d81d|BattleRuntime_Module.js:dbc69b526fd962c3f8a13741fa69a812beb76121d4cc375c3757671f9e050c83|BattleReport_Module.js:dc1f9ecc6b402bc2d1b690c7fd1189774a2a46e01e776c3f0c97d938e92d7a54|BattleUI_Module.js:6f358d0c235918eee9ae8e74d17527acf455973006e8c173f25527ac07cc5256 */
+/* sources-sha256: LWCS_Location_Path.js:d483d4dfbbe0ae338fc379acba9fb7b6a2cdeedb16573650dd58930ab08dd205|TradeUI_Module.js:c0421946e544aa53bc6035e4787ae28e391fa0281d47dd971eb0fb8a879ede74|ProfessionUI_Module.js:ba25aa1b65bb9da7020e3730ee57b7ecb92d06cdad338293cb5cb43ccb541afa|CompetitionPrivilegeUI_Module.js:8f21922d81f3b5b5de09a7e109ed8ad2978495b3910d5a2fb57274736174eca2|BattlePreview_Module.js:8a2ac1918dc8d0cb8af68fa9e8236bf21b01a7ceff0818991013d4a16380dde3|BehaviorDecisionPipeline_Module.js:c5bf45e392869a6ab1e0f7c46d9b3277f1517f3e7f090e7fdd8f58a360cb47f7|BattleDecision_Module.js:4181c9fe0fd720383a9f09c05818995013e382a07d73c001b47e042088c909d1|BattleRuntime_Module.js:dbc69b526fd962c3f8a13741fa69a812beb76121d4cc375c3757671f9e050c83|BattleReport_Module.js:dc1f9ecc6b402bc2d1b690c7fd1189774a2a46e01e776c3f0c97d938e92d7a54|BattleUI_Module.js:6f358d0c235918eee9ae8e74d17527acf455973006e8c173f25527ac07cc5256 */
 ;
 /* source: LWCS_Location_Path.js */
 /* LWCS 地点路径：存档地点树的共用解析（交易模块、桥接、座舱共用） */
@@ -44600,6 +44600,9 @@ function conditionSubject(condition = {}, actor = {}, target = {}, context = {})
           ...(state?.面板固定修正 && Object.keys(state.面板固定修正).length ? { panelFixed: cloneValue(state.面板固定修正) } : {}),
           // 装备、魂骨被动属于物品，驱散不掉也转不走（BattlePreview conditionMatchesFilter / transferProjectedStates），一眼可见。
           ...(state?.__equipmentPassiveState === true ? { equipmentPassive: true } : {}),
+          // 刚挂上的状态（本回合新附加）一样看得见。推演按这个标记让它撑过本回合末那一跳（BattlePreview stateOutlastsRound、回合末扣时），
+          // 投影不带的话，对面身上刚挂的增益 / 控制在推演里少算一回合（12-03 两只钟 v0.7.8 规则时序探针查出）。
+          ...(state?.__本回合新附加 === true ? { fresh: true } : {}),
           applicationProbability: clamp(
             Number(
               state?.__previewApplicationProbability ?? 1,
@@ -45407,6 +45410,7 @@ function conditionSubject(condition = {}, actor = {}, target = {}, context = {})
         ...(state?.panelRatios ? { 面板修改比例: cloneValue(state.panelRatios) } : {}),
         ...(state?.panelFixed ? { 面板固定修正: cloneValue(state.panelFixed) } : {}),
         ...(state?.equipmentPassive === true ? { __equipmentPassiveState: true } : {}),
+        ...(state?.fresh === true ? { __本回合新附加: true } : {}),
         __previewApplicationProbability: clamp(Number(state?.applicationProbability ?? 1), 0, 1),
         ...(Number(state?.shieldRatio || 0) > 1e-12
           ? {
@@ -45777,7 +45781,8 @@ function conditionSubject(condition = {}, actor = {}, target = {}, context = {})
     }
     if (targetCache.has(targetId)) return targetCache.get(targetId);
     const states = beliefState?.units?.[targetId]?.visibleStates || [];
-    const result = preview.stableHash(states.map(state => [state.name, state.duration, state.type]));
+    // 刚挂上的（fresh）多撑一回合，和同样剩余回合的旧状态推演结果不同，算进指纹。
+    const result = preview.stableHash(states.map(state => state.fresh === true ? [state.name, state.duration, state.type, 1] : [state.name, state.duration, state.type]));
     targetCache.set(targetId, result);
     return result;
   }
