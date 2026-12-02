@@ -1,6 +1,6 @@
 /* 此文件由 Build_Runtime_Bundles.cjs 生成，禁止直接编辑。 */
 ;
-/* sources-sha256: LWCS_Location_Path.js:d483d4dfbbe0ae338fc379acba9fb7b6a2cdeedb16573650dd58930ab08dd205|TradeUI_Module.js:c0421946e544aa53bc6035e4787ae28e391fa0281d47dd971eb0fb8a879ede74|ProfessionUI_Module.js:ba25aa1b65bb9da7020e3730ee57b7ecb92d06cdad338293cb5cb43ccb541afa|CompetitionPrivilegeUI_Module.js:8f21922d81f3b5b5de09a7e109ed8ad2978495b3910d5a2fb57274736174eca2|BattlePreview_Module.js:8a2ac1918dc8d0cb8af68fa9e8236bf21b01a7ceff0818991013d4a16380dde3|BehaviorDecisionPipeline_Module.js:c5bf45e392869a6ab1e0f7c46d9b3277f1517f3e7f090e7fdd8f58a360cb47f7|BattleDecision_Module.js:4181c9fe0fd720383a9f09c05818995013e382a07d73c001b47e042088c909d1|BattleRuntime_Module.js:dbc69b526fd962c3f8a13741fa69a812beb76121d4cc375c3757671f9e050c83|BattleReport_Module.js:dc1f9ecc6b402bc2d1b690c7fd1189774a2a46e01e776c3f0c97d938e92d7a54|BattleUI_Module.js:6f358d0c235918eee9ae8e74d17527acf455973006e8c173f25527ac07cc5256 */
+/* sources-sha256: LWCS_Location_Path.js:d483d4dfbbe0ae338fc379acba9fb7b6a2cdeedb16573650dd58930ab08dd205|TradeUI_Module.js:c0421946e544aa53bc6035e4787ae28e391fa0281d47dd971eb0fb8a879ede74|ProfessionUI_Module.js:ba25aa1b65bb9da7020e3730ee57b7ecb92d06cdad338293cb5cb43ccb541afa|CompetitionPrivilegeUI_Module.js:8f21922d81f3b5b5de09a7e109ed8ad2978495b3910d5a2fb57274736174eca2|BattlePreview_Module.js:e9c22a88dd2acb675a33b5bc633fa5759d5642f15cc6e71cb87ee329020bb712|BehaviorDecisionPipeline_Module.js:c5bf45e392869a6ab1e0f7c46d9b3277f1517f3e7f090e7fdd8f58a360cb47f7|BattleDecision_Module.js:698766d13899d9dae83727a6b68b022ef4486d328770a86bd29e159f8e87a448|BattleRuntime_Module.js:6d41d3545de1a549ba13e8ffd8a29aef8fa2f47f4917095ea11695b2218db9a7|BattleReport_Module.js:dc1f9ecc6b402bc2d1b690c7fd1189774a2a46e01e776c3f0c97d938e92d7a54|BattleUI_Module.js:6f358d0c235918eee9ae8e74d17527acf455973006e8c173f25527ac07cc5256 */
 ;
 /* source: LWCS_Location_Path.js */
 /* LWCS 地点路径：存档地点树的共用解析（交易模块、桥接、座舱共用） */
@@ -10663,6 +10663,20 @@ window.mountProfessionUI = function(containerElement, snapshot, options = {}) {
     return isBattleCapable(unit);
   }
 
+  // CLK3（用户 12-03 定「允许攻击力竭的人」）：致命场合（battleRules intensity DUEL / DEATH）里，只因力竭（STAMINA_EXHAUSTED）失能的活人
+  // 仍可当敌方目标——力竭是站不住、接不了招，不是从场上消失。它照旧不算 isBattleCapable：不能行动、不能防 / 闪 / 应对（应对资格
+  // BattleRuntime 按 isBattleCapable 给），被打必中（estimateHitProbability）。切磋 / 比赛里力竭照旧按出局，不当目标。
+  // 原来「全员死亡」类局里力竭的一方打不死也不算输（看板 CLK3，随机中局 2337 号：召唤物把对手打死算赢）。
+  function isExhaustedTarget(worldSnapshot = {}, unit = {}) {
+    if (!unit || isDead(unit) || hasLeftBattle(unit) || readIncapacityReason(unit) !== 'STAMINA_EXHAUSTED') return false;
+    const intensity = battleRules(worldSnapshot)?.intensity;
+    return intensity === 'DUEL' || intensity === 'DEATH';
+  }
+
+  function isTargetableFoe(worldSnapshot = {}, unit = {}) {
+    return isBattleCapable(unit) || isExhaustedTarget(worldSnapshot, unit);
+  }
+
   function fusionSkillMetadata(unit = {}, skill = {}) {
     if (!unit || typeof unit !== 'object' || !skill || typeof skill !== 'object') return null;
     const metadataUnit = overlayUnitOriginCache.get(unit) || unit;
@@ -15460,6 +15474,8 @@ window.mountProfessionUI = function(containerElement, snapshot, options = {}) {
     targetCount = 0,
     options = null,
   ) {
+    // CLK3：力竭倒地的人闪不了（只在致命场合会被选中，isExhaustedTarget）。
+    if (target && !isDead(target) && readIncapacityReason(target) === 'STAMINA_EXHAUSTED') return 1;
     const explicitValue = effect?.命中概率 ?? effect?.触发概率;
     const actorProfile = mechanicalProjectionProfile(
       projectionContext,
@@ -18479,9 +18495,9 @@ function conditionSubject(condition = {}, actor = {}, target = {}, context = {})
         ? (profile
           ? profile.physicallyAlive
           : isPhysicallyAlive(target)) && !hasLeftBattle(target)
-        : profile
+        : (profile
           ? profile.battleCapable
-          : isBattleCapable(target);
+          : isBattleCapable(target)) || isExhaustedTarget(worldSnapshot, profile ? profile.unit : target); // CLK3
       if (!eligible || !respectStealth || groupTarget || effectTargetsAllies(effect)) return eligible;
       return !stealthBlocksSingleTarget(actor, target, effect, declaration);
     };
@@ -22077,7 +22093,7 @@ function conditionSubject(condition = {}, actor = {}, target = {}, context = {})
     if (!actor) return [];
     const targets = scope.boundTargetIds ? scope.boundTargetIds.map(id => findUnit(world, id)).filter(target => target &&
       (/全场/.test(scope.effect.目标) && sideOf(world, target) !== sideOf(world, actor)
-        ? isBattleCapable(target) : isPhysicallyAlive(target)))
+        ? isTargetableFoe(world, target) : isPhysicallyAlive(target)))
       : resolveTargets(world, actor, scope.declaration, scope.effect).sort((left, right) =>
         unitId(left) < unitId(right) ? -1 : unitId(left) > unitId(right) ? 1 : 0);
     return [...new Map([actor, ...targets].map(target => [unitId(target), target])).values()];
@@ -35014,6 +35030,8 @@ function conditionSubject(condition = {}, actor = {}, target = {}, context = {})
     isDead,
     isPhysicallyAlive,
     isBattleCapable,
+    isExhaustedTarget,
+    isTargetableFoe,
     structuredControlConsumesActiveOpportunity,
     isSummonUnit,
     isSummonSkillDisabled,
@@ -49214,6 +49232,14 @@ function conditionSubject(condition = {}, actor = {}, target = {}, context = {})
     return entries;
   }
 
+  // CLK3（用户 12-03）：敌方可选目标 = 可作战的 ∪ 致命场合里只因力竭失能的活人（BattlePreview isExhaustedTarget）。
+  function hostileTargetEntries(worldSnapshot = {}, actorSide = '') {
+    const capable = aliveEntries(worldSnapshot).filter(entry => entry.side !== actorSide);
+    if (typeof preview.isExhaustedTarget !== 'function') return capable;
+    const exhausted = livingEntries(worldSnapshot).filter(entry => entry.side !== actorSide && !preview.isBattleCapable(entry.unit) && preview.isExhaustedTarget(worldSnapshot, entry.unit));
+    return exhausted.length ? [...capable, ...exhausted] : capable;
+  }
+
   function primaryCombatantEntries(worldSnapshot = {}) {
     return ['team_player', 'team_enemy'].flatMap(side => {
       const value = worldSnapshot?.参战者?.[side];
@@ -49287,7 +49313,9 @@ function conditionSubject(condition = {}, actor = {}, target = {}, context = {})
       : aliveEntries(worldSnapshot);
     const entries = summonOnly ? available.filter(entry => preview.isSummonUnit(entry.unit)) : available;
     const friendly = entries.filter(entry => entry.side === actorSide).map(entry => entry.unit);
-    const hostile = entries.filter(entry => entry.side !== actorSide).map(entry => entry.unit);
+    // CLK3：敌方单体 / 群体目标加上致命场合里力竭倒地的人（只看召唤物、打友方的不变）。
+    const hostile = (summonOnly || profile === 'FRIENDLY_SINGLE' || profile === 'FRIENDLY_GROUP'
+      ? entries.filter(entry => entry.side !== actorSide) : hostileTargetEntries(worldSnapshot, actorSide)).map(entry => entry.unit);
     if (profile === 'SELF') return [[preview.unitId(actor)]];
     if (profile === 'FRIENDLY_GROUP') return [friendly.map(preview.unitId)];
     if (profile === 'HOSTILE_GROUP') return [hostile.map(preview.unitId)];
@@ -49893,7 +49921,7 @@ function conditionSubject(condition = {}, actor = {}, target = {}, context = {})
     const summonSkillDisabled = preview.isSummonSkillDisabled(actor);
     // 控制后接的那一次（BattleRuntime control_follow_up）只能普攻。
     const skillReleaseAllowed = !hasStateFlag(actor, 'silence') && !summonSkillDisabled && input.actionOpportunity?.basicAttackOnly !== true;
-    const hostile = aliveEntries(worldSnapshot).filter(entry => entry.side !== sideOf(worldSnapshot, actor)).map(entry => entry.unit);
+    const hostile = hostileTargetEntries(worldSnapshot, sideOf(worldSnapshot, actor)).map(entry => entry.unit); // CLK3：含致命场合里力竭倒地的人
     const counterSourceId = String(input.actionOpportunity?.sourceActorId || '').trim();
     const directHostile = counterOnly && counterSourceId
       ? hostile.filter(target => preview.unitId(target) === counterSourceId)
@@ -88361,7 +88389,9 @@ function conditionSubject(condition = {}, actor = {}, target = {}, context = {})
                 const actorSideNow = inferUnitSide(combatData, actor);
                 const standingTargetIds = declaredTargetIds.filter(id => {
                   const unit = listCombatUnits(combatData).find(entry => isUnitIdentityMatch(entry, id));
-                  return unit && previewRuntime.isBattleCapable(unit) &&
+                  // CLK3：打敌方的蓄力落地时，致命场合里力竭倒地的人仍算站着的目标（BattlePreview isExhaustedTarget）。
+                  return unit && (previewRuntime.isBattleCapable(unit) ||
+                    (['HOSTILE_SINGLE', 'HOSTILE_GROUP'].includes(chargeProfile) && !!previewRuntime.isExhaustedTarget?.(combatData, unit))) &&
                     !(['HOSTILE_SINGLE', 'HOSTILE_GROUP'].includes(chargeProfile) && inferUnitSide(combatData, unit) === actorSideNow);
                 });
                 // 蓄满握住（用户 2026-11-17「该魂技消耗的10%吧」「注意不要把蓄力骗反击做成常用招了」；神界传说 88 章情绪之神握刀
@@ -93867,7 +93897,7 @@ function conditionSubject(condition = {}, actor = {}, target = {}, context = {})
     }
     const illegalTargets = targetIds.filter(targetId =>
       !knownUnits.some(unit =>
-        isUnitIdentityMatch(unit, targetId) && previewRuntime.isBattleCapable(unit),
+        isUnitIdentityMatch(unit, targetId) && (previewRuntime.isBattleCapable(unit) || !!previewRuntime.isExhaustedTarget?.(combatData, unit)), // CLK3
       ),
     );
     if (illegalTargets.length) {
