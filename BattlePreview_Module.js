@@ -3929,6 +3929,20 @@
     return isBattleCapable(unit);
   }
 
+  // CLK3（用户 12-03 定「允许攻击力竭的人」）：致命场合（battleRules intensity DUEL / DEATH）里，只因力竭（STAMINA_EXHAUSTED）失能的活人
+  // 仍可当敌方目标——力竭是站不住、接不了招，不是从场上消失。它照旧不算 isBattleCapable：不能行动、不能防 / 闪 / 应对（应对资格
+  // BattleRuntime 按 isBattleCapable 给），被打必中（estimateHitProbability）。切磋 / 比赛里力竭照旧按出局，不当目标。
+  // 原来「全员死亡」类局里力竭的一方打不死也不算输（看板 CLK3，随机中局 2337 号：召唤物把对手打死算赢）。
+  function isExhaustedTarget(worldSnapshot = {}, unit = {}) {
+    if (!unit || isDead(unit) || hasLeftBattle(unit) || readIncapacityReason(unit) !== 'STAMINA_EXHAUSTED') return false;
+    const intensity = battleRules(worldSnapshot)?.intensity;
+    return intensity === 'DUEL' || intensity === 'DEATH';
+  }
+
+  function isTargetableFoe(worldSnapshot = {}, unit = {}) {
+    return isBattleCapable(unit) || isExhaustedTarget(worldSnapshot, unit);
+  }
+
   function fusionSkillMetadata(unit = {}, skill = {}) {
     if (!unit || typeof unit !== 'object' || !skill || typeof skill !== 'object') return null;
     const metadataUnit = overlayUnitOriginCache.get(unit) || unit;
@@ -8726,6 +8740,8 @@
     targetCount = 0,
     options = null,
   ) {
+    // CLK3：力竭倒地的人闪不了（只在致命场合会被选中，isExhaustedTarget）。
+    if (target && !isDead(target) && readIncapacityReason(target) === 'STAMINA_EXHAUSTED') return 1;
     const explicitValue = effect?.命中概率 ?? effect?.触发概率;
     const actorProfile = mechanicalProjectionProfile(
       projectionContext,
@@ -11745,9 +11761,9 @@ function conditionSubject(condition = {}, actor = {}, target = {}, context = {})
         ? (profile
           ? profile.physicallyAlive
           : isPhysicallyAlive(target)) && !hasLeftBattle(target)
-        : profile
+        : (profile
           ? profile.battleCapable
-          : isBattleCapable(target);
+          : isBattleCapable(target)) || isExhaustedTarget(worldSnapshot, profile ? profile.unit : target); // CLK3
       if (!eligible || !respectStealth || groupTarget || effectTargetsAllies(effect)) return eligible;
       return !stealthBlocksSingleTarget(actor, target, effect, declaration);
     };
@@ -15343,7 +15359,7 @@ function conditionSubject(condition = {}, actor = {}, target = {}, context = {})
     if (!actor) return [];
     const targets = scope.boundTargetIds ? scope.boundTargetIds.map(id => findUnit(world, id)).filter(target => target &&
       (/全场/.test(scope.effect.目标) && sideOf(world, target) !== sideOf(world, actor)
-        ? isBattleCapable(target) : isPhysicallyAlive(target)))
+        ? isTargetableFoe(world, target) : isPhysicallyAlive(target)))
       : resolveTargets(world, actor, scope.declaration, scope.effect).sort((left, right) =>
         unitId(left) < unitId(right) ? -1 : unitId(left) > unitId(right) ? 1 : 0);
     return [...new Map([actor, ...targets].map(target => [unitId(target), target])).values()];
@@ -28280,6 +28296,8 @@ function conditionSubject(condition = {}, actor = {}, target = {}, context = {})
     isDead,
     isPhysicallyAlive,
     isBattleCapable,
+    isExhaustedTarget,
+    isTargetableFoe,
     structuredControlConsumesActiveOpportunity,
     isSummonUnit,
     isSummonSkillDisabled,

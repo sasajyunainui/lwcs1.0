@@ -5765,6 +5765,14 @@
     return entries;
   }
 
+  // CLK3（用户 12-03）：敌方可选目标 = 可作战的 ∪ 致命场合里只因力竭失能的活人（BattlePreview isExhaustedTarget）。
+  function hostileTargetEntries(worldSnapshot = {}, actorSide = '') {
+    const capable = aliveEntries(worldSnapshot).filter(entry => entry.side !== actorSide);
+    if (typeof preview.isExhaustedTarget !== 'function') return capable;
+    const exhausted = livingEntries(worldSnapshot).filter(entry => entry.side !== actorSide && !preview.isBattleCapable(entry.unit) && preview.isExhaustedTarget(worldSnapshot, entry.unit));
+    return exhausted.length ? [...capable, ...exhausted] : capable;
+  }
+
   function primaryCombatantEntries(worldSnapshot = {}) {
     return ['team_player', 'team_enemy'].flatMap(side => {
       const value = worldSnapshot?.参战者?.[side];
@@ -5838,7 +5846,9 @@
       : aliveEntries(worldSnapshot);
     const entries = summonOnly ? available.filter(entry => preview.isSummonUnit(entry.unit)) : available;
     const friendly = entries.filter(entry => entry.side === actorSide).map(entry => entry.unit);
-    const hostile = entries.filter(entry => entry.side !== actorSide).map(entry => entry.unit);
+    // CLK3：敌方单体 / 群体目标加上致命场合里力竭倒地的人（只看召唤物、打友方的不变）。
+    const hostile = (summonOnly || profile === 'FRIENDLY_SINGLE' || profile === 'FRIENDLY_GROUP'
+      ? entries.filter(entry => entry.side !== actorSide) : hostileTargetEntries(worldSnapshot, actorSide)).map(entry => entry.unit);
     if (profile === 'SELF') return [[preview.unitId(actor)]];
     if (profile === 'FRIENDLY_GROUP') return [friendly.map(preview.unitId)];
     if (profile === 'HOSTILE_GROUP') return [hostile.map(preview.unitId)];
@@ -6444,7 +6454,7 @@
     const summonSkillDisabled = preview.isSummonSkillDisabled(actor);
     // 控制后接的那一次（BattleRuntime control_follow_up）只能普攻。
     const skillReleaseAllowed = !hasStateFlag(actor, 'silence') && !summonSkillDisabled && input.actionOpportunity?.basicAttackOnly !== true;
-    const hostile = aliveEntries(worldSnapshot).filter(entry => entry.side !== sideOf(worldSnapshot, actor)).map(entry => entry.unit);
+    const hostile = hostileTargetEntries(worldSnapshot, sideOf(worldSnapshot, actor)).map(entry => entry.unit); // CLK3：含致命场合里力竭倒地的人
     const counterSourceId = String(input.actionOpportunity?.sourceActorId || '').trim();
     const directHostile = counterOnly && counterSourceId
       ? hostile.filter(target => preview.unitId(target) === counterSourceId)

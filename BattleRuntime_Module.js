@@ -21136,7 +21136,9 @@
                 const actorSideNow = inferUnitSide(combatData, actor);
                 const standingTargetIds = declaredTargetIds.filter(id => {
                   const unit = listCombatUnits(combatData).find(entry => isUnitIdentityMatch(entry, id));
-                  return unit && previewRuntime.isBattleCapable(unit) &&
+                  // CLK3：打敌方的蓄力落地时，致命场合里力竭倒地的人仍算站着的目标（BattlePreview isExhaustedTarget）。
+                  return unit && (previewRuntime.isBattleCapable(unit) ||
+                    (['HOSTILE_SINGLE', 'HOSTILE_GROUP'].includes(chargeProfile) && !!previewRuntime.isExhaustedTarget?.(combatData, unit))) &&
                     !(['HOSTILE_SINGLE', 'HOSTILE_GROUP'].includes(chargeProfile) && inferUnitSide(combatData, unit) === actorSideNow);
                 });
                 // 蓄满握住（用户 2026-11-17「该魂技消耗的10%吧」「注意不要把蓄力骗反击做成常用招了」；神界传说 88 章情绪之神握刀
@@ -26642,7 +26644,7 @@
     }
     const illegalTargets = targetIds.filter(targetId =>
       !knownUnits.some(unit =>
-        isUnitIdentityMatch(unit, targetId) && previewRuntime.isBattleCapable(unit),
+        isUnitIdentityMatch(unit, targetId) && (previewRuntime.isBattleCapable(unit) || !!previewRuntime.isExhaustedTarget?.(combatData, unit)), // CLK3
       ),
     );
     if (illegalTargets.length) {
