@@ -6,7 +6,7 @@
 (function () {
   'use strict';
   const root = typeof globalThis !== 'undefined' ? globalThis : this;
-  const VERSION = 'clock-v0.6';
+  const VERSION = 'clock-v0.6.1';
   const clamp = (value, low, high) => Math.min(high, Math.max(low, value));
   const num = value => (Number.isFinite(Number(value)) ? Number(value) : 0);
   // 标准正态分布函数（与 BattlePreview standardNormalCdf 同式）。
@@ -318,7 +318,7 @@
   function run(ctx, eps, trace = null, focus = null) {
     const { P, world, units, cuts, pairs, objectives, config } = ctx, n = units.length, budget = P.CONTINUOUS_ACTION_BUDGET || 40;
     const scale = { team_player: Math.exp(eps / 2), team_enemy: Math.exp(-eps / 2) };
-    const damage = new Float64Array(n), vari = new Float64Array(n), hits = new Float64Array(n), breaks = new Float64Array(n);
+    const damage = new Float64Array(n), vari = new Float64Array(n), hits = new Float64Array(n), blows = new Float64Array(n), breaks = new Float64Array(n);
     const soul = Float64Array.from(units, unit => unit.soul), men = Float64Array.from(units, unit => unit.men), sta = Float64Array.from(units, unit => unit.sta), shield = Float64Array.from(units, unit => unit.shield);
     const alive = new Float64Array(n).fill(1), dead = new Float64Array(n), pressFrom = new Float64Array(n * n), controlled = new Float64Array(n);
     const actCount = new Float64Array(n), windows = Float64Array.from(units, unit => unit.windows);
@@ -332,9 +332,11 @@
     const payStamina = (index, value) => { const paid = Math.min(sta[index], Math.max(0, value)); sta[index] -= paid; spent[index] += paid; };
     const refresh = index => {
       const unit = units[index], took = Math.max(0, damage[index]);
-      // 一下都没挨中的把握（打中次数按期望、近似泊松）；挨中过的那份按正态（条件均值 = 期望 ÷ 挨中过的把握，波动同比放大）。
-      const clean = Math.exp(-hits[index]), struck = Math.max(1e-9, 1 - clean);
-      const stand = took <= 0 ? 1 : clean + struck * cdf((capacity(unit) - took / struck) / (spread(index) / struck));
+      // 一下都没挨中的把握（挨中次数按期望 λ、近似泊松）= e^(−λ)；挨中过的那份按正态：条件均值 = 挨的 ÷ (1 − e^(−λ))，
+      // 条件波动 = 每下 × √Var(N | N≥1) 与 TAU × 条件均值（读数误差）合起来。耐久 ≤ 0（切磋压到线上）的人只有一下都没挨中才站着。
+      const lam = Math.max(1e-9, blows[index]), clean = Math.exp(-lam), struck = Math.max(1e-9, 1 - clean), each = took / lam, mean = took / struck;
+      const countVar = Math.max(0, (lam + lam * lam) / struck - (lam / struck) ** 2), wide = Math.sqrt(each * each * countVar + (config.TAU * mean) ** 2 + 1e-9);
+      const stand = took <= 0 ? 1 : clean + struck * cdf((capacity(unit) - mean) / wide);
       // 体力见底也倒：只在回合开头判（BattleRuntime settleStaminaExhaustion：付不起一记普攻的人精疲力尽），回合中途花到 0 不当场倒。
       const stamina = fit[index];
       // 倒下的人治不回来：站着的把握只降不升。
@@ -455,7 +457,7 @@
       if (ctx.escape) for (const side of SIDES) { let standing = 0, total = 0; units.forEach((unit, index) => { if (unit.side === side && !unit.summon) { total += 1; standing += alive[index]; } }); escapes[side] += total ? ctx.escape[side] * standing / total : 0; }
       for (let index = 0; index < n; index += 1) {
         const unit = units[index];
-        if (unit.tick && round < unit.tickRounds) damage[index] = Math.max(Math.min(damage[index], unit.hp - unit.hpMax), damage[index] - unit.tick);
+        if (unit.tick && round < unit.tickRounds) { damage[index] = Math.max(Math.min(damage[index], unit.hp - unit.hpMax), damage[index] - unit.tick); if (unit.tick < 0) blows[index] += 1; }
         sta[index] = clamp(sta[index] + unit.staRegen, 0, unit.staMax);
         if (unit.form && formed[index] > 0) { const need = unit.form.upkeep; if (need > 0 && soul[index] < need) formed[index] = 0; else soul[index] -= need * formed[index]; }
         soul[index] = clamp(soul[index] + unit.soulRegen - unit.upkeep, 0, Math.max(unit.soulMax, unit.soul));
@@ -603,7 +605,7 @@
       const unit = units[target], soften = inMul[target], both = use;
       use *= alive[from];
       const mean = cell.mean * factor * use * soften, absorb = Math.min(shield[target], mean), through = mean - absorb;
-      shield[target] -= absorb; damage[target] += through; vari[target] += cell.vari * factor * factor * use; hits[target] += use * cell.land;
+      shield[target] -= absorb; damage[target] += through; vari[target] += cell.vari * factor * factor * use; hits[target] += use * cell.land; blows[target] += use * cell.land;
       attacks[units[from].side] += use * alive[target] / cell.turns; const heavy = cell.threat > 0 ? Math.min(1, cell.threat * outMul[from] * soften) / Math.min(1, cell.threat) : 1;
       pressFrom[target * n + from] += cell.press * heavy * use;
       if (ctx.wantsBurst) bursts[target].push({ weight: use * cell.land, share: cell.each * factor / unit.hpMax });
@@ -614,7 +616,7 @@
       const basic = table[target][from]?.rows.find(entry => !entry.skill), chance = table[from][target].counter * (cell.worked ?? 0) * both * alive[target];
       if (basic && chance > 1e-5) {
         const value = basic.mean * scale[unit.side] * outMul[target] * inMul[from] * chance, cut = Math.min(shield[from], value);
-        shield[from] -= cut; damage[from] += value - cut; vari[from] += basic.vari * chance; { const own = table[from][target].counter * (cell.worked ?? 0) * use; payStamina(target, table[target][from].stamina * own); pressFrom[target * n + from] += table[target][from].basicWindup * own; }
+        shield[from] -= cut; damage[from] += value - cut; vari[from] += basic.vari * chance; blows[from] += chance; { const own = table[from][target].counter * (cell.worked ?? 0) * use; payStamina(target, table[target][from].stamina * own); pressFrom[target * n + from] += table[target][from].basicWindup * own; }
         refresh(from);
       }
       refresh(target);
