@@ -1,12 +1,12 @@
 /* 两只钟 v0（新方案，12-02）：给一个局面读「离这场胜负条件还有多远」。不进打包、不接决策入口，只给第 1 刀量（算式与例子：project-state/lwcs/钟v0-算式与真实数-20261202.md）。
    每个人先填家底（12 样，全部读当场的公式与字段），再让双方从这一刻起按家底往下走：谁先走完自己的胜负条件就是谁赢。
    走的时候只用期望与把握（没有掷骰、没有逐个做法的选择）：挨打累计 D、波动 V、还站着的把握 = Φ((耐久 − D) ÷ √(V + (τD)²))。
-   看不准的那一份（骰子之外：打法好坏、读数不准）用一个公共系数 ε 取 8 点、变化大的那段再对分加点求期望，所以把握不会硬跳。
+   看不准的那一份（骰子之外：打法好坏、读数不准）用一个公共系数 ε 取固定的 14 个点求期望，所以把握不会硬跳（点不随局面变，读数随血单调）。
    没有「对每个候选再推一遍」的循环；伤害按每一对人读公式（1v1 2 对、2v2 8 对）。 */
 (function () {
   'use strict';
   const root = typeof globalThis !== 'undefined' ? globalThis : this;
-  const VERSION = 'clock-v0.5';
+  const VERSION = 'clock-v0.6';
   const clamp = (value, low, high) => Math.min(high, Math.max(low, value));
   const num = value => (Number.isFinite(Number(value)) ? Number(value) : 0);
   // 标准正态分布函数（与 BattlePreview standardNormalCdf 同式）。
@@ -18,9 +18,9 @@
     return value >= 0 ? (1 + erf) / 2 : (1 - erf) / 2;
   }
   // 可调的只有这几个（在随机中局对真打胜率的 Brier 上校过，不在第 1 刀的题上校）：TAU 挨打累计的相对不确定、EPS 双方公共系数的标准差、PRESS_W 压满没压满的模糊度、
-  // MODE_POWER 打 / 帮 / 控分行动的陡度、HORIZON 最多往后看几回合、END_WEIGHT 把握一样时按战后家底分高下的小系数、ANSWER_PRIOR 接招习惯里掺几次「挑挨得少的」。FORM false = 不算真身。
+  // MODE_POWER 打 / 帮 / 控分行动的陡度、HORIZON 最多往后看几回合、END_WEIGHT 把握一样时按战后家底分高下的小系数、STA_W 体力花销的相对不确定（力竭那条线的模糊度 = STA_W × 累计花掉的体力）、ANSWER_PRIOR 接招习惯里掺几次「挑挨得少的」。FORM false = 不算真身。
   const ANSWER_PRIOR = 2;
-  const DEFAULTS = Object.freeze({ FORM: true, PRESS_W: 0.3, MODE_POWER: 8, TAU: 0.25, EPS: 1.3, HORIZON: 40, END_WEIGHT: 0.02 });
+  const DEFAULTS = Object.freeze({ FORM: true, PRESS_W: 0.5, MODE_POWER: 8, TAU: 0.25, EPS: 1.3, HORIZON: 100, END_WEIGHT: 0.02, STA_W: 1 });
   const modules = () => ({ P: root.__LWCS_BATTLE_PREVIEW__, D: root.__LWCS_BATTLE_DECISION__ });
   const DAMAGE = '伤害结算';
   const isGroup = effect => /群体|全场/.test(String(effect?.目标 || ''));
@@ -322,18 +322,21 @@
     const soul = Float64Array.from(units, unit => unit.soul), men = Float64Array.from(units, unit => unit.men), sta = Float64Array.from(units, unit => unit.sta), shield = Float64Array.from(units, unit => unit.shield);
     const alive = new Float64Array(n).fill(1), dead = new Float64Array(n), pressFrom = new Float64Array(n * n), controlled = new Float64Array(n);
     const actCount = new Float64Array(n), windows = Float64Array.from(units, unit => unit.windows);
-    const fit = new Float64Array(n).fill(1), swing = Float64Array.from(units, (unit, index) => { const foe = units.findIndex(other => other.side !== unit.side && !other.summon); return Math.max(1e-6, foe < 0 ? 0.005 * unit.staMax : pairs[0][index][foe]?.stamina || 0.005 * unit.staMax); });
+    const spent = new Float64Array(n), fit = new Float64Array(n).fill(1), swing = Float64Array.from(units, (unit, index) => { const foe = units.findIndex(other => other.side !== unit.side && !other.summon); return Math.max(1e-6, foe < 0 ? 0.005 * unit.staMax : pairs[0][index][foe]?.stamina || 0.005 * unit.staMax); });
     const formed = new Float64Array(n), outMul = new Float64Array(n).fill(1), inMul = new Float64Array(n).fill(1), rates = new Float64Array(n), cutSoul = new Float64Array(n), cutMen = new Float64Array(n);
     const attacks = { team_player: 0, team_enemy: 0 }, escapes = { team_player: 0, team_enemy: 0 }, bursts = units.map(() => []);
     const capacity = unit => Math.max(0, unit.hp - unit.floor) + unit.extra;
     const spread = index => Math.sqrt(vari[index] + (config.TAU * damage[index]) ** 2 + 1e-9);
     let now = 0;
     for (const unit of units) for (const [id, time] of Object.entries(unit.pressedFrom)) { const source = units.find(other => other.id === String(id)); if (source) pressFrom[unit.index * n + source.index] += Math.max(0, num(time)); }
+    const payStamina = (index, value) => { const paid = Math.min(sta[index], Math.max(0, value)); sta[index] -= paid; spent[index] += paid; };
     const refresh = index => {
       const unit = units[index], took = Math.max(0, damage[index]);
-      const stand = took <= 0 ? 1 : cdf((capacity(unit) - took) / spread(index));
-      // 体力见底也倒（回合开头付不起一记普攻的人力竭）。
-      const stamina = fit[index] * clamp(sta[index] / Math.max(1e-9, 0.1 * swing[index]), 0, 1);
+      // 一下都没挨中的把握（打中次数按期望、近似泊松）；挨中过的那份按正态（条件均值 = 期望 ÷ 挨中过的把握，波动同比放大）。
+      const clean = Math.exp(-hits[index]), struck = Math.max(1e-9, 1 - clean);
+      const stand = took <= 0 ? 1 : clean + struck * cdf((capacity(unit) - took / struck) / (spread(index) / struck));
+      // 体力见底也倒：只在回合开头判（BattleRuntime settleStaminaExhaustion：付不起一记普攻的人精疲力尽），回合中途花到 0 不当场倒。
+      const stamina = fit[index];
       // 倒下的人治不回来：站着的把握只降不升。
       alive[index] = unit.summon && windows[index] <= 1e-6 ? 0 : Math.min(alive[index], stand * stamina);
       dead[index] = took <= 0 ? 0 : 1 - cdf((unit.hp + unit.extra - took) / spread(index));
@@ -383,7 +386,8 @@
     let rates0 = null;
     for (let round = 0; round < horizon; round += 1) {
       now = round;
-      if (round > 0) for (let index = 0; index < n; index += 1) if (!units[index].summon) { fit[index] = Math.min(fit[index], clamp((sta[index] - 0.9 * swing[index]) / (0.2 * swing[index]), 0, 1)); refresh(index); }
+      // 回合开头判力竭：花了多少体力和挨打一样看不准（越往后越模糊），力竭不再是整回合的台阶。
+      if (round > 0) for (let index = 0; index < n; index += 1) if (!units[index].summon) { fit[index] = Math.min(fit[index], cdf((sta[index] - swing[index]) / Math.max(0.1 * swing[index], config.STA_W * spent[index]))); refresh(index); }
       for (let index = 0; index < n; index += 1) {
         const unit = units[index];
         if (unit.summon) continue;
@@ -564,10 +568,10 @@
               if (mode.heal.shield) shield[item.at] += given; else damage[item.at] = Math.max(Math.min(damage[item.at], units[item.at].hp - units[item.at].hpMax), damage[item.at] - given);
               refresh(item.at);
             }
-            soul[index] = Math.max(0, soul[index] - mode.heal.soul * share); men[index] = Math.max(0, men[index] - mode.heal.mental * share); sta[index] = Math.max(0, sta[index] - main.stamina * share);
+            soul[index] = Math.max(0, soul[index] - mode.heal.soul * share); men[index] = Math.max(0, men[index] - mode.heal.mental * share); payStamina(index, main.stamina * share);
           } else {
             controlled[mode.target] += mode.gain * share * alive[index];
-            soul[index] = Math.max(0, soul[index] - mode.row.soul * share); men[index] = Math.max(0, men[index] - mode.row.mental * share); sta[index] = Math.max(0, sta[index] - main.skillStamina * share);
+            soul[index] = Math.max(0, soul[index] - mode.row.soul * share); men[index] = Math.max(0, men[index] - mode.row.mental * share); payStamina(index, main.skillStamina * share);
           }
         }
         if (trace) trace.modes = [...(trace.modes || []), `${round}:${unit.id.slice(-2)} w${whole.toFixed(2)} 打${strike.toFixed(0)}/${strikeValue.toFixed(3)} ${modes.map(mode => `${mode.kind === 'HELP' ? '帮' : '控'}${mode.value.toFixed(3)}×${(mode.part ?? 1).toFixed(2)}付${mode.pay.toFixed(2)}`).join(' ')}`];
@@ -587,7 +591,7 @@
             if (cell) strikeOn(index, target, cell, share * part * (target === item.target ? 1 : up), factor * boost, table);
           }
           soul[index] = Math.max(0, soul[index] - (row.skill ? row.soul / row.turns : unit.soulBasic) * part * pay); men[index] = Math.max(0, men[index] - row.mental / row.turns * part * pay);
-          sta[index] = Math.max(0, sta[index] - (row.skill ? pair.skillStamina : pair.stamina) * part * pay);
+          payStamina(index, (row.skill ? pair.skillStamina : pair.stamina) * part * pay);
         }
         // 这一下打他之前他已经倒了的那份才轮到后面的人（打完再看会把「刚打倒他」的这一下又算给下一个）。
         reach *= 1 - up;
@@ -603,14 +607,14 @@
       attacks[units[from].side] += use * alive[target] / cell.turns; const heavy = cell.threat > 0 ? Math.min(1, cell.threat * outMul[from] * soften) / Math.min(1, cell.threat) : 1;
       pressFrom[target * n + from] += cell.press * heavy * use;
       if (ctx.wantsBurst) bursts[target].push({ weight: use * cell.land, share: cell.each * factor / unit.hpMax });
-      sta[target] = Math.max(0, sta[target] - through * (num(P.INJURY_STAMINA_SHARE) || 0.35) - (cell.answerSta || 0) * use);
+      payStamina(target, through * (num(P.INJURY_STAMINA_SHARE) || 0.35) * unit.staMax / unit.hpMax + (cell.answerSta || 0) * use);
       soul[target] = Math.max(0, soul[target] - (cell.answerSoul || 0) * use);
       if (ctx.wantsBreak) breaks[target] += use * (cell.breakP || 0);
       // 接住之后抓空当反打一记普攻。
       const basic = table[target][from]?.rows.find(entry => !entry.skill), chance = table[from][target].counter * (cell.worked ?? 0) * both * alive[target];
       if (basic && chance > 1e-5) {
         const value = basic.mean * scale[unit.side] * outMul[target] * inMul[from] * chance, cut = Math.min(shield[from], value);
-        shield[from] -= cut; damage[from] += value - cut; vari[from] += basic.vari * chance; { const own = table[from][target].counter * (cell.worked ?? 0) * use; sta[target] = Math.max(0, sta[target] - table[target][from].stamina * own); pressFrom[target * n + from] += table[target][from].basicWindup * own; }
+        shield[from] -= cut; damage[from] += value - cut; vari[from] += basic.vari * chance; { const own = table[from][target].counter * (cell.worked ?? 0) * use; payStamina(target, table[target][from].stamina * own); pressFrom[target * n + from] += table[target][from].basicWindup * own; }
         refresh(from);
       }
       refresh(target);
@@ -636,12 +640,13 @@
     const threat = foe => Math.max(worth(foe), ...foe.kit.heals.map(heal => (heal.group ? foes.reduce((sum, mate) => sum + heal.full[mate.index], 0) : Math.max(0, ...foes.map(mate => heal.full[mate.index]))) / heal.turns));
     const open = foe => own.reduce((sum, unit) => sum + (pairs[0][unit.index][foe.index]?.rows[0]?.mean || 0), 0) / foe.hpMax;
     const byIndex = foes.slice().sort((x, y) => threat(y) * open(y) - threat(x) * open(x)).map(unit => unit.index);
-    const urgent = foe => threat(foe) * open(foe) * foe.hpMax / Math.max(1, foe.hp - foe.floor + foe.extra + foe.shield);
-    const firsts = byIndex.length <= 3 ? byIndex : foes.slice().sort((x, y) => urgent(y) - urgent(x)).slice(0, 2).map(unit => unit.index);
+    // 多人只试前两名，按不随血变的次序取（候选集合随血变会让读数跳：对面一掉血就把我方原本最好的次序挤掉）。
+    const firsts = byIndex.length <= 3 ? byIndex : byIndex.slice(0, 2);
     return byIndex.length < 2 ? [byIndex] : firsts.map(first => [first, ...byIndex.filter(index => index !== first)]);
   }
-  // 公共系数 ε 的 8 个点（标准差为单位）；点之间按正态分位连直线。团战里赢不赢对 ε 几乎是台阶，变化大的那段再对分加点（measure）。
-  const POINTS = [-2.1, -1.5, -0.9, -0.3, 0.3, 0.9, 1.5, 2.1], CENTER = 4;
+  // 公共系数 ε 的点（标准差为单位），固定 14 个、中间密；点之间按正态分位连直线。
+  // v0.4～v0.5 按读数在变化大的那段对分加点：只差一点血的两个局面会在不同处加点，积分出来反而不单调（1v1 n=100 差 0.008），v0.6 改成固定点。
+  const POINTS = [-2.1, -1.5, -1.1, -0.8, -0.55, -0.35, -0.15, 0.05, 0.25, 0.45, 0.7, 1, 1.4, 2.1], CENTER = 7;
   // 正态分位（Acklam 有理近似），夹在 ±5 以内（cdf 的近似误差约 1e-7）。
   function probit(value) {
     const p = clamp(value, 2.9e-7, 1 - 2.9e-7), low = 0.02425;
@@ -653,7 +658,7 @@
     return (((((-39.69683028665376 * r + 220.9460984245205) * r - 275.9285104469687) * r + 138.357751867269) * r - 30.66479806614716) * r + 2.506628277459239) * q /
       (((((-54.47609879822406 * r + 161.5858368580409) * r - 155.6989798598866) * r + 66.80131188771972) * r - 13.28068155288572) * r + 1);
   }
-  const SLICES = 6, REFINE = 5, REFINE_LINE = 0.004;
+  const SLICES = 6;
   // 一串点（z 从小到大）上的把握 → 对 ε 的期望：点之间按正态分位连直线。
   function average(points, read, straight = false) {
     const values = points.map(point => read(point.out)), marks = straight ? null : values.map(probit);
@@ -692,17 +697,6 @@
       for (let at = CENTER; at < POINTS.length; at += 1) out[at] = at > CENTER && out[at - 1].win > 1 - 1e-7 ? out[at - 1] : run(ctx, POINTS[at] * config.EPS, null, focus);
       for (let at = CENTER - 1; at >= 0; at -= 1) out[at] = out[at + 1].lose > 1 - 1e-7 ? out[at + 1] : run(ctx, POINTS[at] * config.EPS, null, focus);
       const points = POINTS.map((z, at) => ({ z, mass: cdf(z), out: out[at] }));
-      // 变化大又占份额的那段对分加点（团战里输赢对 ε 是台阶，分界落在两点之间哪里要看出来）。
-      for (let step = 0; step < REFINE; step += 1) {
-        let pick = -1, most = REFINE_LINE;
-        for (let at = 0; at + 1 < points.length; at += 1) {
-          const gap = (points[at + 1].mass - points[at].mass) * Math.max(Math.abs(points[at + 1].out.win - points[at].out.win), Math.abs(points[at + 1].out.lose - points[at].out.lose));
-          if (gap > most) { most = gap; pick = at; }
-        }
-        if (pick < 0) break;
-        const z = (points[pick].z + points[pick + 1].z) / 2;
-        points.splice(pick + 1, 0, { z, mass: cdf(z), out: run(ctx, z * config.EPS, null, focus) });
-      }
       const win = average(points, item => item.win), lose = average(points, item => item.lose), draw = Math.max(0, 1 - win - lose), rounds = average(points, item => item.rounds, true), own = average(points, item => item.own.team_player, true), foe = average(points, item => item.own.team_enemy, true);
       const value = win + 0.5 * draw;
       // 双方比的是同一个数（零和）：把握 + 很小的一份家底之差（这一刻两边各还剩几成，随血单调；把握一样时按它分高下）。
