@@ -1,6 +1,6 @@
 /* 此文件由 Build_Runtime_Bundles.cjs 生成，禁止直接编辑。 */
 ;
-/* sources-sha256: LWCS_Location_Path.js:d483d4dfbbe0ae338fc379acba9fb7b6a2cdeedb16573650dd58930ab08dd205|LWCS_Message_Semantics.js:e5f1994102ba6f4952bcb26b7738625c71017973f2394702fc741fcb512c074a|LWCS_Host_Compatibility.js:79f8a996a913b1ebd6f50fdbd3e11653e67142c69ddfda4e46f8ac55b7e8a608|LWCS_TT_AutoUpdate_Debug.js:eac053d8254946452ab7dd84782ebd3ef6051da9fdd2cbcff5318e5d22f8847e|LWCS_Database_Adapter.js:bd356163d184e6a6190653498cdc4e7f869cc218300cda0b611dfd26ec3c572a|mvu_logic_bridge.js:7e63b5202771a656c94f692d2313a173b8e33c84d71ec50a5c0abf24ef26dfc9|cockpit/designer-model.js:09c05123dece0cb7693eb567a26e8f0355e684bee918995e2fc989c78e80f112|cockpit/locations.js:643eb8e5b8825c411b5467585e53e126be2f27cd4bf7ce247fe292a085a1ccf7|cockpit/cockpit.js:3918de44bc55238469a281fd0110d658159a97e0dc087f0e5f13c614b414d141|cockpit/pages-role.js:27bf5ed939a8ef0de80a10bb5a6c2114c41cd6f6ce0d8344d37fbfec3b95a0eb|cockpit/designer-sim.js:17f7d4c4048c846074f0ef7c06050b2addd43616466175bd38c370bc00c8dde4|cockpit/designer-ui.js:3186f2fe7ee869fba3ae8c23982d2557a0128152974a1f2763b82690b6be954b|cockpit/pages-ability.js:ea8009c57ae78294a2cd950b702533ac77b0f0c0c8979f0628ac07cf2dcfd710|cockpit/pages-supplies.js:4a0c021d1c0b4e4038dafb49ce66259c6d7230e0ba28cadbb23f833d01b7dfd5|cockpit/pages-map.js:a3cc0f336be9a112c227b6240933b32f12b4dd56fb316bf811fd18adca2d1ea8|cockpit/pages-world.js:14f0089a4d639c1aa625e70295bd5fba84299910f5f7cfe26747547d47adac82|cockpit/pages-terminal.js:8aabecf5ea039b0619e36c13bbb6f2b7b2053e8d730c69cf90b8ff1f6adb6af1|TradeUI_Module.js:c0421946e544aa53bc6035e4787ae28e391fa0281d47dd971eb0fb8a879ede74|ProfessionUI_Module.js:ba25aa1b65bb9da7020e3730ee57b7ecb92d06cdad338293cb5cb43ccb541afa|CompetitionPrivilegeUI_Module.js:8f21922d81f3b5b5de09a7e109ed8ad2978495b3910d5a2fb57274736174eca2|BattlePreview_Module.js:e9c22a88dd2acb675a33b5bc633fa5759d5642f15cc6e71cb87ee329020bb712|BehaviorDecisionPipeline_Module.js:c5bf45e392869a6ab1e0f7c46d9b3277f1517f3e7f090e7fdd8f58a360cb47f7|BattleDecision_Module.js:698766d13899d9dae83727a6b68b022ef4486d328770a86bd29e159f8e87a448|BattleRuntime_Module.js:6d41d3545de1a549ba13e8ffd8a29aef8fa2f47f4917095ea11695b2218db9a7|BattleReport_Module.js:dc1f9ecc6b402bc2d1b690c7fd1189774a2a46e01e776c3f0c97d938e92d7a54|BattleUI_Module.js:6f358d0c235918eee9ae8e74d17527acf455973006e8c173f25527ac07cc5256|Database_Module.js:8d26f2b0aa9d71f29415d5e2b75dce414eeadb9918d10e36db49d54d6829f60f */
+/* sources-sha256: LWCS_Location_Path.js:d483d4dfbbe0ae338fc379acba9fb7b6a2cdeedb16573650dd58930ab08dd205|LWCS_Message_Semantics.js:e5f1994102ba6f4952bcb26b7738625c71017973f2394702fc741fcb512c074a|LWCS_Host_Compatibility.js:79f8a996a913b1ebd6f50fdbd3e11653e67142c69ddfda4e46f8ac55b7e8a608|LWCS_TT_AutoUpdate_Debug.js:eac053d8254946452ab7dd84782ebd3ef6051da9fdd2cbcff5318e5d22f8847e|LWCS_Database_Adapter.js:bd356163d184e6a6190653498cdc4e7f869cc218300cda0b611dfd26ec3c572a|mvu_logic_bridge.js:83935194f91e7e44e4fadf3e67b5cfeb869ec6758a87af9a99d18aee079ea819|cockpit/designer-model.js:09c05123dece0cb7693eb567a26e8f0355e684bee918995e2fc989c78e80f112|cockpit/locations.js:643eb8e5b8825c411b5467585e53e126be2f27cd4bf7ce247fe292a085a1ccf7|cockpit/cockpit.js:3918de44bc55238469a281fd0110d658159a97e0dc087f0e5f13c614b414d141|cockpit/pages-role.js:27bf5ed939a8ef0de80a10bb5a6c2114c41cd6f6ce0d8344d37fbfec3b95a0eb|cockpit/designer-sim.js:17f7d4c4048c846074f0ef7c06050b2addd43616466175bd38c370bc00c8dde4|cockpit/designer-ui.js:3186f2fe7ee869fba3ae8c23982d2557a0128152974a1f2763b82690b6be954b|cockpit/pages-ability.js:ea8009c57ae78294a2cd950b702533ac77b0f0c0c8979f0628ac07cf2dcfd710|cockpit/pages-supplies.js:4a0c021d1c0b4e4038dafb49ce66259c6d7230e0ba28cadbb23f833d01b7dfd5|cockpit/pages-map.js:a3cc0f336be9a112c227b6240933b32f12b4dd56fb316bf811fd18adca2d1ea8|cockpit/pages-world.js:14f0089a4d639c1aa625e70295bd5fba84299910f5f7cfe26747547d47adac82|cockpit/pages-terminal.js:8aabecf5ea039b0619e36c13bbb6f2b7b2053e8d730c69cf90b8ff1f6adb6af1|TradeUI_Module.js:c0421946e544aa53bc6035e4787ae28e391fa0281d47dd971eb0fb8a879ede74|ProfessionUI_Module.js:ba25aa1b65bb9da7020e3730ee57b7ecb92d06cdad338293cb5cb43ccb541afa|CompetitionPrivilegeUI_Module.js:8f21922d81f3b5b5de09a7e109ed8ad2978495b3910d5a2fb57274736174eca2|BattlePreview_Module.js:e9c22a88dd2acb675a33b5bc633fa5759d5642f15cc6e71cb87ee329020bb712|BehaviorDecisionPipeline_Module.js:c5bf45e392869a6ab1e0f7c46d9b3277f1517f3e7f090e7fdd8f58a360cb47f7|BattleDecision_Module.js:698766d13899d9dae83727a6b68b022ef4486d328770a86bd29e159f8e87a448|BattleRuntime_Module.js:6d41d3545de1a549ba13e8ffd8a29aef8fa2f47f4917095ea11695b2218db9a7|BattleReport_Module.js:dc1f9ecc6b402bc2d1b690c7fd1189774a2a46e01e776c3f0c97d938e92d7a54|BattleUI_Module.js:6f358d0c235918eee9ae8e74d17527acf455973006e8c173f25527ac07cc5256|Database_Module.js:8d26f2b0aa9d71f29415d5e2b75dce414eeadb9918d10e36db49d54d6829f60f */
 ;
 /* source: LWCS_Location_Path.js */
 /* LWCS 地点路径：存档地点树的共用解析（交易模块、桥接、座舱共用） */
@@ -9375,6 +9375,51 @@
     const 其他项目 = Object.entries(赛事.项目 || {}).filter(([名, 定义]) => 名 !== 上下文.项目 && toText(赛事._进度?.[名]?.状态, '') !== '已结束' &&
       Object.values(定义?.参赛者 || {}).some(条目 => (条目?.成员 || []).some(人 => 成员.includes(人)))).length;
     return 本项目 + 其他项目;
+  }
+
+  // 认输 T1（用户 12-03「积分制打了也不影响最终胜负」「直接读赛事数据就行」，认输规则方案-20261203）：这一场的胜负还影不影响
+  // 双方在赛事里的最终结果。返回 [左方, 右方]（对局.参赛者 下标）：true = 有影响，false = 这场输赢都改变不了。
+  //   子场：单双团积分的分场阶段，枚举剩下的分场与团战（各 胜 / 负 / 平），只要有一种结局下这一子场的输赢会改变整场胜方就算有影响
+  //     （小分差已超过剩下能翻的分、或不论怎样都由团战定胜负时 false）；擂台与团战阶段一律算有影响。
+  //   对局：循环后淘汰的循环环节（每组前二出线），这一方「这场输、剩下全输、同组别人剩下全赢」仍稳进前二（已出线），或「这场赢、剩下
+  //     全赢、别人剩下全输」也进不了（已出局）→ false；平分按保守（算追得上）。淘汰、单场、纯循环一律有影响。净胜分（小分差）的影响不计。
+  function 赛事胜负影响_桥接(根 = {}, 上下文 = {}) {
+    const 赛事 = 根?.world?.赛事?.[上下文?.赛事ID], 进度 = 赛事?._进度?.[上下文?.项目], 对局 = 进度?.对局?.[上下文?.对局ID];
+    if (!赛事 || !进度 || !对局) return null;
+    // 子场：分场阶段（五个分场各 1 小分，之后若小分差不超过团战分再打团战，团战赢的加团战分）。
+    let 子场有影响 = true;
+    const 赛程 = 对局.赛程;
+    if (赛程 && 赛程.阶段 === '分场' && 上下文.子场序号 !== undefined) {
+      const 分场总数 = 5, 位 = toNumber(赛程.分场位, 0), 团战分 = toNumber(赛程.团战分, 0), 小分 = [toNumber(赛程.小分?.[0], 0), toNumber(赛程.小分?.[1], 0)];
+      const 之后 = Math.max(0, 分场总数 - 位 - 1), 胜方 = 差 => (差 > 0 ? 0 : 差 < 0 ? 1 : -1);
+      const 终局 = (差, 团战) => (!团战分 || Math.abs(差) > 团战分 ? 胜方(差) : 胜方(差 + (团战 === 0 ? 团战分 : 团战 === 1 ? -团战分 : 0)));
+      const 结局 = [1, -1, 0], 起差 = 小分[0] - 小分[1];
+      子场有影响 = false;
+      const 走 = (层, 差) => {
+        if (子场有影响) return;
+        if (层 === 之后) { const 各 = 结局.map(本 => [0, 1, -1].map(团 => 终局(差 + 本, 团))); if (各.some(列 => 列.some((值, 团) => 值 !== 各[0][团]))) 子场有影响 = true; return; }
+        for (const 一 of 结局) 走(层 + 1, 差 + 一);
+      };
+      走(0, 起差);
+    }
+    // 对局：循环后淘汰的循环环节，每组前二出线。
+    const 对局有影响 = [true, true];
+    const 项目 = 赛事.项目?.[上下文.项目] || {}, 运行时 = 读取赛事权限运行时_桥接();
+    if (toText(项目.流程, '') === '循环后淘汰' && toText(进度.当前环节, '循环') === '循环' && typeof 运行时?.生成循环积分表 === 'function') {
+      const 分组表 = 运行时.生成循环积分表(赛事, 上下文.项目) || {}, 组名 = toText(对局.分组, '') || 'A', 组 = 分组表[组名] || [];
+      const 积分 = new Map(组.map(记录 => [记录.参赛者ID, toNumber(记录.积分, 0)]));
+      const 未完 = Object.values(进度.对局 || {}).filter(记录 => (toText(记录?.分组, '') || 'A') === 组名 && !(记录?.赛果 && 记录.赛果.结果 !== '无效'));
+      const 剩场 = ID => 未完.filter(记录 => (记录.参赛者 || []).includes(ID)).length;
+      (对局.参赛者 || []).slice(0, 2).forEach((ID, 下标) => {
+        if (!积分.has(ID)) return;
+        const 别人 = [...积分.keys()].filter(其 => 其 !== ID);
+        const 最少 = 积分.get(ID), 最多 = 积分.get(ID) + 3 * 剩场(ID);
+        const 已出线 = 别人.filter(其 => 积分.get(其) + 3 * 剩场(其) >= 最少).length < 2;
+        const 已出局 = 别人.filter(其 => 积分.get(其) > 最多).length >= 2;
+        if (已出线 || 已出局) 对局有影响[下标] = false;
+      });
+    }
+    return [子场有影响 && 对局有影响[0], 子场有影响 && 对局有影响[1]];
   }
 
   function 构建赛事子场名单_桥接(snapshot = {}, detail = {}) {
@@ -29174,6 +29219,14 @@ ${播报文本}
           if (剩余[0] > 0) 后续.PLAYER = { ...(后续.PLAYER || {}), 剩余场次: 剩余[0] };
           if (剩余[1] > 0) 后续.ENEMY = { ...(后续.ENEMY || {}), 剩余场次: 剩余[1] };
           return Object.keys(后续).length ? { 后续 } : {};
+        })()),
+        // 认输 T1：这一场的胜负还影不影响双方在赛事里的最终结果（赛事胜负影响_桥接；false = 这场输赢都改变不了）。
+        ...((() => {
+          const 根 = snapshot?.rootData || {}, 对局 = 根?.world?.赛事?.[赛事上下文原值?.赛事ID]?._进度?.[赛事上下文原值?.项目]?.对局?.[赛事上下文原值?.对局ID];
+          const 影响 = 对局 ? 赛事胜负影响_桥接(根, 赛事上下文原值) : null;
+          if (!影响) return {};
+          const 玩家方 = 读取赛事玩家方_桥接(根, 赛事上下文原值.赛事ID, 赛事上下文原值.项目, 对局);
+          return { 胜负影响: { PLAYER: 影响[玩家方 === 1 ? 1 : 0], ENEMY: 影响[玩家方 === 1 ? 0 : 1] } };
         })()) } } : {}),
       ...(soulTowerCombat
         ? {
