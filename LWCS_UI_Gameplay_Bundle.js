@@ -1,6 +1,6 @@
 /* 此文件由 Build_Runtime_Bundles.cjs 生成，禁止直接编辑。 */
 ;
-/* sources-sha256: LWCS_Location_Path.js:d483d4dfbbe0ae338fc379acba9fb7b6a2cdeedb16573650dd58930ab08dd205|TradeUI_Module.js:c0421946e544aa53bc6035e4787ae28e391fa0281d47dd971eb0fb8a879ede74|ProfessionUI_Module.js:ba25aa1b65bb9da7020e3730ee57b7ecb92d06cdad338293cb5cb43ccb541afa|CompetitionPrivilegeUI_Module.js:8f21922d81f3b5b5de09a7e109ed8ad2978495b3910d5a2fb57274736174eca2|BattlePreview_Module.js:e9c22a88dd2acb675a33b5bc633fa5759d5642f15cc6e71cb87ee329020bb712|BehaviorDecisionPipeline_Module.js:c5bf45e392869a6ab1e0f7c46d9b3277f1517f3e7f090e7fdd8f58a360cb47f7|BattleDecision_Module.js:698766d13899d9dae83727a6b68b022ef4486d328770a86bd29e159f8e87a448|BattleRuntime_Module.js:6d41d3545de1a549ba13e8ffd8a29aef8fa2f47f4917095ea11695b2218db9a7|BattleReport_Module.js:dc1f9ecc6b402bc2d1b690c7fd1189774a2a46e01e776c3f0c97d938e92d7a54|BattleUI_Module.js:6f358d0c235918eee9ae8e74d17527acf455973006e8c173f25527ac07cc5256 */
+/* sources-sha256: LWCS_Location_Path.js:d483d4dfbbe0ae338fc379acba9fb7b6a2cdeedb16573650dd58930ab08dd205|TradeUI_Module.js:c0421946e544aa53bc6035e4787ae28e391fa0281d47dd971eb0fb8a879ede74|ProfessionUI_Module.js:ba25aa1b65bb9da7020e3730ee57b7ecb92d06cdad338293cb5cb43ccb541afa|CompetitionPrivilegeUI_Module.js:8f21922d81f3b5b5de09a7e109ed8ad2978495b3910d5a2fb57274736174eca2|BattlePreview_Module.js:e69540fd56619b6de6864e3809a3855aa960630600b94cb82bf52202e90b1f8c|BehaviorDecisionPipeline_Module.js:c5bf45e392869a6ab1e0f7c46d9b3277f1517f3e7f090e7fdd8f58a360cb47f7|BattleDecision_Module.js:64555518a47a8ef49894820b4af3c424d6a645804454e1a4b96fbe35fd5fe63d|BattleRuntime_Module.js:993c10aaa436a4c94a6bb420225635eab03b3ce96f185d8cb7b01581d947a7f0|BattleReport_Module.js:5180646c2ec2181c37cad410f5df337de042e9fae7321a854872f2a2c67bdbf2|BattleUI_Module.js:6f358d0c235918eee9ae8e74d17527acf455973006e8c173f25527ac07cc5256 */
 ;
 /* source: LWCS_Location_Path.js */
 /* LWCS 地点路径：存档地点树的共用解析（交易模块、桥接、座舱共用） */
@@ -6769,7 +6769,7 @@ window.mountProfessionUI = function(containerElement, snapshot, options = {}) {
   const OPERATION_GRAPH_SMALL_JOINT_LIMIT = 512;
   // R08: the round limit when a caller names none. 用户 2026-11-14（"胜负条件的上限不删，固定上限如果有的话删掉"）: it is a
   // default only — a battle's 胜负条件 (or a caller's rounds) may name more, and nothing clamps it. 用户 2026-11-17「回合数上限设到100吧」.
-  const BATTLE_ROUND_LIMIT = 100;
+  const BATTLE_ROUND_LIMIT = 30; // Q-02（用户 12-05）：回合上限 30，管全部战斗；胜负条件自带的上限照旧但不超过它（原 100，且只有「接满攻击次数」类真的会到限结束）
   const MAX_RECURSION_DEPTH = 4;
   const effectHashCache = new WeakMap();
   const effectArrayHashCache = new WeakMap();
@@ -11403,7 +11403,7 @@ window.mountProfessionUI = function(containerElement, snapshot, options = {}) {
       version: 1,
       explicit,
       startRound: Math.max(0, Math.floor(Number(source.startRound ?? source.起始回合 ?? currentRound))),
-      maxRounds: Math.max(1, Math.floor(Number(source.maxRounds ?? source.回合上限 ?? BATTLE_ROUND_LIMIT) || BATTLE_ROUND_LIMIT)),
+      maxRounds: Math.min(BATTLE_ROUND_LIMIT, Math.max(1, Math.floor(Number(source.maxRounds ?? source.回合上限 ?? BATTLE_ROUND_LIMIT) || BATTLE_ROUND_LIMIT))),
       resolutionPriority: /^(DRAW_ON_CONFLICT|平局)$/i.test(String(source.resolutionPriority || source.冲突处理 || 'DEFEAT_FIRST').trim()) ? 'DRAW_ON_CONFLICT' : 'DEFEAT_FIRST',
       victory,
       defeat,
@@ -12433,7 +12433,12 @@ window.mountProfessionUI = function(containerElement, snapshot, options = {}) {
       (!condition.requireActive || objectiveUnits(worldSnapshot, condition, unitIndex).some(unit => objectiveUnitState(unit, options).capable)));
     const roundLimitDue = options.roundCompleted === true && elapsedRounds >= objectives.maxRounds;
     const playerHoldsOut = roundLimitDue && holdsEndure(objectives.victory), enemyHoldsOut = roundLimitDue && holdsEndure(objectives.defeat);
-    const timeLimitReached = roundLimitDue && (options.enforceRoundLimit === true || playerHoldsOut || enemyHoldsOut);
+    // Q-02（用户 12-05）：到上限一律结束（原先只有带「接满攻击次数」的才判，没有调用方传 enforceRoundLimit，别的战斗可以一直拖）。
+    const timeLimitReached = roundLimitDue;
+    // 到限、又没有撑满方时：按双方核心单位（排除召唤物；失能的按 0）剩余生命 ÷ 生命上限之和比，多的一方胜，相等才平（用户 12-05）。
+    const coreHpShare = units => { let hp = 0, max = 0; for (const unit of units || []) { if (isSummonUnit(unit)) continue; const top = Math.max(0, Number(readHpMax(unit)) || 0); max += top; if (objectiveUnitState(unit, options).capable) hp += clamp(Number(readHp(unit)) || 0, 0, top); } return max > 0 ? hp / max : 0; };
+    const timeLimitShare = timeLimitReached && !playerHoldsOut && !enemyHoldsOut ? Object.freeze({ player: coreHpShare(unitIndex.playerUnits), enemy: coreHpShare(unitIndex.enemyUnits) }) : null;
+    const shareStatus = !timeLimitShare || Math.abs(timeLimitShare.player - timeLimitShare.enemy) <= 1e-9 ? 'DRAW' : timeLimitShare.player > timeLimitShare.enemy ? 'PLAYER_WIN' : 'ENEMY_WIN';
     const implicitVictory = includeDetails
       ? exhaustionDetail('ENEMY', enemyExhausted)
       : null;
@@ -12450,7 +12455,7 @@ window.mountProfessionUI = function(containerElement, snapshot, options = {}) {
     if (effectiveVictoryMatched && effectiveDefeatMatched) status = bothSidesDown || objectives.resolutionPriority === 'DRAW_ON_CONFLICT' ? 'DRAW' : 'ENEMY_WIN';
     else if (effectiveVictoryMatched) status = 'PLAYER_WIN';
     else if (effectiveDefeatMatched) status = 'ENEMY_WIN';
-    else if (timeLimitReached) status = playerHoldsOut && !enemyHoldsOut ? 'PLAYER_WIN' : enemyHoldsOut && !playerHoldsOut ? 'ENEMY_WIN' : 'DRAW';
+    else if (timeLimitReached) status = playerHoldsOut && !enemyHoldsOut ? 'PLAYER_WIN' : enemyHoldsOut && !playerHoldsOut ? 'ENEMY_WIN' : timeLimitShare ? shareStatus : 'DRAW';
     const exhaustionResolution = includeDetails && (enemyExhausted || playerExhausted)
       ? Object.freeze({
           playerExhausted,
@@ -12478,7 +12483,8 @@ window.mountProfessionUI = function(containerElement, snapshot, options = {}) {
           : defeatObjectiveMatched
             ? 'OBJECTIVE_DEFEAT'
             : effectiveVictoryMatched || effectiveDefeatMatched ? 'BATTLEFIELD_EXHAUSTION'
-              : timeLimitReached ? 'ROUND_LIMIT_REACHED' : '',
+              : timeLimitReached ? (timeLimitShare && shareStatus !== 'DRAW' ? 'ROUND_LIMIT_SHARE' : 'ROUND_LIMIT_REACHED') : '',
+      ...(timeLimitShare ? { timeLimitShare } : {}),
       exhaustionResolution,
       objectives,
     };
@@ -12490,6 +12496,7 @@ window.mountProfessionUI = function(containerElement, snapshot, options = {}) {
           terminal: result.terminal,
           timeLimitReached: result.timeLimitReached,
           terminalReason: result.terminalReason,
+          ...(result.timeLimitShare ? { timeLimitShare: result.timeLimitShare } : {}),
           objectives,
         });
   }
@@ -21827,7 +21834,8 @@ function conditionSubject(condition = {}, actor = {}, target = {}, context = {})
     const existing = findStateEntry(unit, sourced, source);
     const previousDuration = existing ? Math.max(0, Number(existing[1]?.duration ?? existing[1]?.持续回合 ?? 0)) : 0;
     const marginal = addState(unit, sourced, source.effectId, null, '', source);
-    return { sourced, existing, previousDuration, marginal, changes: existing ? null : applyStatModifier(unit, sourced, tick, source) };
+    // NC-E1（12-05 外部第十八轮查到根因）：同类槽位满、addState 拒挂（marginal 为 false）时不改面板——原先照样 applyStatModifier，找不到状态抛 battle_attribute_modifier_state_missing（7v7 整局中止）。
+    return { sourced, existing, previousDuration, marginal, changes: existing || !marginal ? null : applyStatModifier(unit, sourced, tick, source) };
   }
 
   function applyStatModifier(unit, effect, currentTick = 0, source = {}) {
@@ -44621,6 +44629,9 @@ function conditionSubject(condition = {}, actor = {}, target = {}, context = {})
           // 刚挂上的状态（本回合新附加）一样看得见。推演按这个标记让它撑过本回合末那一跳（BattlePreview stateOutlastsRound、回合末扣时），
           // 投影不带的话，对面身上刚挂的增益 / 控制在推演里少算一回合（12-03 两只钟 v0.7.8 规则时序探针查出）。
           ...(state?.__本回合新附加 === true ? { fresh: true } : {}),
+          // 资源变化里生命那份看得见（用户 12-05「要」：持续回血 / 掉血看得出来）；魂力 / 精神力那份不带（对方资源按看见的消耗估）。
+          ...(String(state?.原型 || '').trim() === '资源变化' && [].concat(state?.资源 || []).some(name => String(name || '').trim() === '生命') && state?.数值 !== undefined
+            ? { lifeValue: cloneValue(state.数值) } : {}),
           applicationProbability: clamp(
             Number(
               state?.__previewApplicationProbability ?? 1,
@@ -45429,6 +45440,7 @@ function conditionSubject(condition = {}, actor = {}, target = {}, context = {})
         ...(state?.panelFixed ? { 面板固定修正: cloneValue(state.panelFixed) } : {}),
         ...(state?.equipmentPassive === true ? { __equipmentPassiveState: true } : {}),
         ...(state?.fresh === true ? { __本回合新附加: true } : {}),
+        ...(state?.lifeValue !== undefined ? { 数值: cloneValue(state.lifeValue), 资源: ['生命'] } : {}),
         __previewApplicationProbability: clamp(Number(state?.applicationProbability ?? 1), 0, 1),
         ...(Number(state?.shieldRatio || 0) > 1e-12
           ? {
@@ -45500,8 +45512,14 @@ function conditionSubject(condition = {}, actor = {}, target = {}, context = {})
         // And who has been at it since it last acted and how much of its next action that took (围攻与压制 11-23, BattlePreview besiegeFactor / pressedBudget).
         ...(sourceUnit?.__battleRuntime?.lastReleasedSkill || Number(sourceUnit?.__battleRuntime?.passiveStreak) > 0 || sourceUnit?.__battleRuntime?.lowResourceStaminaCut ||
           sourceUnit?.__battleRuntime?.activeDefenseStance || sourceUnit?.__battleRuntime?.position || sourceUnit?.__battleRuntime?.closeStruck || sourceUnit?.__battleRuntime?.engaged ||
-          sourceUnit?.__battleRuntime?.pressure || sourceUnit?.__battleRuntime?.pressedTurn || sourceUnit?.__battleRuntime?.attackLog || sourceUnit?.__battleRuntime?.turnLog || sourceUnit?.__battleRuntime?.intentLog || sourceUnit?.__battleRuntime?.supportLog || sourceUnit?.__battleRuntime?.moveLog || sourceUnit?.__battleRuntime?.dealtLog || sourceUnit?.__battleRuntime?.pressLog || sourceUnit?.__battleRuntime?.answerTimeLog || sourceUnit?.__battleRuntime?.lastTarget || sourceUnit?.__battleRuntime?.answerLog || sourceUnit?.__battleRuntime?.counterLog ? { __battleRuntime: {
+          sourceUnit?.__battleRuntime?.pressure || sourceUnit?.__battleRuntime?.pressedTurn || sourceUnit?.__battleRuntime?.attackLog || sourceUnit?.__battleRuntime?.turnLog || sourceUnit?.__battleRuntime?.intentLog || sourceUnit?.__battleRuntime?.supportLog || sourceUnit?.__battleRuntime?.moveLog || sourceUnit?.__battleRuntime?.dealtLog || sourceUnit?.__battleRuntime?.pressLog || sourceUnit?.__battleRuntime?.answerTimeLog || sourceUnit?.__battleRuntime?.lastTarget || sourceUnit?.__battleRuntime?.answerLog || sourceUnit?.__battleRuntime?.counterLog || sourceUnit?.__battleRuntime?.pushedBack || sourceUnit?.__battleRuntime?.turnLogRound !== undefined ||
+          (sourceUnit?.__battleRuntime?.naturalOpportunity && typeof sourceUnit.__battleRuntime.naturalOpportunity === 'object') ? { __battleRuntime: {
           ...(sourceUnit.__battleRuntime.position ? { position: sourceUnit.__battleRuntime.position } : {}),
+          // 被敌人打飞退到后排（出界判负 BattlePreview ringOutShift 读）、出手记录记的是哪一回合（turnLog 配套）、本回合有没有用掉自然行动——都看得见（规则副本方案 1，12-05）。
+          ...(sourceUnit.__battleRuntime.pushedBack === true ? { pushedBack: true } : {}),
+          ...(sourceUnit.__battleRuntime.turnLogRound !== undefined ? { turnLogRound: sourceUnit.__battleRuntime.turnLogRound } : {}),
+          ...(sourceUnit.__battleRuntime.naturalOpportunity && typeof sourceUnit.__battleRuntime.naturalOpportunity === 'object'
+            ? { naturalOpportunity: { round: sourceUnit.__battleRuntime.naturalOpportunity.round, status: sourceUnit.__battleRuntime.naturalOpportunity.status } } : {}),
           ...(sourceUnit.__battleRuntime.closeStruck ? { closeStruck: cloneValue(sourceUnit.__battleRuntime.closeStruck) } : {}),
           ...(sourceUnit.__battleRuntime.pressure ? { pressure: cloneValue(sourceUnit.__battleRuntime.pressure) } : {}),
           ...(sourceUnit.__battleRuntime.pressedTurn ? { pressedTurn: { ...sourceUnit.__battleRuntime.pressedTurn } } : {}),
@@ -45575,8 +45593,14 @@ function conditionSubject(condition = {}, actor = {}, target = {}, context = {})
         ));
         projected.宿主名 = String(sourceUnit?.宿主名 || '').trim();
         projected.宿主ID = String(sourceUnit?.宿主ID || '').trim();
+        // 召唤物是什么（深渊生物等）、倒下会不会反噬宿主（本命 / 精神）、维持要花什么，都看得见（用户 12-05）。
+        if (String(sourceUnit?.类型 || '').trim()) projected.类型 = String(sourceUnit.类型).trim();
+        if (String(sourceUnit?.召唤单位类型 || '').trim()) projected.召唤单位类型 = String(sourceUnit.召唤单位类型).trim();
+        if (String(sourceUnit?.__死亡反噬 || '').trim()) projected.__死亡反噬 = String(sourceUnit.__死亡反噬).trim();
+        if (sourceUnit?.持续效果 && typeof sourceUnit.持续效果 === 'object' && Object.keys(sourceUnit.持续效果).length) projected.持续效果 = cloneValue(sourceUnit.持续效果);
         const window = sourceUnit?.召唤窗口运行态 || sourceUnit?.__battleRuntime?.summonWindow;
-        if (window) projected.__battleRuntime = { summonWindow: {
+        // 并入，不覆盖：原先整个换成 { summonWindow }，上面白名单拷好的站位 / 缠斗 / 压制 / 出手记录全丢（sweep-v93-001）。
+        if (window) projected.__battleRuntime = { ...(projected.__battleRuntime || {}), summonWindow: {
           windowId: window.windowId, remainingWindows: projected.剩余窗口,
           consumedActionGrantIds: [...(window.consumedActionGrantIds || [])],
           consumedWindowGrantIds: [...(window.consumedWindowGrantIds || [])],
@@ -45597,10 +45621,11 @@ function conditionSubject(condition = {}, actor = {}, target = {}, context = {})
         防御: projected.def,
         敏捷: projected.agi,
       };
-      // 佯装蓄力: an enemy that saw through it sees no charge; any other sees it as a charge (BattlePreview feintShown).
+      // 佯装蓄力: an enemy that has not seen through it sees it as a charge (BattlePreview feintShown); one that saw through it sees the
+      // feint for what it is — a held skill it will meet the next hit with (用户 12-05「要」：运行时 feintMeetDeclaration 不看看破照样迎击，原先看破者看到的是没有蓄力).
       const feintSeen = preview.isFeint(sourceUnit?.蓄力技能) && seenThroughBy(worldSnapshot, actorId, sourceUnit.蓄力技能.__佯装.看破, sourceUnit.蓄力技能.__佯装.看破回合);
-      if (sourceUnit?.蓄力技能 && !feintSeen) {
-        projected.蓄力技能 = preview.feintShown(cloneValue(sourceUnit.蓄力技能));
+      if (sourceUnit?.蓄力技能) {
+        projected.蓄力技能 = feintSeen ? cloneValue(sourceUnit.蓄力技能) : preview.feintShown(cloneValue(sourceUnit.蓄力技能));
         const natural = sourceUnit.__battleRuntime?.naturalOpportunity;
         if (natural && typeof natural === 'object' && !Array.isArray(natural)) {
           // A public committed cast also has a public natural-turn schedule.
@@ -67138,6 +67163,8 @@ function conditionSubject(condition = {}, actor = {}, target = {}, context = {})
 
   root.__LWCS_BATTLE_DECISION__ = Object.freeze({
     version: VERSION,
+    // 反击资格（规则副本方案 1，12-05）：新链路只读用——哪些魂技算明确的反击招、哪些是即时攻击性反击（反击窗口里能不能拿来打）。
+    isExplicitCounterSkill, isImmediateOffensiveCounterSkill,
     sustainReleaseChoice,
     formalProviderState,
     actionKinds,
@@ -74702,7 +74729,7 @@ function conditionSubject(condition = {}, actor = {}, target = {}, context = {})
           summon,
           // 终局原因是内部代码（OBJECTIVE_VICTORY 等），给玩家看的离场原因换成中文（11-19 覆盖检查查出原样漏进战报）。
           `战斗终局：${({ OBJECTIVE_VICTORY: '一方达成胜利目标', OBJECTIVE_DEFEAT: '一方达成失败条件', OBJECTIVE_CONFLICT: '胜负条件同时达成',
-            BATTLEFIELD_EXHAUSTION: '一方失去战斗能力', ROUND_LIMIT_REACHED: '到达回合上限', TRUCE: '双方罢手' })[String(resolution.terminalReason || '').trim()] ||
+            BATTLEFIELD_EXHAUSTION: '一方失去战斗能力', ROUND_LIMIT_REACHED: '到达回合上限', ROUND_LIMIT_SHARE: '到达回合上限，按剩余血量份额判', TRUCE: '双方罢手' })[String(resolution.terminalReason || '').trim()] ||
             String(resolution.terminalReason || '').trim() || '目标已裁断'}`,
         );
       });
@@ -74727,6 +74754,7 @@ function conditionSubject(condition = {}, actor = {}, target = {}, context = {})
           matchedDetails: resolution.matchedDetails,
           timeLimitReached: resolution.timeLimitReached,
           terminalReason: resolution.terminalReason,
+          ...(resolution.timeLimitShare ? { timeLimitShare: resolution.timeLimitShare } : {}),
           exhaustionResolution: resolution.exhaustionResolution,
           objectives,
         },
@@ -79253,7 +79281,9 @@ function conditionSubject(condition = {}, actor = {}, target = {}, context = {})
       // 持续守护（用户 11-22 定、11-23 定运行时照此）：守护者再出别的招，守护不撤，只是之后按这一招的前摇拦得住的份额（guardHoldFor）；
       // 改去守护别人时撤掉原来那份。
       // 先开武魂再出（Z31 C，BattleDecision r20Shadow）：决策推演先开更好时声明带 releaseSpirit，出手前就地开武魂（零前摇、不占行动）。
-      if (actionRole === 'ACTIVE' && declaration?.releaseSpirit === true && previewRuntime.spiritUnreleased?.(actor)) {
+      // 任何时点开武魂（用户 12-05）：反击 / 协助 / 应对出手同样顺带开（同应对节点的规矩，选了隐藏的不开；已开的 releaseSpiritInPlace 不重复）。
+      if (previewRuntime.spiritUnreleased?.(actor) && (actionRole === 'ACTIVE' ? declaration?.releaseSpirit === true
+        : ['COUNTER', 'ASSIST', 'REACTION'].includes(String(actionRole || '').toUpperCase()) && actor.__battleRuntime?.spiritHidden !== true)) {
         const releaseFact = releaseSpiritInPlace(combatData, actor, { actionType: 'EQUIP', actorControl, actionRole, actionId: actionEvent.actionId, chainNodeId: actionEvent.chainNodeId });
         if (releaseFact) facts.push(releaseFact);
       }
@@ -83572,6 +83602,8 @@ function conditionSubject(condition = {}, actor = {}, target = {}, context = {})
     const clashInTime = mode !== 'CLASH' || clashTiming.inTime;
     // 多人合力对轰（Z46-合力）：目标在时限内对轰单体来招时，决策层挑同时出招的队友；有人计入（出力 ≥ 来招 15%、人数上限内）就按合力结算。
     const jointPicked = mode === 'CLASH' && input?.intercept !== true && clashInTime && clash ? chooseStructuredClashJoiners(combatData, sourceActor, incomingDeclaration, reactor, declaration) : [];
+    // 任何时点开武魂（用户 12-05）：合力对轰加入者照应对的规矩顺带开（零前摇、不占行动；选了隐藏的不开），再算合力结果。
+    for (const entry of jointPicked) if (entry?.unit && entry.unit.__battleRuntime?.spiritHidden !== true) releaseSpiritInPlace(combatData, entry.unit, { actionRole: 'REACTION', actionType: 'EQUIP' });
     const joint = jointPicked.length ? previewRuntime.jointClashOutcome(reactor, declaration, jointPicked, sourceActor, incomingDeclaration, combatData) : null;
     const jointOn = !!joint && joint.joiners.some(row => row.counted);
     const reactorOut = jointOn ? joint.reactor.outScale : clash?.outScale;
@@ -90741,10 +90773,12 @@ function conditionSubject(condition = {}, actor = {}, target = {}, context = {})
         remainingCastTime: Math.max(0, Number(event?.meta?.remainingCastTime || 0)),
         // T26 第 1 批：到回合上限一律带 TIME_LIMIT——平局记 TIME_LIMIT，分出胜负（接满攻击次数，攻方没出满）记 TIME_LIMIT_HOLDOUT；
         // 罢手成立记 TRUCE。
+        ...(kind === 'battle_objective_resolved' && event?.meta?.timeLimitShare ? { timeLimitShare: cloneValue(event.meta.timeLimitShare) } : {}),
         objectiveReason: kind === 'battle_objective_resolved'
           ? String(event?.meta?.status || '').trim().toUpperCase() === 'TRUCE' ? 'TRUCE'
             : event?.meta?.timeLimitReached === true
-              ? String(event?.meta?.winner || event?.result || '').trim() === 'draw' ? 'TIME_LIMIT' : 'TIME_LIMIT_HOLDOUT'
+              ? String(event?.meta?.winner || event?.result || '').trim() === 'draw' ? 'TIME_LIMIT'
+                : String(event?.meta?.terminalReason || '').trim() === 'ROUND_LIMIT_SHARE' ? 'TIME_LIMIT_SHARE' : 'TIME_LIMIT_HOLDOUT'
             : Array.isArray(event?.meta?.victoryMatches) && event.meta.victoryMatches.some(Boolean) &&
               Array.isArray(event?.meta?.defeatMatches) && event.meta.defeatMatches.some(Boolean) ? 'CONFLICT'
               : 'CONDITION'
@@ -90891,7 +90925,10 @@ function conditionSubject(condition = {}, actor = {}, target = {}, context = {})
         }
         if (fact.factType === 'BATTLE_OBJECTIVE') {
           const winner = String(fact.resultState || '').trim();
-          push(fact.objectiveReason === 'TIME_LIMIT_HOLDOUT'
+          const pct = v => `${Math.round(Math.max(0, Number(v) || 0) * 100)}%`;
+          push(fact.objectiveReason === 'TIME_LIMIT_SHARE'
+            ? `达到回合上限，按双方剩余血量份额判定（我方 ${pct(fact.timeLimitShare?.player)}、敌方 ${pct(fact.timeLimitShare?.enemy)}），${winner === 'player' ? '我方' : '敌方'}胜，战斗结束`
+            : fact.objectiveReason === 'TIME_LIMIT_HOLDOUT'
             ? `守方撑满回合上限，攻方没能在约定回合内出满攻击次数，${winner === 'player' ? '我方' : '敌方'}（守方）达成赌约，战斗结束`
             : winner === 'player' ? '我方胜利条件已经成立，战斗结束' : winner === 'enemy' ? '我方失败条件已经成立，战斗结束'
               : fact.objectiveReason === 'TRUCE' ? '双方罢手，本场平局' : fact.objectiveReason === 'TIME_LIMIT' ? '达到回合上限，双方未分胜负' : '双方终止条件同时成立，战斗结束');
@@ -100192,6 +100229,7 @@ function conditionSubject(condition = {}, actor = {}, target = {}, context = {})
       if (terminal?.timeLimitReached === true || reason === 'ROUND_LIMIT_REACHED') return 'TIME_LIMIT';
       return matchedCondition ? 'CONFLICT' : 'TIME_LIMIT';
     }
+    if ((winner === 'player' || winner === 'enemy') && terminal?.timeLimitReached === true && !matchedCondition && reason === 'ROUND_LIMIT_SHARE') return 'TIME_LIMIT_SHARE';
     if ((winner === 'player' || winner === 'enemy') && terminal?.timeLimitReached === true && !matchedCondition) return 'TIME_LIMIT_HOLDOUT';
     if (winner === 'player' || winner === 'enemy') return 'CONDITION';
     return '';
@@ -100214,7 +100252,14 @@ function conditionSubject(condition = {}, actor = {}, target = {}, context = {})
     if (code === 'MUTUAL_EXHAUSTION') return '双方同时失去战斗能力，本场平局';
     if (code === 'TIME_LIMIT') return '达到回合上限，双方未分胜负';
     if (code === 'TIME_LIMIT_HOLDOUT') return timeLimitHoldoutText(terminal);
+    if (code === 'TIME_LIMIT_SHARE') return timeLimitShareText(terminal);
     return '';
+  }
+
+  // 到上限按剩余血量份额判（Q-02，用户 12-05）：没有撑满方时，双方核心单位（排除召唤物）剩余生命占比多的一方胜。
+  function timeLimitShareText(terminal = {}) {
+    const share = terminal?.timeLimitShare || {}, pct = v => `${Math.round(Math.max(0, number(v, 0)) * 100)}%`;
+    return `达到回合上限，按双方剩余血量份额判定（我方 ${pct(share.player)}、敌方 ${pct(share.enemy)}），${text(terminal?.winner) === 'player' ? '我方' : '敌方'}胜`;
   }
 
   function terminalConditionText(terminal = {}) {
@@ -100225,6 +100270,7 @@ function conditionSubject(condition = {}, actor = {}, target = {}, context = {})
       const code = terminalOutcomeCode(terminal);
       if (code === 'TRUCE') return '双方罢手';
       if (code === 'TIME_LIMIT_HOLDOUT') return timeLimitHoldoutText(terminal);
+      if (code === 'TIME_LIMIT_SHARE') return '达到回合上限，按剩余血量份额判';
       return terminal?.timeLimitReached === true ? '达到回合上限' : '';
     }
     const sideLabel = text(condition?.side).toUpperCase() === 'PLAYER' ? '我方' : '敌方';
