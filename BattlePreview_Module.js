@@ -35,7 +35,7 @@
   const OPERATION_GRAPH_SMALL_JOINT_LIMIT = 512;
   // R08: the round limit when a caller names none. 用户 2026-11-14（"胜负条件的上限不删，固定上限如果有的话删掉"）: it is a
   // default only — a battle's 胜负条件 (or a caller's rounds) may name more, and nothing clamps it. 用户 2026-11-17「回合数上限设到100吧」.
-  const BATTLE_ROUND_LIMIT = 100;
+  const BATTLE_ROUND_LIMIT = 30; // Q-02（用户 12-05）：回合上限 30，管全部战斗；胜负条件自带的上限照旧但不超过它（原 100，且只有「接满攻击次数」类真的会到限结束）
   const MAX_RECURSION_DEPTH = 4;
   const effectHashCache = new WeakMap();
   const effectArrayHashCache = new WeakMap();
@@ -4669,7 +4669,7 @@
       version: 1,
       explicit,
       startRound: Math.max(0, Math.floor(Number(source.startRound ?? source.起始回合 ?? currentRound))),
-      maxRounds: Math.max(1, Math.floor(Number(source.maxRounds ?? source.回合上限 ?? BATTLE_ROUND_LIMIT) || BATTLE_ROUND_LIMIT)),
+      maxRounds: Math.min(BATTLE_ROUND_LIMIT, Math.max(1, Math.floor(Number(source.maxRounds ?? source.回合上限 ?? BATTLE_ROUND_LIMIT) || BATTLE_ROUND_LIMIT))),
       resolutionPriority: /^(DRAW_ON_CONFLICT|平局)$/i.test(String(source.resolutionPriority || source.冲突处理 || 'DEFEAT_FIRST').trim()) ? 'DRAW_ON_CONFLICT' : 'DEFEAT_FIRST',
       victory,
       defeat,
@@ -5699,7 +5699,12 @@
       (!condition.requireActive || objectiveUnits(worldSnapshot, condition, unitIndex).some(unit => objectiveUnitState(unit, options).capable)));
     const roundLimitDue = options.roundCompleted === true && elapsedRounds >= objectives.maxRounds;
     const playerHoldsOut = roundLimitDue && holdsEndure(objectives.victory), enemyHoldsOut = roundLimitDue && holdsEndure(objectives.defeat);
-    const timeLimitReached = roundLimitDue && (options.enforceRoundLimit === true || playerHoldsOut || enemyHoldsOut);
+    // Q-02（用户 12-05）：到上限一律结束（原先只有带「接满攻击次数」的才判，没有调用方传 enforceRoundLimit，别的战斗可以一直拖）。
+    const timeLimitReached = roundLimitDue;
+    // 到限、又没有撑满方时：按双方核心单位（排除召唤物；失能的按 0）剩余生命 ÷ 生命上限之和比，多的一方胜，相等才平（用户 12-05）。
+    const coreHpShare = units => { let hp = 0, max = 0; for (const unit of units || []) { if (isSummonUnit(unit)) continue; const top = Math.max(0, Number(readHpMax(unit)) || 0); max += top; if (objectiveUnitState(unit, options).capable) hp += clamp(Number(readHp(unit)) || 0, 0, top); } return max > 0 ? hp / max : 0; };
+    const timeLimitShare = timeLimitReached && !playerHoldsOut && !enemyHoldsOut ? Object.freeze({ player: coreHpShare(unitIndex.playerUnits), enemy: coreHpShare(unitIndex.enemyUnits) }) : null;
+    const shareStatus = !timeLimitShare || Math.abs(timeLimitShare.player - timeLimitShare.enemy) <= 1e-9 ? 'DRAW' : timeLimitShare.player > timeLimitShare.enemy ? 'PLAYER_WIN' : 'ENEMY_WIN';
     const implicitVictory = includeDetails
       ? exhaustionDetail('ENEMY', enemyExhausted)
       : null;
@@ -5716,7 +5721,7 @@
     if (effectiveVictoryMatched && effectiveDefeatMatched) status = bothSidesDown || objectives.resolutionPriority === 'DRAW_ON_CONFLICT' ? 'DRAW' : 'ENEMY_WIN';
     else if (effectiveVictoryMatched) status = 'PLAYER_WIN';
     else if (effectiveDefeatMatched) status = 'ENEMY_WIN';
-    else if (timeLimitReached) status = playerHoldsOut && !enemyHoldsOut ? 'PLAYER_WIN' : enemyHoldsOut && !playerHoldsOut ? 'ENEMY_WIN' : 'DRAW';
+    else if (timeLimitReached) status = playerHoldsOut && !enemyHoldsOut ? 'PLAYER_WIN' : enemyHoldsOut && !playerHoldsOut ? 'ENEMY_WIN' : timeLimitShare ? shareStatus : 'DRAW';
     const exhaustionResolution = includeDetails && (enemyExhausted || playerExhausted)
       ? Object.freeze({
           playerExhausted,
@@ -5744,7 +5749,8 @@
           : defeatObjectiveMatched
             ? 'OBJECTIVE_DEFEAT'
             : effectiveVictoryMatched || effectiveDefeatMatched ? 'BATTLEFIELD_EXHAUSTION'
-              : timeLimitReached ? 'ROUND_LIMIT_REACHED' : '',
+              : timeLimitReached ? (timeLimitShare && shareStatus !== 'DRAW' ? 'ROUND_LIMIT_SHARE' : 'ROUND_LIMIT_REACHED') : '',
+      ...(timeLimitShare ? { timeLimitShare } : {}),
       exhaustionResolution,
       objectives,
     };
@@ -5756,6 +5762,7 @@
           terminal: result.terminal,
           timeLimitReached: result.timeLimitReached,
           terminalReason: result.terminalReason,
+          ...(result.timeLimitShare ? { timeLimitShare: result.timeLimitShare } : {}),
           objectives,
         });
   }
@@ -15093,7 +15100,8 @@ function conditionSubject(condition = {}, actor = {}, target = {}, context = {})
     const existing = findStateEntry(unit, sourced, source);
     const previousDuration = existing ? Math.max(0, Number(existing[1]?.duration ?? existing[1]?.持续回合 ?? 0)) : 0;
     const marginal = addState(unit, sourced, source.effectId, null, '', source);
-    return { sourced, existing, previousDuration, marginal, changes: existing ? null : applyStatModifier(unit, sourced, tick, source) };
+    // NC-E1（12-05 外部第十八轮查到根因）：同类槽位满、addState 拒挂（marginal 为 false）时不改面板——原先照样 applyStatModifier，找不到状态抛 battle_attribute_modifier_state_missing（7v7 整局中止）。
+    return { sourced, existing, previousDuration, marginal, changes: existing || !marginal ? null : applyStatModifier(unit, sourced, tick, source) };
   }
 
   function applyStatModifier(unit, effect, currentTick = 0, source = {}) {

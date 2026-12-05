@@ -1154,6 +1154,9 @@
           // 刚挂上的状态（本回合新附加）一样看得见。推演按这个标记让它撑过本回合末那一跳（BattlePreview stateOutlastsRound、回合末扣时），
           // 投影不带的话，对面身上刚挂的增益 / 控制在推演里少算一回合（12-03 两只钟 v0.7.8 规则时序探针查出）。
           ...(state?.__本回合新附加 === true ? { fresh: true } : {}),
+          // 资源变化里生命那份看得见（用户 12-05「要」：持续回血 / 掉血看得出来）；魂力 / 精神力那份不带（对方资源按看见的消耗估）。
+          ...(String(state?.原型 || '').trim() === '资源变化' && [].concat(state?.资源 || []).some(name => String(name || '').trim() === '生命') && state?.数值 !== undefined
+            ? { lifeValue: cloneValue(state.数值) } : {}),
           applicationProbability: clamp(
             Number(
               state?.__previewApplicationProbability ?? 1,
@@ -1962,6 +1965,7 @@
         ...(state?.panelFixed ? { 面板固定修正: cloneValue(state.panelFixed) } : {}),
         ...(state?.equipmentPassive === true ? { __equipmentPassiveState: true } : {}),
         ...(state?.fresh === true ? { __本回合新附加: true } : {}),
+        ...(state?.lifeValue !== undefined ? { 数值: cloneValue(state.lifeValue), 资源: ['生命'] } : {}),
         __previewApplicationProbability: clamp(Number(state?.applicationProbability ?? 1), 0, 1),
         ...(Number(state?.shieldRatio || 0) > 1e-12
           ? {
@@ -2033,8 +2037,14 @@
         // And who has been at it since it last acted and how much of its next action that took (围攻与压制 11-23, BattlePreview besiegeFactor / pressedBudget).
         ...(sourceUnit?.__battleRuntime?.lastReleasedSkill || Number(sourceUnit?.__battleRuntime?.passiveStreak) > 0 || sourceUnit?.__battleRuntime?.lowResourceStaminaCut ||
           sourceUnit?.__battleRuntime?.activeDefenseStance || sourceUnit?.__battleRuntime?.position || sourceUnit?.__battleRuntime?.closeStruck || sourceUnit?.__battleRuntime?.engaged ||
-          sourceUnit?.__battleRuntime?.pressure || sourceUnit?.__battleRuntime?.pressedTurn || sourceUnit?.__battleRuntime?.attackLog || sourceUnit?.__battleRuntime?.turnLog || sourceUnit?.__battleRuntime?.intentLog || sourceUnit?.__battleRuntime?.supportLog || sourceUnit?.__battleRuntime?.moveLog || sourceUnit?.__battleRuntime?.dealtLog || sourceUnit?.__battleRuntime?.pressLog || sourceUnit?.__battleRuntime?.answerTimeLog || sourceUnit?.__battleRuntime?.lastTarget || sourceUnit?.__battleRuntime?.answerLog || sourceUnit?.__battleRuntime?.counterLog ? { __battleRuntime: {
+          sourceUnit?.__battleRuntime?.pressure || sourceUnit?.__battleRuntime?.pressedTurn || sourceUnit?.__battleRuntime?.attackLog || sourceUnit?.__battleRuntime?.turnLog || sourceUnit?.__battleRuntime?.intentLog || sourceUnit?.__battleRuntime?.supportLog || sourceUnit?.__battleRuntime?.moveLog || sourceUnit?.__battleRuntime?.dealtLog || sourceUnit?.__battleRuntime?.pressLog || sourceUnit?.__battleRuntime?.answerTimeLog || sourceUnit?.__battleRuntime?.lastTarget || sourceUnit?.__battleRuntime?.answerLog || sourceUnit?.__battleRuntime?.counterLog || sourceUnit?.__battleRuntime?.pushedBack || sourceUnit?.__battleRuntime?.turnLogRound !== undefined ||
+          (sourceUnit?.__battleRuntime?.naturalOpportunity && typeof sourceUnit.__battleRuntime.naturalOpportunity === 'object') ? { __battleRuntime: {
           ...(sourceUnit.__battleRuntime.position ? { position: sourceUnit.__battleRuntime.position } : {}),
+          // 被敌人打飞退到后排（出界判负 BattlePreview ringOutShift 读）、出手记录记的是哪一回合（turnLog 配套）、本回合有没有用掉自然行动——都看得见（规则副本方案 1，12-05）。
+          ...(sourceUnit.__battleRuntime.pushedBack === true ? { pushedBack: true } : {}),
+          ...(sourceUnit.__battleRuntime.turnLogRound !== undefined ? { turnLogRound: sourceUnit.__battleRuntime.turnLogRound } : {}),
+          ...(sourceUnit.__battleRuntime.naturalOpportunity && typeof sourceUnit.__battleRuntime.naturalOpportunity === 'object'
+            ? { naturalOpportunity: { round: sourceUnit.__battleRuntime.naturalOpportunity.round, status: sourceUnit.__battleRuntime.naturalOpportunity.status } } : {}),
           ...(sourceUnit.__battleRuntime.closeStruck ? { closeStruck: cloneValue(sourceUnit.__battleRuntime.closeStruck) } : {}),
           ...(sourceUnit.__battleRuntime.pressure ? { pressure: cloneValue(sourceUnit.__battleRuntime.pressure) } : {}),
           ...(sourceUnit.__battleRuntime.pressedTurn ? { pressedTurn: { ...sourceUnit.__battleRuntime.pressedTurn } } : {}),
@@ -2108,8 +2118,14 @@
         ));
         projected.宿主名 = String(sourceUnit?.宿主名 || '').trim();
         projected.宿主ID = String(sourceUnit?.宿主ID || '').trim();
+        // 召唤物是什么（深渊生物等）、倒下会不会反噬宿主（本命 / 精神）、维持要花什么，都看得见（用户 12-05）。
+        if (String(sourceUnit?.类型 || '').trim()) projected.类型 = String(sourceUnit.类型).trim();
+        if (String(sourceUnit?.召唤单位类型 || '').trim()) projected.召唤单位类型 = String(sourceUnit.召唤单位类型).trim();
+        if (String(sourceUnit?.__死亡反噬 || '').trim()) projected.__死亡反噬 = String(sourceUnit.__死亡反噬).trim();
+        if (sourceUnit?.持续效果 && typeof sourceUnit.持续效果 === 'object' && Object.keys(sourceUnit.持续效果).length) projected.持续效果 = cloneValue(sourceUnit.持续效果);
         const window = sourceUnit?.召唤窗口运行态 || sourceUnit?.__battleRuntime?.summonWindow;
-        if (window) projected.__battleRuntime = { summonWindow: {
+        // 并入，不覆盖：原先整个换成 { summonWindow }，上面白名单拷好的站位 / 缠斗 / 压制 / 出手记录全丢（sweep-v93-001）。
+        if (window) projected.__battleRuntime = { ...(projected.__battleRuntime || {}), summonWindow: {
           windowId: window.windowId, remainingWindows: projected.剩余窗口,
           consumedActionGrantIds: [...(window.consumedActionGrantIds || [])],
           consumedWindowGrantIds: [...(window.consumedWindowGrantIds || [])],
@@ -2130,10 +2146,11 @@
         防御: projected.def,
         敏捷: projected.agi,
       };
-      // 佯装蓄力: an enemy that saw through it sees no charge; any other sees it as a charge (BattlePreview feintShown).
+      // 佯装蓄力: an enemy that has not seen through it sees it as a charge (BattlePreview feintShown); one that saw through it sees the
+      // feint for what it is — a held skill it will meet the next hit with (用户 12-05「要」：运行时 feintMeetDeclaration 不看看破照样迎击，原先看破者看到的是没有蓄力).
       const feintSeen = preview.isFeint(sourceUnit?.蓄力技能) && seenThroughBy(worldSnapshot, actorId, sourceUnit.蓄力技能.__佯装.看破, sourceUnit.蓄力技能.__佯装.看破回合);
-      if (sourceUnit?.蓄力技能 && !feintSeen) {
-        projected.蓄力技能 = preview.feintShown(cloneValue(sourceUnit.蓄力技能));
+      if (sourceUnit?.蓄力技能) {
+        projected.蓄力技能 = feintSeen ? cloneValue(sourceUnit.蓄力技能) : preview.feintShown(cloneValue(sourceUnit.蓄力技能));
         const natural = sourceUnit.__battleRuntime?.naturalOpportunity;
         if (natural && typeof natural === 'object' && !Array.isArray(natural)) {
           // A public committed cast also has a public natural-turn schedule.
@@ -23671,6 +23688,8 @@
 
   root.__LWCS_BATTLE_DECISION__ = Object.freeze({
     version: VERSION,
+    // 反击资格（规则副本方案 1，12-05）：新链路只读用——哪些魂技算明确的反击招、哪些是即时攻击性反击（反击窗口里能不能拿来打）。
+    isExplicitCounterSkill, isImmediateOffensiveCounterSkill,
     sustainReleaseChoice,
     formalProviderState,
     actionKinds,

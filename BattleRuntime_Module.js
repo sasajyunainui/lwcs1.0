@@ -7449,7 +7449,7 @@
           summon,
           // 终局原因是内部代码（OBJECTIVE_VICTORY 等），给玩家看的离场原因换成中文（11-19 覆盖检查查出原样漏进战报）。
           `战斗终局：${({ OBJECTIVE_VICTORY: '一方达成胜利目标', OBJECTIVE_DEFEAT: '一方达成失败条件', OBJECTIVE_CONFLICT: '胜负条件同时达成',
-            BATTLEFIELD_EXHAUSTION: '一方失去战斗能力', ROUND_LIMIT_REACHED: '到达回合上限', TRUCE: '双方罢手' })[String(resolution.terminalReason || '').trim()] ||
+            BATTLEFIELD_EXHAUSTION: '一方失去战斗能力', ROUND_LIMIT_REACHED: '到达回合上限', ROUND_LIMIT_SHARE: '到达回合上限，按剩余血量份额判', TRUCE: '双方罢手' })[String(resolution.terminalReason || '').trim()] ||
             String(resolution.terminalReason || '').trim() || '目标已裁断'}`,
         );
       });
@@ -7474,6 +7474,7 @@
           matchedDetails: resolution.matchedDetails,
           timeLimitReached: resolution.timeLimitReached,
           terminalReason: resolution.terminalReason,
+          ...(resolution.timeLimitShare ? { timeLimitShare: resolution.timeLimitShare } : {}),
           exhaustionResolution: resolution.exhaustionResolution,
           objectives,
         },
@@ -12000,7 +12001,9 @@
       // 持续守护（用户 11-22 定、11-23 定运行时照此）：守护者再出别的招，守护不撤，只是之后按这一招的前摇拦得住的份额（guardHoldFor）；
       // 改去守护别人时撤掉原来那份。
       // 先开武魂再出（Z31 C，BattleDecision r20Shadow）：决策推演先开更好时声明带 releaseSpirit，出手前就地开武魂（零前摇、不占行动）。
-      if (actionRole === 'ACTIVE' && declaration?.releaseSpirit === true && previewRuntime.spiritUnreleased?.(actor)) {
+      // 任何时点开武魂（用户 12-05）：反击 / 协助 / 应对出手同样顺带开（同应对节点的规矩，选了隐藏的不开；已开的 releaseSpiritInPlace 不重复）。
+      if (previewRuntime.spiritUnreleased?.(actor) && (actionRole === 'ACTIVE' ? declaration?.releaseSpirit === true
+        : ['COUNTER', 'ASSIST', 'REACTION'].includes(String(actionRole || '').toUpperCase()) && actor.__battleRuntime?.spiritHidden !== true)) {
         const releaseFact = releaseSpiritInPlace(combatData, actor, { actionType: 'EQUIP', actorControl, actionRole, actionId: actionEvent.actionId, chainNodeId: actionEvent.chainNodeId });
         if (releaseFact) facts.push(releaseFact);
       }
@@ -16319,6 +16322,8 @@
     const clashInTime = mode !== 'CLASH' || clashTiming.inTime;
     // 多人合力对轰（Z46-合力）：目标在时限内对轰单体来招时，决策层挑同时出招的队友；有人计入（出力 ≥ 来招 15%、人数上限内）就按合力结算。
     const jointPicked = mode === 'CLASH' && input?.intercept !== true && clashInTime && clash ? chooseStructuredClashJoiners(combatData, sourceActor, incomingDeclaration, reactor, declaration) : [];
+    // 任何时点开武魂（用户 12-05）：合力对轰加入者照应对的规矩顺带开（零前摇、不占行动；选了隐藏的不开），再算合力结果。
+    for (const entry of jointPicked) if (entry?.unit && entry.unit.__battleRuntime?.spiritHidden !== true) releaseSpiritInPlace(combatData, entry.unit, { actionRole: 'REACTION', actionType: 'EQUIP' });
     const joint = jointPicked.length ? previewRuntime.jointClashOutcome(reactor, declaration, jointPicked, sourceActor, incomingDeclaration, combatData) : null;
     const jointOn = !!joint && joint.joiners.some(row => row.counted);
     const reactorOut = jointOn ? joint.reactor.outScale : clash?.outScale;
@@ -23488,10 +23493,12 @@
         remainingCastTime: Math.max(0, Number(event?.meta?.remainingCastTime || 0)),
         // T26 第 1 批：到回合上限一律带 TIME_LIMIT——平局记 TIME_LIMIT，分出胜负（接满攻击次数，攻方没出满）记 TIME_LIMIT_HOLDOUT；
         // 罢手成立记 TRUCE。
+        ...(kind === 'battle_objective_resolved' && event?.meta?.timeLimitShare ? { timeLimitShare: cloneValue(event.meta.timeLimitShare) } : {}),
         objectiveReason: kind === 'battle_objective_resolved'
           ? String(event?.meta?.status || '').trim().toUpperCase() === 'TRUCE' ? 'TRUCE'
             : event?.meta?.timeLimitReached === true
-              ? String(event?.meta?.winner || event?.result || '').trim() === 'draw' ? 'TIME_LIMIT' : 'TIME_LIMIT_HOLDOUT'
+              ? String(event?.meta?.winner || event?.result || '').trim() === 'draw' ? 'TIME_LIMIT'
+                : String(event?.meta?.terminalReason || '').trim() === 'ROUND_LIMIT_SHARE' ? 'TIME_LIMIT_SHARE' : 'TIME_LIMIT_HOLDOUT'
             : Array.isArray(event?.meta?.victoryMatches) && event.meta.victoryMatches.some(Boolean) &&
               Array.isArray(event?.meta?.defeatMatches) && event.meta.defeatMatches.some(Boolean) ? 'CONFLICT'
               : 'CONDITION'
@@ -23638,7 +23645,10 @@
         }
         if (fact.factType === 'BATTLE_OBJECTIVE') {
           const winner = String(fact.resultState || '').trim();
-          push(fact.objectiveReason === 'TIME_LIMIT_HOLDOUT'
+          const pct = v => `${Math.round(Math.max(0, Number(v) || 0) * 100)}%`;
+          push(fact.objectiveReason === 'TIME_LIMIT_SHARE'
+            ? `达到回合上限，按双方剩余血量份额判定（我方 ${pct(fact.timeLimitShare?.player)}、敌方 ${pct(fact.timeLimitShare?.enemy)}），${winner === 'player' ? '我方' : '敌方'}胜，战斗结束`
+            : fact.objectiveReason === 'TIME_LIMIT_HOLDOUT'
             ? `守方撑满回合上限，攻方没能在约定回合内出满攻击次数，${winner === 'player' ? '我方' : '敌方'}（守方）达成赌约，战斗结束`
             : winner === 'player' ? '我方胜利条件已经成立，战斗结束' : winner === 'enemy' ? '我方失败条件已经成立，战斗结束'
               : fact.objectiveReason === 'TRUCE' ? '双方罢手，本场平局' : fact.objectiveReason === 'TIME_LIMIT' ? '达到回合上限，双方未分胜负' : '双方终止条件同时成立，战斗结束');

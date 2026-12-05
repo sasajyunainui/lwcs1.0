@@ -5649,6 +5649,7 @@
       if (terminal?.timeLimitReached === true || reason === 'ROUND_LIMIT_REACHED') return 'TIME_LIMIT';
       return matchedCondition ? 'CONFLICT' : 'TIME_LIMIT';
     }
+    if ((winner === 'player' || winner === 'enemy') && terminal?.timeLimitReached === true && !matchedCondition && reason === 'ROUND_LIMIT_SHARE') return 'TIME_LIMIT_SHARE';
     if ((winner === 'player' || winner === 'enemy') && terminal?.timeLimitReached === true && !matchedCondition) return 'TIME_LIMIT_HOLDOUT';
     if (winner === 'player' || winner === 'enemy') return 'CONDITION';
     return '';
@@ -5671,7 +5672,14 @@
     if (code === 'MUTUAL_EXHAUSTION') return '双方同时失去战斗能力，本场平局';
     if (code === 'TIME_LIMIT') return '达到回合上限，双方未分胜负';
     if (code === 'TIME_LIMIT_HOLDOUT') return timeLimitHoldoutText(terminal);
+    if (code === 'TIME_LIMIT_SHARE') return timeLimitShareText(terminal);
     return '';
+  }
+
+  // 到上限按剩余血量份额判（Q-02，用户 12-05）：没有撑满方时，双方核心单位（排除召唤物）剩余生命占比多的一方胜。
+  function timeLimitShareText(terminal = {}) {
+    const share = terminal?.timeLimitShare || {}, pct = v => `${Math.round(Math.max(0, number(v, 0)) * 100)}%`;
+    return `达到回合上限，按双方剩余血量份额判定（我方 ${pct(share.player)}、敌方 ${pct(share.enemy)}），${text(terminal?.winner) === 'player' ? '我方' : '敌方'}胜`;
   }
 
   function terminalConditionText(terminal = {}) {
@@ -5682,6 +5690,7 @@
       const code = terminalOutcomeCode(terminal);
       if (code === 'TRUCE') return '双方罢手';
       if (code === 'TIME_LIMIT_HOLDOUT') return timeLimitHoldoutText(terminal);
+      if (code === 'TIME_LIMIT_SHARE') return '达到回合上限，按剩余血量份额判';
       return terminal?.timeLimitReached === true ? '达到回合上限' : '';
     }
     const sideLabel = text(condition?.side).toUpperCase() === 'PLAYER' ? '我方' : '敌方';
