@@ -1036,6 +1036,7 @@ const CharacterSchema = z
 
     __mvu_isPlayer: z.boolean().optional().prefault(false),
     __mvu_显式天赋梯队: z.string().optional(),
+    __mvu_charName: z.string().optional(),
   })
   .prefault({})
   .transform(规范化角色Schema_V1);

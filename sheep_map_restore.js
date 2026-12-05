@@ -3808,6 +3808,7 @@
     }
 
     const visibleNodes = {};
+    const nodeLocPaths = {};
     if (isPreview && payload.visible_nodes) {
       Object.assign(visibleNodes, payload.visible_nodes);
     } else {
@@ -3819,10 +3820,26 @@
         ? rootLocations['斗罗大陆']
         : null;
       const directChildNodes = getMapNodeChildren(compositeRoot);
-      Object.assign(
-        visibleNodes,
-        directChildNodes && Object.keys(directChildNodes).length ? directChildNodes : rootLocations
-      );
+      const baseNodes = directChildNodes && Object.keys(directChildNodes).length ? directChildNodes : rootLocations;
+      Object.assign(visibleNodes, baseNodes);
+      if (compositeRoot && !(mapProfile && mapProfile.topology === 'stellar')) {
+        Object.entries(baseNodes || {}).forEach(([regionName, regionNode]) => {
+          nodeLocPaths[regionName] = `斗罗大陆-${regionName}`;
+          const regionType = getMapNodeTextField(regionNode, ['type', 'node_type', '类型'], '');
+          if (!/帝国区域|魂导师帝国区域/.test(regionType)) return;
+          const subChildren = getMapNodeChildren(regionNode);
+          Object.entries(subChildren || {}).forEach(([subName, subNode]) => {
+            if (!subNode || typeof subNode !== 'object') return;
+            const sx = toNumber(subNode.x, NaN);
+            const sy = toNumber(subNode.y, NaN);
+            if (!Number.isFinite(sx) || !Number.isFinite(sy)) return;
+            if (!Object.prototype.hasOwnProperty.call(visibleNodes, subName)) {
+              visibleNodes[subName] = subNode;
+              nodeLocPaths[subName] = `斗罗大陆-${regionName}-${subName}`;
+            }
+          });
+        });
+      }
     }
 
     const currentFocusCoord = {
@@ -3867,6 +3884,7 @@
       previewChildMaps: 内联子图索引.previewChildMaps,
       travelCandidates: Array.from(new Set([...Object.keys(visibleNodes), ...Object.keys(visibleDynamics)])),
       visibleNodes: safeEntries(visibleNodes),
+      nodeLocPaths,
       visibleDynamics: safeEntries(visibleDynamics),
        mapLevel: isPreview ? payload.map_meta?.map_level || 'city' : 'world',
       mapMeta: isPreview ? payload.map_meta : null,
@@ -4706,7 +4724,17 @@
       return rawActualLoc || `${worldPrefix}-未知地点`;
     }
     const anchorIndex = actualSegments.indexOf(trailSegments[0]);
-    const prefixSegments = anchorIndex >= 0 ? actualSegments.slice(0, anchorIndex) : [];
+    let prefixSegments = anchorIndex >= 0 ? actualSegments.slice(0, anchorIndex) : [];
+    if (anchorIndex < 0) {
+      const baseAnchorLoc = toText(
+        mapState.baseSnapshot && mapState.baseSnapshot.nodeLocPaths && mapState.baseSnapshot.nodeLocPaths[trailSegments[0]],
+        ''
+      ).replace(/^斗罗大陆-/, '').replace(/^斗灵大陆-/, '');
+      const baseAnchorSegs = baseAnchorLoc ? baseAnchorLoc.split('-').map(seg => toText(seg, '').trim()).filter(Boolean) : [];
+      if (baseAnchorSegs.length > 1 && baseAnchorSegs[baseAnchorSegs.length - 1] === trailSegments[0]) {
+        prefixSegments = baseAnchorSegs.slice(0, -1);
+      }
+    }
     const baseSegments = [...prefixSegments, ...trailSegments];
     if (isFree) return `${worldPrefix}-${(actualSegments.length ? actualSegments : baseSegments).join('-')}`;
     while (targetSegments.length && baseSegments.includes(targetSegments[0])) targetSegments.shift();
@@ -7446,13 +7474,19 @@
     const previewCurrentBranch = hasActivePreview() && isPreviewCurrentBranch();
     const travelProfile = resolveMapProfile(mapState.currentMapId, mapState.snapshot, mapState.snapshot && mapState.snapshot.rootData);
     const rootLocationName = travelProfile && travelProfile.topology === 'stellar' ? '斗罗星际' : '斗罗大陆';
+    const baseMapSnapshot = mapState.baseSnapshot || mapState.snapshot;
+    const surfacedWorldLoc = !isFreeTravel && baseMapSnapshot && baseMapSnapshot.nodeLocPaths
+      ? toText(baseMapSnapshot.nodeLocPaths[request.target_loc], '')
+      : '';
     const finalLocName = previewCurrentBranch
       ? resolvePreviewTravelTargetLoc(request.target_loc, { isFree: isFreeTravel })
       : isFreeTravel
         ? `${rootLocationName}-未知荒野`
         : travelProfile && travelProfile.topology === 'stellar'
           ? request.target_loc
-          : (request.target_loc.startsWith('斗罗大陆-') || request.target_loc.startsWith('斗灵大陆-') ? request.target_loc : `斗罗大陆-${request.target_loc}`);
+          : surfacedWorldLoc
+            ? surfacedWorldLoc
+            : (request.target_loc.startsWith('斗罗大陆-') || request.target_loc.startsWith('斗灵大陆-') ? request.target_loc : `斗罗大陆-${request.target_loc}`);
       
     const targetCoord = {
       x: Number.isFinite(Number(request.target_x)) && Number(request.target_x) >= 0 ? Number(request.target_x) : (resolvedNamedCoord ? roundCoord(resolvedNamedCoord.x) : -1),

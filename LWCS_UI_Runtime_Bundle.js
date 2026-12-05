@@ -1,6 +1,6 @@
 /* 此文件由 Build_Runtime_Bundles.cjs 生成，禁止直接编辑。 */
 ;
-/* sources-sha256: LWCS_Location_Path.js:d483d4dfbbe0ae338fc379acba9fb7b6a2cdeedb16573650dd58930ab08dd205|LWCS_Message_Semantics.js:e5f1994102ba6f4952bcb26b7738625c71017973f2394702fc741fcb512c074a|LWCS_Host_Compatibility.js:79f8a996a913b1ebd6f50fdbd3e11653e67142c69ddfda4e46f8ac55b7e8a608|LWCS_TT_AutoUpdate_Debug.js:eac053d8254946452ab7dd84782ebd3ef6051da9fdd2cbcff5318e5d22f8847e|LWCS_Database_Adapter.js:bd356163d184e6a6190653498cdc4e7f869cc218300cda0b611dfd26ec3c572a|mvu_logic_bridge.js:83935194f91e7e44e4fadf3e67b5cfeb869ec6758a87af9a99d18aee079ea819|cockpit/designer-model.js:09c05123dece0cb7693eb567a26e8f0355e684bee918995e2fc989c78e80f112|cockpit/locations.js:643eb8e5b8825c411b5467585e53e126be2f27cd4bf7ce247fe292a085a1ccf7|cockpit/cockpit.js:3918de44bc55238469a281fd0110d658159a97e0dc087f0e5f13c614b414d141|cockpit/pages-role.js:27bf5ed939a8ef0de80a10bb5a6c2114c41cd6f6ce0d8344d37fbfec3b95a0eb|cockpit/designer-sim.js:17f7d4c4048c846074f0ef7c06050b2addd43616466175bd38c370bc00c8dde4|cockpit/designer-ui.js:3186f2fe7ee869fba3ae8c23982d2557a0128152974a1f2763b82690b6be954b|cockpit/pages-ability.js:ea8009c57ae78294a2cd950b702533ac77b0f0c0c8979f0628ac07cf2dcfd710|cockpit/pages-supplies.js:4a0c021d1c0b4e4038dafb49ce66259c6d7230e0ba28cadbb23f833d01b7dfd5|cockpit/pages-map.js:a3cc0f336be9a112c227b6240933b32f12b4dd56fb316bf811fd18adca2d1ea8|cockpit/pages-world.js:14f0089a4d639c1aa625e70295bd5fba84299910f5f7cfe26747547d47adac82|cockpit/pages-terminal.js:8aabecf5ea039b0619e36c13bbb6f2b7b2053e8d730c69cf90b8ff1f6adb6af1|TradeUI_Module.js:c0421946e544aa53bc6035e4787ae28e391fa0281d47dd971eb0fb8a879ede74|ProfessionUI_Module.js:ba25aa1b65bb9da7020e3730ee57b7ecb92d06cdad338293cb5cb43ccb541afa|CompetitionPrivilegeUI_Module.js:8f21922d81f3b5b5de09a7e109ed8ad2978495b3910d5a2fb57274736174eca2|BattlePreview_Module.js:e69540fd56619b6de6864e3809a3855aa960630600b94cb82bf52202e90b1f8c|BehaviorDecisionPipeline_Module.js:c5bf45e392869a6ab1e0f7c46d9b3277f1517f3e7f090e7fdd8f58a360cb47f7|BattleDecision_Module.js:64555518a47a8ef49894820b4af3c424d6a645804454e1a4b96fbe35fd5fe63d|BattleRuntime_Module.js:993c10aaa436a4c94a6bb420225635eab03b3ce96f185d8cb7b01581d947a7f0|BattleReport_Module.js:5180646c2ec2181c37cad410f5df337de042e9fae7321a854872f2a2c67bdbf2|BattleUI_Module.js:6f358d0c235918eee9ae8e74d17527acf455973006e8c173f25527ac07cc5256|Database_Module.js:8d26f2b0aa9d71f29415d5e2b75dce414eeadb9918d10e36db49d54d6829f60f */
+/* sources-sha256: LWCS_Location_Path.js:d483d4dfbbe0ae338fc379acba9fb7b6a2cdeedb16573650dd58930ab08dd205|LWCS_Message_Semantics.js:e5f1994102ba6f4952bcb26b7738625c71017973f2394702fc741fcb512c074a|LWCS_Host_Compatibility.js:79f8a996a913b1ebd6f50fdbd3e11653e67142c69ddfda4e46f8ac55b7e8a608|LWCS_TT_AutoUpdate_Debug.js:eac053d8254946452ab7dd84782ebd3ef6051da9fdd2cbcff5318e5d22f8847e|LWCS_Database_Adapter.js:bd356163d184e6a6190653498cdc4e7f869cc218300cda0b611dfd26ec3c572a|mvu_logic_bridge.js:83935194f91e7e44e4fadf3e67b5cfeb869ec6758a87af9a99d18aee079ea819|cockpit/designer-model.js:09c05123dece0cb7693eb567a26e8f0355e684bee918995e2fc989c78e80f112|cockpit/locations.js:643eb8e5b8825c411b5467585e53e126be2f27cd4bf7ce247fe292a085a1ccf7|cockpit/cockpit.js:3918de44bc55238469a281fd0110d658159a97e0dc087f0e5f13c614b414d141|cockpit/pages-role.js:27bf5ed939a8ef0de80a10bb5a6c2114c41cd6f6ce0d8344d37fbfec3b95a0eb|cockpit/designer-sim.js:17f7d4c4048c846074f0ef7c06050b2addd43616466175bd38c370bc00c8dde4|cockpit/designer-ui.js:3186f2fe7ee869fba3ae8c23982d2557a0128152974a1f2763b82690b6be954b|cockpit/pages-ability.js:ea8009c57ae78294a2cd950b702533ac77b0f0c0c8979f0628ac07cf2dcfd710|cockpit/pages-supplies.js:4a0c021d1c0b4e4038dafb49ce66259c6d7230e0ba28cadbb23f833d01b7dfd5|cockpit/pages-map.js:af5f7b677e110ae261456d28dada635e23967a18104ea09ee189bc2961ba44d0|cockpit/pages-world.js:14f0089a4d639c1aa625e70295bd5fba84299910f5f7cfe26747547d47adac82|cockpit/pages-terminal.js:8aabecf5ea039b0619e36c13bbb6f2b7b2053e8d730c69cf90b8ff1f6adb6af1|TradeUI_Module.js:c0421946e544aa53bc6035e4787ae28e391fa0281d47dd971eb0fb8a879ede74|ProfessionUI_Module.js:ba25aa1b65bb9da7020e3730ee57b7ecb92d06cdad338293cb5cb43ccb541afa|CompetitionPrivilegeUI_Module.js:8f21922d81f3b5b5de09a7e109ed8ad2978495b3910d5a2fb57274736174eca2|BattlePreview_Module.js:e69540fd56619b6de6864e3809a3855aa960630600b94cb82bf52202e90b1f8c|BehaviorDecisionPipeline_Module.js:c5bf45e392869a6ab1e0f7c46d9b3277f1517f3e7f090e7fdd8f58a360cb47f7|BattleDecision_Module.js:64555518a47a8ef49894820b4af3c424d6a645804454e1a4b96fbe35fd5fe63d|BattleRuntime_Module.js:993c10aaa436a4c94a6bb420225635eab03b3ce96f185d8cb7b01581d947a7f0|BattleReport_Module.js:5180646c2ec2181c37cad410f5df337de042e9fae7321a854872f2a2c67bdbf2|BattleUI_Module.js:6f358d0c235918eee9ae8e74d17527acf455973006e8c173f25527ac07cc5256|Database_Module.js:8d26f2b0aa9d71f29415d5e2b75dce414eeadb9918d10e36db49d54d6829f60f */
 ;
 /* source: LWCS_Location_Path.js */
 /* LWCS 地点路径：存档地点树的共用解析（交易模块、桥接、座舱共用） */
@@ -53563,7 +53563,7 @@ ${播报文本}
   // 每次平移 / 缩放后按锚点的屏幕位置摆放——大小、文字不随缩放与透视变形，地名牌立在光柱顶上。
   // 子图同原版「进入子图」：坐标契约是「x/y 为直接父节点子图的局部坐标」（与总图同一坐标系尺寸），不改变当前位置
   // 城市先判：「沿海城市」「海外首都」「军事城市」这类类型名里带海 / 军字，仍是城市
-  const KINDS = [[/城|都|镇|村/, '#6fb4ff', '城市'], [/学院|学校/, '#b28bff', '学院'], [/宗|总部|据点|分部|组织|军/, '#ff9a62', '势力据点'], [/森林|山|海|岛|湖|原|谷|渊|位面/, '#5ee0ae', '地域'], [/帝国|王国|联邦|疆域/, '#a3d977', '国家疆域']];
+  const KINDS = [[/城|都|镇|村/, '#6fb4ff', '城市'], [/学院|学校/, '#b28bff', '学院'], [/宗|总部|据点|分部|组织|军|驻地|要塞/, '#ff9a62', '势力据点'], [/森林|山|海|岛|湖|原|谷|渊|位面|禁区|秘境/, '#5ee0ae', '地域'], [/帝国|王国|联邦|疆域/, '#a3d977', '国家疆域']];
   // 斗四：星系 / 行星 / 位面 / 基地先判（「固定空间基地」算基地、「行政星」算行星），行星表面再落回城市等陆地类
   const STELLAR_KINDS = [[/基地|堡垒|交易所|站|战场/, '#ff7a8a', '基地站点'], [/星系|星域|恒星|星际/, '#ffb15e', '星系星域'], [/位面|空间|试炼/, '#c08bff', '位面空间'], KINDS[0], KINDS[1], [/星|球/, '#5ee0ae', '行星'], KINDS[2], [/森林|山|海|岛|湖|原|谷|渊|保护|栖息|自治/, '#3fc7a0', '地域']];
   const kindsOf = c => stellar(c) ? STELLAR_KINDS : KINDS;
@@ -53575,12 +53575,32 @@ ${播报文本}
   const under = (rows, prefix, depth) => rows.filter(r => r.path.length === depth && prefix.every((t, i) => r.path[i] === t));
   // 库里有坐标的固定地点以库坐标为准：存档里的同名节点是实例化时抄下的，库坐标校准后老存档也跟着对齐
   const withLibXY = (lib, merged) => lib && Number.isFinite(lib.x) && Number.isFinite(lib.y) ? { ...merged, x: lib.x, y: lib.y } : merged;
+  // 陆地图总图把帝国一级下辖城市 / 势力直接投影到大陆全貌上（保留 fullPath，不破坏路径、进城与存档树）
+  const EMPIRE = /帝国区域|魂导师帝国区域/;
   const worldNodes = c => {
-    const out = {}, rows = libRows();
-    for (const r of under(rows, [], 1)) if (Number.isFinite(r.n.x) && Number.isFinite(r.n.y)) out[r.path[0]] = { name: r.path[0], ...r.n, rules: r.rules, kids: [] };
-    for (const r of under(rows, [], 2)) if (out[r.path[0]]) out[r.path[0]].kids.push(r.path[1]);
-    for (const [n, v] of Object.entries(savedTop(c))) if (Number.isFinite(v?.x)) out[n] = withLibXY(out[n], { ...(out[n] || {}), name: n, ...v, kids: [...new Set([...(out[n]?.kids || []), ...Object.keys(v.子节点 || {})])], rules: out[n]?.rules });
-    for (const [n, v] of Object.entries(c.S.world.动态地点 || {})) if (v && !out[n] && Number.isFinite(v.x) && Number.isFinite(v.y) && (!v.归属父节点 || ROOTS.has(v.归属父节点))) out[n] = { name: n, ...v, dyn: true, kids: [] };
+    const out = {}, rows = libRows(), sd = stellar(c);
+    for (const r of under(rows, [], 1)) if (Number.isFinite(r.n.x) && Number.isFinite(r.n.y)) out[r.path[0]] = { name: r.path[0], ...r.n, rules: r.rules, fullPath: r.path, kids: [] };
+    for (const r of under(rows, [], 2)) {
+      const parent = out[r.path[0]];
+      if (parent) parent.kids.push(r.path[1]);
+      if (!sd && parent && EMPIRE.test(String(parent.类型 || '')) && !out[r.path[1]] && Number.isFinite(r.n.x) && Number.isFinite(r.n.y)) {
+        out[r.path[1]] = { name: r.path[1], ...r.n, rules: r.rules, fullPath: r.path, kids: [] };
+      }
+    }
+    if (!sd) for (const r of under(rows, [], 3)) {
+      const surfaced = out[r.path[1]];
+      if (surfaced && surfaced.fullPath?.length === 2 && surfaced.fullPath[0] === r.path[0]) surfaced.kids.push(r.path[2]);
+    }
+    const mergeNode = (n, v, fullPath) => {
+      out[n] = withLibXY(out[n], { ...(out[n] || {}), name: n, ...v, fullPath: out[n]?.fullPath || fullPath, kids: [...new Set([...(out[n]?.kids || []), ...Object.keys(v.子节点 || {})])], rules: out[n]?.rules });
+    };
+    for (const [n, v] of Object.entries(savedTop(c))) {
+      if (Number.isFinite(v?.x)) mergeNode(n, v, [n]);
+      if (!sd && EMPIRE.test(String(v?.类型 || out[n]?.类型 || ''))) {
+        for (const [cn, cv] of Object.entries(v?.子节点 || {})) if (Number.isFinite(cv?.x) && Number.isFinite(cv?.y) && (!out[cn] || out[cn].fullPath?.[0] === n)) mergeNode(cn, cv, [n, cn]);
+      }
+    }
+    for (const [n, v] of Object.entries(c.S.world.动态地点 || {})) if (v && !out[n] && Number.isFinite(v.x) && Number.isFinite(v.y) && (!v.归属父节点 || ROOTS.has(v.归属父节点))) out[n] = { name: n, ...v, fullPath: [n], dyn: true, kids: [] };
     return Object.values(out);
   };
   // 某一层（trail = 从总图往下的地点名）上可画的地点：内置地点库 + 存档地点树；能否继续下钻看库里 / 存档里有没有更深一层
@@ -53592,7 +53612,7 @@ ${播报文本}
       for (const [k, v] of Object.entries(savedAt(c, trail) || {})) out[k] = withLibXY(out[k], { ...(out[k] || {}), name: k, ...v });
       return Object.values(out).filter(n => Number.isFinite(n.x) && Number.isFinite(n.y));
     })() : worldNodes(c);
-    return base.map(n => { const kids = kidsOf([...trail, n.name]); return { ...n, kids, enterable: kids.length > 0 }; });
+    return base.map(n => { const path = n.fullPath || [...trail, n.name], kids = kidsOf(path); return { ...n, path, kids, enterable: kids.length > 0 }; });
   };
   // 存档地点树里 trail 这一层的子节点表
   const savedAt = (c, trail) => { let pool = savedTop(c); for (const t of trail) pool = pool?.[t]?.子节点; return pool; };
@@ -53603,7 +53623,8 @@ ${播报文本}
   const markGo = (c, path) => {
     const hp = herePath(c);
     if (path.every((t, i) => hp[i] === t)) return { go: 'page-map/place', dest: '', label: '查看当地' };
-    const dest = path.length === 1 || path[0] === hp[0] ? path.at(-1) : path[0];
+    const wn = worldNodes(c), onWorld = name => wn.some(n => n.name === name);
+    const dest = path.length === 1 || onWorld(path.at(-1)) || path[0] === hp[0] ? path.at(-1) : [...path].reverse().find(onWorld) || path[0];
     return { go: 'page-map/star', dest, label: dest === path.at(-1) ? '设为目的地' : `前往${dest}` };
   };
   // ---------- 星际层按数据绘制 ----------
@@ -53660,17 +53681,19 @@ ${播报文本}
   };
   const sandTable = (c, trail) => {
     const hp = herePath(c), onPath = trail.every((t, i) => hp[i] === t), hereName = onPath ? hp[trail.length] : null, sub = trail.length > 0;
-    const nodes = levelNodes(c, trail), f = nodes.find(n => n.name === hereName);
+    const nodes = levelNodes(c, trail), f = !sub
+      ? nodes.filter(n => { const p = n.path || [n.name]; return p.length <= hp.length && p.every((t, i) => hp[i] === t); }).sort((a, b) => (b.path?.length || 1) - (a.path?.length || 1))[0] || null
+      : nodes.find(n => n.name === hereName);
     const ref = f || { x: MAP.w / 2, y: MAP.h / 2 }, d = n => Math.hypot(n.x - ref.x, n.y - ref.y);
     const near = new Set(nodes.filter(n => n !== f).sort((p, q) => d(p) - d(q)).slice(0, sub ? 12 : 8).map(n => n.name));
     const ks = kindsOf(c), rank = n => n === f ? 0 : near.has(n.name) ? 1 : !sub && kindOf(n.类型, ks)[2] === '地域' ? 3 : 2;
-    const key = n => [...trail, n.name].join('/');
+    const key = n => (n.path || [...trail, n.name]).join('/');
     const pt = !sub && ptOf(c.state.ui.dest), pin = pt ? { x: pt.x, y: pt.y } : null;
     const starLayer = isStarLayer(c, trail), submap = sub && !starLayer && stellar(c) && SUBMAPS[trail.join('/')], root = rootName(c);
     const holo = sub && !submap && !starLayer ? `<div class="holo-base" style="background-image:${[...nodes.map(n => `radial-gradient(circle at ${pct(n.x, MAP.w)}% ${pct(n.y, MAP.h)}%,${rgba(kindOf(n.类型, ks)[1], .3)} 0,transparent 8%)`), 'radial-gradient(ellipse at 50% 50%,rgba(70,150,255,.22),transparent 68%)'].join(',')}"><b>${c.esc(trail.at(-1))}</b></div>` : '';
     return `<div class="table${sub ? ' sub' : ''}" data-table data-no-tilt data-trail="${c.esc(trail.join('/'))}">
       <div class="plane">${starLayer ? starMap(c, trail, nodes) : submap ? `<img src="${assetUrl(submap)}" alt="${c.esc(trail.at(-1))}子图" draggable="false">` : sub ? holo : `<img src="${assetUrl(profileOf(c).asset)}" alt="${root}总图" draggable="false">`}<div class="grid"></div>${nodes.map(n => `<i class="anc" style="left:${pct(n.x, MAP.w)}%;top:${pct(n.y, MAP.h)}%"></i>`).join('')}${pin ? `<i class="anc" style="left:${pct(pin.x, MAP.w)}%;top:${pct(pin.y, MAP.h)}%"></i>` : ''}<i class="anc cn" style="left:0;top:0"></i><i class="anc cn" style="left:100%;top:0"></i><i class="anc cn" style="left:100%;top:100%"></i><i class="anc cn" style="left:0;top:100%"></i></div>
-      <div class="marks">${nodes.map(n => { const r = rank(n), color = r === 0 ? '#ffd36b' : kindOf(n.类型, ks)[1], g = markGo(c, [...trail, n.name]), isDest = !!g.dest && g.dest === n.name && c.state.ui.dest === g.dest; return `<button class="mk r${r}${r === 0 ? ' here' : ''}${isDest ? ' dest' : ''}" type="button" style="--pc:${isDest ? '#ff7ab6' : color};--bh:${BEAM[r]}px" data-rank="${r}" data-inspect="node:${c.esc(key(n))}" data-hover-delay="320" ${g.dest ? `data-set="dest=${c.esc(g.dest)}"` : `data-go="${g.go}"`}${n.enterable ? ` data-map-enter="${c.esc(key(n))}"` : ''} aria-label="${c.esc(`${n.name}：${g.label}`)}"><i class="mk-lead"></i><i class="mk-beam"></i><i class="mk-base"></i><span class="mk-tag">${c.esc(n.name)}${n.enterable ? '<i class="fa-solid fa-layer-group"></i>' : ''}</span></button>`; }).join('')}${pin ? `<span class="mk r0 fpin" style="--pc:#ff7ab6;--bh:${BEAM[0]}px" data-rank="0" aria-hidden="true"><i class="mk-lead"></i><i class="mk-beam"></i><i class="mk-base"></i><span class="mk-tag"><i class="fa-solid fa-location-crosshairs"></i> ${Math.round(pin.x)}, ${Math.round(pin.y)}</span></span>` : ''}</div>
+      <div class="marks">${nodes.map(n => { const r = rank(n), color = r === 0 ? '#ffd36b' : kindOf(n.类型, ks)[1], g = markGo(c, n.path || [...trail, n.name]), isDest = !!g.dest && g.dest === n.name && c.state.ui.dest === g.dest; return `<button class="mk r${r}${r === 0 ? ' here' : ''}${isDest ? ' dest' : ''}" type="button" style="--pc:${isDest ? '#ff7ab6' : color};--bh:${BEAM[r]}px" data-rank="${r}" data-inspect="node:${c.esc(key(n))}" data-hover-delay="320" ${g.dest ? `data-set="dest=${c.esc(g.dest)}"` : `data-go="${g.go}"`}${n.enterable ? ` data-map-enter="${c.esc(key(n))}"` : ''} aria-label="${c.esc(`${n.name}：${g.label}`)}"><i class="mk-lead"></i><i class="mk-beam"></i><i class="mk-base"></i><span class="mk-tag">${c.esc(n.name)}${n.enterable ? '<i class="fa-solid fa-layer-group"></i>' : ''}</span></button>`; }).join('')}${pin ? `<span class="mk r0 fpin" style="--pc:#ff7ab6;--bh:${BEAM[0]}px" data-rank="0" aria-hidden="true"><i class="mk-lead"></i><i class="mk-beam"></i><i class="mk-base"></i><span class="mk-tag"><i class="fa-solid fa-location-crosshairs"></i> ${Math.round(pin.x)}, ${Math.round(pin.y)}</span></span>` : ''}</div>
       ${sub ? `<div class="table-crumb"><button class="key-s" type="button" data-map-up aria-label="返回上级"><i class="fa-solid fa-chevron-left"></i></button><span>${[root, ...trail].map((t, i) => i === trail.length ? `<b aria-current="location">${c.esc(t)}</b>` : `<button type="button" data-map-to="${c.esc(trail.slice(0, i).join('/'))}">${c.esc(t)}</button>`).join('<i class="fa-solid fa-angle-right"></i>')}</span>${onPath ? '' : `<span class="chip s" data-hint="${c.esc(`这里只能查看；要在「${trail[0]}」里行动，先前往那里。`)}">远端预览</span>`}</div>` : ''}
       <div class="table-ui"><button class="key-s" type="button" data-zoom="1.25" aria-label="放大">＋</button><button class="key-s" type="button" data-zoom="0.8" aria-label="缩小">－</button><button class="key-s" type="button" data-zoom="home" aria-label="${f ? '回到当前位置' : '回到中心'}"><i class="fa-solid fa-crosshairs"></i></button></div>
       <div class="table-legend">${(ks === KINDS ? KINDS : ks.filter(k => nodes.some(n => kindOf(n.类型, ks) === k))).map(([, col, l]) => `<span><i style="--pc:${col}"></i>${l}</span>`).join('')}<span><i style="--pc:#ffd36b"></i>当前位置</span><span><b class="fa-solid fa-layer-group"></b>可进入子图</span></div>
@@ -53941,8 +53964,9 @@ ${播报文本}
 
   // 目的地在地点树里的路径：总图地点就是自己；所在城市里的地点从城市往下找（库 + 存档）
   const destPath = (c, dest) => {
+    const w = worldNodes(c).find(n => n.name === dest);
+    if (w) return w.fullPath || [dest];
     const city = herePath(c)[0];
-    if (worldNodes(c).some(n => n.name === dest)) return [dest];
     const row = libRows().find(r => r.path[0] === city && r.path.at(-1) === dest);
     if (row) return row.path;
     const walk = (pool, trail) => { for (const [k, v] of Object.entries(pool || {})) { const p = [...trail, k]; if (k === dest) return p; const r = walk(v?.子节点, p); if (r) return r; } return null; };
@@ -54029,11 +54053,13 @@ ${播报文本}
     const ci = cityIndex(c, chain), city = chain[ci];
     const here = pathOf(c).slice(-1)[0], dest = c.state.ui.dest || '';
     // 邻近：城市在顶层时是总图上的其他城市；城市挂在上级之下（斗一 / 斗二的帝国、斗四的行星）时是同一张子图上的其他地点；斗四跨星系不比图上距离，另列「其他星域」
-    const nodes = worldNodes(c), peers = ci > 0 ? levelNodes(c, chain.slice(0, ci).map(x => x[0])) : nodes, cur = peers.find(n => n.name === city?.[0]);
+    const nodes = worldNodes(c), worldHere = !sd && nodes.some(n => n.name === city?.[0]);
+    const peers = worldHere ? nodes : (ci > 0 ? levelNodes(c, chain.slice(0, ci).map(x => x[0])) : nodes), cur = peers.find(n => n.name === city?.[0]);
     const near = cur && !(sd && ci === 0) ? peers.filter(n => n !== cur).map(n => ({ n, d: Math.hypot(n.x - cur.x, n.y - cur.y) })).sort((a, b) => a.d - b.d).slice(0, 6) : [];
     const far = sd ? nodes.filter(n => n.name !== chain[0]?.[0]) : [];
     const kids = Object.keys(city?.[1]?.子节点 || {}).map(k => ({ name: k, 类型: city[1].子节点[k].类型 }));
-    const nearLabel = ci > 0 ? `${chain[ci - 1][0]}${sd ? '上' : '内'}的其他地点` : sd ? '' : '邻近城市';
+    const nearLabel = worldHere || ci === 0 ? (sd ? '' : '邻近地点') : `${chain[ci - 1][0]}${sd ? '上' : '内'}的其他地点`;
+    const destNode = !ptOf(dest) && dest ? nodes.find(n => n.name === dest) : null;
     return {
       tag: 'CORE · STAR MAP', wide: 'l',
       core: `<div class="pad">${c.head('map', '行旅星图', 'Star Map', 'gd', c.hint('点地标直接设为目的地（点所在地看当地），悬停看详情；点空白处设坐标目的地。带层叠标记的地标可双击（或在悬停详情里）进入子图，子图只是查看，不改变当前位置。拖动平移，滚轮或双指缩放。'))}${sandTable(c, c.state.ui.mapTrail || [])}</div>`,
@@ -54047,7 +54073,7 @@ ${播报文本}
         <div class="list">${near.map(({ n, d }) => `<button class="row ${n.name === dest ? 'on' : ''}" type="button" data-set="dest=${c.esc(n.name)}"><span class="chip s">${c.esc(kindOf(n.类型, ks)[2])}</span><div><strong>${c.esc(n.name)}</strong><small>图上距离 ${Math.round(d)}</small></div><span></span></button>`).join('')}</div>` : ''}
         ${far.length ? `<span class="lbl">其他星域</span>
         <div class="list">${far.map(n => `<button class="row ${n.name === dest ? 'on' : ''}" type="button" data-set="dest=${c.esc(n.name)}"><span class="chip s">${c.esc(kindOf(n.类型, ks)[2])}</span><div><strong>${c.esc(n.name)}</strong><small>${c.esc(n.类型 || '')}</small></div><span></span></button>`).join('')}</div>` : ''}
-        ${ptOf(dest) ? '' : dest ? `${nodes.find(n => n.name === dest)?.kids?.length ? `<button class="key-s" type="button" data-map-enter-btn="${c.esc(dest)}" style="align-self:flex-start"><i class="fa-solid fa-layer-group"></i> 进入${c.esc(dest)}子图</button>` : ''}${routeBox(c, dest)}` :`<span class="lbl">未选择目的地${c.hint('选择一个目的地查看移动预演。')}</span><span class="cta-wrap" data-hint="先在星图或上面的列表里选一个目的地"><button class="cta" type="button" disabled><i class="fa-solid fa-person-walking-arrow-right"></i>出发</button></span>`}
+        ${ptOf(dest) ? '' : dest ? `${destNode?.kids?.length ? `<button class="key-s" type="button" data-map-enter-btn="${c.esc((destNode.fullPath || [dest]).join('/'))}" style="align-self:flex-start"><i class="fa-solid fa-layer-group"></i> 进入${c.esc(dest)}子图</button>` : ''}${routeBox(c, dest)}` :`<span class="lbl">未选择目的地${c.hint('选择一个目的地查看移动预演。')}</span><span class="cta-wrap" data-hint="先在星图或上面的列表里选一个目的地"><button class="cta" type="button" disabled><i class="fa-solid fa-person-walking-arrow-right"></i>出发</button></span>`}
       </div>`,
     };
   };

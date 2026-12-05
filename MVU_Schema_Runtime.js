@@ -517,7 +517,43 @@ function 同步紫极神光技能_V1(角色 = {}, 当前tick = 0) {
   if (!角色.自创魂技 || typeof 角色.自创魂技 !== 'object' || Array.isArray(角色.自创魂技)) 角色.自创魂技 = {};
   const 已有技能 = 角色.自创魂技['紫极神光'];
   if (已有技能 && typeof 已有技能 === 'object' && !Array.isArray(已有技能)) return;
-  角色.自创魂技['紫极神光'] = 读取MVUSchema部件_V1('SkillStructSchema').parse(构建紫极神光技能_V1(角色));
+  const 技能 = 读取MVUSchema部件_V1('SkillStructSchema').parse(构建紫极神光技能_V1(角色));
+  if (typeof 收敛技能到预算区间_V1 === 'function' && typeof 构建自动生成预算上下文_V1 === 'function') {
+    const 主系别 = typeof 取角色主武魂系别_V1 === 'function' ? 取角色主武魂系别_V1(角色) : '强攻系';
+    let 最高魂环位 = 0;
+    if (typeof 取角色武魂条目_V1 === 'function' && typeof 计算武魂当前魂环数量_V1 === 'function') {
+      取角色武魂条目_V1(角色).forEach(([, 武魂]) => {
+        最高魂环位 = Math.max(最高魂环位, 计算武魂当前魂环数量_V1(武魂));
+      });
+    }
+    const ringIndex = Math.max(1, 最高魂环位 || Math.ceil(Number(角色?.属性?.等级 || 1) / 10) || 1);
+    const 上下文 = 构建自动生成预算上下文_V1({
+      type: 主系别,
+      武魂系别: 主系别,
+      角色,
+      ringIndex,
+      魂环位: ringIndex,
+      获得阶段魂环数: ringIndex,
+      age: Math.max(1000, ringIndex * 2000),
+      ringAge: Math.max(1000, ringIndex * 2000),
+      sourceCategory: '自创魂技',
+      来源: '自创魂技',
+      path: '自创魂技.紫极神光',
+      机制标签: '魂技',
+      ...(typeof 技能带当前计价版本_V1 === 'function' && 技能带当前计价版本_V1(技能) ? {} : { 沿用旧版授予壳与有效期计价: true }),
+    });
+    try {
+      const 结果 = 收敛技能到预算区间_V1(cloneJsonValue(技能, {}), 上下文, null);
+      if (结果?.技能) {
+        const 校验后 = 读取MVUSchema部件_V1('SkillStructSchema').parse(结果.技能);
+        角色.自创魂技['紫极神光'] = 校验后;
+        return;
+      }
+    } catch (_) {
+      /* 预算收敛失败时回退基础模板 */
+    }
+  }
+  角色.自创魂技['紫极神光'] = 技能;
 }
 
 var 物品分类列表_V1 = Object.freeze([
@@ -2361,6 +2397,7 @@ function markPlayerCharacterInSchemaInput(rawInput) {
       const 原始天赋梯队 = 规范化显式天赋梯队_V1(charData?.属性?.天赋梯队);
       if (原始天赋梯队) charData.__mvu_显式天赋梯队 = 原始天赋梯队;
       else delete charData.__mvu_显式天赋梯队;
+      charData.__mvu_charName = String(charName || '').trim();
     });
   };
   const markCandidate = candidate => {
@@ -3063,7 +3100,6 @@ function 写入成长血脉技能_V1(角色 = {}, 模板 = {}, 变更列表 = nu
     ringAge: Math.max(10000, 获得阶段魂环数 * 5000),
     sourceCategory: '血脉技能',
     来源: '血脉技能',
-    跳过预算门禁: true,
     血脉技能: true,
     textContext: { spiritName: 角色.血脉之力?.血脉 || 技能键, type: 系别 },
   });
@@ -3090,7 +3126,6 @@ function 写入成长气血魂技_V1(角色 = {}, 模板 = {}, 变更列表 = nu
     ringAge: Math.max(1000, 读取槽位序号_V1(气血魂环键, 1) * 5000),
     sourceCategory: '气血魂技',
     来源: '气血魂技',
-    跳过预算门禁: true,
     血脉技能: true,
     textContext: { spiritName: 角色.血脉之力?.血脉 || 技能键, type: 系别 },
   });
@@ -6543,7 +6578,7 @@ function 规范化Schema根转换_V1(data = {}, 选项 = {}) {
       Object.entries(data.char || {}).forEach(([角色名, 角色数据]) => {
         if (本轮补齐魂环角色.has(角色名) || 角色存在空技能效果数组_V1(角色数据)) 补齐角色集[角色名] = 角色数据;
       });
-      if (Object.keys(补齐角色集).length > 0) globalThis.__LWCS_INITIALIZE_SKILL_EFFECTS__({ char: 补齐角色集 });
+      if (Object.keys(补齐角色集).length > 0) globalThis.__LWCS_INITIALIZE_SKILL_EFFECTS__({ world: data.world, char: 补齐角色集 });
     }
 
     _(data.char).forEach((c, charName) => {
@@ -6903,11 +6938,22 @@ function 规范化Schema根转换_V1(data = {}, 选项 = {}) {
       c.属性.防御 = Math.max(1, Math.floor(c.属性.防御 * fatiguePenaltyMult));
       c.属性.敏捷 = Math.max(1, Math.floor(c.属性.敏捷 * fatiguePenaltyMult));
       同步紫极神光技能_V1(c, currentTick);
+      同步内置血脉技能模板_V1(c);
     });
-    if (typeof 复核角色魂环魂技预算_V1 === 'function') {
-      _(data.char).forEach((c, charName) => {
-        if (本轮补齐魂环角色.has(charName) || 是否新档初始化 || 面板预算快照_V1(c) !== 魂技预算面板快照表.get(charName)) 复核角色魂环魂技预算_V1(c);
-      });
+    const 面板变更复核集 = {};
+    _(data.char).forEach((c, charName) => {
+      if (!c || typeof c !== 'object' || Array.isArray(c)) return;
+      if (本轮补齐魂环角色.has(charName) || 是否新档初始化 || (typeof 面板预算快照_V1 === 'function' && 面板预算快照_V1(c) !== 魂技预算面板快照表.get(charName))) {
+        面板变更复核集[charName] = c;
+      }
+    });
+    if (Object.keys(面板变更复核集).length > 0) {
+      if (typeof globalThis.__LWCS_INITIALIZE_SKILL_EFFECTS__ === 'function') {
+        globalThis.__LWCS_INITIALIZE_SKILL_EFFECTS__({ world: data.world, char: 面板变更复核集 });
+      }
+      if (typeof 复核角色魂环魂技预算_V1 === 'function') {
+        Object.values(面板变更复核集).forEach(c => 复核角色魂环魂技预算_V1(c));
+      }
     }
 
     if (!data.world.战斗 || typeof data.world.战斗 !== 'object') data.world.战斗 = {};
@@ -7316,12 +7362,14 @@ function 规范化Schema根转换_V1(data = {}, 选项 = {}) {
           if (fusionData.融合模式 === 'self') fusionData.融合对象 = '无';
           const fusionAttributeState = buildFusionSkillAttributeStateFromData(fusionData, charName, data);
           const fusionElementProfile = buildElementProfileFromAttributeState(fusionAttributeState);
+          const 锚定 = typeof 解析角色技能锚定上下文_V1 === 'function'
+            ? 解析角色技能锚定上下文_V1(charData, charName, data, `武魂融合技.${fusionName}`, '武魂融合技', fusionName)
+            : { age: Math.max(10000, genericSkillAge), ringAge: Math.max(10000, genericSkillAge), ringIndex: Math.max(1, Math.ceil(Number(charData.属性?.等级 || 1) / 10)) };
           ensureSkillStructGenerated(fusionData?.技能数据, {
             type: 主武魂系别,
             角色等级: charData.属性?.等级,
             talentTier: charData.属性?.天赋梯队 || '正常',
-            age: Math.max(10000, genericSkillAge),
-            ringIndex: Math.max(1, Math.ceil(Number(charData.属性?.等级 || 1) / 10)),
+            ...锚定,
             compatibility: 100,
             preferredSecondary: [],
             elementProfile: fusionElementProfile,
@@ -7688,39 +7736,57 @@ function 规范化Schema根转换_V1(data = {}, 选项 = {}) {
           同步内置血脉技能模板_V1(charData);
           const bloodlineType = 取角色主武魂系别_V1(charData);
           if (keepExtendedBloodline) {
-            injectDisplaySkillMapDefaults(charData.血脉之力?.被动, skillName => ({
-              type: bloodlineType,
-              sourceCategory: '血脉技能',
-              来源: '血脉技能',
-              跳过预算门禁: true,
-              血脉技能: true,
-              允许机制决策临时,
-              textContext: {
-                spiritName: charData.血脉之力?.血脉 || skillName,
+            injectDisplaySkillMapDefaults(charData.血脉之力?.被动, (skillName, skillData) => {
+              const slot = 推断虚拟魂技位_V1('血脉技能', { 角色: charData, 技能: skillData, passiveMode: true, passiveName: skillName });
+              return {
                 type: bloodlineType,
-              },
-            }));
-            injectDisplaySkillMapDefaults(charData.血脉之力?.技能, skillName => ({
-              type: bloodlineType,
-              sourceCategory: '血脉技能',
-              来源: '血脉技能',
-              跳过预算门禁: true,
-              血脉技能: true,
-              允许机制决策临时,
-              textContext: {
-                spiritName: charData.血脉之力?.血脉 || skillName,
+                ringIndex: slot,
+                魂环位: slot,
+                sourceCategory: '血脉技能',
+                来源: '血脉技能',
+                血脉技能: true,
+                passiveMode: true,
+                passiveName: skillName,
+                path: `char.${charName}.血脉之力.被动.${skillName}`,
+                角色: charData,
+                允许机制决策临时,
+                textContext: {
+                  spiritName: charData.血脉之力?.血脉 || skillName,
+                  type: bloodlineType,
+                },
+              };
+            });
+            injectDisplaySkillMapDefaults(charData.血脉之力?.技能, (skillName, skillData) => {
+              const slot = 推断虚拟魂技位_V1('血脉技能', { 角色: charData, 技能: skillData, path: `char.${charName}.血脉之力.技能.${skillName}` });
+              return {
                 type: bloodlineType,
-              },
-            }));
-            取血脉气血魂环条目_V1(charData.血脉之力).forEach(([, ringData]) => {
+                ringIndex: slot,
+                魂环位: slot,
+                sourceCategory: '血脉技能',
+                来源: '血脉技能',
+                血脉技能: true,
+                path: `char.${charName}.血脉之力.技能.${skillName}`,
+                角色: charData,
+                允许机制决策临时,
+                textContext: {
+                  spiritName: charData.血脉之力?.血脉 || skillName,
+                  type: bloodlineType,
+                },
+              };
+            });
+            取血脉气血魂环条目_V1(charData.血脉之力).forEach(([ringIndexStr, ringData]) => {
               if (!ringData || typeof ringData !== 'object') return;
+              const ringIndex = 读取槽位序号_V1(ringIndexStr, 1);
               ensureDisplayText(ringData, '颜色', '金');
               injectDisplaySkillMapDefaults(Object.fromEntries(取气血魂环魂技条目_V1(ringData)), skillName => ({
                 type: bloodlineType,
+                ringIndex,
+                魂环位: ringIndex,
                 sourceCategory: '气血魂技',
                 来源: '气血魂技',
-                跳过预算门禁: true,
                 血脉技能: true,
+                path: `char.${charName}.血脉之力.${ringIndexStr}.${skillName}`,
+                角色: charData,
                 允许机制决策临时,
                 textContext: {
                   spiritName: charData.血脉之力?.血脉 || skillName,
@@ -8804,7 +8870,9 @@ function 归一化角色副职业键_V1(角色 = {}) {
 
 function 规范化角色Schema_V1(char) {
     const 原始等级 = Math.max(0, Number(char?.属性?.等级 || 0) || 0);
-    const normalizedCharName = String(char?.name || char?.属性?.name || char?.base?.name || '').trim();
+    const 临时传入角色名 = String(char?.__mvu_charName || '').trim();
+    delete char.__mvu_charName;
+    const normalizedCharName = String(char?.name || char?.属性?.name || char?.base?.name || 临时传入角色名 || '').trim();
     const 原始已有魂师结构 = 是否已有明确魂师数据_V1(char);
     let 本轮初始化魂师面板 = false;
     const 跳过真实魂环等级底线 = char?.状态?.__内置角色未来快照投影 === true;
@@ -9210,172 +9278,6 @@ function 规范化角色Schema_V1(char) {
 
     });
 
-    const 主武魂系别 = 取角色主武魂系别_V1(char);
-    _(char.魂骨 || {}).forEach((bone, bonePart) => {
-      ensureSkillMapGenerated(bone?.附带技能, (_, skillName) => ({
-        type: 主武魂系别,
-        武魂系别: 主武魂系别,
-        角色: char,
-        path: `char.${角色路径名}.魂骨.${bonePart}.附带技能.${skillName}`,
-        talentTier: char.属性.天赋梯队,
-        age: bone?.年限 || bone?.age || genericSkillAge,
-        ringAge: bone?.年限 || bone?.age || genericSkillAge,
-        魂骨年限: bone?.年限 || bone?.age || genericSkillAge,
-        ringIndex: 1,
-        compatibility: 100,
-        passiveMode: true,
-        passiveName: skillName,
-        preferredSecondary: getBonePreferredSecondary(bonePart),
-        sourceCategory: '魂骨技能',
-        textContext: {
-          spiritName: bone?.名称 || bonePart || skillName,
-          type: 主武魂系别,
-        },
-      }), { 恢复增益重复账本缓存 });
-    });
-
-    const customSkillAttributeState = buildCharacterCustomSkillAttributeState(char);
-    const customSkillElementProfile = buildElementProfileFromAttributeState(customSkillAttributeState);
-    // 领域技按描述生成（S80-C a，用户 11-17 选 A）：精神领域 / 斗铠.领域 → 自创魂技里一个带 领域 的魂技（MVU_Skill_Runtime 生成角色领域技_V1）。
-    if (typeof 生成角色领域技_V1 === 'function') 生成角色领域技_V1(char, {
-      type: 主武魂系别, 武魂系别: 主武魂系别, 角色: char, talentTier: char.属性.天赋梯队,
-      age: Math.max(1000, genericSkillAge), ringAge: Math.max(1000, genericSkillAge),
-      ringIndex: Math.max(1, Math.ceil(Number(char.属性.等级 || 1) / 10)), compatibility: 100,
-      elementProfile: customSkillElementProfile, 可调用元素: customSkillAttributeState.可调用元素, callableElements: customSkillAttributeState.可调用元素,
-      elementTrigger: '自创', 恢复增益重复账本缓存,
-    });
-    ensureSkillMapGenerated(char.自创魂技, (_, skillName) => ({
-      type: 主武魂系别,
-      武魂系别: 主武魂系别,
-      角色: char,
-      path: `char.${角色路径名}.自创魂技.${skillName}`,
-      talentTier: char.属性.天赋梯队,
-      age: Math.max(1000, genericSkillAge),
-      ringAge: Math.max(1000, genericSkillAge),
-      ringIndex: Math.max(1, Math.ceil(Number(char.属性.等级 || 1) / 10)),
-      compatibility: 100,
-      preferredSecondary: [],
-      elementProfile: customSkillElementProfile,
-      可调用元素: customSkillAttributeState.可调用元素,
-      callableElements: customSkillAttributeState.可调用元素,
-      elementTrigger: '自创',
-      sourceCategory: '自创魂技',
-      textContext: {
-        spiritName: skillName,
-        type: 主武魂系别,
-      },
-    }), { 恢复增益重复账本缓存 });
-
-    if (!char.血脉之力 || typeof char.血脉之力 !== 'object') char.血脉之力 = {};
-    ensureSkillMapGenerated(char.血脉之力?.被动, (_, skillName) => ({
-      type: 主武魂系别,
-      武魂系别: 主武魂系别,
-      角色: char,
-      path: `char.${角色路径名}.血脉之力.被动.${skillName}`,
-      talentTier: char.属性.天赋梯队,
-      age: Math.max(10000, genericSkillAge),
-      ringAge: Math.max(10000, genericSkillAge),
-      sourceCategory: '血脉技能',
-      来源: '血脉技能',
-      跳过预算门禁: true,
-      血脉技能: true,
-      compatibility: 100,
-      passiveMode: true,
-      passiveName: skillName,
-      preferredSecondary: [],
-      elementTrigger: '继承血脉',
-      textContext: {
-        spiritName: char.血脉之力?.血脉 || skillName,
-        type: 主武魂系别,
-      },
-    }), { 恢复增益重复账本缓存 });
-
-    ensureSkillMapGenerated(char.血脉之力?.技能, (_, skillName) => ({
-      type: 主武魂系别,
-      武魂系别: 主武魂系别,
-      角色: char,
-      path: `char.${角色路径名}.血脉之力.技能.${skillName}`,
-      talentTier: char.属性.天赋梯队,
-      age: Math.max(10000, genericSkillAge),
-      ringAge: Math.max(10000, genericSkillAge),
-      sourceCategory: '血脉技能',
-      来源: '血脉技能',
-      跳过预算门禁: true,
-      血脉技能: true,
-      compatibility: 100,
-      preferredSecondary: [],
-      elementTrigger: '继承血脉',
-      textContext: {
-        spiritName: char.血脉之力?.血脉 || skillName,
-        type: 主武魂系别,
-      },
-    }), { 恢复增益重复账本缓存 });
-
-    取血脉气血魂环条目_V1(char.血脉之力).forEach(([ringIndexStr, ringData]) => {
-      const ringIndex = 读取槽位序号_V1(ringIndexStr, 1);
-      if (ringData && typeof ringData === 'object' && !String(ringData.颜色 || '').trim()) ringData.颜色 = '金';
-      ensureSkillMapGenerated(Object.fromEntries(取气血魂环魂技条目_V1(ringData)), (_, skillName) => ({
-        type: 主武魂系别,
-        武魂系别: 主武魂系别,
-        角色: char,
-        魂环数据: ringData,
-        path: `char.${角色路径名}.血脉之力.${ringIndexStr}.${skillName}`,
-        talentTier: char.属性.天赋梯队,
-        age: Math.max(1000, ringIndex * 5000),
-        ringAge: Math.max(1000, ringIndex * 5000),
-        ringIndex,
-        sourceCategory: '气血魂技',
-        来源: '气血魂技',
-        跳过预算门禁: true,
-        血脉技能: true,
-        compatibility: 100,
-        preferredSecondary: [],
-        elementTrigger: '继承血脉',
-        textContext: {
-          spiritName: char.血脉之力?.血脉 || skillName,
-          type: 主武魂系别,
-        },
-      }), { 恢复增益重复账本缓存 });
-    });
-
-    _(char.武魂融合技 || {}).forEach((fusionData, fusionName) => {
-      if (!fusionData || typeof fusionData !== 'object') return;
-      fusionData.融合模式 = getNormalizedFusionMode(fusionData);
-      fusionData.用法模式 = 获取规范化武魂融合技用法模式(fusionData);
-      fusionData.来源武魂 = getNormalizedFusionSourceSpirits(fusionData, char);
-      if (fusionData.融合模式 === 'self') fusionData.融合对象 = '无';
-      const fusionElementProfile = getFusionSkillElementProfile(fusionData, char);
-      ensureSkillStructGenerated(fusionData?.技能数据, {
-        type: 主武魂系别,
-        武魂系别: 主武魂系别,
-        角色: char,
-        path: `char.${角色路径名}.武魂融合技.${fusionName}.技能数据`,
-        恢复增益重复账本缓存,
-        talentTier: char.属性.天赋梯队,
-        age: Math.max(10000, genericSkillAge),
-        ringAge: Math.max(10000, genericSkillAge),
-        ringIndex: Math.max(1, Math.ceil(Number(char.属性.等级 || 1) / 10)),
-        compatibility: 100,
-        preferredSecondary: [],
-        elementProfile: fusionElementProfile,
-        可调用元素: fusionElementProfile?.elements || [],
-        callableElements: fusionElementProfile?.elements || [],
-        elementTrigger: '融合',
-        sourceCategory: '武魂融合技',
-        来源: '武魂融合技',
-        来源类别: '武魂融合技',
-        融合技: fusionData,
-        融合参与者: fusionData?.融合参与者,
-        融合模式: fusionData?.融合模式,
-        融合对象: fusionData?.融合对象,
-        textContext: {
-          spiritName: fusionName,
-          type: 主武魂系别,
-        },
-      });
-      ensureFusionSkillMentalCost(fusionData?.技能数据, 0.5);
-    });
-
     const 斗铠计算 = 计算斗铠属性加成_V1(char.装备.斗铠);
     char.装备.斗铠._属性加成 = 斗铠计算.属性加成;
     char.装备.斗铠._已排异 = 斗铠计算.已排异;
@@ -9567,6 +9469,189 @@ function 规范化角色Schema_V1(char) {
       final_sp_max + (wpnBonus.魂力上限 || 0) + (防具加成.魂力上限 || 0) + (armorBonus.魂力上限 || 0) + (mechBonus.魂力上限 || 0),
     );
     normalizeStatHpFields(char.属性);
+    同步内置血脉技能模板_V1(char);
+    const 主武魂系别 = 取角色主武魂系别_V1(char);
+    const 锚定数据根 = globalThis.__LWCS_SCHEMA_ACTIVE_DATA_ROOT_V1__ || {};
+    const 锚定角色名 = [
+      normalizedCharName,
+      角色路径名,
+      String(char?.name || '').trim(),
+      String(char?.base?.name || '').trim(),
+      ...Object.entries(锚定数据根?.char || {}).filter(([, v]) => v === char).map(([k]) => String(k || '').trim()),
+    ].find(n => n && n !== '角色') || normalizedCharName || 角色路径名;
+    _(char.魂骨 || {}).forEach((bone, bonePart) => {
+      ensureSkillMapGenerated(bone?.附带技能, (_, skillName) => {
+        const 锚定 = typeof 解析角色技能锚定上下文_V1 === 'function'
+          ? 解析角色技能锚定上下文_V1(char, 锚定角色名, 锚定数据根, `魂骨.${bonePart}.附带技能.${skillName}`, '魂骨技能', skillName, bone)
+          : { age: Math.max(1000, Number(bone?.年限 || bone?.age || 0)), ringAge: Math.max(1000, Number(bone?.年限 || bone?.age || 0)), 魂骨年限: Math.max(1000, Number(bone?.年限 || bone?.age || 0)), ringIndex: 1 };
+        return {
+          type: 主武魂系别,
+          武魂系别: 主武魂系别,
+          角色: char,
+          path: `char.${角色路径名}.魂骨.${bonePart}.附带技能.${skillName}`,
+          talentTier: char.属性.天赋梯队,
+          ...锚定,
+          compatibility: 100,
+          passiveMode: true,
+          passiveName: skillName,
+          preferredSecondary: getBonePreferredSecondary(bonePart),
+          sourceCategory: '魂骨技能',
+          textContext: {
+            spiritName: bone?.名称 || bonePart || skillName,
+            type: 主武魂系别,
+          },
+        };
+      }, { 恢复增益重复账本缓存 });
+    });
+
+    const customSkillAttributeState = buildCharacterCustomSkillAttributeState(char);
+    const customSkillElementProfile = buildElementProfileFromAttributeState(customSkillAttributeState);
+    if (typeof 生成角色领域技_V1 === 'function') 生成角色领域技_V1(char, {
+      type: 主武魂系别, 武魂系别: 主武魂系别, 角色: char, talentTier: char.属性.天赋梯队,
+      age: Math.max(1000, genericSkillAge), ringAge: Math.max(1000, genericSkillAge),
+      ringIndex: Math.max(1, Math.ceil(Number(char.属性.等级 || 1) / 10)), compatibility: 100,
+      elementProfile: customSkillElementProfile, 可调用元素: customSkillAttributeState.可调用元素, callableElements: customSkillAttributeState.可调用元素,
+      elementTrigger: '自创', 恢复增益重复账本缓存,
+    });
+    ensureSkillMapGenerated(char.自创魂技, (skill, skillName) => {
+      const 锚定 = typeof 解析角色技能锚定上下文_V1 === 'function'
+        ? 解析角色技能锚定上下文_V1(char, 锚定角色名, 锚定数据根, `自创魂技.${skillName}`, '自创魂技', skillName)
+        : { ringIndex: Math.max(1, Math.ceil(Number(char.属性.等级 || 1) / 10)), age: Math.max(1000, genericSkillAge), ringAge: Math.max(1000, genericSkillAge), sourceCategory: '自创魂技', 来源: '自创魂技' };
+      return {
+        ...(String(skill?.承载方式 || '').trim() === '被动' ? { passiveMode: true } : {}),
+        type: 主武魂系别,
+        武魂系别: 主武魂系别,
+        角色: char,
+        path: `char.${角色路径名}.自创魂技.${skillName}`,
+        talentTier: char.属性.天赋梯队,
+        compatibility: 100,
+        preferredSecondary: [],
+        elementProfile: customSkillElementProfile,
+        可调用元素: customSkillAttributeState.可调用元素,
+        callableElements: customSkillAttributeState.可调用元素,
+        elementTrigger: '自创',
+        ...锚定,
+        textContext: {
+          spiritName: skillName,
+          type: 主武魂系别,
+        },
+      };
+    }, { 恢复增益重复账本缓存 });
+
+    if (!char.血脉之力 || typeof char.血脉之力 !== 'object') char.血脉之力 = {};
+    ensureSkillMapGenerated(char.血脉之力?.被动, (skillData, skillName) => {
+      const ringIndex = 推断虚拟魂技位_V1('血脉技能', { 角色: char, 技能: skillData, passiveMode: true, passiveName: skillName });
+      return {
+        type: 主武魂系别,
+        武魂系别: 主武魂系别,
+        角色: char,
+        path: `char.${角色路径名}.血脉之力.被动.${skillName}`,
+        talentTier: char.属性.天赋梯队,
+        ringIndex,
+        魂环位: ringIndex,
+        sourceCategory: '血脉技能',
+        来源: '血脉技能',
+        血脉技能: true,
+        compatibility: 100,
+        passiveMode: true,
+        passiveName: skillName,
+        preferredSecondary: [],
+        elementTrigger: '继承血脉',
+        textContext: {
+          spiritName: char.血脉之力?.血脉 || skillName,
+          type: 主武魂系别,
+        },
+      };
+    }, { 恢复增益重复账本缓存 });
+
+    ensureSkillMapGenerated(char.血脉之力?.技能, (skillData, skillName) => {
+      const ringIndex = 推断虚拟魂技位_V1('血脉技能', { 角色: char, 技能: skillData, path: `char.${角色路径名}.血脉之力.技能.${skillName}` });
+      return {
+        type: 主武魂系别,
+        武魂系别: 主武魂系别,
+        角色: char,
+        path: `char.${角色路径名}.血脉之力.技能.${skillName}`,
+        talentTier: char.属性.天赋梯队,
+        ringIndex,
+        魂环位: ringIndex,
+        sourceCategory: '血脉技能',
+        来源: '血脉技能',
+        血脉技能: true,
+        compatibility: 100,
+        preferredSecondary: [],
+        elementTrigger: '继承血脉',
+        textContext: {
+          spiritName: char.血脉之力?.血脉 || skillName,
+          type: 主武魂系别,
+        },
+      };
+    }, { 恢复增益重复账本缓存 });
+
+    取血脉气血魂环条目_V1(char.血脉之力).forEach(([ringIndexStr, ringData]) => {
+      const ringIndex = 读取槽位序号_V1(ringIndexStr, 1);
+      if (ringData && typeof ringData === 'object' && !String(ringData.颜色 || '').trim()) ringData.颜色 = '金';
+      ensureSkillMapGenerated(Object.fromEntries(取气血魂环魂技条目_V1(ringData)), (_, skillName) => ({
+        type: 主武魂系别,
+        武魂系别: 主武魂系别,
+        角色: char,
+        魂环数据: ringData,
+        path: `char.${角色路径名}.血脉之力.${ringIndexStr}.${skillName}`,
+        talentTier: char.属性.天赋梯队,
+        age: Math.max(1000, ringIndex * 5000),
+        ringAge: Math.max(1000, ringIndex * 5000),
+        ringIndex,
+        魂环位: ringIndex,
+        sourceCategory: '气血魂技',
+        来源: '气血魂技',
+        血脉技能: true,
+        compatibility: 100,
+        preferredSecondary: [],
+        elementTrigger: '继承血脉',
+        textContext: {
+          spiritName: char.血脉之力?.血脉 || skillName,
+          type: 主武魂系别,
+        },
+      }), { 恢复增益重复账本缓存 });
+    });
+
+    _(char.武魂融合技 || {}).forEach((fusionData, fusionName) => {
+      if (!fusionData || typeof fusionData !== 'object') return;
+      fusionData.融合模式 = getNormalizedFusionMode(fusionData);
+      fusionData.用法模式 = 获取规范化武魂融合技用法模式(fusionData);
+      fusionData.来源武魂 = getNormalizedFusionSourceSpirits(fusionData, char);
+      if (fusionData.融合模式 === 'self') fusionData.融合对象 = '无';
+      const fusionElementProfile = getFusionSkillElementProfile(fusionData, char);
+      const 锚定 = typeof 解析角色技能锚定上下文_V1 === 'function'
+        ? 解析角色技能锚定上下文_V1(char, 锚定角色名, 锚定数据根, `武魂融合技.${fusionName}`, '武魂融合技', fusionName)
+        : { ringIndex: Math.max(1, Math.ceil(Number(char.属性.等级 || 1) / 10)), age: Math.max(10000, genericSkillAge), ringAge: Math.max(10000, genericSkillAge) };
+      ensureSkillStructGenerated(fusionData?.技能数据, {
+        type: 主武魂系别,
+        武魂系别: 主武魂系别,
+        角色: char,
+        path: `char.${角色路径名}.武魂融合技.${fusionName}.技能数据`,
+        恢复增益重复账本缓存,
+        talentTier: char.属性.天赋梯队,
+        ...锚定,
+        compatibility: 100,
+        preferredSecondary: [],
+        elementProfile: fusionElementProfile,
+        可调用元素: fusionElementProfile?.elements || [],
+        callableElements: fusionElementProfile?.elements || [],
+        elementTrigger: '融合',
+        sourceCategory: '武魂融合技',
+        来源: '武魂融合技',
+        来源类别: '武魂融合技',
+        融合技: fusionData,
+        融合参与者: fusionData?.融合参与者,
+        融合模式: fusionData?.融合模式,
+        融合对象: fusionData?.融合对象,
+        textContext: {
+          spiritName: fusionName,
+          type: 主武魂系别,
+        },
+      });
+      ensureFusionSkillMentalCost(fusionData?.技能数据, 0.5);
+    });
     if (typeof 复核角色魂环魂技预算_V1 === 'function' && 面板预算快照_V1(char) !== 魂技预算面板快照) 复核角色魂环魂技预算_V1(char);
     if (本轮初始化魂师面板) {
       char.属性.魂力 = char.属性.魂力上限;

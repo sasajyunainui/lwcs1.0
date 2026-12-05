@@ -8568,34 +8568,52 @@ function injectRuntimeCharacterTodoDefaults_V1(charData = {}, charName = '', sou
   if (charData.血脉之力 && typeof charData.血脉之力 === 'object') {
     同步内置血脉技能模板_V1(charData);
     const bloodlineType = 取角色主武魂系别_V1(charData);
-    注入运行时技能图默认提示_V1(charData.血脉之力.被动, skillName => ({
-      type: bloodlineType,
-      sourceCategory: '血脉技能',
-      来源: '血脉技能',
-      跳过预算门禁: true,
-      血脉技能: true,
-      允许机制决策临时,
-      取运行时提示: 取提示,
-      textContext: { spiritName: charData.血脉之力?.血脉 || skillName, type: bloodlineType },
-    }));
-    注入运行时技能图默认提示_V1(charData.血脉之力.技能, skillName => ({
-      type: bloodlineType,
-      sourceCategory: '血脉技能',
-      来源: '血脉技能',
-      跳过预算门禁: true,
-      血脉技能: true,
-      允许机制决策临时,
-      取运行时提示: 取提示,
-      textContext: { spiritName: charData.血脉之力?.血脉 || skillName, type: bloodlineType },
-    }));
-    取血脉气血魂环条目_V1(charData.血脉之力).forEach(([, ringData]) => {
+    注入运行时技能图默认提示_V1(charData.血脉之力.被动, (skillName, skillData) => {
+      const ringIndex = 推断虚拟魂技位_V1('血脉技能', { 角色: charData, 技能: skillData, passiveMode: true, passiveName: skillName });
+      return {
+        type: bloodlineType,
+        ringIndex,
+        魂环位: ringIndex,
+        sourceCategory: '血脉技能',
+        来源: '血脉技能',
+        血脉技能: true,
+        passiveMode: true,
+        passiveName: skillName,
+        path: `char.${charName}.血脉之力.被动.${skillName}`,
+        角色: charData,
+        允许机制决策临时,
+        取运行时提示: 取提示,
+        textContext: { spiritName: charData.血脉之力?.血脉 || skillName, type: bloodlineType },
+      };
+    });
+    注入运行时技能图默认提示_V1(charData.血脉之力.技能, (skillName, skillData) => {
+      const ringIndex = 推断虚拟魂技位_V1('血脉技能', { 角色: charData, 技能: skillData, path: `char.${charName}.血脉之力.技能.${skillName}` });
+      return {
+        type: bloodlineType,
+        ringIndex,
+        魂环位: ringIndex,
+        sourceCategory: '血脉技能',
+        来源: '血脉技能',
+        血脉技能: true,
+        path: `char.${charName}.血脉之力.技能.${skillName}`,
+        角色: charData,
+        允许机制决策临时,
+        取运行时提示: 取提示,
+        textContext: { spiritName: charData.血脉之力?.血脉 || skillName, type: bloodlineType },
+      };
+    });
+    取血脉气血魂环条目_V1(charData.血脉之力).forEach(([ringIndexStr, ringData]) => {
+      const ringIndex = 读取槽位序号_V1(ringIndexStr, 1);
       注入运行时文本默认值_V1(ringData, '颜色', '金');
       注入运行时技能图默认提示_V1(Object.fromEntries(取气血魂环魂技条目_V1(ringData)), skillName => ({
         type: bloodlineType,
+        ringIndex,
+        魂环位: ringIndex,
         sourceCategory: '气血魂技',
         来源: '气血魂技',
-        跳过预算门禁: true,
         血脉技能: true,
+        path: `char.${charName}.血脉之力.${ringIndexStr}.${skillName}`,
+        角色: charData,
         允许机制决策临时,
         取运行时提示: 取提示,
         textContext: { spiritName: charData.血脉之力?.血脉 || skillName, type: bloodlineType },

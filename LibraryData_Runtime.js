@@ -1932,6 +1932,135 @@
     });
   }
 
+  function applySkillBudgetCalibration(characterLibrary, calibrationTable) {
+    if (!characterLibrary?.角色 || !calibrationTable || typeof calibrationTable !== 'object') return;
+    for (const [key, spec] of Object.entries(calibrationTable)) {
+      const sepIdx = key.indexOf('|');
+      if (sepIdx <= 0) continue;
+      const charName = key.slice(0, sepIdx);
+      const skillPath = key.slice(sepIdx + 1);
+      const record = characterLibrary.角色[charName];
+      if (!record || !spec || typeof spec !== 'object') continue;
+      const patch = spec.patch || {};
+      if (spec.target === 'snapshot') {
+        const snapRole = record.快照?.[Number(spec.snapshotIndex ?? 0)]?.角色;
+        if (!snapRole || typeof snapRole !== 'object') continue;
+        const parts = skillPath.split('.');
+        let cur = snapRole;
+        for (let i = 0; i < parts.length - 1; i++) cur = cur?.[parts[i]];
+        const leafKey = parts[parts.length - 1];
+        if (cur?.[leafKey] && typeof cur[leafKey] === 'object') Object.assign(cur[leafKey], patch);
+      } else if (spec.target === 'template' && Array.isArray(record.成长技能模板)) {
+        record.成长技能模板 = record.成长技能模板.map(tpl => {
+          const wp = String(tpl?.写入路径 || '').trim();
+          if (wp !== skillPath && `${wp}.技能数据` !== skillPath) return tpl;
+          return Object.freeze({ ...tpl, 技能数据: Object.freeze({ ...(tpl.技能数据 || {}), ...patch }) });
+        });
+      }
+    }
+  }
+
+  function applySlotBackfill(characterLibrary, backfill = {}) {
+    if (!characterLibrary?.角色 || !backfill || typeof backfill !== 'object') return;
+    const isTodo = text => /待补全|AI_TODO/.test(String(text || ''));
+    const ensureList = rec => (Array.isArray(rec.成长技能模板) ? [...rec.成长技能模板] : []);
+
+    for (const name of backfill.nonSoulMasters || []) {
+      const rec = characterLibrary.角色[name];
+      if (!rec) continue;
+      (rec.快照 || []).forEach(snap => {
+        const role = snap?.角色;
+        if (!role || typeof role !== 'object') return;
+        role.属性 = { ...(role.属性 || {}), 等级: 0, 天赋梯队: '天赋极差' };
+        const sp = role.第1武魂 && typeof role.第1武魂 === 'object' ? role.第1武魂 : {};
+        const desc = String(sp.描述 || '').trim();
+        role.第1武魂 = {
+          ...sp,
+          表象名称: '无',
+          系别: '非魂师',
+          描述: desc && !isTodo(desc) ? desc : '无魂力普通人，未觉醒战斗武魂。',
+          属性体系: '无',
+          可调用元素: ['无'],
+        };
+      });
+    }
+
+    for (const [name, fix] of Object.entries(backfill.spiritFixes || {})) {
+      const rec = characterLibrary.角色[name];
+      if (!rec || !fix) continue;
+      (rec.快照 || []).forEach(snap => {
+        const role = snap?.角色;
+        if (!role || typeof role !== 'object') return;
+        const sp = role.第1武魂 && typeof role.第1武魂 === 'object' ? { ...role.第1武魂 } : {};
+        if (!sp.表象名称 || isTodo(sp.表象名称) || sp.表象名称 === '未明') sp.表象名称 = fix.表象名称;
+        if (!sp.系别 || isTodo(sp.系别) || sp.系别 === '非魂师') sp.系别 = fix.系别;
+        if (!sp.描述 || isTodo(sp.描述)) sp.描述 = fix.描述;
+        if (fix.属性体系 && (!sp.属性体系 || sp.属性体系 === '无')) sp.属性体系 = fix.属性体系;
+        if (fix.可调用元素 && (!Array.isArray(sp.可调用元素) || !sp.可调用元素.length || sp.可调用元素[0] === '无' || isTodo(sp.可调用元素[0]))) {
+          sp.可调用元素 = [...fix.可调用元素];
+        }
+        role.第1武魂 = sp;
+      });
+    }
+
+    for (const [name, list] of Object.entries(backfill.beasts || {})) {
+      const rec = characterLibrary.角色[name];
+      if (!rec || !Array.isArray(list) || !list.length) continue;
+      const tplList = ensureList(rec);
+      const existingPaths = new Set(tplList.map(t => String(t?.写入路径 || '').trim()));
+      const skillMap = {};
+      for (const item of list) {
+        const skillName = String(item.key || item.skillData?.魂技名 || '').trim();
+        if (!skillName) continue;
+        skillMap[skillName] = item.skillData;
+        const path = `自创魂技.${skillName}`;
+        if (!existingPaths.has(path)) {
+          existingPaths.add(path);
+          tplList.push(Object.freeze({
+            魂技名: skillName,
+            写入类型: '自创魂技',
+            写入路径: path,
+            触发事件标识: `beast_${name}_${skillName}`,
+            触发关键词: Object.freeze([skillName]),
+            需求魂环数: Math.max(1, Number(item.need || 1)),
+            技能数据: Object.freeze(item.skillData),
+          }));
+        }
+      }
+      rec.成长技能模板 = tplList;
+      (rec.快照 || []).forEach(snap => {
+        const role = snap?.角色;
+        if (!role || typeof role !== 'object') return;
+        const cur = role.自创魂技 && typeof role.自创魂技 === 'object' ? role.自创魂技 : {};
+        const hasReal = Object.values(cur).some(v => v && typeof v === 'object' && !isTodo(v.魂技名) && !/^魂兽战技/.test(String(v.魂技名 || '')));
+        if (!hasReal) role.自创魂技 = Object.fromEntries(Object.entries(skillMap).map(([k, v]) => [k, JSON.parse(JSON.stringify(v))]));
+      });
+    }
+
+    for (const [name, entries] of Object.entries(backfill.ringBackfills || {})) {
+      const rec = characterLibrary.角色[name];
+      if (!rec || !Array.isArray(entries) || !entries.length) continue;
+      const tplList = ensureList(rec);
+      const existingPaths = new Set(tplList.map(t => String(t?.写入路径 || '').trim()));
+      for (const entry of entries) {
+        const path = String(entry?.path || '').trim();
+        const skillName = String(entry?.skillData?.魂技名 || '').trim();
+        if (!path || !skillName || existingPaths.has(path)) continue;
+        existingPaths.add(path);
+        tplList.push(Object.freeze({
+          魂技名: skillName,
+          写入类型: '魂环魂技',
+          写入路径: path,
+          触发事件标识: `ring_backfill_${name}_${path}`,
+          触发关键词: Object.freeze([skillName]),
+          需求魂环数: Math.max(1, Number(entry.need || 1)),
+          技能数据: Object.freeze(entry.skillData),
+        }));
+      }
+      rec.成长技能模板 = tplList;
+    }
+  }
+
   const API = Object.freeze({
     version: VERSION,
     profiles: PROFILES,
@@ -1948,6 +2077,8 @@
     getEraTransitions,
     getCultivationEraBlend,
     compileCharacterLibrary,
+    applySkillBudgetCalibration,
+    applySlotBackfill,
     compileItemLibrary: (source, profileId) => {
       assertProfile(profileId);
       if (!source || typeof source !== 'object') fail('REFERENCE_UNRESOLVED', profileId, '$', source, '物品库不是对象');
