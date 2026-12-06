@@ -1915,11 +1915,15 @@
         // it pictures an enemy (spiritOpensOnAnswer). Read unreleased, a teammate fought at half panel with no 武魂 skills all the
         // race long, and R1 outlooks of a level 3v3 came out at 0.27 on average (6 in 10 under 0.15: 21 第 1 回合满血撤离 in 48
         // games); released, 0.47. The actor itself stays as it is: releasing is one of its own candidates.
+        // 画成已开时把拿掉的「武魂未释放」原样留在 __武魂按已开（公开：有没有开武魂人人看得见）——这回合被控 / 不能应对的人挨打时开不了
+        //   （应对时才顺带开），实际按没开的面板挨；决策方要按它算这一下（SPIRIT 余项，12-06）。
         if (sideOf(worldSnapshot, sourceUnit) === actorSide && preview.unitId(sourceUnit) !== preview.unitId(sourceActor) && spiritOpensOnAnswer(sourceUnit)) {
+          unit.__武魂按已开 = cloneValue(unit.状态效果[preview.SPIRIT_UNRELEASED_KEY]);
           delete unit.状态效果[preview.SPIRIT_UNRELEASED_KEY];
           unit.final = { ...(unit.final || {}), ...preview.buildNumericCombatStats(unit, Number(worldSnapshot?.当前世界tick ?? worldSnapshot?.当前tick ?? 0)) };
         }
         if (sideOf(worldSnapshot, sourceUnit) !== actorSide && spiritOpensOnAnswer(sourceUnit)) {
+          unit.__武魂按已开 = cloneValue(unit.状态效果[preview.SPIRIT_UNRELEASED_KEY]);
           delete unit.状态效果[preview.SPIRIT_UNRELEASED_KEY];
           unit.final = { ...(unit.final || {}), ...preview.buildNumericCombatStats(unit, Number(worldSnapshot?.当前世界tick ?? worldSnapshot?.当前tick ?? 0)) };
         }
@@ -2101,6 +2105,10 @@
         // the equipment itself (its passives) stays unknown.
         ...(() => { const sealable = preview.sealableEquipment(sourceUnit); return Object.keys(sealable).length ? { __可封装备: sealable } : {}; })(),
         状态效果: states,
+        // 画成已开时拿掉的那条看得见的「武魂未释放」（名字、面板减半比例照 visibleStates）留在 __武魂按已开：这回合被控 / 不能应对的人开不了（SPIRIT 余项，12-06）。
+        ...(spiritOpensOnAnswer(sourceUnit) ? (() => { const vs = (beliefUnit.visibleStates || []).find(state => String(state?.name || '').trim() === '武魂未释放'); return vs ? { __武魂按已开: {
+          状态: '武魂未释放', 状态名称: '武魂未释放', 类型: String(vs?.type || '').trim(), duration: Math.max(0, Number(vs?.duration || 0)), 持续回合: Math.max(0, Number(vs?.duration || 0)),
+          面板修改比例: cloneValue(vs?.panelRatios || {}), 面板固定修正: cloneValue(vs?.panelFixed || {}), __武魂未释放: true } } : {}; })() : {}),
         // 召唤物会哪一招看系别就知道（Z73）；其余人的技能列表看不见。
         技能列表: preview.summonMovesSeen(sourceUnit),
         // The skill it released last was seen by everyone (复制执行 copies it: BattlePreview copySourceSkill).
