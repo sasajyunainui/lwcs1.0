@@ -1114,21 +1114,25 @@
     return result;
   }
 
-  // hiddenArmour：对方眼里看不见的未释放装备槽位（armourSeenBy）。
-  function visibleStates(unit = {}, hiddenArmour = []) {
+  // hiddenArmour：对方眼里看不见的未释放装备槽位（armourSeenBy）。world：判「是否被维持绑着」用的局面（别人付费维持要看全场）。
+  function visibleStates(unit = {}, hiddenArmour = [], world = null) {
     const hpMax = Math.max(1, preview.readHpMax(unit));
-    return Object.values(unit?.状态效果 || {})
-      .filter(state =>
+    // 被维持的状态（规则 isSustainBoundCondition：不按回合数到期）。敌方状态在看到的局面里换了键、不带状态编号，维持载体对不上，
+    // 所以按真实局面判好只带一个标记过去（维持费数额不带）。
+    const sustained = (key, state) => state.__被维持 === true || !!root.__LWCS_BATTLE_RUNTIME__?.isSustainBoundCondition?.(unit, key, state, world);
+    return Object.entries(unit?.状态效果 || {})
+      .filter(([, state]) =>
         state &&
         typeof state === 'object' &&
         state?.隐藏 !== true &&
         state?.hidden !== true &&
         !(state.__装备未释放 && hiddenArmour.includes(state.__装备未释放))
       )
-      .map(state => {
+      .map(([key, state]) => {
         const shieldRatio =
           Math.max(0, Number(state?.shield_value || 0)) / hpMax;
         return {
+          ...(sustained(key, state) ? { sustained: true } : {}),
           name: String(
             state?.状态 || state?.状态名称 || '',
           ).trim(),
@@ -1264,7 +1268,7 @@
         publicUnitRole,
         strengthRange: armour?.floor > range[0] ? [armour.floor, Math.max(armour.floor, range[1])] : range,
         visibleSystem: String(unit?.系别 || unit?.type || unit?.第1武魂?.系别 || unit?.属性?.系别 || prior.visibleSystem || '').trim(),
-        visibleStates: visibleStates(unit, armour?.hidden),
+        visibleStates: visibleStates(unit, armour?.hidden, worldSnapshot),
         resources: allied ? {
           soul: ratio(unit, 'sp'),
           spirit: ratio(unit, 'men'),
@@ -1566,7 +1570,7 @@
     const seen = worn.filter(entry => !entry.unreleased || renowned);
     const total = list => list.reduce((sum, entry) => { for (const [key, value] of Object.entries(entry.panel)) sum[key] = (sum[key] || 0) + value; return sum; }, {});
     return { hidden: worn.filter(entry => !seen.includes(entry)).map(entry => entry.slot), bonus: total(worn), seenBonus: total(seen),
-      menApplied: worn.reduce((sum, entry) => sum + entry.menApplied, 0), floor: Math.max(0, ...seen.map(entry => entry.levelFloor)) };
+      floor: Math.max(0, ...seen.map(entry => entry.levelFloor)) };
   }
   // 共享视野（精神共享类，用户 11-22「除了提高命中和闪避外，上面说的也一起接上」）：持有者之间看破立即互通（seenThroughBy），看破骗招、
   // 看穿来招时精神力优势按本方持有者里最高的那份算（linkedSenseEdge：施放者的精神探测分给队友）。
@@ -1965,9 +1969,11 @@
         if (resource === 'vit' && Number.isFinite(truth)) return truth;
         const start = Number.isFinite(seenShare[resource]) ? seenShare[resource] : Number.isFinite(own) ? own : 0.5;
         return senses && Number.isFinite(truth) ? truth : toward(start, truth); };
-      const soulMax = toward(baseStats.sp_max * typical.sp_max, preview.readResourceMax(sourceUnit, '魂力'));
-      const spiritMax = toward(baseStats.men_max * typical.men_max * shapeOf('men_max'), bareTruth('men_max', preview.readResourceMax(sourceUnit, '精神力') - armour.menApplied)) + gear('men_max');
-      const staminaMax = toward(baseStats.vit_max * typical.vit_max, preview.readResourceMax(sourceUnit, '体力'));
+      // 资源上限的真值按不带状态的底子读：readResourceMax 含状态面板修正，看得见的状态在画面单位上会再算一次。
+      const stateless = { ...sourceUnit, 状态效果: {} }, bareMax = resource => preview.readResourceMax(stateless, resource);
+      const soulMax = toward(baseStats.sp_max * typical.sp_max, bareMax('魂力'));
+      const spiritMax = toward(baseStats.men_max * typical.men_max * shapeOf('men_max'), bareTruth('men_max', bareMax('精神力'))) + gear('men_max');
+      const staminaMax = toward(baseStats.vit_max * typical.vit_max, bareMax('体力'));
       // 应对时顺带开武魂: an enemy that has not hidden its 武魂 meets a move released (spiritOpensOnAnswer).
       const states = Object.fromEntries((beliefUnit.visibleStates || []).filter(state => !(String(state?.name || '').trim() === '武魂未释放' && spiritOpensOnAnswer(sourceUnit))).map((state, index) => [`visible:${id}:${index}`, {
         状态: String(state?.name || '').trim(),
@@ -1982,6 +1988,7 @@
         ...(state?.panelFixed ? { 面板固定修正: cloneValue(state.panelFixed) } : {}),
         ...(state?.equipmentPassive === true ? { __equipmentPassiveState: true } : {}),
         ...(state?.fresh === true ? { __本回合新附加: true } : {}),
+        ...(state?.sustained === true ? { __被维持: true } : {}),
         ...(state?.lifeValue !== undefined ? { 数值: cloneValue(state.lifeValue), 资源: ['生命'] } : {}),
         __previewApplicationProbability: clamp(Number(state?.applicationProbability ?? 1), 0, 1),
         ...(Number(state?.shieldRatio || 0) > 1e-12
