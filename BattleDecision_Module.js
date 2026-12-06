@@ -20627,6 +20627,8 @@
       const chainDecl = candidate?.declaration || {}, chainKind = String(chainDecl.actionKind || '').toUpperCase(), chainActor = table.units[actorRow];
       const chainBudget = Number(preview.CONTINUOUS_ACTION_BUDGET) || 40;
       const spiritRelease = chainKind === 'EQUIP' && ['武魂', '生命之火'].includes(String(chainDecl.releaseSlot || '').trim());
+      // 瞬发位移（瞬移 / 换位，前摇入战归 0）同开武魂接着动（运行时连续行动，用户 2026-12-06）。
+      const instantPosition = chainKind === 'RELEASE_SKILL' && preview.isInstantPositionSkill?.(chainDecl.skill || {}) === true;
       // 分发的前摇也算用掉的（运行时同）。
       const chainWindup = chainActor ? Math.max(0, Number(preview.actionWindup(chainActor, chainDecl, { travel: false })) || 0) + Math.max(0, Number(chainDecl.deliveryWindup) || 0) : chainBudget;
       // K45（11-30）：接续机会本回合前面几手的前摇也算（它的 turnBudget 是满额，剩多少在 immediateBudget；1v1 200 局 197 次在接续机会里放自用魂技，
@@ -20639,7 +20641,7 @@
       const chainTargets = (Array.isArray(chainDecl.targetIds) ? chainDecl.targetIds : []).map(id => table.index.get(String(id)));
       const enemyAnswers = chainTargets.some(row => row !== undefined && table.sides[row] !== table.sides[actorRow] && table.units[row] &&
         !hasStateFlag(table.units[row], 'cannot_react') && !hasStateFlag(table.units[row], 'skip_turn'));
-      if ((['BASIC_ATTACK', 'RELEASE_SKILL', 'USE_ITEM'].includes(chainKind) && chainWindup > 0 || spiritRelease) && !enemyAnswers && chainLinked && chainRoom && chainUsed < chainBudget) {
+      if ((['BASIC_ATTACK', 'RELEASE_SKILL', 'USE_ITEM'].includes(chainKind) && chainWindup > 0 || spiritRelease || instantPosition) && !enemyAnswers && chainLinked && chainRoom && chainUsed < chainBudget) {
         idle[actorRow] = clamp(chainUsed / chainBudget, 0, 1);
         if (strikeAt) strikeAt[actorRow] = idle[actorRow];
       }

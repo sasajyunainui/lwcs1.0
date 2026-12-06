@@ -20899,8 +20899,13 @@
               let chained = false;
               // 开武魂（用户 2026-11-17「不占行动」）: windup 0 and once a battle, so it goes on to the turn's action.
               const spiritRelease = chainKind === 'EQUIP' && ['武魂', '生命之火'].includes(String(shared.declaration?.releaseSlot || '').trim());
+              // 瞬发位移（用户 2026-12-06「该不该像开武魂那样不占行动　可以接着动」）: a pure 瞬移 / 换位 skill has its 前摇 set to 0 on
+              // entering battle (normalizeInstantPositionWindup), which the windup > 0 test below used to read as "no chain". It now
+              // goes on to the turn's action like 开武魂. The other conditions stand: a 换位 onto an enemy still able to answer ends the
+              // chain (enemyAnswers); chainDepth caps repeats.
+              const instantPosition = chainKind === 'RELEASE_SKILL' && previewRuntime.isInstantPositionSkill(shared.declaration?.skill || {});
               if (chainLink && !hardControlled && !enemyAnswers && (['BASIC_ATTACK', 'RELEASE_SKILL', 'USE_ITEM'].includes(chainKind) || spiritRelease) &&
-                (chainWindup > 0 || freeWindup || spiritRelease) &&
+                (chainWindup > 0 || freeWindup || spiritRelease || instantPosition) &&
                 chainWindup <= naturalActionBudget && chainUsed < previewRuntime.CONTINUOUS_ACTION_BUDGET && structuredActorPhysicallyAlive(actor) &&
                 Number(node?.state?.chainDepth || 0) < 8) {
                 chained = true;
