@@ -1,6 +1,6 @@
 /* 此文件由 Build_Runtime_Bundles.cjs 生成，禁止直接编辑。 */
 ;
-/* sources-sha256: MVU_Skill_Runtime.js:4dfe5bead895c8b65a4a7306f00747ea4cec44ef91b2772e3165f39fc89afaa8|MVU_Schema_Runtime.js:cf6bbb952a16f412411e16b62e1294bc4f9bcdb06886e4c8f6e7aac13f40a9ce|BattlePreview_Module.js:c1a8f4099c4fc7725f7d85d9d629fdb515648e604c888f6a6b453c857d0a1597|BehaviorDecisionPipeline_Module.js:c5bf45e392869a6ab1e0f7c46d9b3277f1517f3e7f090e7fdd8f58a360cb47f7|BattleDecision_Module.js:b5455aa06424c5eadf6b323253a758e7cf726c3431cba183d4c6cff25b802d62|BattleRuntime_Module.js:dde12c81ad271339374e78bf5d5257dcaa2e3056953c7f5b3e5c644a7e1fa6aa */
+/* sources-sha256: MVU_Skill_Runtime.js:4dfe5bead895c8b65a4a7306f00747ea4cec44ef91b2772e3165f39fc89afaa8|MVU_Schema_Runtime.js:cf6bbb952a16f412411e16b62e1294bc4f9bcdb06886e4c8f6e7aac13f40a9ce|BattlePreview_Module.js:c1a8f4099c4fc7725f7d85d9d629fdb515648e604c888f6a6b453c857d0a1597|BehaviorDecisionPipeline_Module.js:c5bf45e392869a6ab1e0f7c46d9b3277f1517f3e7f090e7fdd8f58a360cb47f7|BattleDecision_Module.js:b5455aa06424c5eadf6b323253a758e7cf726c3431cba183d4c6cff25b802d62|BattleRuntime_Module.js:72c10bae0163584f5ba9137049cb4264e0af606cc6e6c6c87cf81f5b809857a9 */
 ;
 /* source: MVU_Skill_Runtime.js */
 // 从 MVU.js 机械拆分：技能机制注册表、技能生成、COST、预算、技能编译、基础属性与派生结算。
@@ -101759,6 +101759,11 @@ function conditionSubject(condition = {}, actor = {}, target = {}, context = {})
     invalidateRouteUnitHashes(combatData, [...ids]);
   }
 
+  // 连续行动给的接着动机会（grantId continuous:<actionId>）。grantType 会被下面的规整改成 FOLLOW_UP，不能用来认它。
+  function isContinuousActionGrant(node = {}) {
+    return /^continuous:/.test(String(node?.grantId || ''));
+  }
+
   function inferOpportunityGrantType(input = {}) {
     const explicit = String(input?.grantType || '').trim().toUpperCase();
     if (opportunityGrantTypes.includes(explicit)) return explicit;
@@ -120194,7 +120199,9 @@ function conditionSubject(condition = {}, actor = {}, target = {}, context = {})
               // first; a turn-ending action (defend, evade, pass) or a charged release ends the chain.
               const chainKind = String(shared.declaration?.actionKind || '').trim().toUpperCase();
               // A charged release (its 前摇 over the budget) ends the chain through chainWindup <= naturalActionBudget below.
-              const chainLink = node.actionRole === 'ACTIVE' && (node.nodeKind === 'ACTIVE' || node.grantType === 'CONTINUOUS_ACTION' ||
+              // 接着动机会认 grantId 前缀 continuous:（12-06 修）——队列入队按 opportunityGrantTypes 规整 grantType，CONTINUOUS_ACTION 不在表里、
+              // 被记成 FOLLOW_UP，原先按 grantType 判，接着动那一手结算时 chainLink 恒假：每回合只接得上一次（11-14 接通起就这样）。
+              const chainLink = node.actionRole === 'ACTIVE' && (node.nodeKind === 'ACTIVE' || isContinuousActionGrant(node) ||
                 node.nodeKind === 'PRIMARY_SETTLEMENT' && node?.state?.chainLink === true);
               // 控制后追击（用户 2026-11-14「被硬控后可以不看前摇直接追击普攻」「硬控+普攻（前摇为0）+技能」）: the strike that
               // follows a hard control takes no windup of the turn, so what the control left of the budget still carries a skill.
@@ -121140,7 +121147,7 @@ function conditionSubject(condition = {}, actor = {}, target = {}, context = {})
                   (node.nodeKind === 'ACTIVE' && node.actionRole === 'ACTIVE' ? naturalActionBudget - turnBudgetOf(actor, node) : 0),
                 chainDepth: Number(node?.state?.chainDepth || 0),
                 ...(node?.state?.breakoutOnly === true ? { breakout: true } : {}),
-                chainLink: node.actionRole === 'ACTIVE' && (node.nodeKind === 'ACTIVE' || node.grantType === 'CONTINUOUS_ACTION' || node?.state?.controlFollowUp === true),
+                chainLink: node.actionRole === 'ACTIVE' && (node.nodeKind === 'ACTIVE' || isContinuousActionGrant(node) || node?.state?.controlFollowUp === true),
                 ...(node?.state?.controlFollowUp === true ? { freeWindup: true } : {}),
                 // The strike backs of this exchange so far, this one included (接战链 阶段一: the next costs more, is caught less).
                 counterCounts: node.nodeKind === 'COUNTER'
