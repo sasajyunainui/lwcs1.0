@@ -13326,15 +13326,21 @@ function conditionSubject(condition = {}, actor = {}, target = {}, context = {})
     return next;
   }
 
+  // 花费倍率（结算修正·消耗、花费附加、五行相生、自驱）改写技能「消耗」：数字、资源键下的「N」「N%」「N+M%」（基数 + 上限百分比——角色库与技能生成器
+  // MVU_Skill_Runtime 的写法）和「魂力:…」字符串里的整段花费，每个数都乘倍率。2026-12-06 前只缩纯数字与「魂力:N」开头的第一个数：对象形
+  // 「{魂力: "2400+3%"}」原样不动、「魂力:N+M%」只缩基数——角色库 1083 个对象形花费里 1038 个是这种写法，倍率类降耗 / 增耗对它们不生效（用户 12-06「修」）。
+  const COST_AMOUNT_TEXT = /^\s*[+-]?\d+(?:\.\d+)?%?(?:\s*\+\s*\d+(?:\.\d+)?%?)?\s*$/;
+  const scaleCostNumber = (numeric, multiplier) => Math.max(0, Number((Number(numeric) * multiplier).toFixed(6)));
+  const scaleCostAmount = (text, multiplier) => {
+    const trimmed = String(text).trim();
+    if (/^-/.test(trimmed)) return '0';
+    return trimmed.replace(/^\+/, '').replace(/\d+(?:\.\d+)?/g, numeric => String(scaleCostNumber(numeric, multiplier)));
+  };
   function scaleSkillCosts(value, multiplier) {
     if (typeof value === 'string') {
       return value.replace(
-        /(魂力|精神力|体力)\s*([:：])\s*([+-]?\d+(?:\.\d+)?)(%?)/g,
-        (match, resource, separator, numeric, percent) =>
-          `${resource}${separator}${Math.max(
-            0,
-            Number((Number(numeric) * multiplier).toFixed(6)),
-          )}${percent}`,
+        /(魂力|精神力|体力)(\s*[:：]\s*)([+-]?\d+(?:\.\d+)?%?(?:\s*\+\s*\d+(?:\.\d+)?%?)?)/g,
+        (match, resource, separator, amount) => `${resource}${separator}${scaleCostAmount(amount, multiplier)}`,
       );
     }
     if (Array.isArray(value)) {
@@ -13342,16 +13348,12 @@ function conditionSubject(condition = {}, actor = {}, target = {}, context = {})
     }
     if (!value || typeof value !== 'object') return value;
     return Object.fromEntries(
-      Object.entries(value).map(([key, child]) => [
-        key,
-        ['魂力', '精神力', '体力', 'sp', 'men', 'vit'].includes(key) &&
-          Number.isFinite(Number(child))
-          ? Math.max(
-              0,
-              Number((Number(child) * multiplier).toFixed(6)),
-            )
-          : scaleSkillCosts(child, multiplier),
-      ]),
+      Object.entries(value).map(([key, child]) => {
+        const costKey = ['魂力', '精神力', '体力', 'sp', 'men', 'vit'].includes(key);
+        if (costKey && Number.isFinite(Number(child))) return [key, scaleCostNumber(child, multiplier)];
+        if (costKey && typeof child === 'string' && COST_AMOUNT_TEXT.test(child)) return [key, scaleCostAmount(child, multiplier)];
+        return [key, scaleSkillCosts(child, multiplier)];
+      }),
     );
   }
 
