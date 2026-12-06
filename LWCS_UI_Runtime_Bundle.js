@@ -1,6 +1,6 @@
 /* 此文件由 Build_Runtime_Bundles.cjs 生成，禁止直接编辑。 */
 ;
-/* sources-sha256: LWCS_Location_Path.js:d483d4dfbbe0ae338fc379acba9fb7b6a2cdeedb16573650dd58930ab08dd205|LWCS_Message_Semantics.js:e5f1994102ba6f4952bcb26b7738625c71017973f2394702fc741fcb512c074a|LWCS_Host_Compatibility.js:79f8a996a913b1ebd6f50fdbd3e11653e67142c69ddfda4e46f8ac55b7e8a608|LWCS_TT_AutoUpdate_Debug.js:eac053d8254946452ab7dd84782ebd3ef6051da9fdd2cbcff5318e5d22f8847e|LWCS_Database_Adapter.js:bd356163d184e6a6190653498cdc4e7f869cc218300cda0b611dfd26ec3c572a|mvu_logic_bridge.js:83935194f91e7e44e4fadf3e67b5cfeb869ec6758a87af9a99d18aee079ea819|cockpit/designer-model.js:09c05123dece0cb7693eb567a26e8f0355e684bee918995e2fc989c78e80f112|cockpit/locations.js:643eb8e5b8825c411b5467585e53e126be2f27cd4bf7ce247fe292a085a1ccf7|cockpit/cockpit.js:3918de44bc55238469a281fd0110d658159a97e0dc087f0e5f13c614b414d141|cockpit/pages-role.js:27bf5ed939a8ef0de80a10bb5a6c2114c41cd6f6ce0d8344d37fbfec3b95a0eb|cockpit/designer-sim.js:17f7d4c4048c846074f0ef7c06050b2addd43616466175bd38c370bc00c8dde4|cockpit/designer-ui.js:3186f2fe7ee869fba3ae8c23982d2557a0128152974a1f2763b82690b6be954b|cockpit/pages-ability.js:ea8009c57ae78294a2cd950b702533ac77b0f0c0c8979f0628ac07cf2dcfd710|cockpit/pages-supplies.js:4a0c021d1c0b4e4038dafb49ce66259c6d7230e0ba28cadbb23f833d01b7dfd5|cockpit/pages-map.js:af5f7b677e110ae261456d28dada635e23967a18104ea09ee189bc2961ba44d0|cockpit/pages-world.js:14f0089a4d639c1aa625e70295bd5fba84299910f5f7cfe26747547d47adac82|cockpit/pages-terminal.js:8aabecf5ea039b0619e36c13bbb6f2b7b2053e8d730c69cf90b8ff1f6adb6af1|TradeUI_Module.js:c0421946e544aa53bc6035e4787ae28e391fa0281d47dd971eb0fb8a879ede74|ProfessionUI_Module.js:ba25aa1b65bb9da7020e3730ee57b7ecb92d06cdad338293cb5cb43ccb541afa|CompetitionPrivilegeUI_Module.js:8f21922d81f3b5b5de09a7e109ed8ad2978495b3910d5a2fb57274736174eca2|BattlePreview_Module.js:e69540fd56619b6de6864e3809a3855aa960630600b94cb82bf52202e90b1f8c|BehaviorDecisionPipeline_Module.js:c5bf45e392869a6ab1e0f7c46d9b3277f1517f3e7f090e7fdd8f58a360cb47f7|BattleDecision_Module.js:64555518a47a8ef49894820b4af3c424d6a645804454e1a4b96fbe35fd5fe63d|BattleRuntime_Module.js:993c10aaa436a4c94a6bb420225635eab03b3ce96f185d8cb7b01581d947a7f0|BattleReport_Module.js:5180646c2ec2181c37cad410f5df337de042e9fae7321a854872f2a2c67bdbf2|BattleUI_Module.js:6f358d0c235918eee9ae8e74d17527acf455973006e8c173f25527ac07cc5256|Database_Module.js:8d26f2b0aa9d71f29415d5e2b75dce414eeadb9918d10e36db49d54d6829f60f */
+/* sources-sha256: LWCS_Location_Path.js:d483d4dfbbe0ae338fc379acba9fb7b6a2cdeedb16573650dd58930ab08dd205|LWCS_Message_Semantics.js:e5f1994102ba6f4952bcb26b7738625c71017973f2394702fc741fcb512c074a|LWCS_Host_Compatibility.js:79f8a996a913b1ebd6f50fdbd3e11653e67142c69ddfda4e46f8ac55b7e8a608|LWCS_TT_AutoUpdate_Debug.js:eac053d8254946452ab7dd84782ebd3ef6051da9fdd2cbcff5318e5d22f8847e|LWCS_Database_Adapter.js:bd356163d184e6a6190653498cdc4e7f869cc218300cda0b611dfd26ec3c572a|mvu_logic_bridge.js:83935194f91e7e44e4fadf3e67b5cfeb869ec6758a87af9a99d18aee079ea819|cockpit/designer-model.js:09c05123dece0cb7693eb567a26e8f0355e684bee918995e2fc989c78e80f112|cockpit/locations.js:643eb8e5b8825c411b5467585e53e126be2f27cd4bf7ce247fe292a085a1ccf7|cockpit/cockpit.js:3918de44bc55238469a281fd0110d658159a97e0dc087f0e5f13c614b414d141|cockpit/pages-role.js:27bf5ed939a8ef0de80a10bb5a6c2114c41cd6f6ce0d8344d37fbfec3b95a0eb|cockpit/designer-sim.js:17f7d4c4048c846074f0ef7c06050b2addd43616466175bd38c370bc00c8dde4|cockpit/designer-ui.js:3186f2fe7ee869fba3ae8c23982d2557a0128152974a1f2763b82690b6be954b|cockpit/pages-ability.js:ea8009c57ae78294a2cd950b702533ac77b0f0c0c8979f0628ac07cf2dcfd710|cockpit/pages-supplies.js:4a0c021d1c0b4e4038dafb49ce66259c6d7230e0ba28cadbb23f833d01b7dfd5|cockpit/pages-map.js:af5f7b677e110ae261456d28dada635e23967a18104ea09ee189bc2961ba44d0|cockpit/pages-world.js:14f0089a4d639c1aa625e70295bd5fba84299910f5f7cfe26747547d47adac82|cockpit/pages-terminal.js:8aabecf5ea039b0619e36c13bbb6f2b7b2053e8d730c69cf90b8ff1f6adb6af1|TradeUI_Module.js:c0421946e544aa53bc6035e4787ae28e391fa0281d47dd971eb0fb8a879ede74|ProfessionUI_Module.js:ba25aa1b65bb9da7020e3730ee57b7ecb92d06cdad338293cb5cb43ccb541afa|CompetitionPrivilegeUI_Module.js:8f21922d81f3b5b5de09a7e109ed8ad2978495b3910d5a2fb57274736174eca2|BattlePreview_Module.js:9a8ca5dbddac3ea77c51e90ef3cc780cbcc84c7203e4b3eb304ba971dab8baf2|BehaviorDecisionPipeline_Module.js:c5bf45e392869a6ab1e0f7c46d9b3277f1517f3e7f090e7fdd8f58a360cb47f7|BattleDecision_Module.js:f4a3447952ae8d79b23d2a83e2abdcb77e1db8b18cd1769855a15fcbcc512e2f|BattleRuntime_Module.js:993c10aaa436a4c94a6bb420225635eab03b3ce96f185d8cb7b01581d947a7f0|BattleReport_Module.js:5180646c2ec2181c37cad410f5df337de042e9fae7321a854872f2a2c67bdbf2|BattleUI_Module.js:6f358d0c235918eee9ae8e74d17527acf455973006e8c173f25527ac07cc5256|Database_Module.js:8d26f2b0aa9d71f29415d5e2b75dce414eeadb9918d10e36db49d54d6829f60f */
 ;
 /* source: LWCS_Location_Path.js */
 /* LWCS 地点路径：存档地点树的共用解析（交易模块、桥接、座舱共用） */
@@ -72142,6 +72142,30 @@ function conditionSubject(condition = {}, actor = {}, target = {}, context = {})
         __装备未释放: slot }];
     });
   }
+  // 对手眼里的斗铠 / 机甲（BattleDecision 信念重建，用户 2026-12-06）：看见一件能断定对方至少到它的穿戴需求等级（MVU_Schema_Runtime
+  // 读取装备需求等级）；斗铠不成套下限再降 10。
+  const ARMOUR_INCOMPLETE_LEVEL_CUT = 10;
+  // 成套：通用六件、战靴、战裙或双腿（MVU_Schema_Runtime 取内置角色斗铠部件列表）都在且能用；五、六字没记部件的按成套。
+  const ARMOUR_SET_PARTS = Object.freeze(['头盔', '胸铠', '左肩', '右肩', '左臂', '右臂', '战靴']);
+  const ARMOUR_UNUSABLE_PART = Object.freeze(['未打造', '重创', '损毁', '报废', '不可用', '故障']);
+  function armourSetComplete(item = {}) {
+    const parts = item?.部件 && typeof item.部件 === 'object' ? item.部件 : {};
+    if (Number(item?.等级) >= 5 && !Object.keys(parts).length) return true;
+    const usable = name => !!parts[name] && !ARMOUR_UNUSABLE_PART.includes(String(parts[name].状态 || '').trim());
+    return ARMOUR_SET_PARTS.every(usable) && (usable('战裙') || (usable('左腿') && usable('右腿')));
+  }
+  // 每件穿着的斗铠 / 机甲：放没放出来、给面板加多少、凭它能断定的等级下限（0 = 断定不了）。谁看得见由决策侧按声望门槛定。
+  function wornArmourSight(unit = {}) {
+    return ARMOUR_SLOTS.filter(slot => wornArmour(unit, slot)).map(slot => {
+      const item = wornArmour(unit, slot);
+      const full = Number(root.__LWCS_MVU_SCHEMA_RUNTIME__?.读取装备需求等级?.(slot, item)) || 0;
+      const cut = slot === '斗铠' && !armourSetComplete(item) ? ARMOUR_INCOMPLETE_LEVEL_CUT : 0;
+      const pending = unit?.状态效果?.[armourUnreleasedKey(slot)], released = armourReleaseState(unit, slot);
+      // menApplied：这件的未释放 / 释放状态现在给精神力上限加减了多少（readResourceMax 含状态修正，估底子时要扣出来）。
+      const menApplied = (Number(pending?.面板固定修正?.men_max) || 0) + (Number(released?.面板固定修正?.men_max) || 0);
+      return { slot, unreleased: !!pending && !released, panel: wornEquipmentPanelBonus(unit, slot), menApplied, levelFloor: full > 0 ? Math.max(1, full - cut) : 0 };
+    });
+  }
   // 开武魂（信息模型 0a，用户 2026-11-17「开武魂前不能使用魂技，全属性减半」）: a unit with a 武魂 starts a battle with it
   // unreleased — 「武魂未释放」 (an __auto__ key, like 斗铠未释放): 力量、防御、敏捷 ×0.5 (the combat panel; HP and the pools
   // stay), and no skill of its 武魂 (its rings, 武魂真身, 武魂融合技), 自创魂技 or 融合技 — 血脉、魂骨、装备 skills, items, the
@@ -90300,6 +90324,7 @@ function conditionSubject(condition = {}, actor = {}, target = {}, context = {})
     matchFollowUp,
     armourReleaseOptions,
     armourUnreleasedStates,
+    wornArmourSight,
     spiritReleaseOptions,
     spiritUnreleasedStates,
     spiritUnreleased,
@@ -99507,14 +99532,16 @@ function conditionSubject(condition = {}, actor = {}, target = {}, context = {})
     return result;
   }
 
-  function visibleStates(unit = {}) {
+  // hiddenArmour：对方眼里看不见的未释放装备槽位（armourSeenBy）。
+  function visibleStates(unit = {}, hiddenArmour = []) {
     const hpMax = Math.max(1, preview.readHpMax(unit));
     return Object.values(unit?.状态效果 || {})
       .filter(state =>
         state &&
         typeof state === 'object' &&
         state?.隐藏 !== true &&
-        state?.hidden !== true
+        state?.hidden !== true &&
+        !(state.__装备未释放 && hiddenArmour.includes(state.__装备未释放))
       )
       .map(state => {
         const shieldRatio =
@@ -99643,6 +99670,8 @@ function conditionSubject(condition = {}, actor = {}, target = {}, context = {})
       const level = unitLevel(unit);
       const prior = existingUnits[id] && typeof existingUnits[id] === 'object' ? existingUnits[id] : {};
       const publicUnitRole = preview.isSummonUnit(unit) ? 'SUMMON' : 'PRIMARY';
+      const armour = allied ? null : armourSeenBy(worldSnapshot, actor, unit);
+      const range = allied ? [level, level] : prior.strengthRange || [Math.max(1, level - strengthHalfWidth), level + strengthHalfWidth];
       return [id, {
         ...prior,
         id,
@@ -99651,9 +99680,9 @@ function conditionSubject(condition = {}, actor = {}, target = {}, context = {})
         alive: preview.isPhysicallyAlive(unit),
         hpRatio: preview.readHp(unit) / preview.readHpMax(unit),
         publicUnitRole,
-        strengthRange: allied ? [level, level] : prior.strengthRange || [Math.max(1, level - strengthHalfWidth), level + strengthHalfWidth],
+        strengthRange: armour?.floor > range[0] ? [armour.floor, Math.max(armour.floor, range[1])] : range,
         visibleSystem: String(unit?.系别 || unit?.type || unit?.第1武魂?.系别 || unit?.属性?.系别 || prior.visibleSystem || '').trim(),
-        visibleStates: visibleStates(unit),
+        visibleStates: visibleStates(unit, armour?.hidden),
         resources: allied ? {
           soul: ratio(unit, 'sp'),
           spirit: ratio(unit, 'men'),
@@ -99947,6 +99976,16 @@ function conditionSubject(condition = {}, actor = {}, target = {}, context = {})
     return mine >= BELIEF_RENOWN_FLOOR && theirs >= BELIEF_RENOWN_FLOOR && Math.min(mine, theirs) >= BELIEF_RENOWN_CLOSE * Math.max(mine, theirs);
   }
   const sideRenowned = (world, observer, target) => sideKnowers(world, observer).some(unit => beliefRenowned(unit, target));
+  // 敌方斗铠 / 机甲（用户 2026-12-06）：放出来的谁都看得见；穿着没放的只有名人互知（同一道声望门槛）才看得见。看得见的每件给实力下限
+  // （BattlePreview wornArmourSight）；面板按「不带装备的底子 + 看得见那几件的加成」估。
+  function armourSeenBy(world = {}, observer = {}, target = {}) {
+    const worn = preview.wornArmourSight(target);
+    const renowned = worn.some(entry => entry.unreleased) && sideRenowned(world, observer, target);
+    const seen = worn.filter(entry => !entry.unreleased || renowned);
+    const total = list => list.reduce((sum, entry) => { for (const [key, value] of Object.entries(entry.panel)) sum[key] = (sum[key] || 0) + value; return sum; }, {});
+    return { hidden: worn.filter(entry => !seen.includes(entry)).map(entry => entry.slot), bonus: total(worn), seenBonus: total(seen),
+      menApplied: worn.reduce((sum, entry) => sum + entry.menApplied, 0), floor: Math.max(0, ...seen.map(entry => entry.levelFloor)) };
+  }
   // 共享视野（精神共享类，用户 11-22「除了提高命中和闪避外，上面说的也一起接上」）：持有者之间看破立即互通（seenThroughBy），看破骗招、
   // 看穿来招时精神力优势按本方持有者里最高的那份算（linkedSenseEdge：施放者的精神探测分给队友）。
   const holdsSharedVision = unit => Object.values(unit?.状态效果 || {}).some(state => /共享视野/.test(String(state?.状态 || state?.状态名称 || '')));
@@ -100291,6 +100330,9 @@ function conditionSubject(condition = {}, actor = {}, target = {}, context = {})
       const gauged = seen + (senses ? BELIEF_SENSE_EXCHANGES : 0), strengthClarity = fullClarity || renowned ? 1 : gauged / (gauged + BELIEF_EXCHANGE_PRIOR);
       const toward = (estimate, truth) => Number.isFinite(Number(truth)) ? estimate + (Number(truth) - estimate) * strengthClarity : estimate;
       const truePanel = key => preview.readCombatStatBreakdown(sourceUnit, key).base;
+      // 斗铠 / 机甲（armourSeenBy）：真值的底子面板含装备加成（未释放状态再扣回去），所以先扣掉全部、估底子，再加回看得见那几件。
+      const armour = armourSeenBy(worldSnapshot, sourceActor, sourceUnit);
+      const bareTruth = (key, truth) => truth - (armour.bonus[key] || 0), gear = key => armour.seenBonus[key] || 0;
       // 估计等级（BELIEF_LEVEL_MEDIAN，11-25 A）：取等级区间的中位，不再按没把握往高处取（0.75 − 0.25 × 把握）——谨慎放在估值的试探溢价里
       // （R20_PROBE_PREMIUM × 没看清的程度），不改预测本身。
       const perceivedLevel = toward(lower + (upper - lower) * 0.5, unitLevel(sourceUnit));
@@ -100342,7 +100384,7 @@ function conditionSubject(condition = {}, actor = {}, target = {}, context = {})
         const start = Number.isFinite(seenShare[resource]) ? seenShare[resource] : Number.isFinite(own) ? own : 0.5;
         return senses && Number.isFinite(truth) ? truth : toward(start, truth); };
       const soulMax = toward(baseStats.sp_max * typical.sp_max, preview.readResourceMax(sourceUnit, '魂力'));
-      const spiritMax = toward(baseStats.men_max * typical.men_max * shapeOf('men_max'), preview.readResourceMax(sourceUnit, '精神力'));
+      const spiritMax = toward(baseStats.men_max * typical.men_max * shapeOf('men_max'), bareTruth('men_max', preview.readResourceMax(sourceUnit, '精神力') - armour.menApplied)) + gear('men_max');
       const staminaMax = toward(baseStats.vit_max * typical.vit_max, preview.readResourceMax(sourceUnit, '体力'));
       // 应对时顺带开武魂: an enemy that has not hidden its 武魂 meets a move released (spiritOpensOnAnswer).
       const states = Object.fromEntries((beliefUnit.visibleStates || []).filter(state => !(String(state?.name || '').trim() === '武魂未释放' && spiritOpensOnAnswer(sourceUnit))).map((state, index) => [`visible:${id}:${index}`, {
@@ -100369,7 +100411,7 @@ function conditionSubject(condition = {}, actor = {}, target = {}, context = {})
           : {}),
       }]));
       // 接战链 阶段 2e/2f: the agility pictured, and the bounds settled clashes and preemptions put on it.
-      const pictureAgility = toward(combatBase * systemScale.agi * typical.agi * shapeOf('agi') * (systemCalib ? 1 : blend(name => systemAgilityCorrection(perceivedLevel, name))), truePanel('agi'));
+      const pictureAgility = toward(combatBase * systemScale.agi * typical.agi * shapeOf('agi') * (systemCalib ? 1 : blend(name => systemAgilityCorrection(perceivedLevel, name))), bareTruth('agi', truePanel('agi'))) + gear('agi');
       const boundLow = Number(beliefState?.agilityBounds?.[id]?.lo) || 0, boundHigh = Number(beliefState?.agilityBounds?.[id]?.hi) || Infinity;
       const projected = {
         id,
@@ -100398,8 +100440,8 @@ function conditionSubject(condition = {}, actor = {}, target = {}, context = {})
         men_max: spiritMax,
         vit: staminaMax * clamp(resourceRatios.stamina ?? unknownShare('vit'), 0, 1),
         vit_max: staminaMax,
-        str: Math.max(1, toward(combatBase * systemScale.str * typical.str * shapeOf('str'), truePanel('str'))),
-        def: Math.max(1, toward(combatBase * systemScale.def * typical.def * shapeOf('def'), truePanel('def'))),
+        str: Math.max(1, toward(combatBase * systemScale.str * typical.str * shapeOf('str'), bareTruth('str', truePanel('str'))) + gear('str')),
+        def: Math.max(1, toward(combatBase * systemScale.def * typical.def * shapeOf('def'), bareTruth('def', truePanel('def'))) + gear('def')),
         // 接战链 阶段 2e: corrected by the system's measured agility (systemAgilityCorrection), then held within what this
         // side has seen of the unit's speed in settled clashes and preemptions (beliefState.agilityBounds, BattleRuntime).
         agi: Math.max(1, clamp(pictureAgility, boundLow, boundHigh)),

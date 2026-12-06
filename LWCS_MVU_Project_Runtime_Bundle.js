@@ -1,6 +1,6 @@
 /* 此文件由 Build_Runtime_Bundles.cjs 生成，禁止直接编辑。 */
 ;
-/* sources-sha256: LWCS_Location_Path.js:d483d4dfbbe0ae338fc379acba9fb7b6a2cdeedb16573650dd58930ab08dd205|LWCS_TT_AutoUpdate_Debug.js:eac053d8254946452ab7dd84782ebd3ef6051da9fdd2cbcff5318e5d22f8847e|LibraryData_Runtime.js:a8f55edd713acefed4d512e30d983ba9d357d8a4eeb21256e407c1311418b864|EraDataRegistry.js:74d280273114bcbb92a05015205f71fd35407f122a8fd4c03d36262bd7b3cc85|EraCurrencyRegistry.js:0f525f04cde0a09165467dfb60a6235d3c6533c0d19cb19042ecec23b0bc29d6|TimelineRuntime.js:bd39c241a145f01e315010128d4924f32f4aacf72dd3f7eec83bce8cd770c7c8|EraRuntime_Integration.js:afa433280c1eb9d514a0efd9d4cd570ea48dae7d6e03bc83f2c43360723ecca2|EraCultivation_Runtime.js:5bd9512ab59721fe7b2ce4f84c6af4f3c52375514db8bab552886b4a207bc129|IntelEvents.js:d208d9f02be49b17373093bc02609b36739ce9556e8cc0763f6e7c55cafe61e6|MVU_Skill_Runtime.js:5e646f6abc59b321964defb3775b40cb467f5c90b6486f47191e2f0a51c17956|MVU_Schema_Runtime.js:109d367e39926307a98b1db8b54ecca6e2054ce1c5a6cff558815ecd7b97831d|MVU_Competition_Runtime.js:19b01728fafb9359d7e6dc713d3dca2d96a29474fef1b66531b78ce7507376fc|MVU_Runtime_View.js:9146e58c1f1cedba35df8048c00721d36c3a0657078c624d37becb640057313c */
+/* sources-sha256: LWCS_Location_Path.js:d483d4dfbbe0ae338fc379acba9fb7b6a2cdeedb16573650dd58930ab08dd205|LWCS_TT_AutoUpdate_Debug.js:eac053d8254946452ab7dd84782ebd3ef6051da9fdd2cbcff5318e5d22f8847e|LibraryData_Runtime.js:a8f55edd713acefed4d512e30d983ba9d357d8a4eeb21256e407c1311418b864|EraDataRegistry.js:74d280273114bcbb92a05015205f71fd35407f122a8fd4c03d36262bd7b3cc85|EraCurrencyRegistry.js:0f525f04cde0a09165467dfb60a6235d3c6533c0d19cb19042ecec23b0bc29d6|TimelineRuntime.js:bd39c241a145f01e315010128d4924f32f4aacf72dd3f7eec83bce8cd770c7c8|EraRuntime_Integration.js:afa433280c1eb9d514a0efd9d4cd570ea48dae7d6e03bc83f2c43360723ecca2|EraCultivation_Runtime.js:5bd9512ab59721fe7b2ce4f84c6af4f3c52375514db8bab552886b4a207bc129|IntelEvents.js:d208d9f02be49b17373093bc02609b36739ce9556e8cc0763f6e7c55cafe61e6|MVU_Skill_Runtime.js:e488700073da0248d57d3a9b61675fc670486ff56f39e1996d869c313e241008|MVU_Schema_Runtime.js:75948db352c4b810fccc7e969fdb026b6ad19aef81b9e1d5287bc5b8280f0614|MVU_Competition_Runtime.js:19b01728fafb9359d7e6dc713d3dca2d96a29474fef1b66531b78ce7507376fc|MVU_Runtime_View.js:9146e58c1f1cedba35df8048c00721d36c3a0657078c624d37becb640057313c */
 ;
 /* source: LWCS_Location_Path.js */
 /* LWCS 地点路径：存档地点树的共用解析（交易模块、桥接、座舱共用） */
@@ -5637,6 +5637,13 @@ function 编译物品被动消费者_V1(物品 = {}, 选项 = {}) {
           : {}),
       });
     });
+    // 挂成常驻的受到伤害减免从技能效果里拿掉，只留常驻那份：留着的话受击前阶段照它再挂一份，减两次（Z66，用户 2026-12-06）。
+    const 常驻减免 = new Set(常驻.filter(效果 => String(效果?.原型 || '').trim() === '结算修正' && String(效果?.结算 || '').trim() === '受到伤害'));
+    if (常驻减免.size) {
+      const 其余效果 = 有效效果数组.filter(效果 => !常驻减免.has(效果));
+      条目副本.技能._效果数组 = cloneJsonValue(其余效果, []);
+      if (Array.isArray(条目副本.技能.效果数组)) 条目副本.技能.效果数组 = cloneJsonValue(其余效果, []);
+    }
     return {
       ...条目副本,
       常驻效果: cloneJsonValue(常驻, []),
@@ -35917,6 +35924,17 @@ function 取内置角色斗铠部件列表_V1(角色 = {}) {
   ];
 }
 
+// 穿戴需求等级（用户 2026-12-06：一至三字 40 / 60 / 70、黄紫黑机甲 30 / 40 / 50，四字与红级以上不变）。读档卸装、内置角色按时间线降字数、
+// 战斗里看见装备估对方实力下限（BattlePreview wornArmourSight）共用这一张。
+var 斗铠需求等级表_V1 = Object.freeze([0, 40, 60, 70, 90, 101, 111]);
+var 机甲需求等级表_V1 = Object.freeze({ 黄级: 30, 紫级: 40, 黑级: 50, 红级: 80, 神级: 101, 超神级: 111 });
+
+function 读取装备需求等级_V1(槽位 = '', 装备项 = {}) {
+  if (槽位 === '斗铠') return 斗铠需求等级表_V1[Number(装备项?.等级 || 0)] || 0;
+  if (槽位 === '机甲') return 机甲需求等级表_V1[String(装备项?.等级 || '').trim()] || 0;
+  return 0;
+}
+
 function 创建空内置角色装备加成_V1(包含等效等级 = false) {
   return {
     ...(包含等效等级 ? { 等效等级: 0 } : {}),
@@ -36048,8 +36066,8 @@ function 应用提前出场斗铠投影_V1(角色 = {}, 角色记录 = {}, 快�
     有效等级 -= 1;
   }
   const 当前等级 = Math.max(0, Math.floor(Number(角色?.属性?.等级 || 0) || 0));
-  while (有效等级 > 0 && 当前等级 < ([0, 50, 70, 80, 90][有效等级] || 0)) 有效等级 -= 1;
-  if (有效等级 <= 0 && 不完整等级 === 1 && 当前等级 >= 50) {
+  while (有效等级 > 0 && 当前等级 < 读取装备需求等级_V1('斗铠', { 等级: 有效等级 })) 有效等级 -= 1;
+  if (有效等级 <= 0 && 不完整等级 === 1 && 当前等级 >= 读取装备需求等级_V1('斗铠', { 等级: 1 })) {
     应用内置角色斗铠不完整投影_V1(角色, 1, 不完整移除部件数, 斗铠, `${角色记录?.角色名 || ''}|${当前tick}`);
     return;
   }
@@ -42321,7 +42339,7 @@ function 规范化角色Schema_V1(char) {
 
     if (!char.属性.状态效果 || typeof char.属性.状态效果 !== 'object' || Array.isArray(char.属性.状态效果)) char.属性.状态效果 = {};
     if (char.装备.斗铠.装备状态 === '已装备') {
-      const 斗铠需求等级 = [0, 50, 70, 80, 90, 101, 111][Number(char.装备.斗铠.等级 || 0)] || 0;
+      const 斗铠需求等级 = 读取装备需求等级_V1('斗铠', char.装备.斗铠);
       if (char.属性.等级 < 斗铠需求等级) {
         char.装备.斗铠.装备状态 = '未装备';
         if (!char.属性.状态效果['装备反噬']) {
@@ -42338,7 +42356,7 @@ function 规范化角色Schema_V1(char) {
     }
 
     if (char.装备.机甲.装备状态 === '已装备') {
-      const 机甲需求等级 = { 黄级: 40, 紫级: 50, 黑级: 60, 红级: 80, 神级: 101, 超神级: 111 }[char.装备.机甲.等级] || 0;
+      const 机甲需求等级 = 读取装备需求等级_V1('机甲', char.装备.机甲);
       if (char.属性.等级 < 机甲需求等级) {
         char.装备.机甲.装备状态 = '未装备';
         if (!char.属性.状态效果['机甲反噬']) {
@@ -43365,6 +43383,7 @@ globalThis.__LWCS_MVU_SCHEMA_RUNTIME__ = {
   收集内置角色成长技能模板触发: 收集内置角色成长技能模板触发_V1,
   应用内置角色成长技能模板记录: 应用内置角色成长技能模板记录_V1,
   计算装备属性加成: 计算装备属性加成_V1,
+  读取装备需求等级: 读取装备需求等级_V1,
   解析角色超神器发挥比例: 解析角色超神器发挥比例_V1,
   按品质结算道具使用效果列表: 按品质结算道具使用效果列表_V1,
   应用永久属性提升: 应用永久属性提升_V1,
@@ -43387,6 +43406,7 @@ try {
       收集内置角色成长技能模板触发: 收集内置角色成长技能模板触发_V1,
       应用内置角色成长技能模板记录: 应用内置角色成长技能模板记录_V1,
       计算装备属性加成: 计算装备属性加成_V1,
+      读取装备需求等级: 读取装备需求等级_V1,
       解析角色超神器发挥比例: 解析角色超神器发挥比例_V1,
       按品质结算道具使用效果列表: 按品质结算道具使用效果列表_V1,
       应用永久属性提升: 应用永久属性提升_V1,
@@ -43411,6 +43431,7 @@ try {
       收集内置角色成长技能模板触发: 收集内置角色成长技能模板触发_V1,
       应用内置角色成长技能模板记录: 应用内置角色成长技能模板记录_V1,
       计算装备属性加成: 计算装备属性加成_V1,
+      读取装备需求等级: 读取装备需求等级_V1,
       解析角色超神器发挥比例: 解析角色超神器发挥比例_V1,
       按品质结算道具使用效果列表: 按品质结算道具使用效果列表_V1,
       应用永久属性提升: 应用永久属性提升_V1,
