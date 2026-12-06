@@ -1162,6 +1162,22 @@
           // 刚挂上的状态（本回合新附加）一样看得见。推演按这个标记让它撑过本回合末那一跳（BattlePreview stateOutlastsRound、回合末扣时），
           // 投影不带的话，对面身上刚挂的增益 / 控制在推演里少算一回合（12-03 两只钟 v0.7.8 规则时序探针查出）。
           ...(state?.__本回合新附加 === true ? { fresh: true } : {}),
+          // 来源身份（VISSRC，用户 2026-12-06「带上」）：规则按来源分实例（D1：同名状态不同来源各自独立、数值相加——BattlePreview findStateEntry /
+          // newStateInstanceSlot）与 R01（同人同招不刷新——sameSkillStillActive、mergeRuntimeCondition、layAttributeModifier）读的身份字段：实例编号、
+          // 谁挂的（编号）、哪一招、哪一次施放、副作用实例、层数与位阶、结算修正的结算与数值写法（settlementModifierUnit）。原先不带，推演在画面单位上
+          // 挂同名状态时把别的来源当成同一条（只续时长或拒挂）：队友挂过的同名减益、敌方自带的同名增益，让这一手判成没挂上。技能释放是公开的（战报），
+          // 身份照真实状态带；数值只给结算修正（它的倍率在战斗效果里本就看得见）。
+          ...(String(state?.状态ID || '').trim() ? { stateId: String(state.状态ID).trim() } : {}),
+          ...(String(state?.sourceActorId || '').trim() ? { sourceActorId: String(state.sourceActorId).trim() } : {}),
+          ...(String(state?.sourceSkillId || '').trim() ? { sourceSkillId: String(state.sourceSkillId).trim() } : {}),
+          ...(String(state?.来源技能 || '').trim() ? { sourceSkill: String(state.来源技能).trim() } : {}),
+          ...(String(state?.来源动作ID || '').trim() ? { castId: String(state.来源动作ID).trim() } : {}),
+          ...(state?.副作用实例 === true ? { sideEffectInstance: true } : {}),
+          ...(Number(state?.层数) > 0 ? { layers: Number(state.层数) } : {}),
+          ...(state?.强度 !== undefined && state?.强度 !== '' ? { strength: cloneValue(state.强度) } : {}),
+          ...(state?.状态位阶 !== undefined || state?.位阶 !== undefined ? { tier: cloneValue(state?.状态位阶 ?? state?.位阶) } : {}),
+          ...(String(state?.原型 || '').trim() === '结算修正' && String(state?.结算 || '').trim()
+            ? { settlement: String(state.结算).trim(), ...(state?.数值 !== undefined ? { settlementValue: cloneValue(state.数值) } : {}) } : {}),
           // 资源变化里生命那份看得见（用户 12-05「要」：持续回血 / 掉血看得出来）；魂力 / 精神力那份不带（对方资源按看见的消耗估）。
           ...(String(state?.原型 || '').trim() === '资源变化' && [].concat(state?.资源 || []).some(name => String(name || '').trim() === '生命') && state?.数值 !== undefined
             ? { lifeValue: cloneValue(state.数值) } : {}),
@@ -1994,6 +2010,13 @@
         ...(state?.panelFixed ? { 面板固定修正: cloneValue(state.panelFixed) } : {}),
         ...(state?.equipmentPassive === true ? { __equipmentPassiveState: true } : {}),
         ...(state?.fresh === true ? { __本回合新附加: true } : {}),
+        // VISSRC：来源身份照 visibleStates 带回状态字段（规则分实例 / R01 读这些）。
+        ...(state?.stateId ? { 状态ID: state.stateId } : {}), ...(state?.sourceActorId ? { sourceActorId: state.sourceActorId } : {}),
+        ...(state?.sourceSkillId ? { sourceSkillId: state.sourceSkillId } : {}), ...(state?.sourceSkill ? { 来源技能: state.sourceSkill } : {}),
+        ...(state?.castId ? { 来源动作ID: state.castId } : {}), ...(state?.sideEffectInstance === true ? { 副作用实例: true } : {}),
+        ...(state?.layers ? { 层数: state.layers } : {}), ...(state?.strength !== undefined ? { 强度: cloneValue(state.strength) } : {}),
+        ...(state?.tier !== undefined ? { 状态位阶: cloneValue(state.tier) } : {}),
+        ...(state?.settlement ? { 结算: state.settlement, ...(state.settlementValue !== undefined ? { 数值: cloneValue(state.settlementValue) } : {}) } : {}),
         ...(state?.sustained === true ? { __被维持: true, ...(state.sustainSource ? { sustainSourceActionId: state.sustainSource } : {}) } : {}),
         ...(state?.lifeValue !== undefined ? { 数值: cloneValue(state.lifeValue), 资源: ['生命'] } : {}),
         __previewApplicationProbability: clamp(Number(state?.applicationProbability ?? 1), 0, 1),
