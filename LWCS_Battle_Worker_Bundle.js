@@ -1,6 +1,6 @@
 /* 此文件由 Build_Runtime_Bundles.cjs 生成，禁止直接编辑。 */
 ;
-/* sources-sha256: MVU_Skill_Runtime.js:4dfe5bead895c8b65a4a7306f00747ea4cec44ef91b2772e3165f39fc89afaa8|MVU_Schema_Runtime.js:cf6bbb952a16f412411e16b62e1294bc4f9bcdb06886e4c8f6e7aac13f40a9ce|BattlePreview_Module.js:ee7d8a74d0b8828d4e083fa46e91fa710d835ffc486eab9d232a7a7e6aa86711|BehaviorDecisionPipeline_Module.js:c5bf45e392869a6ab1e0f7c46d9b3277f1517f3e7f090e7fdd8f58a360cb47f7|BattleDecision_Module.js:b7dab97734cb4779467d0f049fe9d0a5c684745798a50096b9642678ee70647a|BattleRuntime_Module.js:993c10aaa436a4c94a6bb420225635eab03b3ce96f185d8cb7b01581d947a7f0 */
+/* sources-sha256: MVU_Skill_Runtime.js:4dfe5bead895c8b65a4a7306f00747ea4cec44ef91b2772e3165f39fc89afaa8|MVU_Schema_Runtime.js:cf6bbb952a16f412411e16b62e1294bc4f9bcdb06886e4c8f6e7aac13f40a9ce|BattlePreview_Module.js:ee7d8a74d0b8828d4e083fa46e91fa710d835ffc486eab9d232a7a7e6aa86711|BehaviorDecisionPipeline_Module.js:c5bf45e392869a6ab1e0f7c46d9b3277f1517f3e7f090e7fdd8f58a360cb47f7|BattleDecision_Module.js:2d853918e1730fa89a7b98b353fbc4d355d8c5f20b95d15f07422a789009f40b|BattleRuntime_Module.js:993c10aaa436a4c94a6bb420225635eab03b3ce96f185d8cb7b01581d947a7f0 */
 ;
 /* source: MVU_Skill_Runtime.js */
 // 从 MVU.js 机械拆分：技能机制注册表、技能生成、COST、预算、技能编译、基础属性与派生结算。
@@ -76582,7 +76582,9 @@ function conditionSubject(condition = {}, actor = {}, target = {}, context = {})
         const shieldRatio =
           Math.max(0, Number(state?.shield_value || 0)) / hpMax;
         return {
-          ...(sustained(key, state) ? { sustained: true } : {}),
+          // 维持中的状态带上对得上维持载体的编号（敌方维持的费用看得见，用户 2026-12-06 定）。
+          ...(sustained(key, state) ? { sustained: true, sustainKey: key, ...(state.状态ID ? { sustainId: state.状态ID } : {}),
+            ...(state.sustainSourceActionId || state.sourceActionId ? { sustainSource: state.sustainSourceActionId || state.sourceActionId } : {}) } : {}),
           name: String(
             state?.状态 || state?.状态名称 || '',
           ).trim(),
@@ -77425,7 +77427,11 @@ function conditionSubject(condition = {}, actor = {}, target = {}, context = {})
       const spiritMax = toward(baseStats.men_max * typical.men_max * shapeOf('men_max'), bareTruth('men_max', bareMax('精神力'))) + gear('men_max');
       const staminaMax = toward(baseStats.vit_max * typical.vit_max, bareMax('体力'));
       // 应对时顺带开武魂: an enemy that has not hidden its 武魂 meets a move released (spiritOpensOnAnswer).
-      const states = Object.fromEntries((beliefUnit.visibleStates || []).filter(state => !(String(state?.name || '').trim() === '武魂未释放' && spiritOpensOnAnswer(sourceUnit))).map((state, index) => [`visible:${id}:${index}`, {
+      const sustainKeys = new Map(); // 维持中的状态：真实键 / 状态编号 → 画面里的键，维持载体的指向照它换
+      const states = Object.fromEntries((beliefUnit.visibleStates || []).filter(state => !(String(state?.name || '').trim() === '武魂未释放' && spiritOpensOnAnswer(sourceUnit))).map((state, index) => {
+        const pictureKey = `visible:${id}:${index}`;
+        if (state?.sustainKey) [state.sustainKey, state.sustainId].filter(Boolean).forEach(real => sustainKeys.set(real, pictureKey));
+        return [pictureKey, {
         状态: String(state?.name || '').trim(),
         duration: Math.max(0, Number(state?.duration || 0)),
         类型: String(state?.type || '').trim(),
@@ -77438,7 +77444,7 @@ function conditionSubject(condition = {}, actor = {}, target = {}, context = {})
         ...(state?.panelFixed ? { 面板固定修正: cloneValue(state.panelFixed) } : {}),
         ...(state?.equipmentPassive === true ? { __equipmentPassiveState: true } : {}),
         ...(state?.fresh === true ? { __本回合新附加: true } : {}),
-        ...(state?.sustained === true ? { __被维持: true } : {}),
+        ...(state?.sustained === true ? { __被维持: true, ...(state.sustainSource ? { sustainSourceActionId: state.sustainSource } : {}) } : {}),
         ...(state?.lifeValue !== undefined ? { 数值: cloneValue(state.lifeValue), 资源: ['生命'] } : {}),
         __previewApplicationProbability: clamp(Number(state?.applicationProbability ?? 1), 0, 1),
         ...(Number(state?.shieldRatio || 0) > 1e-12
@@ -77448,7 +77454,7 @@ function conditionSubject(condition = {}, actor = {}, target = {}, context = {})
                 Math.max(0, Number(state.shieldRatio || 0)),
             }
           : {}),
-      }]));
+      }]; }));
       // 接战链 阶段 2e/2f: the agility pictured, and the bounds settled clashes and preemptions put on it.
       const pictureAgility = toward(combatBase * systemScale.agi * typical.agi * shapeOf('agi') * (systemCalib ? 1 : blend(name => systemAgilityCorrection(perceivedLevel, name))), bareTruth('agi', truePanel('agi'))) + gear('agi');
       const boundLow = Number(beliefState?.agilityBounds?.[id]?.lo) || 0, boundHigh = Number(beliefState?.agilityBounds?.[id]?.hi) || Infinity;
@@ -77655,6 +77661,16 @@ function conditionSubject(condition = {}, actor = {}, target = {}, context = {})
       // harder (11-16 第 5 题). The panel is built as the engine builds it.
       if (Object.values(states).some(state => Object.keys(state.面板修改比例 || {}).length || Object.keys(state.面板固定修正 || {}).length)) {
         projected.final = { ...preview.buildNumericCombatStats(projected, Number(worldSnapshot?.当前世界tick ?? worldSnapshot?.当前tick ?? 0)) };
+      }
+      // 维持载体（费用）看得见（用户 2026-12-06 定，和召唤物的维持一致）：给看得见的维持状态、或替别人付费的载体带过去，指向换成画面里的键；
+      // 付费、还撑得起几回合按画面资源算。
+      const paidFor = new Set(worldEntries(worldSnapshot).flatMap(entry => entry.unit === sourceUnit ? []
+        : Object.values(entry.unit?.状态效果 || {}).map(state => state?.sustainSourceActionId).filter(Boolean)));
+      const carriers = Object.entries(sourceUnit?.持续效果 || {}).filter(([, effect]) => effect?.effect_type === 'condition' &&
+        (sustainKeys.has(effect.related_condition) || paidFor.has(effect.sourceActionId)));
+      if (carriers.length) {
+        projected.持续效果 = { ...(projected.持续效果 || {}), ...Object.fromEntries(carriers.map(([key, effect]) =>
+          [key, { ...cloneValue(effect), related_condition: sustainKeys.get(effect.related_condition) || effect.related_condition }])) };
       }
       // 规则 C 的上限加成记账（11-18）：推想出来的敌方单位是新建的，没带 __生命上限加成 等记账字段，它的当前值已经是战斗视角
       //（按看到的比例摆好）。不补记账的话，推演里第一次同步（r10RefreshPanel、状态到期重算面板）会把看得见的上限加成当成新加的，
