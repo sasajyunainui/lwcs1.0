@@ -1,6 +1,6 @@
 /* 此文件由 Build_Runtime_Bundles.cjs 生成，禁止直接编辑。 */
 ;
-/* sources-sha256: LWCS_Location_Path.js:d483d4dfbbe0ae338fc379acba9fb7b6a2cdeedb16573650dd58930ab08dd205|LWCS_Message_Semantics.js:e5f1994102ba6f4952bcb26b7738625c71017973f2394702fc741fcb512c074a|LWCS_Host_Compatibility.js:79f8a996a913b1ebd6f50fdbd3e11653e67142c69ddfda4e46f8ac55b7e8a608|LWCS_TT_AutoUpdate_Debug.js:eac053d8254946452ab7dd84782ebd3ef6051da9fdd2cbcff5318e5d22f8847e|LWCS_Database_Adapter.js:bd356163d184e6a6190653498cdc4e7f869cc218300cda0b611dfd26ec3c572a|mvu_logic_bridge.js:83935194f91e7e44e4fadf3e67b5cfeb869ec6758a87af9a99d18aee079ea819|cockpit/designer-model.js:09c05123dece0cb7693eb567a26e8f0355e684bee918995e2fc989c78e80f112|cockpit/locations.js:643eb8e5b8825c411b5467585e53e126be2f27cd4bf7ce247fe292a085a1ccf7|cockpit/cockpit.js:3918de44bc55238469a281fd0110d658159a97e0dc087f0e5f13c614b414d141|cockpit/pages-role.js:27bf5ed939a8ef0de80a10bb5a6c2114c41cd6f6ce0d8344d37fbfec3b95a0eb|cockpit/designer-sim.js:17f7d4c4048c846074f0ef7c06050b2addd43616466175bd38c370bc00c8dde4|cockpit/designer-ui.js:3186f2fe7ee869fba3ae8c23982d2557a0128152974a1f2763b82690b6be954b|cockpit/pages-ability.js:ea8009c57ae78294a2cd950b702533ac77b0f0c0c8979f0628ac07cf2dcfd710|cockpit/pages-supplies.js:4a0c021d1c0b4e4038dafb49ce66259c6d7230e0ba28cadbb23f833d01b7dfd5|cockpit/pages-map.js:af5f7b677e110ae261456d28dada635e23967a18104ea09ee189bc2961ba44d0|cockpit/pages-world.js:14f0089a4d639c1aa625e70295bd5fba84299910f5f7cfe26747547d47adac82|cockpit/pages-terminal.js:8aabecf5ea039b0619e36c13bbb6f2b7b2053e8d730c69cf90b8ff1f6adb6af1|TradeUI_Module.js:c0421946e544aa53bc6035e4787ae28e391fa0281d47dd971eb0fb8a879ede74|ProfessionUI_Module.js:ba25aa1b65bb9da7020e3730ee57b7ecb92d06cdad338293cb5cb43ccb541afa|CompetitionPrivilegeUI_Module.js:8f21922d81f3b5b5de09a7e109ed8ad2978495b3910d5a2fb57274736174eca2|BattlePreview_Module.js:ee7d8a74d0b8828d4e083fa46e91fa710d835ffc486eab9d232a7a7e6aa86711|BehaviorDecisionPipeline_Module.js:c5bf45e392869a6ab1e0f7c46d9b3277f1517f3e7f090e7fdd8f58a360cb47f7|BattleDecision_Module.js:2d853918e1730fa89a7b98b353fbc4d355d8c5f20b95d15f07422a789009f40b|BattleRuntime_Module.js:993c10aaa436a4c94a6bb420225635eab03b3ce96f185d8cb7b01581d947a7f0|BattleReport_Module.js:5180646c2ec2181c37cad410f5df337de042e9fae7321a854872f2a2c67bdbf2|BattleUI_Module.js:6f358d0c235918eee9ae8e74d17527acf455973006e8c173f25527ac07cc5256|Database_Module.js:8d26f2b0aa9d71f29415d5e2b75dce414eeadb9918d10e36db49d54d6829f60f */
+/* sources-sha256: LWCS_Location_Path.js:d483d4dfbbe0ae338fc379acba9fb7b6a2cdeedb16573650dd58930ab08dd205|LWCS_Message_Semantics.js:e5f1994102ba6f4952bcb26b7738625c71017973f2394702fc741fcb512c074a|LWCS_Host_Compatibility.js:79f8a996a913b1ebd6f50fdbd3e11653e67142c69ddfda4e46f8ac55b7e8a608|LWCS_TT_AutoUpdate_Debug.js:eac053d8254946452ab7dd84782ebd3ef6051da9fdd2cbcff5318e5d22f8847e|LWCS_Database_Adapter.js:bd356163d184e6a6190653498cdc4e7f869cc218300cda0b611dfd26ec3c572a|mvu_logic_bridge.js:83935194f91e7e44e4fadf3e67b5cfeb869ec6758a87af9a99d18aee079ea819|cockpit/designer-model.js:09c05123dece0cb7693eb567a26e8f0355e684bee918995e2fc989c78e80f112|cockpit/locations.js:643eb8e5b8825c411b5467585e53e126be2f27cd4bf7ce247fe292a085a1ccf7|cockpit/cockpit.js:3918de44bc55238469a281fd0110d658159a97e0dc087f0e5f13c614b414d141|cockpit/pages-role.js:27bf5ed939a8ef0de80a10bb5a6c2114c41cd6f6ce0d8344d37fbfec3b95a0eb|cockpit/designer-sim.js:17f7d4c4048c846074f0ef7c06050b2addd43616466175bd38c370bc00c8dde4|cockpit/designer-ui.js:3186f2fe7ee869fba3ae8c23982d2557a0128152974a1f2763b82690b6be954b|cockpit/pages-ability.js:ea8009c57ae78294a2cd950b702533ac77b0f0c0c8979f0628ac07cf2dcfd710|cockpit/pages-supplies.js:4a0c021d1c0b4e4038dafb49ce66259c6d7230e0ba28cadbb23f833d01b7dfd5|cockpit/pages-map.js:af5f7b677e110ae261456d28dada635e23967a18104ea09ee189bc2961ba44d0|cockpit/pages-world.js:14f0089a4d639c1aa625e70295bd5fba84299910f5f7cfe26747547d47adac82|cockpit/pages-terminal.js:8aabecf5ea039b0619e36c13bbb6f2b7b2053e8d730c69cf90b8ff1f6adb6af1|TradeUI_Module.js:c0421946e544aa53bc6035e4787ae28e391fa0281d47dd971eb0fb8a879ede74|ProfessionUI_Module.js:ba25aa1b65bb9da7020e3730ee57b7ecb92d06cdad338293cb5cb43ccb541afa|CompetitionPrivilegeUI_Module.js:8f21922d81f3b5b5de09a7e109ed8ad2978495b3910d5a2fb57274736174eca2|BattlePreview_Module.js:c1a8f4099c4fc7725f7d85d9d629fdb515648e604c888f6a6b453c857d0a1597|BehaviorDecisionPipeline_Module.js:c5bf45e392869a6ab1e0f7c46d9b3277f1517f3e7f090e7fdd8f58a360cb47f7|BattleDecision_Module.js:ef3a5157404221fbbcbc802c04650af85acf75fcc62b8e9953ab54f1b968839a|BattleRuntime_Module.js:993c10aaa436a4c94a6bb420225635eab03b3ce96f185d8cb7b01581d947a7f0|BattleReport_Module.js:5180646c2ec2181c37cad410f5df337de042e9fae7321a854872f2a2c67bdbf2|BattleUI_Module.js:6f358d0c235918eee9ae8e74d17527acf455973006e8c173f25527ac07cc5256|Database_Module.js:8d26f2b0aa9d71f29415d5e2b75dce414eeadb9918d10e36db49d54d6829f60f */
 ;
 /* source: LWCS_Location_Path.js */
 /* LWCS 地点路径：存档地点树的共用解析（交易模块、桥接、座舱共用） */
@@ -74978,15 +74978,21 @@ function conditionSubject(condition = {}, actor = {}, target = {}, context = {})
     return next;
   }
 
+  // 花费倍率（结算修正·消耗、花费附加、五行相生、自驱）改写技能「消耗」：数字、资源键下的「N」「N%」「N+M%」（基数 + 上限百分比——角色库与技能生成器
+  // MVU_Skill_Runtime 的写法）和「魂力:…」字符串里的整段花费，每个数都乘倍率。2026-12-06 前只缩纯数字与「魂力:N」开头的第一个数：对象形
+  // 「{魂力: "2400+3%"}」原样不动、「魂力:N+M%」只缩基数——角色库 1083 个对象形花费里 1038 个是这种写法，倍率类降耗 / 增耗对它们不生效（用户 12-06「修」）。
+  const COST_AMOUNT_TEXT = /^\s*[+-]?\d+(?:\.\d+)?%?(?:\s*\+\s*\d+(?:\.\d+)?%?)?\s*$/;
+  const scaleCostNumber = (numeric, multiplier) => Math.max(0, Number((Number(numeric) * multiplier).toFixed(6)));
+  const scaleCostAmount = (text, multiplier) => {
+    const trimmed = String(text).trim();
+    if (/^-/.test(trimmed)) return '0';
+    return trimmed.replace(/^\+/, '').replace(/\d+(?:\.\d+)?/g, numeric => String(scaleCostNumber(numeric, multiplier)));
+  };
   function scaleSkillCosts(value, multiplier) {
     if (typeof value === 'string') {
       return value.replace(
-        /(魂力|精神力|体力)\s*([:：])\s*([+-]?\d+(?:\.\d+)?)(%?)/g,
-        (match, resource, separator, numeric, percent) =>
-          `${resource}${separator}${Math.max(
-            0,
-            Number((Number(numeric) * multiplier).toFixed(6)),
-          )}${percent}`,
+        /(魂力|精神力|体力)(\s*[:：]\s*)([+-]?\d+(?:\.\d+)?%?(?:\s*\+\s*\d+(?:\.\d+)?%?)?)/g,
+        (match, resource, separator, amount) => `${resource}${separator}${scaleCostAmount(amount, multiplier)}`,
       );
     }
     if (Array.isArray(value)) {
@@ -74994,16 +75000,12 @@ function conditionSubject(condition = {}, actor = {}, target = {}, context = {})
     }
     if (!value || typeof value !== 'object') return value;
     return Object.fromEntries(
-      Object.entries(value).map(([key, child]) => [
-        key,
-        ['魂力', '精神力', '体力', 'sp', 'men', 'vit'].includes(key) &&
-          Number.isFinite(Number(child))
-          ? Math.max(
-              0,
-              Number((Number(child) * multiplier).toFixed(6)),
-            )
-          : scaleSkillCosts(child, multiplier),
-      ]),
+      Object.entries(value).map(([key, child]) => {
+        const costKey = ['魂力', '精神力', '体力', 'sp', 'men', 'vit'].includes(key);
+        if (costKey && Number.isFinite(Number(child))) return [key, scaleCostNumber(child, multiplier)];
+        if (costKey && typeof child === 'string' && COST_AMOUNT_TEXT.test(child)) return [key, scaleCostAmount(child, multiplier)];
+        return [key, scaleSkillCosts(child, multiplier)];
+      }),
     );
   }
 
@@ -99574,6 +99576,22 @@ function conditionSubject(condition = {}, actor = {}, target = {}, context = {})
           // 刚挂上的状态（本回合新附加）一样看得见。推演按这个标记让它撑过本回合末那一跳（BattlePreview stateOutlastsRound、回合末扣时），
           // 投影不带的话，对面身上刚挂的增益 / 控制在推演里少算一回合（12-03 两只钟 v0.7.8 规则时序探针查出）。
           ...(state?.__本回合新附加 === true ? { fresh: true } : {}),
+          // 来源身份（VISSRC，用户 2026-12-06「带上」）：规则按来源分实例（D1：同名状态不同来源各自独立、数值相加——BattlePreview findStateEntry /
+          // newStateInstanceSlot）与 R01（同人同招不刷新——sameSkillStillActive、mergeRuntimeCondition、layAttributeModifier）读的身份字段：实例编号、
+          // 谁挂的（编号）、哪一招、哪一次施放、副作用实例、层数与位阶、结算修正的结算与数值写法（settlementModifierUnit）。原先不带，推演在画面单位上
+          // 挂同名状态时把别的来源当成同一条（只续时长或拒挂）：队友挂过的同名减益、敌方自带的同名增益，让这一手判成没挂上。技能释放是公开的（战报），
+          // 身份照真实状态带；数值只给结算修正（它的倍率在战斗效果里本就看得见）。
+          ...(String(state?.状态ID || '').trim() ? { stateId: String(state.状态ID).trim() } : {}),
+          ...(String(state?.sourceActorId || '').trim() ? { sourceActorId: String(state.sourceActorId).trim() } : {}),
+          ...(String(state?.sourceSkillId || '').trim() ? { sourceSkillId: String(state.sourceSkillId).trim() } : {}),
+          ...(String(state?.来源技能 || '').trim() ? { sourceSkill: String(state.来源技能).trim() } : {}),
+          ...(String(state?.来源动作ID || '').trim() ? { castId: String(state.来源动作ID).trim() } : {}),
+          ...(state?.副作用实例 === true ? { sideEffectInstance: true } : {}),
+          ...(Number(state?.层数) > 0 ? { layers: Number(state.层数) } : {}),
+          ...(state?.强度 !== undefined && state?.强度 !== '' ? { strength: cloneValue(state.强度) } : {}),
+          ...(state?.状态位阶 !== undefined || state?.位阶 !== undefined ? { tier: cloneValue(state?.状态位阶 ?? state?.位阶) } : {}),
+          ...(String(state?.原型 || '').trim() === '结算修正' && String(state?.结算 || '').trim()
+            ? { settlement: String(state.结算).trim(), ...(state?.数值 !== undefined ? { settlementValue: cloneValue(state.数值) } : {}) } : {}),
           // 资源变化里生命那份看得见（用户 12-05「要」：持续回血 / 掉血看得出来）；魂力 / 精神力那份不带（对方资源按看见的消耗估）。
           ...(String(state?.原型 || '').trim() === '资源变化' && [].concat(state?.资源 || []).some(name => String(name || '').trim() === '生命') && state?.数值 !== undefined
             ? { lifeValue: cloneValue(state.数值) } : {}),
@@ -100406,6 +100424,13 @@ function conditionSubject(condition = {}, actor = {}, target = {}, context = {})
         ...(state?.panelFixed ? { 面板固定修正: cloneValue(state.panelFixed) } : {}),
         ...(state?.equipmentPassive === true ? { __equipmentPassiveState: true } : {}),
         ...(state?.fresh === true ? { __本回合新附加: true } : {}),
+        // VISSRC：来源身份照 visibleStates 带回状态字段（规则分实例 / R01 读这些）。
+        ...(state?.stateId ? { 状态ID: state.stateId } : {}), ...(state?.sourceActorId ? { sourceActorId: state.sourceActorId } : {}),
+        ...(state?.sourceSkillId ? { sourceSkillId: state.sourceSkillId } : {}), ...(state?.sourceSkill ? { 来源技能: state.sourceSkill } : {}),
+        ...(state?.castId ? { 来源动作ID: state.castId } : {}), ...(state?.sideEffectInstance === true ? { 副作用实例: true } : {}),
+        ...(state?.layers ? { 层数: state.layers } : {}), ...(state?.strength !== undefined ? { 强度: cloneValue(state.strength) } : {}),
+        ...(state?.tier !== undefined ? { 状态位阶: cloneValue(state.tier) } : {}),
+        ...(state?.settlement ? { 结算: state.settlement, ...(state.settlementValue !== undefined ? { 数值: cloneValue(state.settlementValue) } : {}) } : {}),
         ...(state?.sustained === true ? { __被维持: true, ...(state.sustainSource ? { sustainSourceActionId: state.sustainSource } : {}) } : {}),
         ...(state?.lifeValue !== undefined ? { 数值: cloneValue(state.lifeValue), 资源: ['生命'] } : {}),
         __previewApplicationProbability: clamp(Number(state?.applicationProbability ?? 1), 0, 1),
