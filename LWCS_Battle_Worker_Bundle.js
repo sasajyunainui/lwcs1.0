@@ -1,6 +1,6 @@
 /* 此文件由 Build_Runtime_Bundles.cjs 生成，禁止直接编辑。 */
 ;
-/* sources-sha256: MVU_Skill_Runtime.js:4dfe5bead895c8b65a4a7306f00747ea4cec44ef91b2772e3165f39fc89afaa8|MVU_Schema_Runtime.js:a5f4fdc0ab9f7f335f7e603006f6d4f4305bfe5d8c6e3f4f84c832e7ba4d0601|BattlePreview_Module.js:c1a8f4099c4fc7725f7d85d9d629fdb515648e604c888f6a6b453c857d0a1597|BehaviorDecisionPipeline_Module.js:c5bf45e392869a6ab1e0f7c46d9b3277f1517f3e7f090e7fdd8f58a360cb47f7|BattleDecision_Module.js:a5bc2eae6ad8da19f49f95ca349ef028767055aa2d24fdd5374d60f426337b0c|BattleRuntime_Module.js:72c10bae0163584f5ba9137049cb4264e0af606cc6e6c6c87cf81f5b809857a9 */
+/* sources-sha256: MVU_Skill_Runtime.js:4dfe5bead895c8b65a4a7306f00747ea4cec44ef91b2772e3165f39fc89afaa8|MVU_Schema_Runtime.js:a5f4fdc0ab9f7f335f7e603006f6d4f4305bfe5d8c6e3f4f84c832e7ba4d0601|BattlePreview_Module.js:c1a8f4099c4fc7725f7d85d9d629fdb515648e604c888f6a6b453c857d0a1597|BehaviorDecisionPipeline_Module.js:c5bf45e392869a6ab1e0f7c46d9b3277f1517f3e7f090e7fdd8f58a360cb47f7|BattleDecision_Module.js:24d6117af6e29913488f0aa07af2fc0dee56a83033b3ff6e63bcacaefb88fb42|BattleRuntime_Module.js:72c10bae0163584f5ba9137049cb4264e0af606cc6e6c6c87cf81f5b809857a9 */
 ;
 /* source: MVU_Skill_Runtime.js */
 // 从 MVU.js 机械拆分：技能机制注册表、技能生成、COST、预算、技能编译、基础属性与派生结算。
@@ -77370,11 +77370,15 @@ function conditionSubject(condition = {}, actor = {}, target = {}, context = {})
         // it pictures an enemy (spiritOpensOnAnswer). Read unreleased, a teammate fought at half panel with no 武魂 skills all the
         // race long, and R1 outlooks of a level 3v3 came out at 0.27 on average (6 in 10 under 0.15: 21 第 1 回合满血撤离 in 48
         // games); released, 0.47. The actor itself stays as it is: releasing is one of its own candidates.
+        // 画成已开时把拿掉的「武魂未释放」原样留在 __武魂按已开（公开：有没有开武魂人人看得见）——这回合被控 / 不能应对的人挨打时开不了
+        //   （应对时才顺带开），实际按没开的面板挨；决策方要按它算这一下（SPIRIT 余项，12-06）。
         if (sideOf(worldSnapshot, sourceUnit) === actorSide && preview.unitId(sourceUnit) !== preview.unitId(sourceActor) && spiritOpensOnAnswer(sourceUnit)) {
+          unit.__武魂按已开 = cloneValue(unit.状态效果[preview.SPIRIT_UNRELEASED_KEY]);
           delete unit.状态效果[preview.SPIRIT_UNRELEASED_KEY];
           unit.final = { ...(unit.final || {}), ...preview.buildNumericCombatStats(unit, Number(worldSnapshot?.当前世界tick ?? worldSnapshot?.当前tick ?? 0)) };
         }
         if (sideOf(worldSnapshot, sourceUnit) !== actorSide && spiritOpensOnAnswer(sourceUnit)) {
+          unit.__武魂按已开 = cloneValue(unit.状态效果[preview.SPIRIT_UNRELEASED_KEY]);
           delete unit.状态效果[preview.SPIRIT_UNRELEASED_KEY];
           unit.final = { ...(unit.final || {}), ...preview.buildNumericCombatStats(unit, Number(worldSnapshot?.当前世界tick ?? worldSnapshot?.当前tick ?? 0)) };
         }
@@ -77556,6 +77560,10 @@ function conditionSubject(condition = {}, actor = {}, target = {}, context = {})
         // the equipment itself (its passives) stays unknown.
         ...(() => { const sealable = preview.sealableEquipment(sourceUnit); return Object.keys(sealable).length ? { __可封装备: sealable } : {}; })(),
         状态效果: states,
+        // 画成已开时拿掉的那条看得见的「武魂未释放」（名字、面板减半比例照 visibleStates）留在 __武魂按已开：这回合被控 / 不能应对的人开不了（SPIRIT 余项，12-06）。
+        ...(spiritOpensOnAnswer(sourceUnit) ? (() => { const vs = (beliefUnit.visibleStates || []).find(state => String(state?.name || '').trim() === '武魂未释放'); return vs ? { __武魂按已开: {
+          状态: '武魂未释放', 状态名称: '武魂未释放', 类型: String(vs?.type || '').trim(), duration: Math.max(0, Number(vs?.duration || 0)), 持续回合: Math.max(0, Number(vs?.duration || 0)),
+          面板修改比例: cloneValue(vs?.panelRatios || {}), 面板固定修正: cloneValue(vs?.panelFixed || {}), __武魂未释放: true } } : {}; })() : {}),
         // 召唤物会哪一招看系别就知道（Z73）；其余人的技能列表看不见。
         技能列表: preview.summonMovesSeen(sourceUnit),
         // The skill it released last was seen by everyone (复制执行 copies it: BattlePreview copySourceSkill).

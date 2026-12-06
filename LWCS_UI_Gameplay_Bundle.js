@@ -1,6 +1,6 @@
 /* 此文件由 Build_Runtime_Bundles.cjs 生成，禁止直接编辑。 */
 ;
-/* sources-sha256: LWCS_Location_Path.js:d483d4dfbbe0ae338fc379acba9fb7b6a2cdeedb16573650dd58930ab08dd205|TradeUI_Module.js:c0421946e544aa53bc6035e4787ae28e391fa0281d47dd971eb0fb8a879ede74|ProfessionUI_Module.js:ba25aa1b65bb9da7020e3730ee57b7ecb92d06cdad338293cb5cb43ccb541afa|CompetitionPrivilegeUI_Module.js:8f21922d81f3b5b5de09a7e109ed8ad2978495b3910d5a2fb57274736174eca2|BattlePreview_Module.js:c1a8f4099c4fc7725f7d85d9d629fdb515648e604c888f6a6b453c857d0a1597|BehaviorDecisionPipeline_Module.js:c5bf45e392869a6ab1e0f7c46d9b3277f1517f3e7f090e7fdd8f58a360cb47f7|BattleDecision_Module.js:a5bc2eae6ad8da19f49f95ca349ef028767055aa2d24fdd5374d60f426337b0c|BattleRuntime_Module.js:72c10bae0163584f5ba9137049cb4264e0af606cc6e6c6c87cf81f5b809857a9|BattleReport_Module.js:5180646c2ec2181c37cad410f5df337de042e9fae7321a854872f2a2c67bdbf2|BattleUI_Module.js:6f358d0c235918eee9ae8e74d17527acf455973006e8c173f25527ac07cc5256 */
+/* sources-sha256: LWCS_Location_Path.js:d483d4dfbbe0ae338fc379acba9fb7b6a2cdeedb16573650dd58930ab08dd205|TradeUI_Module.js:c0421946e544aa53bc6035e4787ae28e391fa0281d47dd971eb0fb8a879ede74|ProfessionUI_Module.js:ba25aa1b65bb9da7020e3730ee57b7ecb92d06cdad338293cb5cb43ccb541afa|CompetitionPrivilegeUI_Module.js:8f21922d81f3b5b5de09a7e109ed8ad2978495b3910d5a2fb57274736174eca2|BattlePreview_Module.js:c1a8f4099c4fc7725f7d85d9d629fdb515648e604c888f6a6b453c857d0a1597|BehaviorDecisionPipeline_Module.js:c5bf45e392869a6ab1e0f7c46d9b3277f1517f3e7f090e7fdd8f58a360cb47f7|BattleDecision_Module.js:24d6117af6e29913488f0aa07af2fc0dee56a83033b3ff6e63bcacaefb88fb42|BattleRuntime_Module.js:72c10bae0163584f5ba9137049cb4264e0af606cc6e6c6c87cf81f5b809857a9|BattleReport_Module.js:5180646c2ec2181c37cad410f5df337de042e9fae7321a854872f2a2c67bdbf2|BattleUI_Module.js:6f358d0c235918eee9ae8e74d17527acf455973006e8c173f25527ac07cc5256 */
 ;
 /* source: LWCS_Location_Path.js */
 /* LWCS 地点路径：存档地点树的共用解析（交易模块、桥接、座舱共用） */
@@ -45411,11 +45411,15 @@ function conditionSubject(condition = {}, actor = {}, target = {}, context = {})
         // it pictures an enemy (spiritOpensOnAnswer). Read unreleased, a teammate fought at half panel with no 武魂 skills all the
         // race long, and R1 outlooks of a level 3v3 came out at 0.27 on average (6 in 10 under 0.15: 21 第 1 回合满血撤离 in 48
         // games); released, 0.47. The actor itself stays as it is: releasing is one of its own candidates.
+        // 画成已开时把拿掉的「武魂未释放」原样留在 __武魂按已开（公开：有没有开武魂人人看得见）——这回合被控 / 不能应对的人挨打时开不了
+        //   （应对时才顺带开），实际按没开的面板挨；决策方要按它算这一下（SPIRIT 余项，12-06）。
         if (sideOf(worldSnapshot, sourceUnit) === actorSide && preview.unitId(sourceUnit) !== preview.unitId(sourceActor) && spiritOpensOnAnswer(sourceUnit)) {
+          unit.__武魂按已开 = cloneValue(unit.状态效果[preview.SPIRIT_UNRELEASED_KEY]);
           delete unit.状态效果[preview.SPIRIT_UNRELEASED_KEY];
           unit.final = { ...(unit.final || {}), ...preview.buildNumericCombatStats(unit, Number(worldSnapshot?.当前世界tick ?? worldSnapshot?.当前tick ?? 0)) };
         }
         if (sideOf(worldSnapshot, sourceUnit) !== actorSide && spiritOpensOnAnswer(sourceUnit)) {
+          unit.__武魂按已开 = cloneValue(unit.状态效果[preview.SPIRIT_UNRELEASED_KEY]);
           delete unit.状态效果[preview.SPIRIT_UNRELEASED_KEY];
           unit.final = { ...(unit.final || {}), ...preview.buildNumericCombatStats(unit, Number(worldSnapshot?.当前世界tick ?? worldSnapshot?.当前tick ?? 0)) };
         }
@@ -45597,6 +45601,10 @@ function conditionSubject(condition = {}, actor = {}, target = {}, context = {})
         // the equipment itself (its passives) stays unknown.
         ...(() => { const sealable = preview.sealableEquipment(sourceUnit); return Object.keys(sealable).length ? { __可封装备: sealable } : {}; })(),
         状态效果: states,
+        // 画成已开时拿掉的那条看得见的「武魂未释放」（名字、面板减半比例照 visibleStates）留在 __武魂按已开：这回合被控 / 不能应对的人开不了（SPIRIT 余项，12-06）。
+        ...(spiritOpensOnAnswer(sourceUnit) ? (() => { const vs = (beliefUnit.visibleStates || []).find(state => String(state?.name || '').trim() === '武魂未释放'); return vs ? { __武魂按已开: {
+          状态: '武魂未释放', 状态名称: '武魂未释放', 类型: String(vs?.type || '').trim(), duration: Math.max(0, Number(vs?.duration || 0)), 持续回合: Math.max(0, Number(vs?.duration || 0)),
+          面板修改比例: cloneValue(vs?.panelRatios || {}), 面板固定修正: cloneValue(vs?.panelFixed || {}), __武魂未释放: true } } : {}; })() : {}),
         // 召唤物会哪一招看系别就知道（Z73）；其余人的技能列表看不见。
         技能列表: preview.summonMovesSeen(sourceUnit),
         // The skill it released last was seen by everyone (复制执行 copies it: BattlePreview copySourceSkill).
