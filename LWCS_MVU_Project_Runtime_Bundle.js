@@ -1,6 +1,6 @@
 /* 此文件由 Build_Runtime_Bundles.cjs 生成，禁止直接编辑。 */
 ;
-/* sources-sha256: LWCS_Location_Path.js:d483d4dfbbe0ae338fc379acba9fb7b6a2cdeedb16573650dd58930ab08dd205|LWCS_TT_AutoUpdate_Debug.js:eac053d8254946452ab7dd84782ebd3ef6051da9fdd2cbcff5318e5d22f8847e|LibraryData_Runtime.js:a8f55edd713acefed4d512e30d983ba9d357d8a4eeb21256e407c1311418b864|EraDataRegistry.js:74d280273114bcbb92a05015205f71fd35407f122a8fd4c03d36262bd7b3cc85|EraCurrencyRegistry.js:0f525f04cde0a09165467dfb60a6235d3c6533c0d19cb19042ecec23b0bc29d6|TimelineRuntime.js:bd39c241a145f01e315010128d4924f32f4aacf72dd3f7eec83bce8cd770c7c8|EraRuntime_Integration.js:afa433280c1eb9d514a0efd9d4cd570ea48dae7d6e03bc83f2c43360723ecca2|EraCultivation_Runtime.js:5bd9512ab59721fe7b2ce4f84c6af4f3c52375514db8bab552886b4a207bc129|IntelEvents.js:d208d9f02be49b17373093bc02609b36739ce9556e8cc0763f6e7c55cafe61e6|MVU_Skill_Runtime.js:4dfe5bead895c8b65a4a7306f00747ea4cec44ef91b2772e3165f39fc89afaa8|MVU_Schema_Runtime.js:cf6bbb952a16f412411e16b62e1294bc4f9bcdb06886e4c8f6e7aac13f40a9ce|MVU_Competition_Runtime.js:19b01728fafb9359d7e6dc713d3dca2d96a29474fef1b66531b78ce7507376fc|MVU_Runtime_View.js:9146e58c1f1cedba35df8048c00721d36c3a0657078c624d37becb640057313c */
+/* sources-sha256: LWCS_Location_Path.js:d483d4dfbbe0ae338fc379acba9fb7b6a2cdeedb16573650dd58930ab08dd205|LWCS_TT_AutoUpdate_Debug.js:eac053d8254946452ab7dd84782ebd3ef6051da9fdd2cbcff5318e5d22f8847e|LibraryData_Runtime.js:db57a9b2dc23342f362bea03c40a8976ff2866568dd99097bca7207d6810e8bf|EraDataRegistry.js:74d280273114bcbb92a05015205f71fd35407f122a8fd4c03d36262bd7b3cc85|EraCurrencyRegistry.js:0f525f04cde0a09165467dfb60a6235d3c6533c0d19cb19042ecec23b0bc29d6|TimelineRuntime.js:bd39c241a145f01e315010128d4924f32f4aacf72dd3f7eec83bce8cd770c7c8|EraRuntime_Integration.js:afa433280c1eb9d514a0efd9d4cd570ea48dae7d6e03bc83f2c43360723ecca2|EraCultivation_Runtime.js:5bd9512ab59721fe7b2ce4f84c6af4f3c52375514db8bab552886b4a207bc129|IntelEvents.js:d208d9f02be49b17373093bc02609b36739ce9556e8cc0763f6e7c55cafe61e6|MVU_Skill_Runtime.js:4dfe5bead895c8b65a4a7306f00747ea4cec44ef91b2772e3165f39fc89afaa8|MVU_Schema_Runtime.js:a5f4fdc0ab9f7f335f7e603006f6d4f4305bfe5d8c6e3f4f84c832e7ba4d0601|MVU_Competition_Runtime.js:19b01728fafb9359d7e6dc713d3dca2d96a29474fef1b66531b78ce7507376fc|MVU_Runtime_View.js:9146e58c1f1cedba35df8048c00721d36c3a0657078c624d37becb640057313c */
 ;
 /* source: LWCS_Location_Path.js */
 /* LWCS 地点路径：存档地点树的共用解析（交易模块、桥接、座舱共用） */
@@ -2256,6 +2256,35 @@
     if (!characterLibrary?.角色 || !backfill || typeof backfill !== 'object') return;
     const isTodo = text => /待补全|AI_TODO/.test(String(text || ''));
     const ensureList = rec => (Array.isArray(rec.成长技能模板) ? [...rec.成长技能模板] : []);
+
+    for (const [name, tier] of Object.entries(backfill.talentFixes || {})) {
+      const rec = characterLibrary.角色[name];
+      if (!rec || !tier) continue;
+      (rec.快照 || []).forEach(snap => {
+        const role = snap?.角色;
+        if (!role || typeof role !== 'object') return;
+        const curTier = String(role.属性?.天赋梯队 || '').trim();
+        if (!curTier || isTodo(curTier) || curTier === '未知' || curTier === '无') {
+          role.属性 = { ...(role.属性 || {}), 天赋梯队: tier };
+        }
+      });
+    }
+
+    for (const [name, rule] of Object.entries(backfill.talentOverrides || {})) {
+      const rec = characterLibrary.角色[name];
+      if (!rec || !rule) continue;
+      (rec.快照 || []).forEach((snap, idx) => {
+        const role = snap?.角色;
+        if (!role || typeof role !== 'object') return;
+        const lv = Number(role.属性?.等级);
+        const tier = typeof rule === 'string'
+          ? rule
+          : (rule[idx] ?? (Number.isFinite(lv) && lv >= 100 ? rule.god : rule.default));
+        if (tier) {
+          role.属性 = { ...(role.属性 || {}), 天赋梯队: tier };
+        }
+      });
+    }
 
     for (const name of backfill.nonSoulMasters || []) {
       const rec = characterLibrary.角色[name];
@@ -35845,6 +35874,8 @@ function markPlayerCharacterInSchemaInput(rawInput) {
   候选根列表.forEach(记录数据根非魂师角色_V1);
   候选根列表.forEach(水合空势力实例_V1);
   候选根列表.forEach(markCandidate);
+  const 活动候选 = 候选根列表.find(c => c && typeof c === 'object' && !Array.isArray(c) && (c.world?.时间 || c.char));
+  if (活动候选) globalThis.__LWCS_SCHEMA_ACTIVE_DATA_ROOT_V1__ = 活动候选;
   return clonedInput;
 }
 
@@ -41932,6 +41963,7 @@ const 反推天赋基准缓存_V1 = new Map();
 function 计算等级反推天赋梯队_V1(年龄 = 0, 等级 = 1, 生日 = '', 当前tick = null) {
     const 等级值 = Math.max(0, Number(等级 || 0) || 0);
     if (等级值 <= 0) return '天赋极差';
+    if (等级值 >= 100) return '绝世妖孽';
     // 基准等级是从 6 岁逐日模拟修炼算出来的；200 岁以后各档基准不再变化（11-19 实测 200/400/800 岁六档相同），
     // 再往后只是空耗——千古清风等上万岁、没写天赋梯队的角色读档会卡几分钟。按 200 岁封顶，并按年龄+时代缓存。
     const 年龄值 = Math.min(200, Math.max(0, Number(年龄 || 0) || 0));

@@ -22935,6 +22935,14 @@ const 内置角色库_C级 = {
           }
         }
       ]
+    },
+    "talentOverrides": {
+      "小舞": "顶级天才",
+      "戴沐白": "顶级天才",
+      "朱竹清": "顶级天才",
+      "马红俊": "顶级天才",
+      "奥斯卡": "顶级天才",
+      "宁荣荣": "顶级天才"
     }
   };
   globalThis.__LWCS_LIBRARY_DATA_RUNTIME_V1__.applySlotBackfill(斗罗角色库, __LWCS_SLOT_BACKFILL_V1__);

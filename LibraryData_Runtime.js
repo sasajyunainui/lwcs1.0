@@ -1965,6 +1965,35 @@
     const isTodo = text => /待补全|AI_TODO/.test(String(text || ''));
     const ensureList = rec => (Array.isArray(rec.成长技能模板) ? [...rec.成长技能模板] : []);
 
+    for (const [name, tier] of Object.entries(backfill.talentFixes || {})) {
+      const rec = characterLibrary.角色[name];
+      if (!rec || !tier) continue;
+      (rec.快照 || []).forEach(snap => {
+        const role = snap?.角色;
+        if (!role || typeof role !== 'object') return;
+        const curTier = String(role.属性?.天赋梯队 || '').trim();
+        if (!curTier || isTodo(curTier) || curTier === '未知' || curTier === '无') {
+          role.属性 = { ...(role.属性 || {}), 天赋梯队: tier };
+        }
+      });
+    }
+
+    for (const [name, rule] of Object.entries(backfill.talentOverrides || {})) {
+      const rec = characterLibrary.角色[name];
+      if (!rec || !rule) continue;
+      (rec.快照 || []).forEach((snap, idx) => {
+        const role = snap?.角色;
+        if (!role || typeof role !== 'object') return;
+        const lv = Number(role.属性?.等级);
+        const tier = typeof rule === 'string'
+          ? rule
+          : (rule[idx] ?? (Number.isFinite(lv) && lv >= 100 ? rule.god : rule.default));
+        if (tier) {
+          role.属性 = { ...(role.属性 || {}), 天赋梯队: tier };
+        }
+      });
+    }
+
     for (const name of backfill.nonSoulMasters || []) {
       const rec = characterLibrary.角色[name];
       if (!rec) continue;

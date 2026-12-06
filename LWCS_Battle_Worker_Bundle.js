@@ -1,6 +1,6 @@
 /* 此文件由 Build_Runtime_Bundles.cjs 生成，禁止直接编辑。 */
 ;
-/* sources-sha256: MVU_Skill_Runtime.js:4dfe5bead895c8b65a4a7306f00747ea4cec44ef91b2772e3165f39fc89afaa8|MVU_Schema_Runtime.js:cf6bbb952a16f412411e16b62e1294bc4f9bcdb06886e4c8f6e7aac13f40a9ce|BattlePreview_Module.js:c1a8f4099c4fc7725f7d85d9d629fdb515648e604c888f6a6b453c857d0a1597|BehaviorDecisionPipeline_Module.js:c5bf45e392869a6ab1e0f7c46d9b3277f1517f3e7f090e7fdd8f58a360cb47f7|BattleDecision_Module.js:a5bc2eae6ad8da19f49f95ca349ef028767055aa2d24fdd5374d60f426337b0c|BattleRuntime_Module.js:72c10bae0163584f5ba9137049cb4264e0af606cc6e6c6c87cf81f5b809857a9 */
+/* sources-sha256: MVU_Skill_Runtime.js:4dfe5bead895c8b65a4a7306f00747ea4cec44ef91b2772e3165f39fc89afaa8|MVU_Schema_Runtime.js:a5f4fdc0ab9f7f335f7e603006f6d4f4305bfe5d8c6e3f4f84c832e7ba4d0601|BattlePreview_Module.js:c1a8f4099c4fc7725f7d85d9d629fdb515648e604c888f6a6b453c857d0a1597|BehaviorDecisionPipeline_Module.js:c5bf45e392869a6ab1e0f7c46d9b3277f1517f3e7f090e7fdd8f58a360cb47f7|BattleDecision_Module.js:a5bc2eae6ad8da19f49f95ca349ef028767055aa2d24fdd5374d60f426337b0c|BattleRuntime_Module.js:72c10bae0163584f5ba9137049cb4264e0af606cc6e6c6c87cf81f5b809857a9 */
 ;
 /* source: MVU_Skill_Runtime.js */
 // 从 MVU.js 机械拆分：技能机制注册表、技能生成、COST、预算、技能编译、基础属性与派生结算。
@@ -31065,6 +31065,8 @@ function markPlayerCharacterInSchemaInput(rawInput) {
   候选根列表.forEach(记录数据根非魂师角色_V1);
   候选根列表.forEach(水合空势力实例_V1);
   候选根列表.forEach(markCandidate);
+  const 活动候选 = 候选根列表.find(c => c && typeof c === 'object' && !Array.isArray(c) && (c.world?.时间 || c.char));
+  if (活动候选) globalThis.__LWCS_SCHEMA_ACTIVE_DATA_ROOT_V1__ = 活动候选;
   return clonedInput;
 }
 
@@ -37152,6 +37154,7 @@ const 反推天赋基准缓存_V1 = new Map();
 function 计算等级反推天赋梯队_V1(年龄 = 0, 等级 = 1, 生日 = '', 当前tick = null) {
     const 等级值 = Math.max(0, Number(等级 || 0) || 0);
     if (等级值 <= 0) return '天赋极差';
+    if (等级值 >= 100) return '绝世妖孽';
     // 基准等级是从 6 岁逐日模拟修炼算出来的；200 岁以后各档基准不再变化（11-19 实测 200/400/800 岁六档相同），
     // 再往后只是空耗——千古清风等上万岁、没写天赋梯队的角色读档会卡几分钟。按 200 岁封顶，并按年龄+时代缓存。
     const 年龄值 = Math.min(200, Math.max(0, Number(年龄 || 0) || 0));

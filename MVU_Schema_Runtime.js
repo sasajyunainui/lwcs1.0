@@ -2429,6 +2429,8 @@ function markPlayerCharacterInSchemaInput(rawInput) {
   候选根列表.forEach(记录数据根非魂师角色_V1);
   候选根列表.forEach(水合空势力实例_V1);
   候选根列表.forEach(markCandidate);
+  const 活动候选 = 候选根列表.find(c => c && typeof c === 'object' && !Array.isArray(c) && (c.world?.时间 || c.char));
+  if (活动候选) globalThis.__LWCS_SCHEMA_ACTIVE_DATA_ROOT_V1__ = 活动候选;
   return clonedInput;
 }
 
@@ -8516,6 +8518,7 @@ const 反推天赋基准缓存_V1 = new Map();
 function 计算等级反推天赋梯队_V1(年龄 = 0, 等级 = 1, 生日 = '', 当前tick = null) {
     const 等级值 = Math.max(0, Number(等级 || 0) || 0);
     if (等级值 <= 0) return '天赋极差';
+    if (等级值 >= 100) return '绝世妖孽';
     // 基准等级是从 6 岁逐日模拟修炼算出来的；200 岁以后各档基准不再变化（11-19 实测 200/400/800 岁六档相同），
     // 再往后只是空耗——千古清风等上万岁、没写天赋梯队的角色读档会卡几分钟。按 200 岁封顶，并按年龄+时代缓存。
     const 年龄值 = Math.min(200, Math.max(0, Number(年龄 || 0) || 0));

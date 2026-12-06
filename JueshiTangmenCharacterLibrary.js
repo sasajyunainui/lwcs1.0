@@ -65533,6 +65533,15 @@
           }
         }
       ]
+    },
+    "talentOverrides": {
+      "和菜头": "顶级天才",
+      "戴沐白": "绝世妖孽",
+      "奥斯卡": "绝世妖孽",
+      "马红俊": "绝世妖孽",
+      "宁荣荣": "绝世妖孽",
+      "朱竹清": "绝世妖孽",
+      "小舞": "绝世妖孽"
     }
   };
   globalThis.__LWCS_LIBRARY_DATA_RUNTIME_V1__.applySlotBackfill(绝世唐门角色库, __LWCS_SLOT_BACKFILL_V1__);
