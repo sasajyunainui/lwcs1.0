@@ -127,9 +127,6 @@
   const 资源版本后缀 = '';
   for (const 文档 of new Set([document, 宿主窗口.document])) {
     文档.documentElement.dataset.lwcsCharacterAssets = 资源基础地址 + 'assets/characters/';
-    for (const [变量, 文件] of [['--dc-desktop-art', 'twin-dragon-desktop.webp'], ['--dc-mobile-art', 'twin-dragon-mobile.webp']]) {
-      文档.documentElement.style.setProperty(变量, 'url(' + JSON.stringify(资源基础地址 + 'assets/status-cabin/' + 文件 + 资源版本后缀) + ')');
-    }
   }
   const Vue远程地址 = 'https://unpkg.com/vue@3.5.13/dist/vue.global.prod.js';
   const 资源请求超时毫秒 = 6500;
