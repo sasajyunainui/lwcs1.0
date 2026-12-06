@@ -1,6 +1,6 @@
 /* 此文件由 Build_Runtime_Bundles.cjs 生成，禁止直接编辑。 */
 ;
-/* sources-sha256: MVU_Skill_Runtime.js:4dfe5bead895c8b65a4a7306f00747ea4cec44ef91b2772e3165f39fc89afaa8|MVU_Schema_Runtime.js:cf6bbb952a16f412411e16b62e1294bc4f9bcdb06886e4c8f6e7aac13f40a9ce|BattlePreview_Module.js:c1a8f4099c4fc7725f7d85d9d629fdb515648e604c888f6a6b453c857d0a1597|BehaviorDecisionPipeline_Module.js:c5bf45e392869a6ab1e0f7c46d9b3277f1517f3e7f090e7fdd8f58a360cb47f7|BattleDecision_Module.js:ef3a5157404221fbbcbc802c04650af85acf75fcc62b8e9953ab54f1b968839a|BattleRuntime_Module.js:993c10aaa436a4c94a6bb420225635eab03b3ce96f185d8cb7b01581d947a7f0 */
+/* sources-sha256: MVU_Skill_Runtime.js:4dfe5bead895c8b65a4a7306f00747ea4cec44ef91b2772e3165f39fc89afaa8|MVU_Schema_Runtime.js:cf6bbb952a16f412411e16b62e1294bc4f9bcdb06886e4c8f6e7aac13f40a9ce|BattlePreview_Module.js:c1a8f4099c4fc7725f7d85d9d629fdb515648e604c888f6a6b453c857d0a1597|BehaviorDecisionPipeline_Module.js:c5bf45e392869a6ab1e0f7c46d9b3277f1517f3e7f090e7fdd8f58a360cb47f7|BattleDecision_Module.js:b5455aa06424c5eadf6b323253a758e7cf726c3431cba183d4c6cff25b802d62|BattleRuntime_Module.js:dde12c81ad271339374e78bf5d5257dcaa2e3056953c7f5b3e5c644a7e1fa6aa */
 ;
 /* source: MVU_Skill_Runtime.js */
 // 从 MVU.js 机械拆分：技能机制注册表、技能生成、COST、预算、技能编译、基础属性与派生结算。
@@ -96079,6 +96079,8 @@ function conditionSubject(condition = {}, actor = {}, target = {}, context = {})
       const chainDecl = candidate?.declaration || {}, chainKind = String(chainDecl.actionKind || '').toUpperCase(), chainActor = table.units[actorRow];
       const chainBudget = Number(preview.CONTINUOUS_ACTION_BUDGET) || 40;
       const spiritRelease = chainKind === 'EQUIP' && ['武魂', '生命之火'].includes(String(chainDecl.releaseSlot || '').trim());
+      // 瞬发位移（瞬移 / 换位，前摇入战归 0）同开武魂接着动（运行时连续行动，用户 2026-12-06）。
+      const instantPosition = chainKind === 'RELEASE_SKILL' && preview.isInstantPositionSkill?.(chainDecl.skill || {}) === true;
       // 分发的前摇也算用掉的（运行时同）。
       const chainWindup = chainActor ? Math.max(0, Number(preview.actionWindup(chainActor, chainDecl, { travel: false })) || 0) + Math.max(0, Number(chainDecl.deliveryWindup) || 0) : chainBudget;
       // K45（11-30）：接续机会本回合前面几手的前摇也算（它的 turnBudget 是满额，剩多少在 immediateBudget；1v1 200 局 197 次在接续机会里放自用魂技，
@@ -96091,7 +96093,7 @@ function conditionSubject(condition = {}, actor = {}, target = {}, context = {})
       const chainTargets = (Array.isArray(chainDecl.targetIds) ? chainDecl.targetIds : []).map(id => table.index.get(String(id)));
       const enemyAnswers = chainTargets.some(row => row !== undefined && table.sides[row] !== table.sides[actorRow] && table.units[row] &&
         !hasStateFlag(table.units[row], 'cannot_react') && !hasStateFlag(table.units[row], 'skip_turn'));
-      if ((['BASIC_ATTACK', 'RELEASE_SKILL', 'USE_ITEM'].includes(chainKind) && chainWindup > 0 || spiritRelease) && !enemyAnswers && chainLinked && chainRoom && chainUsed < chainBudget) {
+      if ((['BASIC_ATTACK', 'RELEASE_SKILL', 'USE_ITEM'].includes(chainKind) && chainWindup > 0 || spiritRelease || instantPosition) && !enemyAnswers && chainLinked && chainRoom && chainUsed < chainBudget) {
         idle[actorRow] = clamp(chainUsed / chainBudget, 0, 1);
         if (strikeAt) strikeAt[actorRow] = idle[actorRow];
       }
@@ -120222,8 +120224,13 @@ function conditionSubject(condition = {}, actor = {}, target = {}, context = {})
               let chained = false;
               // 开武魂（用户 2026-11-17「不占行动」）: windup 0 and once a battle, so it goes on to the turn's action.
               const spiritRelease = chainKind === 'EQUIP' && ['武魂', '生命之火'].includes(String(shared.declaration?.releaseSlot || '').trim());
+              // 瞬发位移（用户 2026-12-06「该不该像开武魂那样不占行动　可以接着动」）: a pure 瞬移 / 换位 skill has its 前摇 set to 0 on
+              // entering battle (normalizeInstantPositionWindup), which the windup > 0 test below used to read as "no chain". It now
+              // goes on to the turn's action like 开武魂. The other conditions stand: a 换位 onto an enemy still able to answer ends the
+              // chain (enemyAnswers); chainDepth caps repeats.
+              const instantPosition = chainKind === 'RELEASE_SKILL' && previewRuntime.isInstantPositionSkill(shared.declaration?.skill || {});
               if (chainLink && !hardControlled && !enemyAnswers && (['BASIC_ATTACK', 'RELEASE_SKILL', 'USE_ITEM'].includes(chainKind) || spiritRelease) &&
-                (chainWindup > 0 || freeWindup || spiritRelease) &&
+                (chainWindup > 0 || freeWindup || spiritRelease || instantPosition) &&
                 chainWindup <= naturalActionBudget && chainUsed < previewRuntime.CONTINUOUS_ACTION_BUDGET && structuredActorPhysicallyAlive(actor) &&
                 Number(node?.state?.chainDepth || 0) < 8) {
                 chained = true;
