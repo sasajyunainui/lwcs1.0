@@ -1178,6 +1178,18 @@
           ...(state?.状态位阶 !== undefined || state?.位阶 !== undefined ? { tier: cloneValue(state?.状态位阶 ?? state?.位阶) } : {}),
           ...(String(state?.原型 || '').trim() === '结算修正' && String(state?.结算 || '').trim()
             ? { settlement: String(state.结算).trim(), ...(state?.数值 !== undefined ? { settlementValue: cloneValue(state.数值) } : {}) } : {}),
+          // VIS-r2l（用户 2026-12-06「都做吧」，同 VISSRC 口径——都由公开动作 / 技能定义推得出）：守护挡下份额与守护来源（守护者出别的招后降到
+          // 1 − 前摇 / 40，BattleRuntime 公开可算；不带时规则缺省 1，敌方守护一律按 100% 拦）、回合末解除（本回合已抵掉行动的 1 回合硬控）、
+          // 伤害吸收的吸收来源 / 吸收资源 / 转化效果、限定元素 / 限定攻击类型 / 限定来源（限定型免伤 / 减伤 / 反伤不带时被看成全防）。
+          ...(state?.__守护挡下 !== undefined && Number.isFinite(Number(state.__守护挡下)) ? { guardHold: Number(state.__守护挡下) } : {}),
+          ...(String(state?.来源ID || '').trim() ? { sourceId: String(state.来源ID).trim() } : {}),
+          ...(state?.__回合末解除 === true ? { endOfRoundLift: true } : {}),
+          ...(state?.吸收来源 !== undefined ? { absorbSource: cloneValue(state.吸收来源) } : {}),
+          ...(state?.吸收资源 !== undefined ? { absorbResource: cloneValue(state.吸收资源) } : {}),
+          ...(state?.转化效果 !== undefined ? { conversion: cloneValue(state.转化效果) } : {}),
+          ...(state?.限定元素 !== undefined ? { limitElement: cloneValue(state.限定元素) } : {}),
+          ...(state?.限定攻击类型 !== undefined ? { limitAttackType: cloneValue(state.限定攻击类型) } : {}),
+          ...(state?.限定来源 !== undefined ? { limitSource: cloneValue(state.限定来源) } : {}),
           // 资源变化里生命那份看得见（用户 12-05「要」：持续回血 / 掉血看得出来）；魂力 / 精神力那份不带（对方资源按看见的消耗估）。
           ...(String(state?.原型 || '').trim() === '资源变化' && [].concat(state?.资源 || []).some(name => String(name || '').trim() === '生命') && state?.数值 !== undefined
             ? { lifeValue: cloneValue(state.数值) } : {}),
@@ -2019,6 +2031,13 @@
         ...(state?.settlement ? { 结算: state.settlement, ...(state.settlementValue !== undefined ? { 数值: cloneValue(state.settlementValue) } : {}) } : {}),
         ...(state?.sustained === true ? { __被维持: true, ...(state.sustainSource ? { sustainSourceActionId: state.sustainSource } : {}) } : {}),
         ...(state?.lifeValue !== undefined ? { 数值: cloneValue(state.lifeValue), 资源: ['生命'] } : {}),
+        // VIS-r2l：公开字段照 visibleStates 带回。
+        ...(state?.guardHold !== undefined ? { __守护挡下: state.guardHold } : {}), ...(state?.sourceId ? { 来源ID: state.sourceId } : {}),
+        ...(state?.endOfRoundLift === true ? { __回合末解除: true } : {}),
+        ...(state?.absorbSource !== undefined ? { 吸收来源: cloneValue(state.absorbSource) } : {}), ...(state?.absorbResource !== undefined ? { 吸收资源: cloneValue(state.absorbResource) } : {}),
+        ...(state?.conversion !== undefined ? { 转化效果: cloneValue(state.conversion) } : {}),
+        ...(state?.limitElement !== undefined ? { 限定元素: cloneValue(state.limitElement) } : {}), ...(state?.limitAttackType !== undefined ? { 限定攻击类型: cloneValue(state.limitAttackType) } : {}),
+        ...(state?.limitSource !== undefined ? { 限定来源: cloneValue(state.limitSource) } : {}),
         __previewApplicationProbability: clamp(Number(state?.applicationProbability ?? 1), 0, 1),
         ...(Number(state?.shieldRatio || 0) > 1e-12
           ? {
@@ -2166,6 +2185,8 @@
       projected.observed_response_capacity = hasActionCancellation(projected)
         ? 0
         : perceivedEnemyBaseValue({ ...beliefUnit, knownResponses: observedResponses }, sourceActor);
+      // VIS-r2l：技能次数限制运行态（每战 / 每日限次的招用过几次）——用过是公开的（战报），不带时敌方限次招永远算没用过。
+      if (sourceUnit?.__技能限制运行态 && typeof sourceUnit.__技能限制运行态 === 'object' && Object.keys(sourceUnit.__技能限制运行态).length) projected.__技能限制运行态 = cloneValue(sourceUnit.__技能限制运行态);
       if (publicUnitRole === 'SUMMON') {
         projected.单位性质 = '召唤物';
         projected.行动模式 = String(sourceUnit?.行动模式 || '').trim();
@@ -2178,6 +2199,7 @@
         if (String(sourceUnit?.类型 || '').trim()) projected.类型 = String(sourceUnit.类型).trim();
         if (String(sourceUnit?.召唤单位类型 || '').trim()) projected.召唤单位类型 = String(sourceUnit.召唤单位类型).trim();
         if (String(sourceUnit?.__死亡反噬 || '').trim()) projected.__死亡反噬 = String(sourceUnit.__死亡反噬).trim();
+        if (sourceUnit?.承伤规则 !== undefined) projected.承伤规则 = cloneValue(sourceUnit.承伤规则); /* VIS-r2l：召唤物承伤规则（护卫 / 分摊……，召唤技能定义公开）——不带时核心一律按缺省护卫 */
         if (sourceUnit?.持续效果 && typeof sourceUnit.持续效果 === 'object' && Object.keys(sourceUnit.持续效果).length) projected.持续效果 = cloneValue(sourceUnit.持续效果);
         const window = sourceUnit?.召唤窗口运行态 || sourceUnit?.__battleRuntime?.summonWindow;
         // 并入，不覆盖：原先整个换成 { summonWindow }，上面白名单拷好的站位 / 缠斗 / 压制 / 出手记录全丢（sweep-v93-001）。
