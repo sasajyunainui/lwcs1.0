@@ -1114,14 +1114,16 @@
     return result;
   }
 
-  function visibleStates(unit = {}) {
+  // hiddenArmour：对方眼里看不见的未释放装备槽位（armourSeenBy）。
+  function visibleStates(unit = {}, hiddenArmour = []) {
     const hpMax = Math.max(1, preview.readHpMax(unit));
     return Object.values(unit?.状态效果 || {})
       .filter(state =>
         state &&
         typeof state === 'object' &&
         state?.隐藏 !== true &&
-        state?.hidden !== true
+        state?.hidden !== true &&
+        !(state.__装备未释放 && hiddenArmour.includes(state.__装备未释放))
       )
       .map(state => {
         const shieldRatio =
@@ -1250,6 +1252,8 @@
       const level = unitLevel(unit);
       const prior = existingUnits[id] && typeof existingUnits[id] === 'object' ? existingUnits[id] : {};
       const publicUnitRole = preview.isSummonUnit(unit) ? 'SUMMON' : 'PRIMARY';
+      const armour = allied ? null : armourSeenBy(worldSnapshot, actor, unit);
+      const range = allied ? [level, level] : prior.strengthRange || [Math.max(1, level - strengthHalfWidth), level + strengthHalfWidth];
       return [id, {
         ...prior,
         id,
@@ -1258,9 +1262,9 @@
         alive: preview.isPhysicallyAlive(unit),
         hpRatio: preview.readHp(unit) / preview.readHpMax(unit),
         publicUnitRole,
-        strengthRange: allied ? [level, level] : prior.strengthRange || [Math.max(1, level - strengthHalfWidth), level + strengthHalfWidth],
+        strengthRange: armour?.floor > range[0] ? [armour.floor, Math.max(armour.floor, range[1])] : range,
         visibleSystem: String(unit?.系别 || unit?.type || unit?.第1武魂?.系别 || unit?.属性?.系别 || prior.visibleSystem || '').trim(),
-        visibleStates: visibleStates(unit),
+        visibleStates: visibleStates(unit, armour?.hidden),
         resources: allied ? {
           soul: ratio(unit, 'sp'),
           spirit: ratio(unit, 'men'),
@@ -1554,6 +1558,16 @@
     return mine >= BELIEF_RENOWN_FLOOR && theirs >= BELIEF_RENOWN_FLOOR && Math.min(mine, theirs) >= BELIEF_RENOWN_CLOSE * Math.max(mine, theirs);
   }
   const sideRenowned = (world, observer, target) => sideKnowers(world, observer).some(unit => beliefRenowned(unit, target));
+  // 敌方斗铠 / 机甲（用户 2026-12-06）：放出来的谁都看得见；穿着没放的只有名人互知（同一道声望门槛）才看得见。看得见的每件给实力下限
+  // （BattlePreview wornArmourSight）；面板按「不带装备的底子 + 看得见那几件的加成」估。
+  function armourSeenBy(world = {}, observer = {}, target = {}) {
+    const worn = preview.wornArmourSight(target);
+    const renowned = worn.some(entry => entry.unreleased) && sideRenowned(world, observer, target);
+    const seen = worn.filter(entry => !entry.unreleased || renowned);
+    const total = list => list.reduce((sum, entry) => { for (const [key, value] of Object.entries(entry.panel)) sum[key] = (sum[key] || 0) + value; return sum; }, {});
+    return { hidden: worn.filter(entry => !seen.includes(entry)).map(entry => entry.slot), bonus: total(worn), seenBonus: total(seen),
+      menApplied: worn.reduce((sum, entry) => sum + entry.menApplied, 0), floor: Math.max(0, ...seen.map(entry => entry.levelFloor)) };
+  }
   // 共享视野（精神共享类，用户 11-22「除了提高命中和闪避外，上面说的也一起接上」）：持有者之间看破立即互通（seenThroughBy），看破骗招、
   // 看穿来招时精神力优势按本方持有者里最高的那份算（linkedSenseEdge：施放者的精神探测分给队友）。
   const holdsSharedVision = unit => Object.values(unit?.状态效果 || {}).some(state => /共享视野/.test(String(state?.状态 || state?.状态名称 || '')));
@@ -1898,6 +1912,9 @@
       const gauged = seen + (senses ? BELIEF_SENSE_EXCHANGES : 0), strengthClarity = fullClarity || renowned ? 1 : gauged / (gauged + BELIEF_EXCHANGE_PRIOR);
       const toward = (estimate, truth) => Number.isFinite(Number(truth)) ? estimate + (Number(truth) - estimate) * strengthClarity : estimate;
       const truePanel = key => preview.readCombatStatBreakdown(sourceUnit, key).base;
+      // 斗铠 / 机甲（armourSeenBy）：真值的底子面板含装备加成（未释放状态再扣回去），所以先扣掉全部、估底子，再加回看得见那几件。
+      const armour = armourSeenBy(worldSnapshot, sourceActor, sourceUnit);
+      const bareTruth = (key, truth) => truth - (armour.bonus[key] || 0), gear = key => armour.seenBonus[key] || 0;
       // 估计等级（BELIEF_LEVEL_MEDIAN，11-25 A）：取等级区间的中位，不再按没把握往高处取（0.75 − 0.25 × 把握）——谨慎放在估值的试探溢价里
       // （R20_PROBE_PREMIUM × 没看清的程度），不改预测本身。
       const perceivedLevel = toward(lower + (upper - lower) * 0.5, unitLevel(sourceUnit));
@@ -1949,7 +1966,7 @@
         const start = Number.isFinite(seenShare[resource]) ? seenShare[resource] : Number.isFinite(own) ? own : 0.5;
         return senses && Number.isFinite(truth) ? truth : toward(start, truth); };
       const soulMax = toward(baseStats.sp_max * typical.sp_max, preview.readResourceMax(sourceUnit, '魂力'));
-      const spiritMax = toward(baseStats.men_max * typical.men_max * shapeOf('men_max'), preview.readResourceMax(sourceUnit, '精神力'));
+      const spiritMax = toward(baseStats.men_max * typical.men_max * shapeOf('men_max'), bareTruth('men_max', preview.readResourceMax(sourceUnit, '精神力') - armour.menApplied)) + gear('men_max');
       const staminaMax = toward(baseStats.vit_max * typical.vit_max, preview.readResourceMax(sourceUnit, '体力'));
       // 应对时顺带开武魂: an enemy that has not hidden its 武魂 meets a move released (spiritOpensOnAnswer).
       const states = Object.fromEntries((beliefUnit.visibleStates || []).filter(state => !(String(state?.name || '').trim() === '武魂未释放' && spiritOpensOnAnswer(sourceUnit))).map((state, index) => [`visible:${id}:${index}`, {
@@ -1976,7 +1993,7 @@
           : {}),
       }]));
       // 接战链 阶段 2e/2f: the agility pictured, and the bounds settled clashes and preemptions put on it.
-      const pictureAgility = toward(combatBase * systemScale.agi * typical.agi * shapeOf('agi') * (systemCalib ? 1 : blend(name => systemAgilityCorrection(perceivedLevel, name))), truePanel('agi'));
+      const pictureAgility = toward(combatBase * systemScale.agi * typical.agi * shapeOf('agi') * (systemCalib ? 1 : blend(name => systemAgilityCorrection(perceivedLevel, name))), bareTruth('agi', truePanel('agi'))) + gear('agi');
       const boundLow = Number(beliefState?.agilityBounds?.[id]?.lo) || 0, boundHigh = Number(beliefState?.agilityBounds?.[id]?.hi) || Infinity;
       const projected = {
         id,
@@ -2005,8 +2022,8 @@
         men_max: spiritMax,
         vit: staminaMax * clamp(resourceRatios.stamina ?? unknownShare('vit'), 0, 1),
         vit_max: staminaMax,
-        str: Math.max(1, toward(combatBase * systemScale.str * typical.str * shapeOf('str'), truePanel('str'))),
-        def: Math.max(1, toward(combatBase * systemScale.def * typical.def * shapeOf('def'), truePanel('def'))),
+        str: Math.max(1, toward(combatBase * systemScale.str * typical.str * shapeOf('str'), bareTruth('str', truePanel('str'))) + gear('str')),
+        def: Math.max(1, toward(combatBase * systemScale.def * typical.def * shapeOf('def'), bareTruth('def', truePanel('def'))) + gear('def')),
         // 接战链 阶段 2e: corrected by the system's measured agility (systemAgilityCorrection), then held within what this
         // side has seen of the unit's speed in settled clashes and preemptions (beliefState.agilityBounds, BattleRuntime).
         agi: Math.max(1, clamp(pictureAgility, boundLow, boundHigh)),

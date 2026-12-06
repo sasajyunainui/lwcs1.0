@@ -10490,6 +10490,30 @@ function conditionSubject(condition = {}, actor = {}, target = {}, context = {})
         __装备未释放: slot }];
     });
   }
+  // 对手眼里的斗铠 / 机甲（BattleDecision 信念重建，用户 2026-12-06）：看见一件能断定对方至少到它的穿戴需求等级（MVU_Schema_Runtime
+  // 读取装备需求等级）；斗铠不成套下限再降 10。
+  const ARMOUR_INCOMPLETE_LEVEL_CUT = 10;
+  // 成套：通用六件、战靴、战裙或双腿（MVU_Schema_Runtime 取内置角色斗铠部件列表）都在且能用；五、六字没记部件的按成套。
+  const ARMOUR_SET_PARTS = Object.freeze(['头盔', '胸铠', '左肩', '右肩', '左臂', '右臂', '战靴']);
+  const ARMOUR_UNUSABLE_PART = Object.freeze(['未打造', '重创', '损毁', '报废', '不可用', '故障']);
+  function armourSetComplete(item = {}) {
+    const parts = item?.部件 && typeof item.部件 === 'object' ? item.部件 : {};
+    if (Number(item?.等级) >= 5 && !Object.keys(parts).length) return true;
+    const usable = name => !!parts[name] && !ARMOUR_UNUSABLE_PART.includes(String(parts[name].状态 || '').trim());
+    return ARMOUR_SET_PARTS.every(usable) && (usable('战裙') || (usable('左腿') && usable('右腿')));
+  }
+  // 每件穿着的斗铠 / 机甲：放没放出来、给面板加多少、凭它能断定的等级下限（0 = 断定不了）。谁看得见由决策侧按声望门槛定。
+  function wornArmourSight(unit = {}) {
+    return ARMOUR_SLOTS.filter(slot => wornArmour(unit, slot)).map(slot => {
+      const item = wornArmour(unit, slot);
+      const full = Number(root.__LWCS_MVU_SCHEMA_RUNTIME__?.读取装备需求等级?.(slot, item)) || 0;
+      const cut = slot === '斗铠' && !armourSetComplete(item) ? ARMOUR_INCOMPLETE_LEVEL_CUT : 0;
+      const pending = unit?.状态效果?.[armourUnreleasedKey(slot)], released = armourReleaseState(unit, slot);
+      // menApplied：这件的未释放 / 释放状态现在给精神力上限加减了多少（readResourceMax 含状态修正，估底子时要扣出来）。
+      const menApplied = (Number(pending?.面板固定修正?.men_max) || 0) + (Number(released?.面板固定修正?.men_max) || 0);
+      return { slot, unreleased: !!pending && !released, panel: wornEquipmentPanelBonus(unit, slot), menApplied, levelFloor: full > 0 ? Math.max(1, full - cut) : 0 };
+    });
+  }
   // 开武魂（信息模型 0a，用户 2026-11-17「开武魂前不能使用魂技，全属性减半」）: a unit with a 武魂 starts a battle with it
   // unreleased — 「武魂未释放」 (an __auto__ key, like 斗铠未释放): 力量、防御、敏捷 ×0.5 (the combat panel; HP and the pools
   // stay), and no skill of its 武魂 (its rings, 武魂真身, 武魂融合技), 自创魂技 or 融合技 — 血脉、魂骨、装备 skills, items, the
@@ -28648,6 +28672,7 @@ function conditionSubject(condition = {}, actor = {}, target = {}, context = {})
     matchFollowUp,
     armourReleaseOptions,
     armourUnreleasedStates,
+    wornArmourSight,
     spiritReleaseOptions,
     spiritUnreleasedStates,
     spiritUnreleased,
