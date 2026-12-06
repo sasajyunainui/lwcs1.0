@@ -2002,6 +2002,9 @@
       // 接战链 阶段 2e/2f: the agility pictured, and the bounds settled clashes and preemptions put on it.
       const pictureAgility = toward(combatBase * systemScale.agi * typical.agi * shapeOf('agi') * (systemCalib ? 1 : blend(name => systemAgilityCorrection(perceivedLevel, name))), bareTruth('agi', truePanel('agi'))) + gear('agi');
       const boundLow = Number(beliefState?.agilityBounds?.[id]?.lo) || 0, boundHigh = Number(beliefState?.agilityBounds?.[id]?.hi) || Infinity;
+      // 当前值按画面的有效上限（底子 + 看得见的状态）摆：观察到的比例是对有效上限量的。
+      const picturedPools = { sp_max: soulMax, men_max: spiritMax, vit_max: staminaMax, 状态效果: states };
+      const poolOf = (resource, share) => preview.readResourceMax(picturedPools, resource) * clamp(share, 0, 1);
       const projected = {
         id,
         name: preview.unitName(sourceUnit),
@@ -2023,11 +2026,11 @@
         hp,
         HP: hp,
         hp_max: hpMax,
-        sp: soulMax * clamp(resourceRatios.soul ?? unknownShare('sp'), 0, 1),
+        sp: poolOf('魂力', resourceRatios.soul ?? unknownShare('sp')),
         sp_max: soulMax,
-        men: spiritMax * clamp(resourceRatios.spirit ?? unknownShare('men'), 0, 1),
+        men: poolOf('精神力', resourceRatios.spirit ?? unknownShare('men')),
         men_max: spiritMax,
-        vit: staminaMax * clamp(resourceRatios.stamina ?? unknownShare('vit'), 0, 1),
+        vit: poolOf('体力', resourceRatios.stamina ?? unknownShare('vit')),
         vit_max: staminaMax,
         str: Math.max(1, toward(combatBase * systemScale.str * typical.str * shapeOf('str'), bareTruth('str', truePanel('str'))) + gear('str')),
         def: Math.max(1, toward(combatBase * systemScale.def * typical.def * shapeOf('def'), bareTruth('def', truePanel('def'))) + gear('def')),
