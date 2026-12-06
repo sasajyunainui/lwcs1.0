@@ -1,6 +1,6 @@
 /* 此文件由 Build_Runtime_Bundles.cjs 生成，禁止直接编辑。 */
 ;
-/* sources-sha256: MVU_Skill_Runtime.js:4dfe5bead895c8b65a4a7306f00747ea4cec44ef91b2772e3165f39fc89afaa8|MVU_Schema_Runtime.js:cf6bbb952a16f412411e16b62e1294bc4f9bcdb06886e4c8f6e7aac13f40a9ce|BattlePreview_Module.js:ee7d8a74d0b8828d4e083fa46e91fa710d835ffc486eab9d232a7a7e6aa86711|BehaviorDecisionPipeline_Module.js:c5bf45e392869a6ab1e0f7c46d9b3277f1517f3e7f090e7fdd8f58a360cb47f7|BattleDecision_Module.js:a05f1628a571188109b983ff4ad5d745d6b00cd6c2de734a7544b9af26e57518|BattleRuntime_Module.js:993c10aaa436a4c94a6bb420225635eab03b3ce96f185d8cb7b01581d947a7f0 */
+/* sources-sha256: MVU_Skill_Runtime.js:4dfe5bead895c8b65a4a7306f00747ea4cec44ef91b2772e3165f39fc89afaa8|MVU_Schema_Runtime.js:cf6bbb952a16f412411e16b62e1294bc4f9bcdb06886e4c8f6e7aac13f40a9ce|BattlePreview_Module.js:ee7d8a74d0b8828d4e083fa46e91fa710d835ffc486eab9d232a7a7e6aa86711|BehaviorDecisionPipeline_Module.js:c5bf45e392869a6ab1e0f7c46d9b3277f1517f3e7f090e7fdd8f58a360cb47f7|BattleDecision_Module.js:b7dab97734cb4779467d0f049fe9d0a5c684745798a50096b9642678ee70647a|BattleRuntime_Module.js:993c10aaa436a4c94a6bb420225635eab03b3ce96f185d8cb7b01581d947a7f0 */
 ;
 /* source: MVU_Skill_Runtime.js */
 // 从 MVU.js 机械拆分：技能机制注册表、技能生成、COST、预算、技能编译、基础属性与派生结算。
@@ -77452,6 +77452,9 @@ function conditionSubject(condition = {}, actor = {}, target = {}, context = {})
       // 接战链 阶段 2e/2f: the agility pictured, and the bounds settled clashes and preemptions put on it.
       const pictureAgility = toward(combatBase * systemScale.agi * typical.agi * shapeOf('agi') * (systemCalib ? 1 : blend(name => systemAgilityCorrection(perceivedLevel, name))), bareTruth('agi', truePanel('agi'))) + gear('agi');
       const boundLow = Number(beliefState?.agilityBounds?.[id]?.lo) || 0, boundHigh = Number(beliefState?.agilityBounds?.[id]?.hi) || Infinity;
+      // 当前值按画面的有效上限（底子 + 看得见的状态）摆：观察到的比例是对有效上限量的。
+      const picturedPools = { sp_max: soulMax, men_max: spiritMax, vit_max: staminaMax, 状态效果: states };
+      const poolOf = (resource, share) => preview.readResourceMax(picturedPools, resource) * clamp(share, 0, 1);
       const projected = {
         id,
         name: preview.unitName(sourceUnit),
@@ -77473,11 +77476,11 @@ function conditionSubject(condition = {}, actor = {}, target = {}, context = {})
         hp,
         HP: hp,
         hp_max: hpMax,
-        sp: soulMax * clamp(resourceRatios.soul ?? unknownShare('sp'), 0, 1),
+        sp: poolOf('魂力', resourceRatios.soul ?? unknownShare('sp')),
         sp_max: soulMax,
-        men: spiritMax * clamp(resourceRatios.spirit ?? unknownShare('men'), 0, 1),
+        men: poolOf('精神力', resourceRatios.spirit ?? unknownShare('men')),
         men_max: spiritMax,
-        vit: staminaMax * clamp(resourceRatios.stamina ?? unknownShare('vit'), 0, 1),
+        vit: poolOf('体力', resourceRatios.stamina ?? unknownShare('vit')),
         vit_max: staminaMax,
         str: Math.max(1, toward(combatBase * systemScale.str * typical.str * shapeOf('str'), bareTruth('str', truePanel('str'))) + gear('str')),
         def: Math.max(1, toward(combatBase * systemScale.def * typical.def * shapeOf('def'), bareTruth('def', truePanel('def'))) + gear('def')),
