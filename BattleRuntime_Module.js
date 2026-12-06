@@ -2434,6 +2434,11 @@
     invalidateRouteUnitHashes(combatData, [...ids]);
   }
 
+  // 连续行动给的接着动机会（grantId continuous:<actionId>）。grantType 会被下面的规整改成 FOLLOW_UP，不能用来认它。
+  function isContinuousActionGrant(node = {}) {
+    return /^continuous:/.test(String(node?.grantId || ''));
+  }
+
   function inferOpportunityGrantType(input = {}) {
     const explicit = String(input?.grantType || '').trim().toUpperCase();
     if (opportunityGrantTypes.includes(explicit)) return explicit;
@@ -20869,7 +20874,9 @@
               // first; a turn-ending action (defend, evade, pass) or a charged release ends the chain.
               const chainKind = String(shared.declaration?.actionKind || '').trim().toUpperCase();
               // A charged release (its 前摇 over the budget) ends the chain through chainWindup <= naturalActionBudget below.
-              const chainLink = node.actionRole === 'ACTIVE' && (node.nodeKind === 'ACTIVE' || node.grantType === 'CONTINUOUS_ACTION' ||
+              // 接着动机会认 grantId 前缀 continuous:（12-06 修）——队列入队按 opportunityGrantTypes 规整 grantType，CONTINUOUS_ACTION 不在表里、
+              // 被记成 FOLLOW_UP，原先按 grantType 判，接着动那一手结算时 chainLink 恒假：每回合只接得上一次（11-14 接通起就这样）。
+              const chainLink = node.actionRole === 'ACTIVE' && (node.nodeKind === 'ACTIVE' || isContinuousActionGrant(node) ||
                 node.nodeKind === 'PRIMARY_SETTLEMENT' && node?.state?.chainLink === true);
               // 控制后追击（用户 2026-11-14「被硬控后可以不看前摇直接追击普攻」「硬控+普攻（前摇为0）+技能」）: the strike that
               // follows a hard control takes no windup of the turn, so what the control left of the budget still carries a skill.
@@ -21815,7 +21822,7 @@
                   (node.nodeKind === 'ACTIVE' && node.actionRole === 'ACTIVE' ? naturalActionBudget - turnBudgetOf(actor, node) : 0),
                 chainDepth: Number(node?.state?.chainDepth || 0),
                 ...(node?.state?.breakoutOnly === true ? { breakout: true } : {}),
-                chainLink: node.actionRole === 'ACTIVE' && (node.nodeKind === 'ACTIVE' || node.grantType === 'CONTINUOUS_ACTION' || node?.state?.controlFollowUp === true),
+                chainLink: node.actionRole === 'ACTIVE' && (node.nodeKind === 'ACTIVE' || isContinuousActionGrant(node) || node?.state?.controlFollowUp === true),
                 ...(node?.state?.controlFollowUp === true ? { freeWindup: true } : {}),
                 // The strike backs of this exchange so far, this one included (接战链 阶段一: the next costs more, is caught less).
                 counterCounts: node.nodeKind === 'COUNTER'
