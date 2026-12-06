@@ -1,6 +1,6 @@
 /* 此文件由 Build_Runtime_Bundles.cjs 生成，禁止直接编辑。 */
 ;
-/* sources-sha256: MVU_Skill_Runtime.js:e488700073da0248d57d3a9b61675fc670486ff56f39e1996d869c313e241008|MVU_Schema_Runtime.js:75948db352c4b810fccc7e969fdb026b6ad19aef81b9e1d5287bc5b8280f0614|BattlePreview_Module.js:9a8ca5dbddac3ea77c51e90ef3cc780cbcc84c7203e4b3eb304ba971dab8baf2|BehaviorDecisionPipeline_Module.js:c5bf45e392869a6ab1e0f7c46d9b3277f1517f3e7f090e7fdd8f58a360cb47f7|BattleDecision_Module.js:f4a3447952ae8d79b23d2a83e2abdcb77e1db8b18cd1769855a15fcbcc512e2f|BattleRuntime_Module.js:993c10aaa436a4c94a6bb420225635eab03b3ce96f185d8cb7b01581d947a7f0 */
+/* sources-sha256: MVU_Skill_Runtime.js:4dfe5bead895c8b65a4a7306f00747ea4cec44ef91b2772e3165f39fc89afaa8|MVU_Schema_Runtime.js:cf6bbb952a16f412411e16b62e1294bc4f9bcdb06886e4c8f6e7aac13f40a9ce|BattlePreview_Module.js:ee7d8a74d0b8828d4e083fa46e91fa710d835ffc486eab9d232a7a7e6aa86711|BehaviorDecisionPipeline_Module.js:c5bf45e392869a6ab1e0f7c46d9b3277f1517f3e7f090e7fdd8f58a360cb47f7|BattleDecision_Module.js:a05f1628a571188109b983ff4ad5d745d6b00cd6c2de734a7544b9af26e57518|BattleRuntime_Module.js:993c10aaa436a4c94a6bb420225635eab03b3ce96f185d8cb7b01581d947a7f0 */
 ;
 /* source: MVU_Skill_Runtime.js */
 // 从 MVU.js 机械拆分：技能机制注册表、技能生成、COST、预算、技能编译、基础属性与派生结算。
@@ -440,6 +440,16 @@ function 读取斗铠材质特性属性_V1(斗铠 = {}) {
   const 特性 = 金属列表.flatMap(查特性);
   return 读取金属特性效果_V1(特性).属性;
 }
+// 一套斗铠是否齐全且可用：通用六件、战靴、战裙或双腿（内置角色按性别配 8 / 9 件）；另认十件以上全可用的记法。原先属性整套加成、飞行、
+// 温养都按十件判，内置角色整套永远算不齐（用户 2026-12-06 定按清单算）。
+function 判断斗铠成套_V1(部件表 = {}) {
+  const 表 = 部件表 && typeof 部件表 === 'object' ? 部件表 : {};
+  const 可用 = 部件 => !!部件 && !['未打造', '重创', '损毁', '报废', '不可用', '故障'].includes(String(部件.状态 || '').trim());
+  const 按清单 = ['头盔', '胸铠', '左肩', '右肩', '左臂', '右臂', '战靴'].every(名 => 可用(表[名])) && (可用(表.战裙) || (可用(表.左腿) && 可用(表.右腿)));
+  const 全部 = Object.values(表);
+  return 按清单 || (全部.length >= 10 && 全部.every(可用));
+}
+
 function 计算斗铠属性加成_V1(斗铠 = {}) {
   if (!(Number(斗铠?.等级 || 0) > 0)) {
     return { 属性加成: 创建空装备属性加成_V1(true), 已排异: false };
@@ -465,7 +475,7 @@ function 计算斗铠属性加成_V1(斗铠 = {}) {
 
   const 基准 = ArmorBaseStats[斗铠.等级] || ArmorBaseStats[1];
   const 平均品质 = 总品质 / 部件数;
-  let 倍率 = 部件数 === 10 ? 平均品质 : 0.05 * 平均品质 * 部件数;
+  let 倍率 = 部件数 === 10 || 判断斗铠成套_V1(斗铠?.部件) ? 平均品质 : 0.05 * 平均品质 * 部件数;
   const 已排异 = 部件数 > 1 && 读取装备品质档位_V1(最高品质) !== 读取装备品质档位_V1(最低品质);
   if (已排异) 倍率 *= 0.2;
 
@@ -2568,8 +2578,7 @@ function 读取旅行能力_V1(角色 = {}) {
   const 装备 = 角色?.装备 && typeof 角色.装备 === 'object' && !Array.isArray(角色.装备) ? 角色.装备 : {};
   const 斗铠 = 装备.斗铠 && typeof 装备.斗铠 === 'object' && !Array.isArray(装备.斗铠) ? 装备.斗铠 : {};
   const 机甲 = 装备.机甲 && typeof 装备.机甲 === 'object' && !Array.isArray(装备.机甲) ? 装备.机甲 : {};
-  const 斗铠部件 = Object.values(斗铠.部件 && typeof 斗铠.部件 === 'object' ? 斗铠.部件 : {});
-  const 斗铠完整 = 斗铠部件.length >= 10 && 斗铠部件.every(部件 => 部件 && !/未打造|重创|损毁|报废|不可用|故障/.test(String(部件.状态 || '')));
+  const 斗铠完整 = 判断斗铠成套_V1(斗铠.部件);
   const 机甲等级 = String(机甲.等级 || '无');
   const 机甲可用 = 机甲等级 !== '无'
     && 机甲.装备状态 === '已装备'
@@ -36945,8 +36954,7 @@ function 读取装备温养阶段_V1(角色 = {}, 目标 = '') {
 function 判断斗铠可温养_V1(斗铠 = {}) {
   if (!斗铠 || typeof 斗铠 !== 'object' || Array.isArray(斗铠)) return false;
   if (!(Number(斗铠.等级 || 0) >= 4) || String(斗铠.名称 || '无') === '无') return false;
-  const 部件 = Object.values(斗铠.部件 && typeof 斗铠.部件 === 'object' ? 斗铠.部件 : {});
-  return 部件.length >= 10 && 部件.every(项目 => 项目 && !['未打造', '重创', '损毁', '报废', '不可用', '故障'].includes(String(项目.状态 || '')));
+  return 判断斗铠成套_V1(斗铠.部件);
 }
 
 function 判断机甲可温养_V1(机甲 = {}) {
@@ -37141,18 +37149,30 @@ function 规范化显式天赋梯队_V1(天赋梯队 = '') {
 }
 
 const 反推天赋基准缓存_V1 = new Map();
-function 计算等级反推天赋梯队_V1(年龄 = 0, 等级 = 1, 生日 = '') {
+function 计算等级反推天赋梯队_V1(年龄 = 0, 等级 = 1, 生日 = '', 当前tick = null) {
     const 等级值 = Math.max(0, Number(等级 || 0) || 0);
     if (等级值 <= 0) return '天赋极差';
     // 基准等级是从 6 岁逐日模拟修炼算出来的；200 岁以后各档基准不再变化（11-19 实测 200/400/800 岁六档相同），
-    // 再往后只是空耗——千古清风等上万岁、没写天赋梯队的角色读档会卡几分钟。按 200 岁封顶，并按年龄缓存。
+    // 再往后只是空耗——千古清风等上万岁、没写天赋梯队的角色读档会卡几分钟。按 200 岁封顶，并按年龄+时代缓存。
     const 年龄值 = Math.min(200, Math.max(0, Number(年龄 || 0) || 0));
     const 档位列表 = ['劣等', '正常', '优秀', '天才', '顶级天才', '绝世妖孽'];
     const 生日值 = 年龄值 >= 200 ? '' : 生日; // 封顶后生日差的那几个月不影响基准，各人共用一份缓存
-    const 缓存键 = `${年龄值}|${生日值}`;
+    const 原始tick = 当前tick !== null && 当前tick !== undefined && 当前tick !== ''
+      ? 当前tick
+      : globalThis.__LWCS_SCHEMA_ACTIVE_DATA_ROOT_V1__?.world?.时间?.tick;
+    const 有效tick = 原始tick !== null && 原始tick !== undefined && 原始tick !== '' && Number.isFinite(Number(原始tick))
+      ? Number(原始tick)
+      : null;
+    let 时代标记 = 'default';
+    if (有效tick !== null) {
+      let 时代键 = '';
+      try { 时代键 = String(globalThis.__LWCS_LIBRARY_DATA_RUNTIME_V1__?.resolveEraAtTick?.(有效tick) || ''); } catch (e) {}
+      时代标记 = `${时代键 || 'tick'}:${Math.floor(有效tick / 518400)}`;
+    }
+    const 缓存键 = `${时代标记}|${年龄值}|${生日值}`;
     const 基准列表 = 反推天赋基准缓存_V1.get(缓存键) || 档位列表.map(档位 => ({
       档位,
-      基准等级: Number(计算初始化修为等级(档位, 年龄值, 1, 生日值)) || 1,
+      基准等级: Number(计算初始化修为等级(档位, 年龄值, 1, 生日值, 有效tick)) || 1,
     }));
     反推天赋基准缓存_V1.set(缓存键, 基准列表);
     const 基准组列表 = [];
@@ -37594,7 +37614,7 @@ function 规范化角色Schema_V1(char) {
       const 等级值 = Math.max(0, Number(char.属性?.等级 || 0) || 0);
       初始化魂灵预算倍率记录_V1.set(char, 1);
       if (!原始已有魂师结构) {
-        char.属性.天赋梯队 = 显式天赋梯队 || 计算等级反推天赋梯队_V1(char.属性.年龄, 等级值, char.属性.生日);
+        char.属性.天赋梯队 = 显式天赋梯队 || 计算等级反推天赋梯队_V1(char.属性.年龄, 等级值, char.属性.生日, globalThis.__LWCS_SCHEMA_ACTIVE_DATA_ROOT_V1__?.world?.时间?.tick ?? null);
         if (等级值 > 0 && !isNoSoulPowerTalentTier(char.属性.天赋梯队)) {
           填充默认训练加成_V1(char.属性, true);
           本轮初始化魂师面板 = true;
@@ -38604,6 +38624,7 @@ globalThis.__LWCS_MVU_SCHEMA_RUNTIME__ = {
   应用内置角色成长技能模板记录: 应用内置角色成长技能模板记录_V1,
   计算装备属性加成: 计算装备属性加成_V1,
   读取装备需求等级: 读取装备需求等级_V1,
+  判断斗铠成套: 判断斗铠成套_V1,
   解析角色超神器发挥比例: 解析角色超神器发挥比例_V1,
   按品质结算道具使用效果列表: 按品质结算道具使用效果列表_V1,
   应用永久属性提升: 应用永久属性提升_V1,
@@ -38627,6 +38648,7 @@ try {
       应用内置角色成长技能模板记录: 应用内置角色成长技能模板记录_V1,
       计算装备属性加成: 计算装备属性加成_V1,
       读取装备需求等级: 读取装备需求等级_V1,
+      判断斗铠成套: 判断斗铠成套_V1,
       解析角色超神器发挥比例: 解析角色超神器发挥比例_V1,
       按品质结算道具使用效果列表: 按品质结算道具使用效果列表_V1,
       应用永久属性提升: 应用永久属性提升_V1,
@@ -38652,6 +38674,7 @@ try {
       应用内置角色成长技能模板记录: 应用内置角色成长技能模板记录_V1,
       计算装备属性加成: 计算装备属性加成_V1,
       读取装备需求等级: 读取装备需求等级_V1,
+      判断斗铠成套: 判断斗铠成套_V1,
       解析角色超神器发挥比例: 解析角色超神器发挥比例_V1,
       按品质结算道具使用效果列表: 按品质结算道具使用效果列表_V1,
       应用永久属性提升: 应用永久属性提升_V1,
@@ -49160,14 +49183,10 @@ function conditionSubject(condition = {}, actor = {}, target = {}, context = {})
   // 对手眼里的斗铠 / 机甲（BattleDecision 信念重建，用户 2026-12-06）：看见一件能断定对方至少到它的穿戴需求等级（MVU_Schema_Runtime
   // 读取装备需求等级）；斗铠不成套下限再降 10。
   const ARMOUR_INCOMPLETE_LEVEL_CUT = 10;
-  // 成套：通用六件、战靴、战裙或双腿（MVU_Schema_Runtime 取内置角色斗铠部件列表）都在且能用；五、六字没记部件的按成套。
-  const ARMOUR_SET_PARTS = Object.freeze(['头盔', '胸铠', '左肩', '右肩', '左臂', '右臂', '战靴']);
-  const ARMOUR_UNUSABLE_PART = Object.freeze(['未打造', '重创', '损毁', '报废', '不可用', '故障']);
+  // 成套按 MVU_Skill_Runtime 判断斗铠成套（经 schema 运行时导出）；五、六字没记部件的按成套。
   function armourSetComplete(item = {}) {
-    const parts = item?.部件 && typeof item.部件 === 'object' ? item.部件 : {};
-    if (Number(item?.等级) >= 5 && !Object.keys(parts).length) return true;
-    const usable = name => !!parts[name] && !ARMOUR_UNUSABLE_PART.includes(String(parts[name].状态 || '').trim());
-    return ARMOUR_SET_PARTS.every(usable) && (usable('战裙') || (usable('左腿') && usable('右腿')));
+    if (Number(item?.等级) >= 5 && !Object.keys(item?.部件 || {}).length) return true;
+    return root.__LWCS_MVU_SCHEMA_RUNTIME__?.判断斗铠成套?.(item?.部件) !== false;
   }
   // 每件穿着的斗铠 / 机甲：放没放出来、给面板加多少、凭它能断定的等级下限（0 = 断定不了）。谁看得见由决策侧按声望门槛定。
   function wornArmourSight(unit = {}) {
@@ -49175,10 +49194,8 @@ function conditionSubject(condition = {}, actor = {}, target = {}, context = {})
       const item = wornArmour(unit, slot);
       const full = Number(root.__LWCS_MVU_SCHEMA_RUNTIME__?.读取装备需求等级?.(slot, item)) || 0;
       const cut = slot === '斗铠' && !armourSetComplete(item) ? ARMOUR_INCOMPLETE_LEVEL_CUT : 0;
-      const pending = unit?.状态效果?.[armourUnreleasedKey(slot)], released = armourReleaseState(unit, slot);
-      // menApplied：这件的未释放 / 释放状态现在给精神力上限加减了多少（readResourceMax 含状态修正，估底子时要扣出来）。
-      const menApplied = (Number(pending?.面板固定修正?.men_max) || 0) + (Number(released?.面板固定修正?.men_max) || 0);
-      return { slot, unreleased: !!pending && !released, panel: wornEquipmentPanelBonus(unit, slot), menApplied, levelFloor: full > 0 ? Math.max(1, full - cut) : 0 };
+      return { slot, unreleased: !!unit?.状态效果?.[armourUnreleasedKey(slot)] && !armourReleaseState(unit, slot),
+        panel: wornEquipmentPanelBonus(unit, slot), levelFloor: full > 0 ? Math.max(1, full - cut) : 0 };
     });
   }
   // 开武魂（信息模型 0a，用户 2026-11-17「开武魂前不能使用魂技，全属性减半」）: a unit with a 武魂 starts a battle with it
@@ -76547,21 +76564,25 @@ function conditionSubject(condition = {}, actor = {}, target = {}, context = {})
     return result;
   }
 
-  // hiddenArmour：对方眼里看不见的未释放装备槽位（armourSeenBy）。
-  function visibleStates(unit = {}, hiddenArmour = []) {
+  // hiddenArmour：对方眼里看不见的未释放装备槽位（armourSeenBy）。world：判「是否被维持绑着」用的局面（别人付费维持要看全场）。
+  function visibleStates(unit = {}, hiddenArmour = [], world = null) {
     const hpMax = Math.max(1, preview.readHpMax(unit));
-    return Object.values(unit?.状态效果 || {})
-      .filter(state =>
+    // 被维持的状态（规则 isSustainBoundCondition：不按回合数到期）。敌方状态在看到的局面里换了键、不带状态编号，维持载体对不上，
+    // 所以按真实局面判好只带一个标记过去（维持费数额不带）。
+    const sustained = (key, state) => state.__被维持 === true || !!root.__LWCS_BATTLE_RUNTIME__?.isSustainBoundCondition?.(unit, key, state, world);
+    return Object.entries(unit?.状态效果 || {})
+      .filter(([, state]) =>
         state &&
         typeof state === 'object' &&
         state?.隐藏 !== true &&
         state?.hidden !== true &&
         !(state.__装备未释放 && hiddenArmour.includes(state.__装备未释放))
       )
-      .map(state => {
+      .map(([key, state]) => {
         const shieldRatio =
           Math.max(0, Number(state?.shield_value || 0)) / hpMax;
         return {
+          ...(sustained(key, state) ? { sustained: true } : {}),
           name: String(
             state?.状态 || state?.状态名称 || '',
           ).trim(),
@@ -76697,7 +76718,7 @@ function conditionSubject(condition = {}, actor = {}, target = {}, context = {})
         publicUnitRole,
         strengthRange: armour?.floor > range[0] ? [armour.floor, Math.max(armour.floor, range[1])] : range,
         visibleSystem: String(unit?.系别 || unit?.type || unit?.第1武魂?.系别 || unit?.属性?.系别 || prior.visibleSystem || '').trim(),
-        visibleStates: visibleStates(unit, armour?.hidden),
+        visibleStates: visibleStates(unit, armour?.hidden, worldSnapshot),
         resources: allied ? {
           soul: ratio(unit, 'sp'),
           spirit: ratio(unit, 'men'),
@@ -76999,7 +77020,7 @@ function conditionSubject(condition = {}, actor = {}, target = {}, context = {})
     const seen = worn.filter(entry => !entry.unreleased || renowned);
     const total = list => list.reduce((sum, entry) => { for (const [key, value] of Object.entries(entry.panel)) sum[key] = (sum[key] || 0) + value; return sum; }, {});
     return { hidden: worn.filter(entry => !seen.includes(entry)).map(entry => entry.slot), bonus: total(worn), seenBonus: total(seen),
-      menApplied: worn.reduce((sum, entry) => sum + entry.menApplied, 0), floor: Math.max(0, ...seen.map(entry => entry.levelFloor)) };
+      floor: Math.max(0, ...seen.map(entry => entry.levelFloor)) };
   }
   // 共享视野（精神共享类，用户 11-22「除了提高命中和闪避外，上面说的也一起接上」）：持有者之间看破立即互通（seenThroughBy），看破骗招、
   // 看穿来招时精神力优势按本方持有者里最高的那份算（linkedSenseEdge：施放者的精神探测分给队友）。
@@ -77398,9 +77419,11 @@ function conditionSubject(condition = {}, actor = {}, target = {}, context = {})
         if (resource === 'vit' && Number.isFinite(truth)) return truth;
         const start = Number.isFinite(seenShare[resource]) ? seenShare[resource] : Number.isFinite(own) ? own : 0.5;
         return senses && Number.isFinite(truth) ? truth : toward(start, truth); };
-      const soulMax = toward(baseStats.sp_max * typical.sp_max, preview.readResourceMax(sourceUnit, '魂力'));
-      const spiritMax = toward(baseStats.men_max * typical.men_max * shapeOf('men_max'), bareTruth('men_max', preview.readResourceMax(sourceUnit, '精神力') - armour.menApplied)) + gear('men_max');
-      const staminaMax = toward(baseStats.vit_max * typical.vit_max, preview.readResourceMax(sourceUnit, '体力'));
+      // 资源上限的真值按不带状态的底子读：readResourceMax 含状态面板修正，看得见的状态在画面单位上会再算一次。
+      const stateless = { ...sourceUnit, 状态效果: {} }, bareMax = resource => preview.readResourceMax(stateless, resource);
+      const soulMax = toward(baseStats.sp_max * typical.sp_max, bareMax('魂力'));
+      const spiritMax = toward(baseStats.men_max * typical.men_max * shapeOf('men_max'), bareTruth('men_max', bareMax('精神力'))) + gear('men_max');
+      const staminaMax = toward(baseStats.vit_max * typical.vit_max, bareMax('体力'));
       // 应对时顺带开武魂: an enemy that has not hidden its 武魂 meets a move released (spiritOpensOnAnswer).
       const states = Object.fromEntries((beliefUnit.visibleStates || []).filter(state => !(String(state?.name || '').trim() === '武魂未释放' && spiritOpensOnAnswer(sourceUnit))).map((state, index) => [`visible:${id}:${index}`, {
         状态: String(state?.name || '').trim(),
@@ -77415,6 +77438,7 @@ function conditionSubject(condition = {}, actor = {}, target = {}, context = {})
         ...(state?.panelFixed ? { 面板固定修正: cloneValue(state.panelFixed) } : {}),
         ...(state?.equipmentPassive === true ? { __equipmentPassiveState: true } : {}),
         ...(state?.fresh === true ? { __本回合新附加: true } : {}),
+        ...(state?.sustained === true ? { __被维持: true } : {}),
         ...(state?.lifeValue !== undefined ? { 数值: cloneValue(state.lifeValue), 资源: ['生命'] } : {}),
         __previewApplicationProbability: clamp(Number(state?.applicationProbability ?? 1), 0, 1),
         ...(Number(state?.shieldRatio || 0) > 1e-12

@@ -1,6 +1,6 @@
 /* 此文件由 Build_Runtime_Bundles.cjs 生成，禁止直接编辑。 */
 ;
-/* sources-sha256: LWCS_Location_Path.js:d483d4dfbbe0ae338fc379acba9fb7b6a2cdeedb16573650dd58930ab08dd205|LWCS_TT_AutoUpdate_Debug.js:eac053d8254946452ab7dd84782ebd3ef6051da9fdd2cbcff5318e5d22f8847e|LibraryData_Runtime.js:a8f55edd713acefed4d512e30d983ba9d357d8a4eeb21256e407c1311418b864|EraDataRegistry.js:74d280273114bcbb92a05015205f71fd35407f122a8fd4c03d36262bd7b3cc85|EraCurrencyRegistry.js:0f525f04cde0a09165467dfb60a6235d3c6533c0d19cb19042ecec23b0bc29d6|TimelineRuntime.js:bd39c241a145f01e315010128d4924f32f4aacf72dd3f7eec83bce8cd770c7c8|EraRuntime_Integration.js:afa433280c1eb9d514a0efd9d4cd570ea48dae7d6e03bc83f2c43360723ecca2|EraCultivation_Runtime.js:5bd9512ab59721fe7b2ce4f84c6af4f3c52375514db8bab552886b4a207bc129|IntelEvents.js:d208d9f02be49b17373093bc02609b36739ce9556e8cc0763f6e7c55cafe61e6|MVU_Skill_Runtime.js:e488700073da0248d57d3a9b61675fc670486ff56f39e1996d869c313e241008|MVU_Schema_Runtime.js:75948db352c4b810fccc7e969fdb026b6ad19aef81b9e1d5287bc5b8280f0614|MVU_Competition_Runtime.js:19b01728fafb9359d7e6dc713d3dca2d96a29474fef1b66531b78ce7507376fc|MVU_Runtime_View.js:9146e58c1f1cedba35df8048c00721d36c3a0657078c624d37becb640057313c */
+/* sources-sha256: LWCS_Location_Path.js:d483d4dfbbe0ae338fc379acba9fb7b6a2cdeedb16573650dd58930ab08dd205|LWCS_TT_AutoUpdate_Debug.js:eac053d8254946452ab7dd84782ebd3ef6051da9fdd2cbcff5318e5d22f8847e|LibraryData_Runtime.js:a8f55edd713acefed4d512e30d983ba9d357d8a4eeb21256e407c1311418b864|EraDataRegistry.js:74d280273114bcbb92a05015205f71fd35407f122a8fd4c03d36262bd7b3cc85|EraCurrencyRegistry.js:0f525f04cde0a09165467dfb60a6235d3c6533c0d19cb19042ecec23b0bc29d6|TimelineRuntime.js:bd39c241a145f01e315010128d4924f32f4aacf72dd3f7eec83bce8cd770c7c8|EraRuntime_Integration.js:afa433280c1eb9d514a0efd9d4cd570ea48dae7d6e03bc83f2c43360723ecca2|EraCultivation_Runtime.js:5bd9512ab59721fe7b2ce4f84c6af4f3c52375514db8bab552886b4a207bc129|IntelEvents.js:d208d9f02be49b17373093bc02609b36739ce9556e8cc0763f6e7c55cafe61e6|MVU_Skill_Runtime.js:4dfe5bead895c8b65a4a7306f00747ea4cec44ef91b2772e3165f39fc89afaa8|MVU_Schema_Runtime.js:cf6bbb952a16f412411e16b62e1294bc4f9bcdb06886e4c8f6e7aac13f40a9ce|MVU_Competition_Runtime.js:19b01728fafb9359d7e6dc713d3dca2d96a29474fef1b66531b78ce7507376fc|MVU_Runtime_View.js:9146e58c1f1cedba35df8048c00721d36c3a0657078c624d37becb640057313c */
 ;
 /* source: LWCS_Location_Path.js */
 /* LWCS 地点路径：存档地点树的共用解析（交易模块、桥接、座舱共用） */
@@ -5220,6 +5220,16 @@ function 读取斗铠材质特性属性_V1(斗铠 = {}) {
   const 特性 = 金属列表.flatMap(查特性);
   return 读取金属特性效果_V1(特性).属性;
 }
+// 一套斗铠是否齐全且可用：通用六件、战靴、战裙或双腿（内置角色按性别配 8 / 9 件）；另认十件以上全可用的记法。原先属性整套加成、飞行、
+// 温养都按十件判，内置角色整套永远算不齐（用户 2026-12-06 定按清单算）。
+function 判断斗铠成套_V1(部件表 = {}) {
+  const 表 = 部件表 && typeof 部件表 === 'object' ? 部件表 : {};
+  const 可用 = 部件 => !!部件 && !['未打造', '重创', '损毁', '报废', '不可用', '故障'].includes(String(部件.状态 || '').trim());
+  const 按清单 = ['头盔', '胸铠', '左肩', '右肩', '左臂', '右臂', '战靴'].every(名 => 可用(表[名])) && (可用(表.战裙) || (可用(表.左腿) && 可用(表.右腿)));
+  const 全部 = Object.values(表);
+  return 按清单 || (全部.length >= 10 && 全部.every(可用));
+}
+
 function 计算斗铠属性加成_V1(斗铠 = {}) {
   if (!(Number(斗铠?.等级 || 0) > 0)) {
     return { 属性加成: 创建空装备属性加成_V1(true), 已排异: false };
@@ -5245,7 +5255,7 @@ function 计算斗铠属性加成_V1(斗铠 = {}) {
 
   const 基准 = ArmorBaseStats[斗铠.等级] || ArmorBaseStats[1];
   const 平均品质 = 总品质 / 部件数;
-  let 倍率 = 部件数 === 10 ? 平均品质 : 0.05 * 平均品质 * 部件数;
+  let 倍率 = 部件数 === 10 || 判断斗铠成套_V1(斗铠?.部件) ? 平均品质 : 0.05 * 平均品质 * 部件数;
   const 已排异 = 部件数 > 1 && 读取装备品质档位_V1(最高品质) !== 读取装备品质档位_V1(最低品质);
   if (已排异) 倍率 *= 0.2;
 
@@ -7348,8 +7358,7 @@ function 读取旅行能力_V1(角色 = {}) {
   const 装备 = 角色?.装备 && typeof 角色.装备 === 'object' && !Array.isArray(角色.装备) ? 角色.装备 : {};
   const 斗铠 = 装备.斗铠 && typeof 装备.斗铠 === 'object' && !Array.isArray(装备.斗铠) ? 装备.斗铠 : {};
   const 机甲 = 装备.机甲 && typeof 装备.机甲 === 'object' && !Array.isArray(装备.机甲) ? 装备.机甲 : {};
-  const 斗铠部件 = Object.values(斗铠.部件 && typeof 斗铠.部件 === 'object' ? 斗铠.部件 : {});
-  const 斗铠完整 = 斗铠部件.length >= 10 && 斗铠部件.every(部件 => 部件 && !/未打造|重创|损毁|报废|不可用|故障/.test(String(部件.状态 || '')));
+  const 斗铠完整 = 判断斗铠成套_V1(斗铠.部件);
   const 机甲等级 = String(机甲.等级 || '无');
   const 机甲可用 = 机甲等级 !== '无'
     && 机甲.装备状态 === '已装备'
@@ -41725,8 +41734,7 @@ function 读取装备温养阶段_V1(角色 = {}, 目标 = '') {
 function 判断斗铠可温养_V1(斗铠 = {}) {
   if (!斗铠 || typeof 斗铠 !== 'object' || Array.isArray(斗铠)) return false;
   if (!(Number(斗铠.等级 || 0) >= 4) || String(斗铠.名称 || '无') === '无') return false;
-  const 部件 = Object.values(斗铠.部件 && typeof 斗铠.部件 === 'object' ? 斗铠.部件 : {});
-  return 部件.length >= 10 && 部件.every(项目 => 项目 && !['未打造', '重创', '损毁', '报废', '不可用', '故障'].includes(String(项目.状态 || '')));
+  return 判断斗铠成套_V1(斗铠.部件);
 }
 
 function 判断机甲可温养_V1(机甲 = {}) {
@@ -41921,18 +41929,30 @@ function 规范化显式天赋梯队_V1(天赋梯队 = '') {
 }
 
 const 反推天赋基准缓存_V1 = new Map();
-function 计算等级反推天赋梯队_V1(年龄 = 0, 等级 = 1, 生日 = '') {
+function 计算等级反推天赋梯队_V1(年龄 = 0, 等级 = 1, 生日 = '', 当前tick = null) {
     const 等级值 = Math.max(0, Number(等级 || 0) || 0);
     if (等级值 <= 0) return '天赋极差';
     // 基准等级是从 6 岁逐日模拟修炼算出来的；200 岁以后各档基准不再变化（11-19 实测 200/400/800 岁六档相同），
-    // 再往后只是空耗——千古清风等上万岁、没写天赋梯队的角色读档会卡几分钟。按 200 岁封顶，并按年龄缓存。
+    // 再往后只是空耗——千古清风等上万岁、没写天赋梯队的角色读档会卡几分钟。按 200 岁封顶，并按年龄+时代缓存。
     const 年龄值 = Math.min(200, Math.max(0, Number(年龄 || 0) || 0));
     const 档位列表 = ['劣等', '正常', '优秀', '天才', '顶级天才', '绝世妖孽'];
     const 生日值 = 年龄值 >= 200 ? '' : 生日; // 封顶后生日差的那几个月不影响基准，各人共用一份缓存
-    const 缓存键 = `${年龄值}|${生日值}`;
+    const 原始tick = 当前tick !== null && 当前tick !== undefined && 当前tick !== ''
+      ? 当前tick
+      : globalThis.__LWCS_SCHEMA_ACTIVE_DATA_ROOT_V1__?.world?.时间?.tick;
+    const 有效tick = 原始tick !== null && 原始tick !== undefined && 原始tick !== '' && Number.isFinite(Number(原始tick))
+      ? Number(原始tick)
+      : null;
+    let 时代标记 = 'default';
+    if (有效tick !== null) {
+      let 时代键 = '';
+      try { 时代键 = String(globalThis.__LWCS_LIBRARY_DATA_RUNTIME_V1__?.resolveEraAtTick?.(有效tick) || ''); } catch (e) {}
+      时代标记 = `${时代键 || 'tick'}:${Math.floor(有效tick / 518400)}`;
+    }
+    const 缓存键 = `${时代标记}|${年龄值}|${生日值}`;
     const 基准列表 = 反推天赋基准缓存_V1.get(缓存键) || 档位列表.map(档位 => ({
       档位,
-      基准等级: Number(计算初始化修为等级(档位, 年龄值, 1, 生日值)) || 1,
+      基准等级: Number(计算初始化修为等级(档位, 年龄值, 1, 生日值, 有效tick)) || 1,
     }));
     反推天赋基准缓存_V1.set(缓存键, 基准列表);
     const 基准组列表 = [];
@@ -42374,7 +42394,7 @@ function 规范化角色Schema_V1(char) {
       const 等级值 = Math.max(0, Number(char.属性?.等级 || 0) || 0);
       初始化魂灵预算倍率记录_V1.set(char, 1);
       if (!原始已有魂师结构) {
-        char.属性.天赋梯队 = 显式天赋梯队 || 计算等级反推天赋梯队_V1(char.属性.年龄, 等级值, char.属性.生日);
+        char.属性.天赋梯队 = 显式天赋梯队 || 计算等级反推天赋梯队_V1(char.属性.年龄, 等级值, char.属性.生日, globalThis.__LWCS_SCHEMA_ACTIVE_DATA_ROOT_V1__?.world?.时间?.tick ?? null);
         if (等级值 > 0 && !isNoSoulPowerTalentTier(char.属性.天赋梯队)) {
           填充默认训练加成_V1(char.属性, true);
           本轮初始化魂师面板 = true;
@@ -43384,6 +43404,7 @@ globalThis.__LWCS_MVU_SCHEMA_RUNTIME__ = {
   应用内置角色成长技能模板记录: 应用内置角色成长技能模板记录_V1,
   计算装备属性加成: 计算装备属性加成_V1,
   读取装备需求等级: 读取装备需求等级_V1,
+  判断斗铠成套: 判断斗铠成套_V1,
   解析角色超神器发挥比例: 解析角色超神器发挥比例_V1,
   按品质结算道具使用效果列表: 按品质结算道具使用效果列表_V1,
   应用永久属性提升: 应用永久属性提升_V1,
@@ -43407,6 +43428,7 @@ try {
       应用内置角色成长技能模板记录: 应用内置角色成长技能模板记录_V1,
       计算装备属性加成: 计算装备属性加成_V1,
       读取装备需求等级: 读取装备需求等级_V1,
+      判断斗铠成套: 判断斗铠成套_V1,
       解析角色超神器发挥比例: 解析角色超神器发挥比例_V1,
       按品质结算道具使用效果列表: 按品质结算道具使用效果列表_V1,
       应用永久属性提升: 应用永久属性提升_V1,
@@ -43432,6 +43454,7 @@ try {
       应用内置角色成长技能模板记录: 应用内置角色成长技能模板记录_V1,
       计算装备属性加成: 计算装备属性加成_V1,
       读取装备需求等级: 读取装备需求等级_V1,
+      判断斗铠成套: 判断斗铠成套_V1,
       解析角色超神器发挥比例: 解析角色超神器发挥比例_V1,
       按品质结算道具使用效果列表: 按品质结算道具使用效果列表_V1,
       应用永久属性提升: 应用永久属性提升_V1,
