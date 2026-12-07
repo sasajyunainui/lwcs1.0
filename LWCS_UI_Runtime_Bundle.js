@@ -1,6 +1,6 @@
 /* 此文件由 Build_Runtime_Bundles.cjs 生成，禁止直接编辑。 */
 ;
-/* sources-sha256: LWCS_Location_Path.js:d483d4dfbbe0ae338fc379acba9fb7b6a2cdeedb16573650dd58930ab08dd205|LWCS_Message_Semantics.js:e5f1994102ba6f4952bcb26b7738625c71017973f2394702fc741fcb512c074a|LWCS_Host_Compatibility.js:79f8a996a913b1ebd6f50fdbd3e11653e67142c69ddfda4e46f8ac55b7e8a608|LWCS_TT_AutoUpdate_Debug.js:eac053d8254946452ab7dd84782ebd3ef6051da9fdd2cbcff5318e5d22f8847e|LWCS_Database_Adapter.js:bd356163d184e6a6190653498cdc4e7f869cc218300cda0b611dfd26ec3c572a|mvu_logic_bridge.js:83935194f91e7e44e4fadf3e67b5cfeb869ec6758a87af9a99d18aee079ea819|cockpit/designer-model.js:09c05123dece0cb7693eb567a26e8f0355e684bee918995e2fc989c78e80f112|cockpit/locations.js:643eb8e5b8825c411b5467585e53e126be2f27cd4bf7ce247fe292a085a1ccf7|cockpit/cockpit.js:3918de44bc55238469a281fd0110d658159a97e0dc087f0e5f13c614b414d141|cockpit/pages-role.js:27bf5ed939a8ef0de80a10bb5a6c2114c41cd6f6ce0d8344d37fbfec3b95a0eb|cockpit/designer-sim.js:17f7d4c4048c846074f0ef7c06050b2addd43616466175bd38c370bc00c8dde4|cockpit/designer-ui.js:3186f2fe7ee869fba3ae8c23982d2557a0128152974a1f2763b82690b6be954b|cockpit/pages-ability.js:ea8009c57ae78294a2cd950b702533ac77b0f0c0c8979f0628ac07cf2dcfd710|cockpit/pages-supplies.js:4a0c021d1c0b4e4038dafb49ce66259c6d7230e0ba28cadbb23f833d01b7dfd5|cockpit/pages-map.js:af5f7b677e110ae261456d28dada635e23967a18104ea09ee189bc2961ba44d0|cockpit/pages-world.js:14f0089a4d639c1aa625e70295bd5fba84299910f5f7cfe26747547d47adac82|cockpit/pages-terminal.js:8aabecf5ea039b0619e36c13bbb6f2b7b2053e8d730c69cf90b8ff1f6adb6af1|TradeUI_Module.js:c0421946e544aa53bc6035e4787ae28e391fa0281d47dd971eb0fb8a879ede74|ProfessionUI_Module.js:ba25aa1b65bb9da7020e3730ee57b7ecb92d06cdad338293cb5cb43ccb541afa|CompetitionPrivilegeUI_Module.js:8f21922d81f3b5b5de09a7e109ed8ad2978495b3910d5a2fb57274736174eca2|BattlePreview_Module.js:c1a8f4099c4fc7725f7d85d9d629fdb515648e604c888f6a6b453c857d0a1597|BehaviorDecisionPipeline_Module.js:c5bf45e392869a6ab1e0f7c46d9b3277f1517f3e7f090e7fdd8f58a360cb47f7|BattleDecision_Module.js:203e3f647061876cbc11a4f6ae4a68b01f7f47609a1372c27ea5d09994567561|BattleRuntime_Module.js:ad4d5360fe18b6add8bfab6a13541ddfd7bc463ef5c05c465a38c5cce71d062e|BattleReport_Module.js:5180646c2ec2181c37cad410f5df337de042e9fae7321a854872f2a2c67bdbf2|BattleUI_Module.js:6f358d0c235918eee9ae8e74d17527acf455973006e8c173f25527ac07cc5256|Database_Module.js:8d26f2b0aa9d71f29415d5e2b75dce414eeadb9918d10e36db49d54d6829f60f */
+/* sources-sha256: LWCS_Location_Path.js:d483d4dfbbe0ae338fc379acba9fb7b6a2cdeedb16573650dd58930ab08dd205|LWCS_Message_Semantics.js:e5f1994102ba6f4952bcb26b7738625c71017973f2394702fc741fcb512c074a|LWCS_Host_Compatibility.js:79f8a996a913b1ebd6f50fdbd3e11653e67142c69ddfda4e46f8ac55b7e8a608|LWCS_TT_AutoUpdate_Debug.js:eac053d8254946452ab7dd84782ebd3ef6051da9fdd2cbcff5318e5d22f8847e|LWCS_Database_Adapter.js:bd356163d184e6a6190653498cdc4e7f869cc218300cda0b611dfd26ec3c572a|mvu_logic_bridge.js:83935194f91e7e44e4fadf3e67b5cfeb869ec6758a87af9a99d18aee079ea819|cockpit/designer-model.js:09c05123dece0cb7693eb567a26e8f0355e684bee918995e2fc989c78e80f112|cockpit/locations.js:643eb8e5b8825c411b5467585e53e126be2f27cd4bf7ce247fe292a085a1ccf7|cockpit/cockpit.js:3918de44bc55238469a281fd0110d658159a97e0dc087f0e5f13c614b414d141|cockpit/pages-role.js:27bf5ed939a8ef0de80a10bb5a6c2114c41cd6f6ce0d8344d37fbfec3b95a0eb|cockpit/designer-sim.js:17f7d4c4048c846074f0ef7c06050b2addd43616466175bd38c370bc00c8dde4|cockpit/designer-ui.js:3186f2fe7ee869fba3ae8c23982d2557a0128152974a1f2763b82690b6be954b|cockpit/pages-ability.js:ea8009c57ae78294a2cd950b702533ac77b0f0c0c8979f0628ac07cf2dcfd710|cockpit/pages-supplies.js:4a0c021d1c0b4e4038dafb49ce66259c6d7230e0ba28cadbb23f833d01b7dfd5|cockpit/pages-map.js:af5f7b677e110ae261456d28dada635e23967a18104ea09ee189bc2961ba44d0|cockpit/pages-world.js:14f0089a4d639c1aa625e70295bd5fba84299910f5f7cfe26747547d47adac82|cockpit/pages-terminal.js:8aabecf5ea039b0619e36c13bbb6f2b7b2053e8d730c69cf90b8ff1f6adb6af1|TradeUI_Module.js:c0421946e544aa53bc6035e4787ae28e391fa0281d47dd971eb0fb8a879ede74|ProfessionUI_Module.js:ba25aa1b65bb9da7020e3730ee57b7ecb92d06cdad338293cb5cb43ccb541afa|CompetitionPrivilegeUI_Module.js:8f21922d81f3b5b5de09a7e109ed8ad2978495b3910d5a2fb57274736174eca2|BattlePreview_Module.js:c1a8f4099c4fc7725f7d85d9d629fdb515648e604c888f6a6b453c857d0a1597|BehaviorDecisionPipeline_Module.js:c5bf45e392869a6ab1e0f7c46d9b3277f1517f3e7f090e7fdd8f58a360cb47f7|BattleDecision_Module.js:203e3f647061876cbc11a4f6ae4a68b01f7f47609a1372c27ea5d09994567561|BattleRuntime_Module.js:ed683f8628cf069c0770c8212fbf9bebe0b0cd009a6afcdfd186c9b876041e35|BattleReport_Module.js:5180646c2ec2181c37cad410f5df337de042e9fae7321a854872f2a2c67bdbf2|BattleUI_Module.js:6f358d0c235918eee9ae8e74d17527acf455973006e8c173f25527ac07cc5256|Database_Module.js:8d26f2b0aa9d71f29415d5e2b75dce414eeadb9918d10e36db49d54d6829f60f */
 ;
 /* source: LWCS_Location_Path.js */
 /* LWCS 地点路径：存档地点树的共用解析（交易模块、桥接、座舱共用） */
@@ -132928,18 +132928,16 @@ function conditionSubject(condition = {}, actor = {}, target = {}, context = {})
       // twelve-node cap that rejects valid generated 3v3 effect graphs.
       previewBudget: { maxNodes: 64 },
       settleStateEndRisks: false,
+      // 命中和成功率都已由正式结算掷过（executeResolvedEffect 的主效果判命中与 sampleEffectOutcome）：提交的目标落满，掷输的记 0。
+      // 不写满的话预演会再按命中率打一次折——这里每个效果单独装成一招，副效果在预演里也会被当成主效果判命中。
       forcedApplicationProbabilityByEffect: Object.fromEntries(
-        outcomeSamples.map(sample => [
-          [
-            String(
-              committedEffect?.effectId ||
-              committedEffect?.效果ID ||
-              committedEffectId
-            ).trim(),
-            String(sample?.targetId || '').trim(),
-          ].join('|'),
-          sample?.succeeded === true ? 1 : 0,
-        ]).filter(([key]) => key !== '|'),
+        [
+          ...[actorId, ...settledTargetIds].map(targetId => [targetId, 1]),
+          ...outcomeSamples.map(sample => [String(sample?.targetId || '').trim(), sample?.succeeded === true ? 1 : 0]),
+        ].filter(([targetId]) => targetId).map(([targetId, value]) => [
+          [String(committedEffect?.effectId || committedEffect?.效果ID || committedEffectId).trim(), targetId].join('|'),
+          value,
+        ]),
       ),
       ...(timeWindowSourceEffect ? { resolvedTimeWindow: { targetIds: settledTargetIds, sourceEffect: timeWindowSourceEffect } } : {}),
       battleIntent: { mode: String(combatData?.战斗意图 || '').trim(), objectives: combatData?.胜负条件 || {} },
@@ -135326,7 +135324,10 @@ function conditionSubject(condition = {}, actor = {}, target = {}, context = {})
           effect?.成功率 !== undefined ||
           effect?.触发概率 !== undefined;
         // 位移重做: 换位拉敌方要按修为压制判定成功（sampleEffectOutcome 里的 positionSwapSuccessMultiplier），写没写 成功率 都要抽。
-        const previewCommitSamples = hasOwnProbability || (prototype === '位移执行' && /换位/.test(String(effect?.位移类型 || '')))
+        // 成功率随属性浮动（影响方向 含 成功率）而没写固定值的效果同样要抽，否则会按分数概率落地。
+        const needsRoll = hasOwnProbability || (prototype === '位移执行' && /换位/.test(String(effect?.位移类型 || ''))) ||
+          previewTargets.some(target => (previewRuntime.stateApplicationProbabilityMultiplier?.(target, effect, actor) ?? 1) < 1 - 1e-12);
+        const previewCommitSamples = needsRoll
           ? (prototype === '资源转移' && effect.资源转移方式 === '均分'
               ? previewTargets.slice(0, 1) : previewTargets).map(target => sampleEffectOutcome({
               effect,

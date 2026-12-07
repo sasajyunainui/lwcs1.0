@@ -1,6 +1,6 @@
 /* 此文件由 Build_Runtime_Bundles.cjs 生成，禁止直接编辑。 */
 ;
-/* sources-sha256: LWCS_Location_Path.js:d483d4dfbbe0ae338fc379acba9fb7b6a2cdeedb16573650dd58930ab08dd205|TradeUI_Module.js:c0421946e544aa53bc6035e4787ae28e391fa0281d47dd971eb0fb8a879ede74|ProfessionUI_Module.js:ba25aa1b65bb9da7020e3730ee57b7ecb92d06cdad338293cb5cb43ccb541afa|CompetitionPrivilegeUI_Module.js:8f21922d81f3b5b5de09a7e109ed8ad2978495b3910d5a2fb57274736174eca2|BattlePreview_Module.js:c1a8f4099c4fc7725f7d85d9d629fdb515648e604c888f6a6b453c857d0a1597|BehaviorDecisionPipeline_Module.js:c5bf45e392869a6ab1e0f7c46d9b3277f1517f3e7f090e7fdd8f58a360cb47f7|BattleDecision_Module.js:203e3f647061876cbc11a4f6ae4a68b01f7f47609a1372c27ea5d09994567561|BattleRuntime_Module.js:ad4d5360fe18b6add8bfab6a13541ddfd7bc463ef5c05c465a38c5cce71d062e|BattleReport_Module.js:5180646c2ec2181c37cad410f5df337de042e9fae7321a854872f2a2c67bdbf2|BattleUI_Module.js:6f358d0c235918eee9ae8e74d17527acf455973006e8c173f25527ac07cc5256 */
+/* sources-sha256: LWCS_Location_Path.js:d483d4dfbbe0ae338fc379acba9fb7b6a2cdeedb16573650dd58930ab08dd205|TradeUI_Module.js:c0421946e544aa53bc6035e4787ae28e391fa0281d47dd971eb0fb8a879ede74|ProfessionUI_Module.js:ba25aa1b65bb9da7020e3730ee57b7ecb92d06cdad338293cb5cb43ccb541afa|CompetitionPrivilegeUI_Module.js:8f21922d81f3b5b5de09a7e109ed8ad2978495b3910d5a2fb57274736174eca2|BattlePreview_Module.js:c1a8f4099c4fc7725f7d85d9d629fdb515648e604c888f6a6b453c857d0a1597|BehaviorDecisionPipeline_Module.js:c5bf45e392869a6ab1e0f7c46d9b3277f1517f3e7f090e7fdd8f58a360cb47f7|BattleDecision_Module.js:203e3f647061876cbc11a4f6ae4a68b01f7f47609a1372c27ea5d09994567561|BattleRuntime_Module.js:ed683f8628cf069c0770c8212fbf9bebe0b0cd009a6afcdfd186c9b876041e35|BattleReport_Module.js:5180646c2ec2181c37cad410f5df337de042e9fae7321a854872f2a2c67bdbf2|BattleUI_Module.js:6f358d0c235918eee9ae8e74d17527acf455973006e8c173f25527ac07cc5256 */
 ;
 /* source: LWCS_Location_Path.js */
 /* LWCS 地点路径：存档地点树的共用解析（交易模块、桥接、座舱共用） */
@@ -78010,18 +78010,16 @@ function conditionSubject(condition = {}, actor = {}, target = {}, context = {})
       // twelve-node cap that rejects valid generated 3v3 effect graphs.
       previewBudget: { maxNodes: 64 },
       settleStateEndRisks: false,
+      // 命中和成功率都已由正式结算掷过（executeResolvedEffect 的主效果判命中与 sampleEffectOutcome）：提交的目标落满，掷输的记 0。
+      // 不写满的话预演会再按命中率打一次折——这里每个效果单独装成一招，副效果在预演里也会被当成主效果判命中。
       forcedApplicationProbabilityByEffect: Object.fromEntries(
-        outcomeSamples.map(sample => [
-          [
-            String(
-              committedEffect?.effectId ||
-              committedEffect?.效果ID ||
-              committedEffectId
-            ).trim(),
-            String(sample?.targetId || '').trim(),
-          ].join('|'),
-          sample?.succeeded === true ? 1 : 0,
-        ]).filter(([key]) => key !== '|'),
+        [
+          ...[actorId, ...settledTargetIds].map(targetId => [targetId, 1]),
+          ...outcomeSamples.map(sample => [String(sample?.targetId || '').trim(), sample?.succeeded === true ? 1 : 0]),
+        ].filter(([targetId]) => targetId).map(([targetId, value]) => [
+          [String(committedEffect?.effectId || committedEffect?.效果ID || committedEffectId).trim(), targetId].join('|'),
+          value,
+        ]),
       ),
       ...(timeWindowSourceEffect ? { resolvedTimeWindow: { targetIds: settledTargetIds, sourceEffect: timeWindowSourceEffect } } : {}),
       battleIntent: { mode: String(combatData?.战斗意图 || '').trim(), objectives: combatData?.胜负条件 || {} },
@@ -80408,7 +80406,10 @@ function conditionSubject(condition = {}, actor = {}, target = {}, context = {})
           effect?.成功率 !== undefined ||
           effect?.触发概率 !== undefined;
         // 位移重做: 换位拉敌方要按修为压制判定成功（sampleEffectOutcome 里的 positionSwapSuccessMultiplier），写没写 成功率 都要抽。
-        const previewCommitSamples = hasOwnProbability || (prototype === '位移执行' && /换位/.test(String(effect?.位移类型 || '')))
+        // 成功率随属性浮动（影响方向 含 成功率）而没写固定值的效果同样要抽，否则会按分数概率落地。
+        const needsRoll = hasOwnProbability || (prototype === '位移执行' && /换位/.test(String(effect?.位移类型 || ''))) ||
+          previewTargets.some(target => (previewRuntime.stateApplicationProbabilityMultiplier?.(target, effect, actor) ?? 1) < 1 - 1e-12);
+        const previewCommitSamples = needsRoll
           ? (prototype === '资源转移' && effect.资源转移方式 === '均分'
               ? previewTargets.slice(0, 1) : previewTargets).map(target => sampleEffectOutcome({
               effect,
