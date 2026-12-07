@@ -1,6 +1,6 @@
 /* 此文件由 Build_Runtime_Bundles.cjs 生成，禁止直接编辑。 */
 ;
-/* sources-sha256: LWCS_Location_Path.js:d483d4dfbbe0ae338fc379acba9fb7b6a2cdeedb16573650dd58930ab08dd205|LWCS_Message_Semantics.js:e5f1994102ba6f4952bcb26b7738625c71017973f2394702fc741fcb512c074a|LWCS_Host_Compatibility.js:79f8a996a913b1ebd6f50fdbd3e11653e67142c69ddfda4e46f8ac55b7e8a608|LWCS_TT_AutoUpdate_Debug.js:eac053d8254946452ab7dd84782ebd3ef6051da9fdd2cbcff5318e5d22f8847e|LWCS_Database_Adapter.js:bd356163d184e6a6190653498cdc4e7f869cc218300cda0b611dfd26ec3c572a|mvu_logic_bridge.js:83935194f91e7e44e4fadf3e67b5cfeb869ec6758a87af9a99d18aee079ea819|cockpit/designer-model.js:09c05123dece0cb7693eb567a26e8f0355e684bee918995e2fc989c78e80f112|cockpit/locations.js:643eb8e5b8825c411b5467585e53e126be2f27cd4bf7ce247fe292a085a1ccf7|cockpit/cockpit.js:3918de44bc55238469a281fd0110d658159a97e0dc087f0e5f13c614b414d141|cockpit/pages-role.js:27bf5ed939a8ef0de80a10bb5a6c2114c41cd6f6ce0d8344d37fbfec3b95a0eb|cockpit/designer-sim.js:17f7d4c4048c846074f0ef7c06050b2addd43616466175bd38c370bc00c8dde4|cockpit/designer-ui.js:3186f2fe7ee869fba3ae8c23982d2557a0128152974a1f2763b82690b6be954b|cockpit/pages-ability.js:ea8009c57ae78294a2cd950b702533ac77b0f0c0c8979f0628ac07cf2dcfd710|cockpit/pages-supplies.js:4a0c021d1c0b4e4038dafb49ce66259c6d7230e0ba28cadbb23f833d01b7dfd5|cockpit/pages-map.js:af5f7b677e110ae261456d28dada635e23967a18104ea09ee189bc2961ba44d0|cockpit/pages-world.js:14f0089a4d639c1aa625e70295bd5fba84299910f5f7cfe26747547d47adac82|cockpit/pages-terminal.js:8aabecf5ea039b0619e36c13bbb6f2b7b2053e8d730c69cf90b8ff1f6adb6af1|TradeUI_Module.js:c0421946e544aa53bc6035e4787ae28e391fa0281d47dd971eb0fb8a879ede74|ProfessionUI_Module.js:ba25aa1b65bb9da7020e3730ee57b7ecb92d06cdad338293cb5cb43ccb541afa|CompetitionPrivilegeUI_Module.js:8f21922d81f3b5b5de09a7e109ed8ad2978495b3910d5a2fb57274736174eca2|BattlePreview_Module.js:c1a8f4099c4fc7725f7d85d9d629fdb515648e604c888f6a6b453c857d0a1597|BehaviorDecisionPipeline_Module.js:c5bf45e392869a6ab1e0f7c46d9b3277f1517f3e7f090e7fdd8f58a360cb47f7|BattleDecision_Module.js:203e3f647061876cbc11a4f6ae4a68b01f7f47609a1372c27ea5d09994567561|BattleRuntime_Module.js:1feab95dcab01edb817469c5d338b082ac3b6585ca1288e9a18ff47000a3ab97|BattleReport_Module.js:5180646c2ec2181c37cad410f5df337de042e9fae7321a854872f2a2c67bdbf2|BattleUI_Module.js:6f358d0c235918eee9ae8e74d17527acf455973006e8c173f25527ac07cc5256|Database_Module.js:8d26f2b0aa9d71f29415d5e2b75dce414eeadb9918d10e36db49d54d6829f60f */
+/* sources-sha256: LWCS_Location_Path.js:d483d4dfbbe0ae338fc379acba9fb7b6a2cdeedb16573650dd58930ab08dd205|LWCS_Message_Semantics.js:e5f1994102ba6f4952bcb26b7738625c71017973f2394702fc741fcb512c074a|LWCS_Host_Compatibility.js:79f8a996a913b1ebd6f50fdbd3e11653e67142c69ddfda4e46f8ac55b7e8a608|LWCS_TT_AutoUpdate_Debug.js:eac053d8254946452ab7dd84782ebd3ef6051da9fdd2cbcff5318e5d22f8847e|LWCS_Database_Adapter.js:bd356163d184e6a6190653498cdc4e7f869cc218300cda0b611dfd26ec3c572a|mvu_logic_bridge.js:83935194f91e7e44e4fadf3e67b5cfeb869ec6758a87af9a99d18aee079ea819|cockpit/designer-model.js:09c05123dece0cb7693eb567a26e8f0355e684bee918995e2fc989c78e80f112|cockpit/locations.js:643eb8e5b8825c411b5467585e53e126be2f27cd4bf7ce247fe292a085a1ccf7|cockpit/cockpit.js:3918de44bc55238469a281fd0110d658159a97e0dc087f0e5f13c614b414d141|cockpit/pages-role.js:27bf5ed939a8ef0de80a10bb5a6c2114c41cd6f6ce0d8344d37fbfec3b95a0eb|cockpit/designer-sim.js:17f7d4c4048c846074f0ef7c06050b2addd43616466175bd38c370bc00c8dde4|cockpit/designer-ui.js:3186f2fe7ee869fba3ae8c23982d2557a0128152974a1f2763b82690b6be954b|cockpit/pages-ability.js:ea8009c57ae78294a2cd950b702533ac77b0f0c0c8979f0628ac07cf2dcfd710|cockpit/pages-supplies.js:4a0c021d1c0b4e4038dafb49ce66259c6d7230e0ba28cadbb23f833d01b7dfd5|cockpit/pages-map.js:af5f7b677e110ae261456d28dada635e23967a18104ea09ee189bc2961ba44d0|cockpit/pages-world.js:14f0089a4d639c1aa625e70295bd5fba84299910f5f7cfe26747547d47adac82|cockpit/pages-terminal.js:8aabecf5ea039b0619e36c13bbb6f2b7b2053e8d730c69cf90b8ff1f6adb6af1|TradeUI_Module.js:c0421946e544aa53bc6035e4787ae28e391fa0281d47dd971eb0fb8a879ede74|ProfessionUI_Module.js:ba25aa1b65bb9da7020e3730ee57b7ecb92d06cdad338293cb5cb43ccb541afa|CompetitionPrivilegeUI_Module.js:8f21922d81f3b5b5de09a7e109ed8ad2978495b3910d5a2fb57274736174eca2|BattlePreview_Module.js:6a3beb98363868538d9b4609516bbef3b2b95ab6ab6c3bc298c4dbe2f3daf362|BehaviorDecisionPipeline_Module.js:c5bf45e392869a6ab1e0f7c46d9b3277f1517f3e7f090e7fdd8f58a360cb47f7|BattleDecision_Module.js:203e3f647061876cbc11a4f6ae4a68b01f7f47609a1372c27ea5d09994567561|BattleRuntime_Module.js:7aa5898abb0afafca16279426d774c18a9e34fa0044f5a78c3bce7f2ad835cc1|BattleReport_Module.js:5180646c2ec2181c37cad410f5df337de042e9fae7321a854872f2a2c67bdbf2|BattleUI_Module.js:6f358d0c235918eee9ae8e74d17527acf455973006e8c173f25527ac07cc5256|Database_Module.js:8d26f2b0aa9d71f29415d5e2b75dce414eeadb9918d10e36db49d54d6829f60f */
 ;
 /* source: LWCS_Location_Path.js */
 /* LWCS 地点路径：存档地点树的共用解析（交易模块、桥接、座舱共用） */
@@ -63965,9 +63965,9 @@ window.mountProfessionUI = function(containerElement, snapshot, options = {}) {
   function actionWindup(actor = {}, declaration = {}, options = {}) {
     const kind = String(declaration?.actionKind || '').trim().toUpperCase();
     // 虚招（T32）的作势那一下也算在前摇里（判蓄力时不算，同赶路）。
-    const travel = options?.travel === false ? 0 : Math.max(0, Number(declaration?.advanceWindup || 0)) + (declaration?.feintStrike ? FEINT_STRIKE_WINDUP : 0);
-    // 打完就走（hitAndRun）：退回后排那一下也算在这次行动里。
-    const away = declaration?.hitAndRun === true ? HIT_RUN_WINDUP : 0;
+    const travel = options?.travel === false ? 0 : Math.max(0, Number(declaration?.advanceWindup || 0)) + (declaration?.feintStrike && options?.feint !== false ? FEINT_STRIKE_WINDUP : 0);
+    // 打完就走（hitAndRun）：退回后排那一下算在这次行动里（出手方的耗时），但发生在命中之后——问「到命中还有多久」时不算（options.toHit）。
+    const away = declaration?.hitAndRun === true && options?.toHit !== true ? HIT_RUN_WINDUP : 0;
     // 分发（ML2，withDeliveryWindup）：递东西的前摇同赶路，不算进蓄力判定。
     const handing = options?.travel === false ? 0 : Math.max(0, Number(declaration?.deliveryWindup || 0));
     if (kind === 'USE_ITEM') return ITEM_USE_WINDUP + handing;
@@ -64114,9 +64114,10 @@ window.mountProfessionUI = function(containerElement, snapshot, options = {}) {
     const targeted = (Array.isArray(declaration?.targetIds) ? declaration.targetIds : []).map(String).includes(String(unitId(reactor)));
     return targeted ? 1 - clamp(Number(feint.seen ?? 0), 0, 1) : 0;
   }
-  // reactor 眼里这一击的前摇：绕后看不到的那段不算（flankHiddenWindup），被虚招晃了按 ×FEINT_STRIKE_WINDOW（期望）。
+  // reactor 眼里这一击的前摇：绕后看不到的那段不算（flankHiddenWindup），被虚招晃了按 ×FEINT_STRIKE_WINDOW（期望）。虚招的作势和打完就走的
+  // 退回都不是这一击的前摇（用户 11-18「看破了照常、虚招白花」；原先看破时对方反而多 5 的时间，没看破的减半也抵不过它，12-08 查出）。
   function answerWindup(attacker = {}, declaration = {}, reactor = {}) {
-    const windup = Math.max(0, actionWindup(attacker, declaration) - flankHiddenWindup(declaration, reactor));
+    const windup = Math.max(0, actionWindup(attacker, declaration, { toHit: true, feint: false }) - flankHiddenWindup(declaration, reactor));
     const fooled = feintStrikeFooled(declaration, reactor);
     return fooled > 0 ? windup * (1 - fooled * (1 - FEINT_STRIKE_WINDOW)) : windup;
   }
@@ -64635,7 +64636,7 @@ window.mountProfessionUI = function(containerElement, snapshot, options = {}) {
   // （BattleDecision r20JointAllies 每一对单位、每一招都要把队友问一遍）。有绕后、虚招的返回 null，照旧现算。
   function movePace(attacker = {}, declaration = {}) {
     if (Number(declaration?.flankDetour) > 0 || declaration?.feintStrike) return null;
-    return { windup: Math.max(0, actionWindup(attacker, declaration)), agility: naturalActionOrderProfile(attacker).effectiveAgility, ranged: declarationIsRanged(declaration) };
+    return { windup: Math.max(0, actionWindup(attacker, declaration, { toHit: true })), agility: naturalActionOrderProfile(attacker).effectiveAgility, ranged: declarationIsRanged(declaration) };
   }
   const interceptBudgetAt = (pace, interceptor, target) => reactionBudgetAt(pace.windup, pace.agility, pace.ranged, interceptor) - INTERCEPT_WINDUP - interceptRunUp(interceptor, target);
   const interceptClashAt = (pace, interceptor) => clashSpanAt(pace.windup, pace.agility, interceptor) - INTERCEPT_WINDUP;
@@ -64761,7 +64762,7 @@ window.mountProfessionUI = function(containerElement, snapshot, options = {}) {
   // a move of no windup).
   function engagementAgilityBounds({ mode = '', attacker = {}, reactor = {}, incoming = {}, declaration = {}, intercept = false, inTime = false } = {}) {
     const attackerProfile = naturalActionOrderProfile(attacker), reactorProfile = naturalActionOrderProfile(reactor);
-    const inc = actionWindup(attacker, incoming), own = actionWindup(reactor, declaration);
+    const inc = answerWindup(attacker, incoming, reactor), own = actionWindup(reactor, declaration);
     let factor = 0; // attacker effective ≤ (in time) or > (late) reactor effective × factor
     if (String(mode).toUpperCase() === 'CLASH') {
       const room = own * (1 - CLASH_LATE_LIMIT) + (intercept ? INTERCEPT_WINDUP : 0); // 晚出手上限以内都算对上
@@ -66595,7 +66596,7 @@ window.mountProfessionUI = function(containerElement, snapshot, options = {}) {
     const own = Number(naturalActionOrderProfile(attacker).effectiveAgility), theirs = Number(naturalActionOrderProfile(conceder).effectiveAgility);
     const need = actionWindup(attacker, { actorId: unitId(attacker), actionKind: 'BASIC_ATTACK', targetIds: [unitId(conceder)] }, { travel: false }) *
       (own > 0 && theirs > 0 ? own / theirs : 1);
-    return need < actionWindup(attacker, incoming) - 1e-9;
+    return need < actionWindup(attacker, incoming, { toHit: true }) - 1e-9;
   }
   // 应对时认输·裁判挡（用户 11-19「必须马上认输让裁判挡」「故意趁对方发大招时认输，让裁判帮忙抵挡，借此消耗对方」）：有裁判的比赛里，
   // 喊了认输，裁判就照援护的算法赶来挡这一击（结算 BattleRuntime structuredRefereeIntervention，生命线提到认输者此刻的生命：一点也不让落下）。
@@ -66621,7 +66622,7 @@ window.mountProfessionUI = function(containerElement, snapshot, options = {}) {
     const own = Number(naturalActionOrderProfile(attacker).effectiveAgility), theirs = Number(naturalActionOrderProfile(reactor).effectiveAgility);
     const need = actionWindup(attacker, { actorId: unitId(attacker), actionKind: 'BASIC_ATTACK', targetIds: [unitId(reactor)] }, { travel: false }) *
       (own > 0 && theirs > 0 ? own / theirs : 1);
-    const windup = actionWindup(attacker, incoming);
+    const windup = actionWindup(attacker, incoming, { toHit: true });
     const holds = need < windup - 1e-9;
     return Object.freeze({ pull: holds && value < -1e-9, holds, value, dealt, taken, need, windup, clash: clash.result });
   }
@@ -89172,7 +89173,7 @@ function conditionSubject(condition = {}, actor = {}, target = {}, context = {})
   function incomingWindupSwing(attacker = {}, declaration = null, reactor = null) {
     const move = incomingMove(declaration);
     if (!move) return 0;
-    const windup = Math.min(CONTINUOUS_ACTION_BUDGET, (reactor ? answerWindup(attacker, move, reactor) : actionWindup(attacker, move)));
+    const windup = Math.min(CONTINUOUS_ACTION_BUDGET, (reactor ? answerWindup(attacker, move, reactor) : actionWindup(attacker, move, { toHit: true })));
     return clamp((windup - WINDUP_PIVOT) / WINDUP_SPAN, -1, 1);
   }
   function incomingDamageEffects(declaration = null) {
@@ -138362,7 +138363,7 @@ function conditionSubject(condition = {}, actor = {}, target = {}, context = {})
       meta: {
         source: 'structured_runtime', refereeMode: mode, reason, count, reach: timing.reach, blockWindow: timing.block, carryWindow: timing.carry,
         inTime: timing.block >= -1e-9, carryInTime: timing.carry >= -1e-9, interceptWindup: Number(previewRuntime.INTERCEPT_WINDUP) || 0,
-        incomingWindup: previewRuntime.actionWindup(attacker, declaration),
+        incomingWindup: previewRuntime.actionWindup(attacker, declaration, { toHit: true }),
         attackerAgility: previewRuntime.naturalActionOrderProfile(attacker).effectiveAgility,
         refereeAgility: previewRuntime.naturalActionOrderProfile(referee).effectiveAgility,
         threat: { hpBefore: before, lifeFloor, shieldBefore, segmentDamage, remainingSegments: remaining, hitTotal: segmentDamage * remaining },
