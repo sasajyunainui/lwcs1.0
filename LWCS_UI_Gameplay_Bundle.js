@@ -1,6 +1,6 @@
 /* 此文件由 Build_Runtime_Bundles.cjs 生成，禁止直接编辑。 */
 ;
-/* sources-sha256: LWCS_Location_Path.js:d483d4dfbbe0ae338fc379acba9fb7b6a2cdeedb16573650dd58930ab08dd205|TradeUI_Module.js:c0421946e544aa53bc6035e4787ae28e391fa0281d47dd971eb0fb8a879ede74|ProfessionUI_Module.js:ba25aa1b65bb9da7020e3730ee57b7ecb92d06cdad338293cb5cb43ccb541afa|CompetitionPrivilegeUI_Module.js:8f21922d81f3b5b5de09a7e109ed8ad2978495b3910d5a2fb57274736174eca2|BattlePreview_Module.js:6a3beb98363868538d9b4609516bbef3b2b95ab6ab6c3bc298c4dbe2f3daf362|BehaviorDecisionPipeline_Module.js:c5bf45e392869a6ab1e0f7c46d9b3277f1517f3e7f090e7fdd8f58a360cb47f7|BattleDecision_Module.js:203e3f647061876cbc11a4f6ae4a68b01f7f47609a1372c27ea5d09994567561|BattleRuntime_Module.js:7aa5898abb0afafca16279426d774c18a9e34fa0044f5a78c3bce7f2ad835cc1|BattleReport_Module.js:5180646c2ec2181c37cad410f5df337de042e9fae7321a854872f2a2c67bdbf2|BattleUI_Module.js:6f358d0c235918eee9ae8e74d17527acf455973006e8c173f25527ac07cc5256 */
+/* sources-sha256: LWCS_Location_Path.js:d483d4dfbbe0ae338fc379acba9fb7b6a2cdeedb16573650dd58930ab08dd205|TradeUI_Module.js:c0421946e544aa53bc6035e4787ae28e391fa0281d47dd971eb0fb8a879ede74|ProfessionUI_Module.js:ba25aa1b65bb9da7020e3730ee57b7ecb92d06cdad338293cb5cb43ccb541afa|CompetitionPrivilegeUI_Module.js:8f21922d81f3b5b5de09a7e109ed8ad2978495b3910d5a2fb57274736174eca2|BattlePreview_Module.js:6a3beb98363868538d9b4609516bbef3b2b95ab6ab6c3bc298c4dbe2f3daf362|BehaviorDecisionPipeline_Module.js:c5bf45e392869a6ab1e0f7c46d9b3277f1517f3e7f090e7fdd8f58a360cb47f7|BattleDecision_Module.js:203e3f647061876cbc11a4f6ae4a68b01f7f47609a1372c27ea5d09994567561|BattleRuntime_Module.js:6b7d6e920efd59603a91515acc39b0b1b85e5944f43bc22dac820c04cc430ea2|BattleReport_Module.js:5180646c2ec2181c37cad410f5df337de042e9fae7321a854872f2a2c67bdbf2|BattleUI_Module.js:6f358d0c235918eee9ae8e74d17527acf455973006e8c173f25527ac07cc5256 */
 ;
 /* source: LWCS_Location_Path.js */
 /* LWCS 地点路径：存档地点树的共用解析（交易模块、桥接、座舱共用） */
@@ -80349,6 +80349,11 @@ function conditionSubject(condition = {}, actor = {}, target = {}, context = {})
             sourceEffect: effect, primaryRoot: isPrimaryEffect && nestedPlanIndex === 0, conditionalDepth: conditionalDepth + 1 });
         }));
         return;
+      }
+      // 驱动属性的 效果强度 / 持续时间（用户 11-15 定五个影响方向全部实现）：走预演提交的原型在预演里缩放（BattlePreview applyEffect），
+      // 这里自己结算的几类原先从不缩放（12-08 查出：同一面护盾预演 526、结算 350）。持续效果每回合的结算不再缩一次。
+      if (effect?.影响方向 && actionRole !== 'STATE_TICK' && ['伤害结算', '资源变化', '护盾变化', '状态施加'].includes(prototype)) {
+        effect = previewRuntime.driveScaledEffect(effect, actor, resolvedTargets);
       }
       if (previewCommittedPrototypes.has(prototype)) {
         let previewTargets = resolvedTargets;

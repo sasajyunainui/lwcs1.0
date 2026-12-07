@@ -1,6 +1,6 @@
 /* 此文件由 Build_Runtime_Bundles.cjs 生成，禁止直接编辑。 */
 ;
-/* sources-sha256: MVU_Skill_Runtime.js:4dfe5bead895c8b65a4a7306f00747ea4cec44ef91b2772e3165f39fc89afaa8|MVU_Schema_Runtime.js:a5f4fdc0ab9f7f335f7e603006f6d4f4305bfe5d8c6e3f4f84c832e7ba4d0601|BattlePreview_Module.js:6a3beb98363868538d9b4609516bbef3b2b95ab6ab6c3bc298c4dbe2f3daf362|BehaviorDecisionPipeline_Module.js:c5bf45e392869a6ab1e0f7c46d9b3277f1517f3e7f090e7fdd8f58a360cb47f7|BattleDecision_Module.js:203e3f647061876cbc11a4f6ae4a68b01f7f47609a1372c27ea5d09994567561|BattleRuntime_Module.js:7aa5898abb0afafca16279426d774c18a9e34fa0044f5a78c3bce7f2ad835cc1 */
+/* sources-sha256: MVU_Skill_Runtime.js:4dfe5bead895c8b65a4a7306f00747ea4cec44ef91b2772e3165f39fc89afaa8|MVU_Schema_Runtime.js:a5f4fdc0ab9f7f335f7e603006f6d4f4305bfe5d8c6e3f4f84c832e7ba4d0601|BattlePreview_Module.js:6a3beb98363868538d9b4609516bbef3b2b95ab6ab6c3bc298c4dbe2f3daf362|BehaviorDecisionPipeline_Module.js:c5bf45e392869a6ab1e0f7c46d9b3277f1517f3e7f090e7fdd8f58a360cb47f7|BattleDecision_Module.js:203e3f647061876cbc11a4f6ae4a68b01f7f47609a1372c27ea5d09994567561|BattleRuntime_Module.js:6b7d6e920efd59603a91515acc39b0b1b85e5944f43bc22dac820c04cc430ea2 */
 ;
 /* source: MVU_Skill_Runtime.js */
 // 从 MVU.js 机械拆分：技能机制注册表、技能生成、COST、预算、技能编译、基础属性与派生结算。
@@ -112308,6 +112308,11 @@ function conditionSubject(condition = {}, actor = {}, target = {}, context = {})
             sourceEffect: effect, primaryRoot: isPrimaryEffect && nestedPlanIndex === 0, conditionalDepth: conditionalDepth + 1 });
         }));
         return;
+      }
+      // 驱动属性的 效果强度 / 持续时间（用户 11-15 定五个影响方向全部实现）：走预演提交的原型在预演里缩放（BattlePreview applyEffect），
+      // 这里自己结算的几类原先从不缩放（12-08 查出：同一面护盾预演 526、结算 350）。持续效果每回合的结算不再缩一次。
+      if (effect?.影响方向 && actionRole !== 'STATE_TICK' && ['伤害结算', '资源变化', '护盾变化', '状态施加'].includes(prototype)) {
+        effect = previewRuntime.driveScaledEffect(effect, actor, resolvedTargets);
       }
       if (previewCommittedPrototypes.has(prototype)) {
         let previewTargets = resolvedTargets;
