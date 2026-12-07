@@ -19969,12 +19969,22 @@
         // T20（11-18）: 接满攻击次数 is judged once the move that fills the count has settled — while a move's settlement node is still
         // queued (its target has answered, tallyAttack has counted it) the count is not read (BattlePreview deferAttacksEndured).
         const settlementQueued = () => queue.hasPending(queued => queued.nodeKind === 'PRIMARY_SETTLEMENT');
+        // 换血回打双方同时命中（用户 2026-12-07「既然都是换血了，本质上就是拼着自己承受对面一击的代价提高自己下一击伤害的命中」）：
+        // 应对把出手方打倒或控住，他这一招照常落下，只有抢先（shared.preempted）能截。出手方已倒、这招还没落时先不判胜负——
+        // 落下之后再判，两边同时倒下按胜负条件判平。
+        const tradeThrough = queued => queued?.nodeKind === 'PRIMARY_SETTLEMENT' && !queued?.state?.shared?.preempted;
+        const settlementHeld = () => queue.hasPending(queued => {
+          if (!tradeThrough(queued)) return false;
+          const id = previewRuntime.unitId(queued.actorEntry?.char);
+          const unit = [...listPrimaryCombatUnits(combatData), ...listSummonCombatUnits(combatData)].find(item => previewRuntime.unitId(item) === id);
+          return !!unit && !structuredActorCanAct(unit, queued.actionRole);
+        });
         // 中局分叉：应对决策之前已经定下的东西（看穿来招的掷骰、应对时间窗），续跑时照用、不重做。
         let forkReactionResume = null;
         let resumeNode = resuming ? fork.node : null;
         while ((resumeNode || queue.pendingCount > 0) && !queue.fatal) {
           const resumed = resumeNode !== null;
-          if (!resumed) {
+          if (!resumed && !settlementHeld()) {
           terminal = evaluateBattleTerminal({ combatData, currentRound: combatData.回合, rounds: roundOffset, roundCompleted: false, deferAttacksEndured: settlementQueued() }, {});
           if (terminal?.terminal === true) {
             cancelQueueForTerminal();
@@ -20120,7 +20130,7 @@
           if (!resumed && actor && actorPresentInBattle && node.nodeKind === 'ACTIVE' && normalizeActionRole(node.actionRole) === 'ACTIVE') attemptStructuredStruggle(combatData, actor);
           const breakout = !resumed && !!actor && actorPresentInBattle && !structuredActorCanAct(actor, node.actionRole) && structuredBreakoutAllowed(combatData, actor, node);
           if (breakout && node.nodeKind === 'ACTIVE') node.state = { ...(node.state || {}), breakoutOnly: true };
-          if (!resumed && (!actor || !actorPresentInBattle || !structuredActorCanAct(actor, node.actionRole) && !breakout)) {
+          if (!resumed && (!actor || !actorPresentInBattle || !structuredActorCanAct(actor, node.actionRole) && !breakout && !tradeThrough(node))) {
             const actorName = previewRuntime.unitName(actor) || '未知单位';
             const controlSource = structuredControlSource(combatData, actor, node.actionRole);
             if ((node.nodeKind === 'ACTIVE' || node.actionRole === 'ASSIST' && actor?.召唤键) && actor?.蓄力技能) {
@@ -21886,10 +21896,12 @@
               validTargetIds,
             });
           }
-          terminal = evaluateBattleTerminal({ combatData, currentRound: combatData.回合, rounds: roundOffset, roundCompleted: false, deferAttacksEndured: settlementQueued() }, {});
-          if (terminal?.terminal === true) {
-            cancelQueueForTerminal();
-            break;
+          if (!settlementHeld()) {
+            terminal = evaluateBattleTerminal({ combatData, currentRound: combatData.回合, rounds: roundOffset, roundCompleted: false, deferAttacksEndured: settlementQueued() }, {});
+            if (terminal?.terminal === true) {
+              cancelQueueForTerminal();
+              break;
+            }
           }
         }
         if (forkStopped) break;

@@ -10406,7 +10406,9 @@
       const responseMultiplier = preparedDefenseKind
         ? preparedDefenseMultiplier
         : actionKind === 'DEFEND' ? 0.65 : actionKind === 'EVADE' ? hitProbability : 1;
-      const responsePrevented = !!source && (!sourceAfter || !preview.isBattleCapable(sourceAfter) || hasActionCancellation(sourceAfter));
+      // 换血回打双方同时命中（用户 2026-12-07，运行时同）：对眼前这一招（IMMEDIATE_ACTION），只有抢先能截下，打倒 / 控住出手方照样挨。
+      const answersIncoming = String(branch?.responseId || '').startsWith('IMMEDIATE_ACTION:') && String(candidate?.declaration?.engagement?.mode || '').trim().toUpperCase() !== 'PREEMPT';
+      const responsePrevented = !answersIncoming && !!source && (!sourceAfter || !preview.isBattleCapable(sourceAfter) || hasActionCancellation(sourceAfter));
       const effectiveRawThreat = responsePrevented
         ? 0
         : Math.max(0, Number(branch.rawThreat || 0)) * responseMultiplier;
