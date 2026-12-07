@@ -4484,7 +4484,10 @@
       ].map(value => String(value || '').trim()).filter(Boolean);
       return candidateKeys.some(key => rawSkillKeys.has(key));
     });
-    const declaredSkill = skill ||
+    // 蓄力放出来的那一份（仓促出手 abandonChargeToAnswer、蓄力迎击 chargeMeetSkill）威力已按蓄了多少缩过，按声明里这一份结算：
+    // 按招名换回本人招表里的原版会把缩小的威力丢掉（仓促出手一直打出满威力，12-08 查出）。
+    const cutShort = !!rawSkill && typeof rawSkill === 'object' && (rawSkill.__hastyRelease === true || rawSkill.__chargeRelease === true);
+    const declaredSkill = (cutShort ? rawSkill : skill) ||
       (rawSkill && typeof rawSkill === 'object' ? rawSkill : null);
     if (!declaredSkill) return declaration;
     const effectiveSkill = typeof previewRuntime.applySkillSettlementModifiers === 'function'
@@ -15647,8 +15650,11 @@
     const actionName = normalizeActionDisplayName(charge?.skill?.name || charge?.skill?.魂技名 || charge?.actionName || '蓄力行动');
     if (scale > 0) {
       const skill = charge.skill && typeof charge.skill === 'object' ? charge.skill : null;
-      for (const effect of Array.isArray(skill?._效果数组) ? skill._效果数组 : []) {
-        if (effect?.原型 === '伤害结算' && Number(effect.威力倍率) > 0) effect.威力倍率 = Math.max(1, Math.round(Number(effect.威力倍率) * scale));
+      // 换一份新的效果数组（按技能对象缓存的放出结果以数组身份判新旧），并记下这是缩过的一份（resolveDeclaredSkill）。
+      if (skill && Array.isArray(skill._效果数组)) {
+        skill._效果数组 = skill._效果数组.map(effect => effect?.原型 === '伤害结算' && Number(effect.威力倍率) > 0
+          ? { ...effect, 威力倍率: Math.max(1, Math.round(Number(effect.威力倍率) * scale)) } : effect);
+        skill.__hastyRelease = true;
       }
       charge.cast_time = 0;
       charge.hasty = true;
