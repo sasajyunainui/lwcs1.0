@@ -1,6 +1,6 @@
 /* 此文件由 Build_Runtime_Bundles.cjs 生成，禁止直接编辑。 */
 ;
-/* sources-sha256: LWCS_Location_Path.js:d483d4dfbbe0ae338fc379acba9fb7b6a2cdeedb16573650dd58930ab08dd205|TradeUI_Module.js:c0421946e544aa53bc6035e4787ae28e391fa0281d47dd971eb0fb8a879ede74|ProfessionUI_Module.js:ba25aa1b65bb9da7020e3730ee57b7ecb92d06cdad338293cb5cb43ccb541afa|CompetitionPrivilegeUI_Module.js:8f21922d81f3b5b5de09a7e109ed8ad2978495b3910d5a2fb57274736174eca2|BattlePreview_Module.js:c1a8f4099c4fc7725f7d85d9d629fdb515648e604c888f6a6b453c857d0a1597|BehaviorDecisionPipeline_Module.js:c5bf45e392869a6ab1e0f7c46d9b3277f1517f3e7f090e7fdd8f58a360cb47f7|BattleDecision_Module.js:24d6117af6e29913488f0aa07af2fc0dee56a83033b3ff6e63bcacaefb88fb42|BattleRuntime_Module.js:72c10bae0163584f5ba9137049cb4264e0af606cc6e6c6c87cf81f5b809857a9|BattleReport_Module.js:5180646c2ec2181c37cad410f5df337de042e9fae7321a854872f2a2c67bdbf2|BattleUI_Module.js:6f358d0c235918eee9ae8e74d17527acf455973006e8c173f25527ac07cc5256 */
+/* sources-sha256: LWCS_Location_Path.js:d483d4dfbbe0ae338fc379acba9fb7b6a2cdeedb16573650dd58930ab08dd205|TradeUI_Module.js:c0421946e544aa53bc6035e4787ae28e391fa0281d47dd971eb0fb8a879ede74|ProfessionUI_Module.js:ba25aa1b65bb9da7020e3730ee57b7ecb92d06cdad338293cb5cb43ccb541afa|CompetitionPrivilegeUI_Module.js:8f21922d81f3b5b5de09a7e109ed8ad2978495b3910d5a2fb57274736174eca2|BattlePreview_Module.js:c1a8f4099c4fc7725f7d85d9d629fdb515648e604c888f6a6b453c857d0a1597|BehaviorDecisionPipeline_Module.js:c5bf45e392869a6ab1e0f7c46d9b3277f1517f3e7f090e7fdd8f58a360cb47f7|BattleDecision_Module.js:203e3f647061876cbc11a4f6ae4a68b01f7f47609a1372c27ea5d09994567561|BattleRuntime_Module.js:ad4d5360fe18b6add8bfab6a13541ddfd7bc463ef5c05c465a38c5cce71d062e|BattleReport_Module.js:5180646c2ec2181c37cad410f5df337de042e9fae7321a854872f2a2c67bdbf2|BattleUI_Module.js:6f358d0c235918eee9ae8e74d17527acf455973006e8c173f25527ac07cc5256 */
 ;
 /* source: LWCS_Location_Path.js */
 /* LWCS 地点路径：存档地点树的共用解析（交易模块、桥接、座舱共用） */
@@ -53902,7 +53902,9 @@ function conditionSubject(condition = {}, actor = {}, target = {}, context = {})
       const responseMultiplier = preparedDefenseKind
         ? preparedDefenseMultiplier
         : actionKind === 'DEFEND' ? 0.65 : actionKind === 'EVADE' ? hitProbability : 1;
-      const responsePrevented = !!source && (!sourceAfter || !preview.isBattleCapable(sourceAfter) || hasActionCancellation(sourceAfter));
+      // 换血回打双方同时命中（用户 2026-12-07，运行时同）：对眼前这一招（IMMEDIATE_ACTION），只有抢先能截下，打倒 / 控住出手方照样挨。
+      const answersIncoming = String(branch?.responseId || '').startsWith('IMMEDIATE_ACTION:') && String(candidate?.declaration?.engagement?.mode || '').trim().toUpperCase() !== 'PREEMPT';
+      const responsePrevented = !answersIncoming && !!source && (!sourceAfter || !preview.isBattleCapable(sourceAfter) || hasActionCancellation(sourceAfter));
       const effectiveRawThreat = responsePrevented
         ? 0
         : Math.max(0, Number(branch.rawThreat || 0)) * responseMultiplier;
@@ -87368,12 +87370,22 @@ function conditionSubject(condition = {}, actor = {}, target = {}, context = {})
         // T20（11-18）: 接满攻击次数 is judged once the move that fills the count has settled — while a move's settlement node is still
         // queued (its target has answered, tallyAttack has counted it) the count is not read (BattlePreview deferAttacksEndured).
         const settlementQueued = () => queue.hasPending(queued => queued.nodeKind === 'PRIMARY_SETTLEMENT');
+        // 换血回打双方同时命中（用户 2026-12-07「既然都是换血了，本质上就是拼着自己承受对面一击的代价提高自己下一击伤害的命中」）：
+        // 应对把出手方打倒或控住，他这一招照常落下，只有抢先（shared.preempted）能截。出手方已倒、这招还没落时先不判胜负——
+        // 落下之后再判，两边同时倒下按胜负条件判平。
+        const tradeThrough = queued => queued?.nodeKind === 'PRIMARY_SETTLEMENT' && !queued?.state?.shared?.preempted;
+        const settlementHeld = () => queue.hasPending(queued => {
+          if (!tradeThrough(queued)) return false;
+          const id = previewRuntime.unitId(queued.actorEntry?.char);
+          const unit = [...listPrimaryCombatUnits(combatData), ...listSummonCombatUnits(combatData)].find(item => previewRuntime.unitId(item) === id);
+          return !!unit && !structuredActorCanAct(unit, queued.actionRole);
+        });
         // 中局分叉：应对决策之前已经定下的东西（看穿来招的掷骰、应对时间窗），续跑时照用、不重做。
         let forkReactionResume = null;
         let resumeNode = resuming ? fork.node : null;
         while ((resumeNode || queue.pendingCount > 0) && !queue.fatal) {
           const resumed = resumeNode !== null;
-          if (!resumed) {
+          if (!resumed && !settlementHeld()) {
           terminal = evaluateBattleTerminal({ combatData, currentRound: combatData.回合, rounds: roundOffset, roundCompleted: false, deferAttacksEndured: settlementQueued() }, {});
           if (terminal?.terminal === true) {
             cancelQueueForTerminal();
@@ -87519,7 +87531,7 @@ function conditionSubject(condition = {}, actor = {}, target = {}, context = {})
           if (!resumed && actor && actorPresentInBattle && node.nodeKind === 'ACTIVE' && normalizeActionRole(node.actionRole) === 'ACTIVE') attemptStructuredStruggle(combatData, actor);
           const breakout = !resumed && !!actor && actorPresentInBattle && !structuredActorCanAct(actor, node.actionRole) && structuredBreakoutAllowed(combatData, actor, node);
           if (breakout && node.nodeKind === 'ACTIVE') node.state = { ...(node.state || {}), breakoutOnly: true };
-          if (!resumed && (!actor || !actorPresentInBattle || !structuredActorCanAct(actor, node.actionRole) && !breakout)) {
+          if (!resumed && (!actor || !actorPresentInBattle || !structuredActorCanAct(actor, node.actionRole) && !breakout && !tradeThrough(node))) {
             const actorName = previewRuntime.unitName(actor) || '未知单位';
             const controlSource = structuredControlSource(combatData, actor, node.actionRole);
             if ((node.nodeKind === 'ACTIVE' || node.actionRole === 'ASSIST' && actor?.召唤键) && actor?.蓄力技能) {
@@ -89285,10 +89297,12 @@ function conditionSubject(condition = {}, actor = {}, target = {}, context = {})
               validTargetIds,
             });
           }
-          terminal = evaluateBattleTerminal({ combatData, currentRound: combatData.回合, rounds: roundOffset, roundCompleted: false, deferAttacksEndured: settlementQueued() }, {});
-          if (terminal?.terminal === true) {
-            cancelQueueForTerminal();
-            break;
+          if (!settlementHeld()) {
+            terminal = evaluateBattleTerminal({ combatData, currentRound: combatData.回合, rounds: roundOffset, roundCompleted: false, deferAttacksEndured: settlementQueued() }, {});
+            if (terminal?.terminal === true) {
+              cancelQueueForTerminal();
+              break;
+            }
           }
         }
         if (forkStopped) break;
