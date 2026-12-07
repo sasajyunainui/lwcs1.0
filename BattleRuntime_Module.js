@@ -12948,6 +12948,11 @@
         }));
         return;
       }
+      // 驱动属性的 效果强度 / 持续时间（用户 11-15 定五个影响方向全部实现）：走预演提交的原型在预演里缩放（BattlePreview applyEffect），
+      // 这里自己结算的几类原先从不缩放（12-08 查出：同一面护盾预演 526、结算 350）。持续效果每回合的结算不再缩一次。
+      if (effect?.影响方向 && actionRole !== 'STATE_TICK' && ['伤害结算', '资源变化', '护盾变化', '状态施加'].includes(prototype)) {
+        effect = previewRuntime.driveScaledEffect(effect, actor, resolvedTargets);
+      }
       if (previewCommittedPrototypes.has(prototype)) {
         let previewTargets = resolvedTargets;
         if (!previewTargets.length) return;
