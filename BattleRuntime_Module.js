@@ -16043,7 +16043,7 @@
       meta: {
         source: 'structured_runtime', refereeMode: mode, reason, count, reach: timing.reach, blockWindow: timing.block, carryWindow: timing.carry,
         inTime: timing.block >= -1e-9, carryInTime: timing.carry >= -1e-9, interceptWindup: Number(previewRuntime.INTERCEPT_WINDUP) || 0,
-        incomingWindup: previewRuntime.actionWindup(attacker, declaration),
+        incomingWindup: previewRuntime.actionWindup(attacker, declaration, { toHit: true }),
         attackerAgility: previewRuntime.naturalActionOrderProfile(attacker).effectiveAgility,
         refereeAgility: previewRuntime.naturalActionOrderProfile(referee).effectiveAgility,
         threat: { hpBefore: before, lifeFloor, shieldBefore, segmentDamage, remainingSegments: remaining, hitTotal: segmentDamage * remaining },

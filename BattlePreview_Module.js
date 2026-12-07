@@ -2313,9 +2313,9 @@
   function actionWindup(actor = {}, declaration = {}, options = {}) {
     const kind = String(declaration?.actionKind || '').trim().toUpperCase();
     // 虚招（T32）的作势那一下也算在前摇里（判蓄力时不算，同赶路）。
-    const travel = options?.travel === false ? 0 : Math.max(0, Number(declaration?.advanceWindup || 0)) + (declaration?.feintStrike ? FEINT_STRIKE_WINDUP : 0);
-    // 打完就走（hitAndRun）：退回后排那一下也算在这次行动里。
-    const away = declaration?.hitAndRun === true ? HIT_RUN_WINDUP : 0;
+    const travel = options?.travel === false ? 0 : Math.max(0, Number(declaration?.advanceWindup || 0)) + (declaration?.feintStrike && options?.feint !== false ? FEINT_STRIKE_WINDUP : 0);
+    // 打完就走（hitAndRun）：退回后排那一下算在这次行动里（出手方的耗时），但发生在命中之后——问「到命中还有多久」时不算（options.toHit）。
+    const away = declaration?.hitAndRun === true && options?.toHit !== true ? HIT_RUN_WINDUP : 0;
     // 分发（ML2，withDeliveryWindup）：递东西的前摇同赶路，不算进蓄力判定。
     const handing = options?.travel === false ? 0 : Math.max(0, Number(declaration?.deliveryWindup || 0));
     if (kind === 'USE_ITEM') return ITEM_USE_WINDUP + handing;
@@ -2462,9 +2462,10 @@
     const targeted = (Array.isArray(declaration?.targetIds) ? declaration.targetIds : []).map(String).includes(String(unitId(reactor)));
     return targeted ? 1 - clamp(Number(feint.seen ?? 0), 0, 1) : 0;
   }
-  // reactor 眼里这一击的前摇：绕后看不到的那段不算（flankHiddenWindup），被虚招晃了按 ×FEINT_STRIKE_WINDOW（期望）。
+  // reactor 眼里这一击的前摇：绕后看不到的那段不算（flankHiddenWindup），被虚招晃了按 ×FEINT_STRIKE_WINDOW（期望）。虚招的作势和打完就走的
+  // 退回都不是这一击的前摇（用户 11-18「看破了照常、虚招白花」；原先看破时对方反而多 5 的时间，没看破的减半也抵不过它，12-08 查出）。
   function answerWindup(attacker = {}, declaration = {}, reactor = {}) {
-    const windup = Math.max(0, actionWindup(attacker, declaration) - flankHiddenWindup(declaration, reactor));
+    const windup = Math.max(0, actionWindup(attacker, declaration, { toHit: true, feint: false }) - flankHiddenWindup(declaration, reactor));
     const fooled = feintStrikeFooled(declaration, reactor);
     return fooled > 0 ? windup * (1 - fooled * (1 - FEINT_STRIKE_WINDOW)) : windup;
   }
@@ -2983,7 +2984,7 @@
   // （BattleDecision r20JointAllies 每一对单位、每一招都要把队友问一遍）。有绕后、虚招的返回 null，照旧现算。
   function movePace(attacker = {}, declaration = {}) {
     if (Number(declaration?.flankDetour) > 0 || declaration?.feintStrike) return null;
-    return { windup: Math.max(0, actionWindup(attacker, declaration)), agility: naturalActionOrderProfile(attacker).effectiveAgility, ranged: declarationIsRanged(declaration) };
+    return { windup: Math.max(0, actionWindup(attacker, declaration, { toHit: true })), agility: naturalActionOrderProfile(attacker).effectiveAgility, ranged: declarationIsRanged(declaration) };
   }
   const interceptBudgetAt = (pace, interceptor, target) => reactionBudgetAt(pace.windup, pace.agility, pace.ranged, interceptor) - INTERCEPT_WINDUP - interceptRunUp(interceptor, target);
   const interceptClashAt = (pace, interceptor) => clashSpanAt(pace.windup, pace.agility, interceptor) - INTERCEPT_WINDUP;
@@ -3109,7 +3110,7 @@
   // a move of no windup).
   function engagementAgilityBounds({ mode = '', attacker = {}, reactor = {}, incoming = {}, declaration = {}, intercept = false, inTime = false } = {}) {
     const attackerProfile = naturalActionOrderProfile(attacker), reactorProfile = naturalActionOrderProfile(reactor);
-    const inc = actionWindup(attacker, incoming), own = actionWindup(reactor, declaration);
+    const inc = answerWindup(attacker, incoming, reactor), own = actionWindup(reactor, declaration);
     let factor = 0; // attacker effective ≤ (in time) or > (late) reactor effective × factor
     if (String(mode).toUpperCase() === 'CLASH') {
       const room = own * (1 - CLASH_LATE_LIMIT) + (intercept ? INTERCEPT_WINDUP : 0); // 晚出手上限以内都算对上
@@ -4943,7 +4944,7 @@
     const own = Number(naturalActionOrderProfile(attacker).effectiveAgility), theirs = Number(naturalActionOrderProfile(conceder).effectiveAgility);
     const need = actionWindup(attacker, { actorId: unitId(attacker), actionKind: 'BASIC_ATTACK', targetIds: [unitId(conceder)] }, { travel: false }) *
       (own > 0 && theirs > 0 ? own / theirs : 1);
-    return need < actionWindup(attacker, incoming) - 1e-9;
+    return need < actionWindup(attacker, incoming, { toHit: true }) - 1e-9;
   }
   // 应对时认输·裁判挡（用户 11-19「必须马上认输让裁判挡」「故意趁对方发大招时认输，让裁判帮忙抵挡，借此消耗对方」）：有裁判的比赛里，
   // 喊了认输，裁判就照援护的算法赶来挡这一击（结算 BattleRuntime structuredRefereeIntervention，生命线提到认输者此刻的生命：一点也不让落下）。
@@ -4969,7 +4970,7 @@
     const own = Number(naturalActionOrderProfile(attacker).effectiveAgility), theirs = Number(naturalActionOrderProfile(reactor).effectiveAgility);
     const need = actionWindup(attacker, { actorId: unitId(attacker), actionKind: 'BASIC_ATTACK', targetIds: [unitId(reactor)] }, { travel: false }) *
       (own > 0 && theirs > 0 ? own / theirs : 1);
-    const windup = actionWindup(attacker, incoming);
+    const windup = actionWindup(attacker, incoming, { toHit: true });
     const holds = need < windup - 1e-9;
     return Object.freeze({ pull: holds && value < -1e-9, holds, value, dealt, taken, need, windup, clash: clash.result });
   }
@@ -27520,7 +27521,7 @@ function conditionSubject(condition = {}, actor = {}, target = {}, context = {})
   function incomingWindupSwing(attacker = {}, declaration = null, reactor = null) {
     const move = incomingMove(declaration);
     if (!move) return 0;
-    const windup = Math.min(CONTINUOUS_ACTION_BUDGET, (reactor ? answerWindup(attacker, move, reactor) : actionWindup(attacker, move)));
+    const windup = Math.min(CONTINUOUS_ACTION_BUDGET, (reactor ? answerWindup(attacker, move, reactor) : actionWindup(attacker, move, { toHit: true })));
     return clamp((windup - WINDUP_PIVOT) / WINDUP_SPAN, -1, 1);
   }
   function incomingDamageEffects(declaration = null) {
