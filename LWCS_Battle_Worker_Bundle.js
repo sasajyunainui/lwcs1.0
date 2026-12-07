@@ -1,6 +1,6 @@
 /* 此文件由 Build_Runtime_Bundles.cjs 生成，禁止直接编辑。 */
 ;
-/* sources-sha256: MVU_Skill_Runtime.js:4dfe5bead895c8b65a4a7306f00747ea4cec44ef91b2772e3165f39fc89afaa8|MVU_Schema_Runtime.js:a5f4fdc0ab9f7f335f7e603006f6d4f4305bfe5d8c6e3f4f84c832e7ba4d0601|BattlePreview_Module.js:c1a8f4099c4fc7725f7d85d9d629fdb515648e604c888f6a6b453c857d0a1597|BehaviorDecisionPipeline_Module.js:c5bf45e392869a6ab1e0f7c46d9b3277f1517f3e7f090e7fdd8f58a360cb47f7|BattleDecision_Module.js:203e3f647061876cbc11a4f6ae4a68b01f7f47609a1372c27ea5d09994567561|BattleRuntime_Module.js:ed683f8628cf069c0770c8212fbf9bebe0b0cd009a6afcdfd186c9b876041e35 */
+/* sources-sha256: MVU_Skill_Runtime.js:4dfe5bead895c8b65a4a7306f00747ea4cec44ef91b2772e3165f39fc89afaa8|MVU_Schema_Runtime.js:a5f4fdc0ab9f7f335f7e603006f6d4f4305bfe5d8c6e3f4f84c832e7ba4d0601|BattlePreview_Module.js:c1a8f4099c4fc7725f7d85d9d629fdb515648e604c888f6a6b453c857d0a1597|BehaviorDecisionPipeline_Module.js:c5bf45e392869a6ab1e0f7c46d9b3277f1517f3e7f090e7fdd8f58a360cb47f7|BattleDecision_Module.js:203e3f647061876cbc11a4f6ae4a68b01f7f47609a1372c27ea5d09994567561|BattleRuntime_Module.js:1feab95dcab01edb817469c5d338b082ac3b6585ca1288e9a18ff47000a3ab97 */
 ;
 /* source: MVU_Skill_Runtime.js */
 // 从 MVU.js 机械拆分：技能机制注册表、技能生成、COST、预算、技能编译、基础属性与派生结算。
@@ -103844,7 +103844,10 @@ function conditionSubject(condition = {}, actor = {}, target = {}, context = {})
       ].map(value => String(value || '').trim()).filter(Boolean);
       return candidateKeys.some(key => rawSkillKeys.has(key));
     });
-    const declaredSkill = skill ||
+    // 蓄力放出来的那一份（仓促出手 abandonChargeToAnswer、蓄力迎击 chargeMeetSkill）威力已按蓄了多少缩过，按声明里这一份结算：
+    // 按招名换回本人招表里的原版会把缩小的威力丢掉（仓促出手一直打出满威力，12-08 查出）。
+    const cutShort = !!rawSkill && typeof rawSkill === 'object' && (rawSkill.__hastyRelease === true || rawSkill.__chargeRelease === true);
+    const declaredSkill = (cutShort ? rawSkill : skill) ||
       (rawSkill && typeof rawSkill === 'object' ? rawSkill : null);
     if (!declaredSkill) return declaration;
     const effectiveSkill = typeof previewRuntime.applySkillSettlementModifiers === 'function'
@@ -115007,8 +115010,11 @@ function conditionSubject(condition = {}, actor = {}, target = {}, context = {})
     const actionName = normalizeActionDisplayName(charge?.skill?.name || charge?.skill?.魂技名 || charge?.actionName || '蓄力行动');
     if (scale > 0) {
       const skill = charge.skill && typeof charge.skill === 'object' ? charge.skill : null;
-      for (const effect of Array.isArray(skill?._效果数组) ? skill._效果数组 : []) {
-        if (effect?.原型 === '伤害结算' && Number(effect.威力倍率) > 0) effect.威力倍率 = Math.max(1, Math.round(Number(effect.威力倍率) * scale));
+      // 换一份新的效果数组（按技能对象缓存的放出结果以数组身份判新旧），并记下这是缩过的一份（resolveDeclaredSkill）。
+      if (skill && Array.isArray(skill._效果数组)) {
+        skill._效果数组 = skill._效果数组.map(effect => effect?.原型 === '伤害结算' && Number(effect.威力倍率) > 0
+          ? { ...effect, 威力倍率: Math.max(1, Math.round(Number(effect.威力倍率) * scale)) } : effect);
+        skill.__hastyRelease = true;
       }
       charge.cast_time = 0;
       charge.hasty = true;

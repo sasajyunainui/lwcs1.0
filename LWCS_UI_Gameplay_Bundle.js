@@ -1,6 +1,6 @@
 /* 此文件由 Build_Runtime_Bundles.cjs 生成，禁止直接编辑。 */
 ;
-/* sources-sha256: LWCS_Location_Path.js:d483d4dfbbe0ae338fc379acba9fb7b6a2cdeedb16573650dd58930ab08dd205|TradeUI_Module.js:c0421946e544aa53bc6035e4787ae28e391fa0281d47dd971eb0fb8a879ede74|ProfessionUI_Module.js:ba25aa1b65bb9da7020e3730ee57b7ecb92d06cdad338293cb5cb43ccb541afa|CompetitionPrivilegeUI_Module.js:8f21922d81f3b5b5de09a7e109ed8ad2978495b3910d5a2fb57274736174eca2|BattlePreview_Module.js:c1a8f4099c4fc7725f7d85d9d629fdb515648e604c888f6a6b453c857d0a1597|BehaviorDecisionPipeline_Module.js:c5bf45e392869a6ab1e0f7c46d9b3277f1517f3e7f090e7fdd8f58a360cb47f7|BattleDecision_Module.js:203e3f647061876cbc11a4f6ae4a68b01f7f47609a1372c27ea5d09994567561|BattleRuntime_Module.js:ed683f8628cf069c0770c8212fbf9bebe0b0cd009a6afcdfd186c9b876041e35|BattleReport_Module.js:5180646c2ec2181c37cad410f5df337de042e9fae7321a854872f2a2c67bdbf2|BattleUI_Module.js:6f358d0c235918eee9ae8e74d17527acf455973006e8c173f25527ac07cc5256 */
+/* sources-sha256: LWCS_Location_Path.js:d483d4dfbbe0ae338fc379acba9fb7b6a2cdeedb16573650dd58930ab08dd205|TradeUI_Module.js:c0421946e544aa53bc6035e4787ae28e391fa0281d47dd971eb0fb8a879ede74|ProfessionUI_Module.js:ba25aa1b65bb9da7020e3730ee57b7ecb92d06cdad338293cb5cb43ccb541afa|CompetitionPrivilegeUI_Module.js:8f21922d81f3b5b5de09a7e109ed8ad2978495b3910d5a2fb57274736174eca2|BattlePreview_Module.js:c1a8f4099c4fc7725f7d85d9d629fdb515648e604c888f6a6b453c857d0a1597|BehaviorDecisionPipeline_Module.js:c5bf45e392869a6ab1e0f7c46d9b3277f1517f3e7f090e7fdd8f58a360cb47f7|BattleDecision_Module.js:203e3f647061876cbc11a4f6ae4a68b01f7f47609a1372c27ea5d09994567561|BattleRuntime_Module.js:1feab95dcab01edb817469c5d338b082ac3b6585ca1288e9a18ff47000a3ab97|BattleReport_Module.js:5180646c2ec2181c37cad410f5df337de042e9fae7321a854872f2a2c67bdbf2|BattleUI_Module.js:6f358d0c235918eee9ae8e74d17527acf455973006e8c173f25527ac07cc5256 */
 ;
 /* source: LWCS_Location_Path.js */
 /* LWCS 地点路径：存档地点树的共用解析（交易模块、桥接、座舱共用） */
@@ -71885,7 +71885,10 @@ function conditionSubject(condition = {}, actor = {}, target = {}, context = {})
       ].map(value => String(value || '').trim()).filter(Boolean);
       return candidateKeys.some(key => rawSkillKeys.has(key));
     });
-    const declaredSkill = skill ||
+    // 蓄力放出来的那一份（仓促出手 abandonChargeToAnswer、蓄力迎击 chargeMeetSkill）威力已按蓄了多少缩过，按声明里这一份结算：
+    // 按招名换回本人招表里的原版会把缩小的威力丢掉（仓促出手一直打出满威力，12-08 查出）。
+    const cutShort = !!rawSkill && typeof rawSkill === 'object' && (rawSkill.__hastyRelease === true || rawSkill.__chargeRelease === true);
+    const declaredSkill = (cutShort ? rawSkill : skill) ||
       (rawSkill && typeof rawSkill === 'object' ? rawSkill : null);
     if (!declaredSkill) return declaration;
     const effectiveSkill = typeof previewRuntime.applySkillSettlementModifiers === 'function'
@@ -83048,8 +83051,11 @@ function conditionSubject(condition = {}, actor = {}, target = {}, context = {})
     const actionName = normalizeActionDisplayName(charge?.skill?.name || charge?.skill?.魂技名 || charge?.actionName || '蓄力行动');
     if (scale > 0) {
       const skill = charge.skill && typeof charge.skill === 'object' ? charge.skill : null;
-      for (const effect of Array.isArray(skill?._效果数组) ? skill._效果数组 : []) {
-        if (effect?.原型 === '伤害结算' && Number(effect.威力倍率) > 0) effect.威力倍率 = Math.max(1, Math.round(Number(effect.威力倍率) * scale));
+      // 换一份新的效果数组（按技能对象缓存的放出结果以数组身份判新旧），并记下这是缩过的一份（resolveDeclaredSkill）。
+      if (skill && Array.isArray(skill._效果数组)) {
+        skill._效果数组 = skill._效果数组.map(effect => effect?.原型 === '伤害结算' && Number(effect.威力倍率) > 0
+          ? { ...effect, 威力倍率: Math.max(1, Math.round(Number(effect.威力倍率) * scale)) } : effect);
+        skill.__hastyRelease = true;
       }
       charge.cast_time = 0;
       charge.hasty = true;
