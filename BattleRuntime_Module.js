@@ -10609,18 +10609,16 @@
       // twelve-node cap that rejects valid generated 3v3 effect graphs.
       previewBudget: { maxNodes: 64 },
       settleStateEndRisks: false,
+      // 命中和成功率都已由正式结算掷过（executeResolvedEffect 的主效果判命中与 sampleEffectOutcome）：提交的目标落满，掷输的记 0。
+      // 不写满的话预演会再按命中率打一次折——这里每个效果单独装成一招，副效果在预演里也会被当成主效果判命中。
       forcedApplicationProbabilityByEffect: Object.fromEntries(
-        outcomeSamples.map(sample => [
-          [
-            String(
-              committedEffect?.effectId ||
-              committedEffect?.效果ID ||
-              committedEffectId
-            ).trim(),
-            String(sample?.targetId || '').trim(),
-          ].join('|'),
-          sample?.succeeded === true ? 1 : 0,
-        ]).filter(([key]) => key !== '|'),
+        [
+          ...[actorId, ...settledTargetIds].map(targetId => [targetId, 1]),
+          ...outcomeSamples.map(sample => [String(sample?.targetId || '').trim(), sample?.succeeded === true ? 1 : 0]),
+        ].filter(([targetId]) => targetId).map(([targetId, value]) => [
+          [String(committedEffect?.effectId || committedEffect?.效果ID || committedEffectId).trim(), targetId].join('|'),
+          value,
+        ]),
       ),
       ...(timeWindowSourceEffect ? { resolvedTimeWindow: { targetIds: settledTargetIds, sourceEffect: timeWindowSourceEffect } } : {}),
       battleIntent: { mode: String(combatData?.战斗意图 || '').trim(), objectives: combatData?.胜负条件 || {} },
@@ -13007,7 +13005,10 @@
           effect?.成功率 !== undefined ||
           effect?.触发概率 !== undefined;
         // 位移重做: 换位拉敌方要按修为压制判定成功（sampleEffectOutcome 里的 positionSwapSuccessMultiplier），写没写 成功率 都要抽。
-        const previewCommitSamples = hasOwnProbability || (prototype === '位移执行' && /换位/.test(String(effect?.位移类型 || '')))
+        // 成功率随属性浮动（影响方向 含 成功率）而没写固定值的效果同样要抽，否则会按分数概率落地。
+        const needsRoll = hasOwnProbability || (prototype === '位移执行' && /换位/.test(String(effect?.位移类型 || ''))) ||
+          previewTargets.some(target => (previewRuntime.stateApplicationProbabilityMultiplier?.(target, effect, actor) ?? 1) < 1 - 1e-12);
+        const previewCommitSamples = needsRoll
           ? (prototype === '资源转移' && effect.资源转移方式 === '均分'
               ? previewTargets.slice(0, 1) : previewTargets).map(target => sampleEffectOutcome({
               effect,
