@@ -1,6 +1,6 @@
 /* 此文件由 Build_Runtime_Bundles.cjs 生成，禁止直接编辑。 */
 ;
-/* sources-sha256: MVU_Skill_Runtime.js:4dfe5bead895c8b65a4a7306f00747ea4cec44ef91b2772e3165f39fc89afaa8|MVU_Schema_Runtime.js:a5f4fdc0ab9f7f335f7e603006f6d4f4305bfe5d8c6e3f4f84c832e7ba4d0601|BattlePreview_Module.js:104c61f89db1c68e012983b7b1c3cc89c81b4007e92e05349819988a7c319fc3|BehaviorDecisionPipeline_Module.js:c5bf45e392869a6ab1e0f7c46d9b3277f1517f3e7f090e7fdd8f58a360cb47f7|BattleDecision_Module.js:62099fd9a3c68176e7c03f13cb9f48705f18858b36365f1b048857a8436afded|BattleRuntime_Module.js:c46f4006562553b976044abdfaf2a4f40960427af41f14920e2d97eeadaa249b */
+/* sources-sha256: MVU_Skill_Runtime.js:4dfe5bead895c8b65a4a7306f00747ea4cec44ef91b2772e3165f39fc89afaa8|MVU_Schema_Runtime.js:a5f4fdc0ab9f7f335f7e603006f6d4f4305bfe5d8c6e3f4f84c832e7ba4d0601|BattlePreview_Module.js:06dc9a561a9bff1d23aa8f214e2c0b610d16330a3786286a8ee6cb801b371f26|BehaviorDecisionPipeline_Module.js:c5bf45e392869a6ab1e0f7c46d9b3277f1517f3e7f090e7fdd8f58a360cb47f7|BattleDecision_Module.js:bcbe7e0f965cb6998c3b4b4e6f3d4bcf1b69a1a2e192253382c51e4b9d9b4929|BattleRuntime_Module.js:ccb953f9d33060dd91abd40ad104514256e315ccab67bd2ebab48107fdab5539 */
 ;
 /* source: MVU_Skill_Runtime.js */
 // 从 MVU.js 机械拆分：技能机制注册表、技能生成、COST、预算、技能编译、基础属性与派生结算。
@@ -40919,6 +40919,17 @@ try {
   // share of potential), 重伤昏迷 (months unconscious). A skill carrying one is for a match or a real fight its side is
   // losing badly (sideDesperate); never for a spar.
   const LONG_TERM_SIDE_EFFECT_TYPES = Object.freeze(['本源损耗', '重伤昏迷']);
+  // 落下风：本方剩下的生命份额少于对面（双生武魂亮第二个用）。
+  function sideBehind(worldSnapshot = {}, unit = {}) {
+    const side = sideOf(worldSnapshot, unit);
+    let own = 0, other = 0;
+    for (const entry of listUnits(worldSnapshot)) {
+      if (!isBattleCapable(entry.unit) || isSummonUnit(entry.unit)) continue;
+      const share = readHp(entry.unit) / Math.max(1, readHpMax(entry.unit));
+      if (entry.side === side) own += share; else other += share;
+    }
+    return own < other - 1e-9;
+  }
   // Losing badly: what is left of the side, as shares of its units' HP, is under half of what is left of the other.
   function sideDesperate(worldSnapshot = {}, unit = {}) {
     const side = sideOf(worldSnapshot, unit);
@@ -43966,7 +43977,7 @@ try {
     // no action of the turn, so it releases first and weighs leaving after (a side out to get away excepted: it flees as it is).
     // Only while it can release it now (11-18 边界): the release on offer (spiritReleaseOptions, the path the decision offers 开武魂
     // by) and nothing holding the unit from acting — one that cannot release its 武魂 is weighed as it stands.
-    const unopened = !escapes && spiritReleaseOptions(actor).length > 0 && actor?.__battleRuntime?.spiritHidden !== true &&
+    const unopened = !escapes && spiritUnreleased(actor) && spiritReleaseOptions(actor).length > 0 && actor?.__battleRuntime?.spiritHidden !== true &&
       !Object.values(actor?.状态效果 || {}).some(state => controlStops(state?.战斗效果, CONTROL_ACT, state));
     return Object.freeze({ kind: rules.exit, fate, win: outlook.win, lose: outlook.lose, withoutWin: without.win, withoutLose: without.lose,
       others, stay, left, escapes, success, pursuit, pursuitInjury, unopened, ...(follow ? { followStay, followLeft } : {}), delta: unopened ? -1 : success * (left - stay) - pursuit - pursuitInjury });
@@ -49259,16 +49270,48 @@ function conditionSubject(condition = {}, actor = {}, target = {}, context = {})
     if (/魂兽/.test(String(unit?.单位性质 || unit?.身份 || unit?.种族 || unit?.属性?.种族 || ''))) return false;
     return Object.entries(unit).some(([key, value]) => /^第\d+武魂$/.test(key) && value && typeof value === 'object');
   }
-  function spiritAppearance(unit = {}) {
-    return Object.entries(unit || {}).filter(([key, value]) => /^第\d+武魂$/.test(key) && value && typeof value === 'object')
-      .map(([key, value]) => ({ 武魂: key, 表象名称: String(value?.表象名称 || value?.名称 || '').trim() })).filter(entry => entry.表象名称);
+  // 双生武魂（用户 2026-12-08）：开武魂的记录里记下开了哪几个（__已开武魂）。开任一个就解除没开时的面板减半（面板与开哪个无关）；
+  // 没开的那个，它的魂技、元素、极致属性都用不了，外观也看不到。应对时顺带开的只开第一个；第二个另有一个开启选项。
+  const SECOND_SPIRIT_STATE = '第二武魂已释放';
+  function spiritSlotsOf(unit = {}) {
+    return ['第1武魂', '第2武魂'].filter(key => unit?.[key] && typeof unit[key] === 'object');
   }
-  function spiritReleasedMarker(unit = {}) {
+  // 开着的武魂槽位；一个没开返回空；身上没有开武魂记录（战斗外）算全部。
+  function openSpiritSlots(unit = {}) {
+    const state = unit?.状态效果?.[SPIRIT_UNRELEASED_KEY];
+    if (!state) return spiritSlotsOf(unit);
+    if (state.__武魂未释放 === true) return [];
+    return Array.isArray(state.__已开武魂) && state.__已开武魂.length ? state.__已开武魂 : spiritSlotsOf(unit).slice(0, 1);
+  }
+  // 元素、极致属性读哪几个武魂：开着的；一个没开时按第一个（第二个是藏着的底牌）。
+  function spiritsInPlay(unit = {}) {
+    const open = openSpiritSlots(unit);
+    return (open.length ? open : spiritSlotsOf(unit).slice(0, 1)).map(slot => unit?.[slot]).filter(spirit => spirit && typeof spirit === 'object');
+  }
+  function spiritAppearance(unit = {}, slots = spiritSlotsOf(unit)) {
+    return slots.map(key => ({ 武魂: key, 表象名称: String(unit?.[key]?.表象名称 || unit?.[key]?.名称 || '').trim() })).filter(entry => entry.表象名称);
+  }
+  function spiritReleasedMarker(unit = {}, open = spiritSlotsOf(unit).slice(0, 1)) {
     return { 状态: '武魂已释放', 状态名称: '武魂已释放', 类型: '', duration: ARMOUR_LASTING_ROUNDS, 持续回合: ARMOUR_LASTING_ROUNDS,
-      描述: '武魂已释放', 面板修改比例: {}, 面板固定修正: {}, __武魂已释放: true, __武魂外观: spiritAppearance(unit) };
+      描述: '武魂已释放', 面板修改比例: {}, 面板固定修正: {}, __武魂已释放: true, __已开武魂: [...open], __武魂外观: spiritAppearance(unit, open) };
   }
+  // 这一招现在放不出、亮出第二武魂就放得出（不占行动）。AI 在该亮的时候直接列它，结算时先亮再出。
+  function secondSpiritUnlocks(unit = {}, skill = {}) {
+    if (!spiritBlocksSkill(unit, skill)) return false;
+    const slots = spiritSlotsOf(unit), open = openSpiritSlots(unit);
+    if (slots.length < 2 || open.includes(slots[1])) return false;
+    const row = spiritSkillIndex(unit).get(String(skill?.魂技名 || skill?.name || skill?.技能名称 || skill?.名称 || '').trim());
+    return !!row && (row.all.length ? row.all.every(slot => slot === slots[1] || open.includes(slot)) : row.any.has(slots[1]));
+  }
+  // 开了 slot（缺省第一个）之后的记录；本来就开着、或身上没有开武魂记录的返回 null。
+  function spiritMarkerAfter(unit = {}, slot = '') {
+    if (!unit?.状态效果?.[SPIRIT_UNRELEASED_KEY]) return null;
+    const slots = spiritSlotsOf(unit), want = slots.includes(slot) ? slot : slots[0], open = openSpiritSlots(unit);
+    return !want || open.includes(want) ? null : spiritReleasedMarker(unit, [...open, want]);
+  }
+  const spiritSlotOfReleaseState = state => (String(state || '').trim() === SECOND_SPIRIT_STATE ? '第2武魂' : '');
   // The release's effect, known by its internal state name (the runtime's skill normalisation drops the effect's own marks).
-  const isSpiritReleaseEffect = effect => String(effect?.原型 || '').trim() === '状态施加' && String(effect?.状态 || '').trim() === '武魂已释放';
+  const isSpiritReleaseEffect = effect => String(effect?.原型 || '').trim() === '状态施加' && ['武魂已释放', SECOND_SPIRIT_STATE].includes(String(effect?.状态 || '').trim());
   function spiritUnreleased(unit = {}) {
     return unit?.状态效果?.[SPIRIT_UNRELEASED_KEY]?.__武魂未释放 === true;
   }
@@ -49308,37 +49351,63 @@ function conditionSubject(condition = {}, actor = {}, target = {}, context = {})
       condition.type === 'SPIRIT_RELEASED' && objectiveUnits(worldSnapshot, condition).some(entry => unitId(entry?.unit || entry) === id));
   }
   function spiritReleaseOptions(unit = {}) {
-    if (!spiritUnreleased(unit)) return [];
-    return [{ slot: '武魂', name: '开武魂', windup: 0,
-      effect: { 原型: '状态施加', 目标: '自身', 状态: '武魂已释放', 持续回合: ARMOUR_LASTING_ROUNDS, 触发方式: '立即触发', 生效方式: '独立生效' } }];
+    if (!unit?.状态效果?.[SPIRIT_UNRELEASED_KEY]) return [];
+    const slots = spiritSlotsOf(unit), open = openSpiritSlots(unit);
+    const option = (slot, name, state) => ({ slot, name, windup: 0,
+      effect: { 原型: '状态施加', 目标: '自身', 状态: state, 持续回合: ARMOUR_LASTING_ROUNDS, 触发方式: '立即触发', 生效方式: '独立生效' } });
+    const options = [];
+    if (spiritUnreleased(unit) || (slots.length && !open.includes(slots[0]))) options.push(option('武魂', spiritUnreleased(unit) ? '开武魂' : '开第一武魂', '武魂已释放'));
+    if (slots.length > 1 && !open.includes(slots[1])) options.push(option('第2武魂', '开第二武魂', SECOND_SPIRIT_STATE));
+    return options;
   }
   // The names of the skills its 武魂 holds (rings, 武魂真身, 武魂融合技), its 自创魂技 and 融合技 — by name, as a skill is
   // copied through projections.
-  const spiritSkillNameCache = new WeakMap();
+  const spiritSkillNameCache = new WeakMap(), spiritSkillIndexCache = new WeakMap();
+  // 名字 → 要开着什么：any = 这些武魂开任一个即可；free = 开任一个武魂即可（自创魂技、融合技）；all = 这几个都要开（自体武魂融合技）。
+  function spiritSkillIndex(unit = {}) {
+    const origin = overlayUnitOriginCache.get(unit) || unit;
+    let index = spiritSkillIndexCache.get(origin);
+    if (index) return index;
+    index = new Map();
+    const visit = (value, slot, all, seen) => {
+      if (!value || typeof value !== 'object' || seen.has(value)) return;
+      seen.add(value);
+      if (Array.isArray(value)) { value.forEach(entry => visit(entry, slot, all, seen)); return; }
+      if (Array.isArray(value._效果数组)) {
+        const name = String(value.魂技名 || value.name || value.技能名称 || value.名称 || '').trim();
+        if (name) {
+          const row = index.get(name) || { any: new Set(), free: false, all: [] };
+          if (all.length) row.all = all; else if (slot) row.any.add(slot); else row.free = true;
+          index.set(name, row);
+        }
+      }
+      Object.values(value).forEach(entry => visit(entry, slot, all, seen));
+    };
+    Object.entries(origin || {}).forEach(([key, value]) => {
+      if (!SPIRIT_SKILL_ROOT.test(key)) return;
+      if (key === '武魂融合技') {
+        Object.values(value || {}).forEach(entry => visit(entry, '', (Array.isArray(entry?.来源武魂) ? entry.来源武魂 : []).filter(slot => origin?.[slot]), new Set()));
+      } else visit(value, /^第\d+武魂$/.test(key) ? key : '', [], new Set());
+    });
+    spiritSkillIndexCache.set(origin, index);
+    return index;
+  }
   function spiritSkillNames(unit = {}) {
     const origin = overlayUnitOriginCache.get(unit) || unit;
     let names = spiritSkillNameCache.get(origin);
-    if (names) return names;
-    names = new Set();
-    const seen = new Set();
-    const visit = value => {
-      if (!value || typeof value !== 'object' || seen.has(value)) return;
-      seen.add(value);
-      if (Array.isArray(value)) { value.forEach(visit); return; }
-      if (Array.isArray(value._效果数组)) {
-        const name = String(value.魂技名 || value.name || value.技能名称 || value.名称 || '').trim();
-        if (name) names.add(name);
-      }
-      Object.values(value).forEach(visit);
-    };
-    Object.entries(origin || {}).forEach(([key, value]) => { if (SPIRIT_SKILL_ROOT.test(key)) visit(value); });
-    spiritSkillNameCache.set(origin, names);
+    if (!names) spiritSkillNameCache.set(origin, names = new Set(spiritSkillIndex(unit).keys()));
     return names;
   }
   function spiritBlocksSkill(unit = {}, skill = {}) {
-    if (!spiritUnreleased(unit)) return false;
+    const state = unit?.状态效果?.[SPIRIT_UNRELEASED_KEY];
+    if (!state) return false;
     const name = String(skill?.魂技名 || skill?.name || skill?.技能名称 || skill?.名称 || '').trim();
-    return !!name && spiritSkillNames(unit).has(name);
+    const row = name ? spiritSkillIndex(unit).get(name) : null;
+    if (!row) return false;
+    if (state.__武魂未释放 === true) return true;
+    const open = openSpiritSlots(unit);
+    if (row.all.length) return !row.all.every(slot => open.includes(slot));
+    return !row.free && !open.some(slot => row.any.has(slot));
   }
   // 交手约定（用户 2026-11-17 选「拆成积木」；原作绝世唐门 206～207 章龙逍遥「我只用五十级魂力，不还手」、龙王传说 1190 章龙夜月接一击）:
   // world.战斗.交手约定 { 不还手: [名字], 只硬接: [名字], 压制修为: { 名字: 等级 } }, by a participant's name (or id) — a battle-level field,
@@ -49974,7 +50043,7 @@ function conditionSubject(condition = {}, actor = {}, target = {}, context = {})
         // 释放斗铠 / 机甲的内部结算（S80-A armourReleaseEffect）：不在技能表里，设计台与生成都用不到。
         // 开武魂（spiritReleaseOptions）同样是内部状态「武魂已释放」。
         const internal = prototype === '结算修正' && field === '结算' && normalized === '装备吸收' && !!effect?.__装备释放 ||
-          prototype === '状态施加' && field === '状态' && ['武魂已释放', '生命之火', '冥想', '前压', '后撤', MENTAL_WEAR_STATE, CONTROL_STRIKE_STATE, GEAR_STRIKE_STATE, RECALL_STATE, SUMMON_RECALL_STATE].includes(normalized) || isElementAccumState(normalized);
+          prototype === '状态施加' && field === '状态' && ['武魂已释放', '第二武魂已释放', '生命之火', '冥想', '前压', '后撤', MENTAL_WEAR_STATE, CONTROL_STRIKE_STATE, GEAR_STRIKE_STATE, RECALL_STATE, SUMMON_RECALL_STATE].includes(normalized) || isElementAccumState(normalized);
         if (normalized && !internal && !(accepted ? accepted.has(normalized) : fieldDefinition.选项.includes(normalized))) {
           throw new Error(`battle_preview_unknown_enum:${prototype}:${field}:${normalized}`);
         }
@@ -51517,11 +51586,11 @@ function conditionSubject(condition = {}, actor = {}, target = {}, context = {})
   function bodyElementOf(unit = {}) {
     // 武魂已释放沿用武魂未释放的键（spiritReleasedMarker），看 spiritUnreleased。
     if (!unit || spiritUnreleased(unit)) return '';
-    const elements = counterElementTokens(unitSpirits(unit).flatMap(spirit => Array.isArray(spirit.可调用元素) ? spirit.可调用元素 : []));
+    const elements = counterElementTokens(spiritsInPlay(unit).flatMap(spirit => Array.isArray(spirit.可调用元素) ? spirit.可调用元素 : []));
     return elements.length === 1 ? elements[0] : '';
   }
   function elementStrength(unit = {}, element = '') {
-    const extreme = counterElementTokens([unit?.极致属性, ...unitSpirits(unit).map(spirit => spirit.极致属性)]).includes(element);
+    const extreme = counterElementTokens([unit?.极致属性, ...spiritsInPlay(unit).map(spirit => spirit.极致属性)]).includes(element);
     return readEffectiveUnitLevel(unit) + (extreme ? ELEMENT_TIER_LEVELS : 0);
   }
   // 一对元素碰上：{ multiplier, relation: COUNTER / COUNTERED / HELD（克不住）/ 空, ratio（攻方对守方的强弱倍数） }。
@@ -51744,10 +51813,7 @@ function conditionSubject(condition = {}, actor = {}, target = {}, context = {})
   }
 
   function readCallableElements(unit = {}) {
-    return normalizedElementTokens([
-      ...(Array.isArray(unit?.第1武魂?.可调用元素) ? unit.第1武魂.可调用元素 : []),
-      ...(Array.isArray(unit?.第2武魂?.可调用元素) ? unit.第2武魂.可调用元素 : []),
-    ]);
+    return normalizedElementTokens(spiritsInPlay(unit).flatMap(spirit => (Array.isArray(spirit?.可调用元素) ? spirit.可调用元素 : [])));
   }
 
   function readEffectiveUnitLevel(unit = {}) {
@@ -51844,7 +51910,7 @@ function conditionSubject(condition = {}, actor = {}, target = {}, context = {})
     const relevantSummon = actionRequiresDeployment(declaration, 'summon');
     // 武魂可展开 false（用户 11-19；原作龙王传说 949 章深渊通道「否则的话，是没法动用武魂的」）：开武魂与武魂的魂技（含真身、融合技）
     // 都放不出来，有对应防护（防护来源标签，如深渊隔绝护罩）的不受限。只看本地点规则，开局没开的武魂就一直没开。
-    const relevantSpirit = String(declaration?.actionKind || '').trim().toUpperCase() === 'EQUIP' && String(declaration?.releaseSlot || '').trim() === '武魂' ||
+    const relevantSpirit = String(declaration?.actionKind || '').trim().toUpperCase() === 'EQUIP' && ['武魂', '第2武魂'].includes(String(declaration?.releaseSlot || '').trim()) ||
       String(declaration?.actionKind || '').trim().toUpperCase() === 'RELEASE_SKILL' && !!declaration?.skill &&
         spiritSkillNames(actor).has(String(declaration.skill?.魂技名 || declaration.skill?.name || declaration.skill?.技能名称 || declaration.skill?.名称 || '').trim());
     let spiritBlocked = false;
@@ -52617,8 +52683,9 @@ function conditionSubject(condition = {}, actor = {}, target = {}, context = {})
     // 元素积蓄（beginElementAccum / endElementAccum）：开启挂上，放出、中断撤掉。
     if (isElementAccumEffect(effect)) return String(effect.状态).trim() !== ELEMENT_ACCUM_END_STATE ? beginElementAccum(unit, effect, sourceActionId) : !!endElementAccum(unit);
     if (isSpiritReleaseEffect(effect)) {
-      if (!spiritUnreleased(unit)) return false;
-      unit.状态效果 = { ...(unit.状态效果 || {}), [SPIRIT_UNRELEASED_KEY]: spiritReleasedMarker(unit) };
+      const opened = spiritMarkerAfter(unit, spiritSlotOfReleaseState(effect.状态));
+      if (!opened) return false;
+      unit.状态效果 = { ...(unit.状态效果 || {}), [SPIRIT_UNRELEASED_KEY]: opened };
       return true;
     }
     let existingEntry = findStateEntry(unit, effect, source);
@@ -62412,7 +62479,7 @@ function conditionSubject(condition = {}, actor = {}, target = {}, context = {})
     }
     // 开武魂: no skill of the 武魂 (or 自创魂技, 融合技) before it is released (spiritBlocksSkill).
     if (String(declaration?.actionKind || '').trim().toUpperCase() === 'RELEASE_SKILL' && !continuedSettlement &&
-        spiritBlocksSkill(actor, declaration?.skill || {})) {
+        spiritBlocksSkill(actor, declaration?.skill || {}) && !secondSpiritUnlocks(actor, declaration?.skill || {})) {
       throw new Error('battle_preview_spirit_unreleased');
     }
     // 压制修为（交手约定）: no ring above the held level (suppressionBlocksSkill).
@@ -67430,6 +67497,12 @@ function conditionSubject(condition = {}, actor = {}, target = {}, context = {})
     spiritReleaseOptions,
     spiritUnreleasedStates,
     spiritUnreleased,
+    spiritSlotsOf,
+    openSpiritSlots,
+    spiritMarkerAfter,
+    secondSpiritUnlocks,
+    spiritSlotOfReleaseState,
+    sideBehind,
     spiritHeldBack,
     spiritBlocksSkill,
     engagementTerms,
@@ -77441,11 +77514,15 @@ function conditionSubject(condition = {}, actor = {}, target = {}, context = {})
         if (sideOf(worldSnapshot, sourceUnit) === actorSide && preview.unitId(sourceUnit) !== preview.unitId(sourceActor) && spiritOpensOnAnswer(sourceUnit, worldSnapshot)) {
           unit.__武魂按已开 = cloneValue(unit.状态效果[preview.SPIRIT_UNRELEASED_KEY]);
           delete unit.状态效果[preview.SPIRIT_UNRELEASED_KEY];
+          // 双生武魂：画成已开的只是第一个（应对时顺带开只开它）
+          if (preview.spiritSlotsOf(unit).length > 1) unit.状态效果[preview.SPIRIT_UNRELEASED_KEY] = preview.spiritReleasedMarker(unit);
           unit.final = { ...(unit.final || {}), ...preview.buildNumericCombatStats(unit, Number(worldSnapshot?.当前世界tick ?? worldSnapshot?.当前tick ?? 0)) };
         }
         if (sideOf(worldSnapshot, sourceUnit) !== actorSide && spiritOpensOnAnswer(sourceUnit, worldSnapshot)) {
           unit.__武魂按已开 = cloneValue(unit.状态效果[preview.SPIRIT_UNRELEASED_KEY]);
           delete unit.状态效果[preview.SPIRIT_UNRELEASED_KEY];
+          // 双生武魂：画成已开的只是第一个（应对时顺带开只开它）
+          if (preview.spiritSlotsOf(unit).length > 1) unit.状态效果[preview.SPIRIT_UNRELEASED_KEY] = preview.spiritReleasedMarker(unit);
           unit.final = { ...(unit.final || {}), ...preview.buildNumericCombatStats(unit, Number(worldSnapshot?.当前世界tick ?? worldSnapshot?.当前tick ?? 0)) };
         }
         return unit;
@@ -77574,6 +77651,11 @@ function conditionSubject(condition = {}, actor = {}, target = {}, context = {})
             }
           : {}),
       }]; }));
+      // 双生武魂：对手身上的开武魂记录要带「开了哪几个」，没带的话两个都会当开着（BattlePreview openSpiritSlots）。
+      if (preview.spiritSlotsOf(sourceUnit).length > 1 && states[preview.SPIRIT_UNRELEASED_KEY]?.__武魂未释放 !== true) {
+        states[preview.SPIRIT_UNRELEASED_KEY] = preview.spiritReleasedMarker(sourceUnit,
+          preview.spiritUnreleased(sourceUnit) ? preview.spiritSlotsOf(sourceUnit).slice(0, 1) : preview.openSpiritSlots(sourceUnit));
+      }
       // 接战链 阶段 2e/2f: the agility pictured, and the bounds settled clashes and preemptions put on it.
       const pictureAgility = toward(combatBase * systemScale.agi * typical.agi * shapeOf('agi') * (systemCalib ? 1 : blend(name => systemAgilityCorrection(perceivedLevel, name))), bareTruth('agi', truePanel('agi'))) + gear('agi');
       const boundLow = Number(beliefState?.agilityBounds?.[id]?.lo) || 0, boundHigh = Number(beliefState?.agilityBounds?.[id]?.hi) || Infinity;
@@ -82267,7 +82349,9 @@ function conditionSubject(condition = {}, actor = {}, target = {}, context = {})
       const sourceSkillName = skillName(sourceSkill, index);
       // 开武魂（信息模型 0a）: a skill of the unreleased 武魂 (or 自创魂技, 融合技) is not offered (BattlePreview spiritBlocksSkill).
       // 蓄满强制释放的也查（V5：武魂没开却强制释放第 6 魂技，预演报 battle_preview_spirit_unreleased 整局失败）：没有可放的就按蓄力散去处理。
-      if (preview.spiritBlocksSkill?.(actor, sourceSkill)) {
+      // 双生武魂：AI 该亮第二个的时候，它的魂技照列（结算时先亮再出）；界面（playerPicking）不列，玩家要用得自己先开。
+      if (preview.spiritBlocksSkill?.(actor, sourceSkill) && !(input.playerPicking !== true && String(input.actionOpportunity?.role || 'ACTIVE').toUpperCase() === 'ACTIVE'
+        && preview.secondSpiritUnlocks?.(actor, sourceSkill) && !holdSecondSpirit(worldSnapshot, actor))) {
         recordRejected({ actionKind: 'RELEASE_SKILL', sourceActionId: `${actorId}:skill:${sourceSkillId}`, rejectionCode: 'RULE_SPIRIT_UNRELEASED',
           skillId: sourceSkillId, skillName: sourceSkillName });
         return;
@@ -89868,7 +89952,7 @@ function conditionSubject(condition = {}, actor = {}, target = {}, context = {})
     if (!preview.spiritUnreleased?.(unit)) return all;
     const held = r20UsableCache.get(unit);
     if (held && held.all === all) return held.usable;
-    const usable = all.filter(entry => !preview.spiritBlocksSkill(unit, entry?.skill || {}));
+    const usable = all.filter(entry => !preview.spiritBlocksSkill(unit, entry?.skill || {}) || preview.secondSpiritUnlocks?.(unit, entry?.skill || {}));
     r20UsableCache.set(unit, { all, usable });
     return usable;
   }
@@ -92461,6 +92545,14 @@ function conditionSubject(condition = {}, actor = {}, target = {}, context = {})
     if (!roles) { roles = (Array.isArray(units) ? units : []).map(unit => (unit ? r20UnitRole(unit) : '强攻')); if (Array.isArray(units)) r20RaceRoleCache.set(units, roles); }
     return roles.length >= count ? roles : [...roles, ...new Array(count - roles.length).fill('强攻')];
   }
+  // 双生武魂（用户 2026-12-08「第二武魂是主要底牌，可以是处于下风时亮」「知根知底的对手不需要隐藏」）：没落下风、对面又不全认识时，
+  // AI 先藏着第二个。只管 AI 挑不挑；界面上玩家随时可以开。
+  function holdSecondSpirit(world = {}, actor = {}) {
+    if (preview.sideBehind(world, actor)) return false;
+    const own = sideOf(world, actor);
+    const foes = preview.listUnits(world).filter(entry => entry.side !== own && preview.isBattleCapable(entry.unit) && !entry.unit?.召唤键);
+    return !(foes.length && foes.every(entry => sideIntimate(world, actor, entry.unit)));
+  }
   function r20NecessityPrune(request, candidateIds, frozenById) {
     if (!isPreparedDecisionRequest(request) || String(request.actionOpportunity?.role || 'ACTIVE').toUpperCase() !== 'ACTIVE') return null;
     const table = r20Facts(request), actorRow = table.index.get(String(request.actorId || ''));
@@ -92544,6 +92636,9 @@ function conditionSubject(condition = {}, actor = {}, target = {}, context = {})
       }
       // LWCS_TUNE.NECESSITY_OFF：关掉的规则（名字里含其中任一词），排查用。
       if (rule && !(root.__LWCS_TUNE__?.NECESSITY_OFF || []).some(word => rule.includes(word))) out.set(candidateId, rule);
+    }
+    if (holdSecondSpirit(request.visibleWorld, units[actorRow])) {
+      for (const candidateId of candidateIds) if (String(frozenById.get(candidateId)?.declaration?.releaseSlot || '') === '第2武魂') out.set(candidateId, '第二武魂先藏着：没落下风、对面又不熟');
     }
     root.__LWCS_DECISION_DEBUG__?.onNecessityPrune?.({ request, candidates: candidateIds.length, pruned: out });
     if (r20LedgerCurrent) r20LedgerNote('剪枝', { rule: '必要性', candidates: candidateIds.length, pruned: out, dry: root.__LWCS_TUNE__?.NECESSITY_DRY === true });
@@ -94749,7 +94844,7 @@ function conditionSubject(condition = {}, actor = {}, target = {}, context = {})
     if (declaration.bait === true) return '卖破绽';
     if (declaration.waitFor) return `等${world ? r20UnitLabel(world, String(declaration.waitFor.unitId || '')) : String(declaration.waitFor.unitId || '').split(':').pop()}先出手`;
     if (declaration.humanShield) return `人盾·${world ? r20UnitLabel(world, String(declaration.humanShield.unitId || '')) : String(declaration.humanShield.unitId || '').split(':').pop()}`;
-    const label = kind === 'EQUIP' && declaration.releaseSlot ? (declaration.releaseSlot === '武魂' ? '开武魂' : /^砸(?:装备)?·/.test(String(declaration.releaseSlot)) ? name || '砸控制物' : String(declaration.releaseSlot))
+    const label = kind === 'EQUIP' && declaration.releaseSlot ? (declaration.releaseSlot === '武魂' ? '开武魂' : declaration.releaseSlot === '第2武魂' ? '开第二武魂' : /^砸(?:装备)?·/.test(String(declaration.releaseSlot)) ? name || '砸控制物' : String(declaration.releaseSlot))
       : declaration.concede === true ? '认输' : kind === 'DEFEND' && declaration.deflect === true ? '卸力' : kind === 'EVADE' && declaration.retreat === true ? '后撤闪避' : name || R20_KIND_LABELS[kind] || kind;
     // 造物（ML2）：当场谁用、交给谁留着。
     const eaters = preview.deliveryEaters(declaration), keeper = kind === 'RELEASE_SKILL' && !eaters.length ? String(declaration.creationRecipientId || '') : '';
@@ -94772,6 +94867,7 @@ function conditionSubject(condition = {}, actor = {}, target = {}, context = {})
       : kind === 'DEFEND' && declaration.humanShield ? '拿人挡这一击' : kind === 'DEFEND' && declaration.deflect === true ? '卸开这一击' : declaration.concede === true ? '喊认输' : kind === 'DEFEND' ? '防住这一击' : kind === 'EVADE' && declaration.retreat === true ? '闪开并退到后排' : kind === 'EVADE' ? '躲开这一击' : kind === 'PASS_OPPORTUNITY' ? '硬吃这一击、省下应对' : '以魂技应对';
     if (role === 'COUNTER') return '反击';
     if (kind === 'EQUIP' && declaration.releaseSlot === '武魂') return '开武魂';
+    if (kind === 'EQUIP' && declaration.releaseSlot === '第2武魂') return '开第二武魂';
     if (kind === 'DEFEND' && declaration.bait === true) return '卖破绽引对方来打';
     if (['DEFEND', 'EVADE', 'PASS_OPPORTUNITY'].includes(kind)) return kind === 'PASS_OPPORTUNITY' ? '保存资源、等待' : '等对方先出手';
     const top = (row.terms || []).filter(term => term.v > 0).sort((left, right) => right.v - left.v)[0];
@@ -95119,7 +95215,7 @@ function conditionSubject(condition = {}, actor = {}, target = {}, context = {})
     if (!candidate) return false;
     if (String(request?.actionOpportunity?.role || 'ACTIVE').toUpperCase() !== 'ACTIVE') return false;
     const declaration = candidate.declaration || {}, kind = String(declaration.actionKind || '').trim().toUpperCase();
-    if (kind === 'EQUIP' && ['武魂', '生命之火'].includes(String(declaration.releaseSlot || '').trim())) return false;
+    if (kind === 'EQUIP' && ['武魂', '第2武魂', '生命之火'].includes(String(declaration.releaseSlot || '').trim())) return false;
     if (['WITHDRAW', 'TRUCE'].includes(kind) || declaration.concede === true) return false;
     const actor = findUnitInWorld(request.visibleWorld, request.actorId);
     return !!actor && actor.__battleRuntime?.spiritHidden !== true && (preview.spiritReleaseOptions?.(actor) || []).some(option => option?.slot === '武魂');
@@ -96176,7 +96272,7 @@ function conditionSubject(condition = {}, actor = {}, target = {}, context = {})
     if (idle && actorRow !== undefined && String(request.actionOpportunity?.role || 'ACTIVE').toUpperCase() === 'ACTIVE') {
       const chainDecl = candidate?.declaration || {}, chainKind = String(chainDecl.actionKind || '').toUpperCase(), chainActor = table.units[actorRow];
       const chainBudget = Number(preview.CONTINUOUS_ACTION_BUDGET) || 40;
-      const spiritRelease = chainKind === 'EQUIP' && ['武魂', '生命之火'].includes(String(chainDecl.releaseSlot || '').trim());
+      const spiritRelease = chainKind === 'EQUIP' && ['武魂', '第2武魂', '生命之火'].includes(String(chainDecl.releaseSlot || '').trim());
       // 瞬发位移（瞬移 / 换位，前摇入战归 0）同开武魂接着动（运行时连续行动，用户 2026-12-06）。
       const instantPosition = chainKind === 'RELEASE_SKILL' && preview.isInstantPositionSkill?.(chainDecl.skill || {}) === true;
       // 分发的前摇也算用掉的（运行时同）。
@@ -99324,6 +99420,7 @@ function conditionSubject(condition = {}, actor = {}, target = {}, context = {})
     costAffordable,
     checkSkillCostAffordable,
     enumerateCandidates,
+    holdSecondSpirit,
     targetProfile,
     typicalSystemStat,
     buildInitialBelief,
@@ -100804,20 +100901,23 @@ function conditionSubject(condition = {}, actor = {}, target = {}, context = {})
 
   // 开武魂（信息模型 0a）: 「武魂已释放」 put in the 「武魂未释放」 key (BattlePreview spiritReleasedMarker), the panel back at once,
   // and a ledger fact (its look, 表象名称, is what everyone sees). `event` carries the action's identity when it is one.
-  function releaseSpiritInPlace(combatData = {}, unit = {}, event = {}) {
-    if (!previewRuntime.spiritUnreleased?.(unit)) return null;
+  // slot 缺省第一个武魂（应对时顺带开的只开它）；第二个要单独开。已经开着的返回 null。
+  function releaseSpiritInPlace(combatData = {}, unit = {}, event = {}, slot = '') {
+    const opened = previewRuntime.spiritMarkerAfter?.(unit, slot);
+    if (!opened) return null;
     const before = unit.状态效果[previewRuntime.SPIRIT_UNRELEASED_KEY];
-    unit.状态效果[previewRuntime.SPIRIT_UNRELEASED_KEY] = previewRuntime.spiritReleasedMarker(unit);
+    const second = slot === '第2武魂', releasedName = second ? '第二武魂已释放' : '武魂已释放';
+    unit.状态效果[previewRuntime.SPIRIT_UNRELEASED_KEY] = opened;
     unit.final = buildCombatFinalStats(unit);
     return writeLedgerEvent(combatData, {
       eventKind: 'state_apply', round: Number(combatData?.回合 || 0), actorName: previewRuntime.unitName(unit), targetName: previewRuntime.unitName(unit),
       actorId: previewRuntime.unitId(unit), targetId: previewRuntime.unitId(unit),
-      actionName: '开武魂', actionType: event.actionType || 'EQUIP', actorControl: event.actorControl || 'SYSTEM', actionRole: event.actionRole || 'ACTIVE',
+      actionName: second ? '开第二武魂' : '开武魂', actionType: event.actionType || 'EQUIP', actorControl: event.actorControl || 'SYSTEM', actionRole: event.actionRole || 'ACTIVE',
       actionId: event.actionId || '', sourceActionId: event.actionId || '', parentNodeId: event.chainNodeId || '', sourceNodeId: event.chainNodeId || '',
       result: 'applied', resultState: 'APPLIED', primaryOutcome: 'state_applied', duration: 1, effectPrototype: '状态施加', factType: 'STATE',
       sourceEffectId: event.sourceEffectId || '', operation: 'STATE_APPLY',
-      meta: { source: 'structured_runtime', effectIndex: event.effectIndex ?? 0, stateName: '武魂已释放', resolutionReason: 'SPIRIT_RELEASED',
-        before: before?.状态 || '', after: '武魂已释放', appearance: cloneValue(unit.状态效果[previewRuntime.SPIRIT_UNRELEASED_KEY].__武魂外观 || []), operation: 'STATE_APPLY' },
+      meta: { source: 'structured_runtime', effectIndex: event.effectIndex ?? 0, stateName: releasedName, resolutionReason: 'SPIRIT_RELEASED',
+        before: before?.状态 || '', after: releasedName, appearance: cloneValue((opened.__武魂外观 || []).filter(entry => !second || entry.武魂 === '第2武魂')), operation: 'STATE_APPLY' },
     });
   }
 
@@ -104020,7 +104120,7 @@ function conditionSubject(condition = {}, actor = {}, target = {}, context = {})
       const equipment = cloneValue(declaration.skill || {});
       return { id: declaration.actionId, type: 'equipment', action_type: declaration?.releaseSlot ? '释放装备' : '穿戴装备', name: equipment.name || equipment.名称 || '装备', skill: equipment, target_name: targetName || actor.name || actor.名称 || '',
         // 释放斗铠 / 机甲（S80-A）的前摇按字数 / 品级（BattlePreview armourReleaseOptions）；穿戴背包里的装备照旧 10。
-        cast_time: ['武魂', '生命之火'].includes(declaration?.releaseSlot) ? 0 : declaration?.releaseSlot ? Math.max(1, Number(equipment.前摇) || 10) : 10, __equipmentSignature: String(declaration?.equipmentSignature || '').trim() };
+        cast_time: ['武魂', '第2武魂', '生命之火'].includes(declaration?.releaseSlot) ? 0 : declaration?.releaseSlot ? Math.max(1, Number(equipment.前摇) || 10) : 10, __equipmentSignature: String(declaration?.equipmentSignature || '').trim() };
     }
     const actionType = {
       BASIC_ATTACK: '常规攻击', DEFEND: '防御', EVADE: '闪避', COUNTER: '反击',
@@ -110995,6 +111095,10 @@ function conditionSubject(condition = {}, actor = {}, target = {}, context = {})
           before: spent ? cloneValue(spent) : null, triggeringEventId: String(actionEvent?.eventId || '') } } });
     }
     if (!stateTick && actionRole === 'ACTIVE') recordActiveActionLogs(combatData, actor, declaration, actionKind);
+    // 双生武魂：主动放第二套魂技（含起蓄）时一宣告就亮第二武魂（零前摇、不占行动）。
+    if (!stateTick && actionRole === 'ACTIVE' && actionKind === 'RELEASE_SKILL' && previewRuntime.secondSpiritUnlocks?.(actor, declaration?.skill)) {
+      releaseSpiritInPlace(combatData, actor, { actionType: 'EQUIP', actorControl, actionRole, actionId, chainNodeId }, '第2武魂');
+    }
     return {
       combatData,
       declaration,
@@ -113905,9 +114009,10 @@ function conditionSubject(condition = {}, actor = {}, target = {}, context = {})
           }));
           return;
         }
-        if (stateName === '武魂已释放' && previewRuntime.spiritUnreleased?.(target)) {
-          facts.push(releaseSpiritInPlace(combatData, target, { actionType: actionKind, actorControl, actionRole, actionId: actionEvent.actionId,
-            chainNodeId: actionEvent.chainNodeId, sourceEffectId, effectIndex }));
+        if (stateName === '武魂已释放' || stateName === '第二武魂已释放') {
+          const released = releaseSpiritInPlace(combatData, target, { actionType: actionKind, actorControl, actionRole, actionId: actionEvent.actionId,
+            chainNodeId: actionEvent.chainNodeId, sourceEffectId, effectIndex }, previewRuntime.spiritSlotOfReleaseState(stateName));
+          if (released) facts.push(released);
           return;
         }
         const duration = Math.max(1, Number(effect?.持续回合 || 1));
@@ -120388,7 +120493,7 @@ function conditionSubject(condition = {}, actor = {}, target = {}, context = {})
               });
               let chained = false;
               // 开武魂（用户 2026-11-17「不占行动」）: windup 0 and once a battle, so it goes on to the turn's action.
-              const spiritRelease = chainKind === 'EQUIP' && ['武魂', '生命之火'].includes(String(shared.declaration?.releaseSlot || '').trim());
+              const spiritRelease = chainKind === 'EQUIP' && ['武魂', '第2武魂', '生命之火'].includes(String(shared.declaration?.releaseSlot || '').trim());
               // 瞬发位移（用户 2026-12-06「该不该像开武魂那样不占行动　可以接着动」）: a pure 瞬移 / 换位 skill has its 前摇 set to 0 on
               // entering battle (normalizeInstantPositionWindup), which the windup > 0 test below used to read as "no chain". It now
               // goes on to the turn's action like 开武魂. The other conditions stand: a 换位 onto an enemy still able to answer ends the
