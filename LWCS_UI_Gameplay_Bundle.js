@@ -1,6 +1,6 @@
 /* 此文件由 Build_Runtime_Bundles.cjs 生成，禁止直接编辑。 */
 ;
-/* sources-sha256: LWCS_Location_Path.js:d483d4dfbbe0ae338fc379acba9fb7b6a2cdeedb16573650dd58930ab08dd205|TradeUI_Module.js:c0421946e544aa53bc6035e4787ae28e391fa0281d47dd971eb0fb8a879ede74|ProfessionUI_Module.js:ba25aa1b65bb9da7020e3730ee57b7ecb92d06cdad338293cb5cb43ccb541afa|CompetitionPrivilegeUI_Module.js:8f21922d81f3b5b5de09a7e109ed8ad2978495b3910d5a2fb57274736174eca2|BattlePreview_Module.js:46cb60f919a81d7e4aaea3b2a6b023a8b6005b7064751c4f39caf93bf0a3f737|BehaviorDecisionPipeline_Module.js:c5bf45e392869a6ab1e0f7c46d9b3277f1517f3e7f090e7fdd8f58a360cb47f7|BattleDecision_Module.js:81a370d37d5c2d21a6c44edba8f4fe8cbda1afaa92e0d66d34a9432b0c41ff3a|BattleRuntime_Module.js:a8e941b03c76d096d8c59c0bdd5da9574f3ab0c4b4be4e3719b810b4b00bfd7b|BattleReport_Module.js:5180646c2ec2181c37cad410f5df337de042e9fae7321a854872f2a2c67bdbf2|BattleUI_Module.js:6f358d0c235918eee9ae8e74d17527acf455973006e8c173f25527ac07cc5256 */
+/* sources-sha256: LWCS_Location_Path.js:d483d4dfbbe0ae338fc379acba9fb7b6a2cdeedb16573650dd58930ab08dd205|TradeUI_Module.js:c0421946e544aa53bc6035e4787ae28e391fa0281d47dd971eb0fb8a879ede74|ProfessionUI_Module.js:ba25aa1b65bb9da7020e3730ee57b7ecb92d06cdad338293cb5cb43ccb541afa|CompetitionPrivilegeUI_Module.js:8f21922d81f3b5b5de09a7e109ed8ad2978495b3910d5a2fb57274736174eca2|BattlePreview_Module.js:46cb60f919a81d7e4aaea3b2a6b023a8b6005b7064751c4f39caf93bf0a3f737|BehaviorDecisionPipeline_Module.js:c5bf45e392869a6ab1e0f7c46d9b3277f1517f3e7f090e7fdd8f58a360cb47f7|BattleDecision_Module.js:81a370d37d5c2d21a6c44edba8f4fe8cbda1afaa92e0d66d34a9432b0c41ff3a|BattleRuntime_Module.js:c7502378f1a4483a97cb1c17be7ec4b707088cff4234068a8757424e689fc4b6|BattleReport_Module.js:5180646c2ec2181c37cad410f5df337de042e9fae7321a854872f2a2c67bdbf2|BattleUI_Module.js:6f358d0c235918eee9ae8e74d17527acf455973006e8c173f25527ac07cc5256 */
 ;
 /* source: LWCS_Location_Path.js */
 /* LWCS 地点路径：存档地点树的共用解析（交易模块、桥接、座舱共用） */
@@ -79295,7 +79295,8 @@ function conditionSubject(condition = {}, actor = {}, target = {}, context = {})
     }
     // 复制执行 (用户 2026-11-14「复制目标上一次放的技能」): the skill a unit last released is public and stays on it for the
     // battle (BattlePreview copySourceSkill reads it); the 反噬 cost added to a cast is not the skill's own.
-    if (actionKind === 'RELEASE_SKILL' && declaration?.skill && typeof declaration.skill === 'object' && Array.isArray(declaration.skill._效果数组)) {
+    // 系统自动结算的不算「放招」（用户 2026-12-08）：被动触发、维持中的招每回合再结算都是 STATE_TICK。
+    if (actionKind === 'RELEASE_SKILL' && actionRole !== 'STATE_TICK' && declaration?.skill && typeof declaration.skill === 'object' && Array.isArray(declaration.skill._效果数组)) {
       actor.__battleRuntime = actor.__battleRuntime && typeof actor.__battleRuntime === 'object' ? actor.__battleRuntime : {};
       // 复制到的是原招（用户 2026-12-08）：不带出手者身上状态改写过的倍率与消耗、也不带仓促 / 迎击缩过的威力；蓄力迎击 / 佯装
       // 那份按去掉后缀的原招认；招表里没有的（临时给的招）只能按这一次声明的记。
