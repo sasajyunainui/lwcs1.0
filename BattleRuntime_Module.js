@@ -4452,9 +4452,8 @@
     return previewRuntime.isBattleCapable(unit);
   }
 
-  function resolveDeclaredSkill(declaration = {}, actor = {}) {
-    if (String(declaration?.actionKind || '').trim() !== 'RELEASE_SKILL') return declaration;
-    const rawSkill = declaration?.skill;
+  // 本人招表里的原版（按 id / 名字认），招表里没有返回 undefined。
+  function ownSkillOf(rawSkill, actor = {}) {
     const skills = decisionRuntime.collectSkills(actor)
       .filter(skill => skill && typeof skill === 'object');
     const rawSkillKeys = new Set(
@@ -4472,7 +4471,7 @@
         .map(value => String(value || '').trim())
         .filter(Boolean),
     );
-    const skill = skills.find(candidate => {
+    return skills.find(candidate => {
       const candidateKeys = [
         candidate?.id,
         candidate?.技能ID,
@@ -4484,6 +4483,12 @@
       ].map(value => String(value || '').trim()).filter(Boolean);
       return candidateKeys.some(key => rawSkillKeys.has(key));
     });
+  }
+
+  function resolveDeclaredSkill(declaration = {}, actor = {}) {
+    if (String(declaration?.actionKind || '').trim() !== 'RELEASE_SKILL') return declaration;
+    const rawSkill = declaration?.skill;
+    const skill = ownSkillOf(rawSkill, actor);
     // 蓄力放出来的那一份（仓促出手 abandonChargeToAnswer、蓄力迎击 chargeMeetSkill）威力已按蓄了多少缩过，按声明里这一份结算：
     // 按招名换回本人招表里的原版会把缩小的威力丢掉（仓促出手一直打出满威力，12-08 查出）。
     const cutShort = !!rawSkill && typeof rawSkill === 'object' && (rawSkill.__hastyRelease === true || rawSkill.__chargeRelease === true);
@@ -11867,13 +11872,19 @@
     // battle (BattlePreview copySourceSkill reads it); the 反噬 cost added to a cast is not the skill's own.
     if (actionKind === 'RELEASE_SKILL' && declaration?.skill && typeof declaration.skill === 'object' && Array.isArray(declaration.skill._效果数组)) {
       actor.__battleRuntime = actor.__battleRuntime && typeof actor.__battleRuntime === 'object' ? actor.__battleRuntime : {};
+      // 复制到的是原招（用户 2026-12-08）：不带出手者身上状态改写过的倍率与消耗、也不带仓促 / 迎击缩过的威力；蓄力迎击 / 佯装
+      // 那份按去掉后缀的原招认；招表里没有的（临时给的招）只能按这一次声明的记。
+      const shownName = String(declaration.skill.魂技名 || declaration.skill.name || '').trim();
+      const plainName = shownName.replace(/（(?:佯装蓄力|蓄力迎击)）$/, '');
+      const own = (plainName !== shownName ? ownSkillOf(plainName, actor) : undefined) || ownSkillOf(declaration.skill, actor);
+      const source = own && Array.isArray(own._效果数组) ? own : declaration.skill;
       actor.__battleRuntime.lastReleasedSkill = {
-        魂技名: String(declaration.skill.魂技名 || declaration.skill.name || '').trim(),
-        id: String(declaration.skill.id || declaration.skill.技能ID || '').trim(),
-        消耗: cloneValue(declaration.skill.消耗 ?? '无'),
+        魂技名: String(source.魂技名 || source.name || declaration.skill.魂技名 || declaration.skill.name || '').trim(),
+        id: String(source.id || source.技能ID || declaration.skill.id || '').trim(),
+        消耗: cloneValue(source.消耗 ?? '无'),
         // 魂技消耗成长：被复制的魂技带着锚定，复制者按自己的资源上限放大（付的是「固定+N%」，放大要跟着）。
-        ...(declaration.skill._锚定消耗 && typeof declaration.skill._锚定消耗 === 'object' ? { _锚定消耗: cloneValue(declaration.skill._锚定消耗) } : {}),
-        _效果数组: cloneValue(declaration.skill._效果数组.filter(effect => effect?.__施技反噬 !== true)),
+        ...(source._锚定消耗 && typeof source._锚定消耗 === 'object' ? { _锚定消耗: cloneValue(source._锚定消耗) } : {}),
+        _效果数组: cloneValue(source._效果数组.filter(effect => effect?.__施技反噬 !== true)),
         round: Number(combatData?.回合 || 0),
       };
     }
