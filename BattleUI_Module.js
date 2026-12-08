@@ -2019,6 +2019,7 @@ class BattleUIComponent {
           const actorId = BATTLE_PREVIEW.unitId(actor);
           const beliefState = BATTLE_DECISION.buildInitialBelief(combatData, actorId);
           const candidates = BATTLE_DECISION.enumerateCandidates({
+            playerPicking: true,
             worldSnapshot: combatData,
             actorId,
             actionOpportunity: { role: 'ACTIVE', sequence: Math.max(1, Number(combatData?.回合 || 0) + 1) },

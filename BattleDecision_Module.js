@@ -1920,11 +1920,15 @@
         if (sideOf(worldSnapshot, sourceUnit) === actorSide && preview.unitId(sourceUnit) !== preview.unitId(sourceActor) && spiritOpensOnAnswer(sourceUnit, worldSnapshot)) {
           unit.__武魂按已开 = cloneValue(unit.状态效果[preview.SPIRIT_UNRELEASED_KEY]);
           delete unit.状态效果[preview.SPIRIT_UNRELEASED_KEY];
+          // 双生武魂：画成已开的只是第一个（应对时顺带开只开它）
+          if (preview.spiritSlotsOf(unit).length > 1) unit.状态效果[preview.SPIRIT_UNRELEASED_KEY] = preview.spiritReleasedMarker(unit);
           unit.final = { ...(unit.final || {}), ...preview.buildNumericCombatStats(unit, Number(worldSnapshot?.当前世界tick ?? worldSnapshot?.当前tick ?? 0)) };
         }
         if (sideOf(worldSnapshot, sourceUnit) !== actorSide && spiritOpensOnAnswer(sourceUnit, worldSnapshot)) {
           unit.__武魂按已开 = cloneValue(unit.状态效果[preview.SPIRIT_UNRELEASED_KEY]);
           delete unit.状态效果[preview.SPIRIT_UNRELEASED_KEY];
+          // 双生武魂：画成已开的只是第一个（应对时顺带开只开它）
+          if (preview.spiritSlotsOf(unit).length > 1) unit.状态效果[preview.SPIRIT_UNRELEASED_KEY] = preview.spiritReleasedMarker(unit);
           unit.final = { ...(unit.final || {}), ...preview.buildNumericCombatStats(unit, Number(worldSnapshot?.当前世界tick ?? worldSnapshot?.当前tick ?? 0)) };
         }
         return unit;
@@ -2053,6 +2057,11 @@
             }
           : {}),
       }]; }));
+      // 双生武魂：对手身上的开武魂记录要带「开了哪几个」，没带的话两个都会当开着（BattlePreview openSpiritSlots）。
+      if (preview.spiritSlotsOf(sourceUnit).length > 1 && states[preview.SPIRIT_UNRELEASED_KEY]?.__武魂未释放 !== true) {
+        states[preview.SPIRIT_UNRELEASED_KEY] = preview.spiritReleasedMarker(sourceUnit,
+          preview.spiritUnreleased(sourceUnit) ? preview.spiritSlotsOf(sourceUnit).slice(0, 1) : preview.openSpiritSlots(sourceUnit));
+      }
       // 接战链 阶段 2e/2f: the agility pictured, and the bounds settled clashes and preemptions put on it.
       const pictureAgility = toward(combatBase * systemScale.agi * typical.agi * shapeOf('agi') * (systemCalib ? 1 : blend(name => systemAgilityCorrection(perceivedLevel, name))), bareTruth('agi', truePanel('agi'))) + gear('agi');
       const boundLow = Number(beliefState?.agilityBounds?.[id]?.lo) || 0, boundHigh = Number(beliefState?.agilityBounds?.[id]?.hi) || Infinity;
@@ -6746,7 +6755,9 @@
       const sourceSkillName = skillName(sourceSkill, index);
       // 开武魂（信息模型 0a）: a skill of the unreleased 武魂 (or 自创魂技, 融合技) is not offered (BattlePreview spiritBlocksSkill).
       // 蓄满强制释放的也查（V5：武魂没开却强制释放第 6 魂技，预演报 battle_preview_spirit_unreleased 整局失败）：没有可放的就按蓄力散去处理。
-      if (preview.spiritBlocksSkill?.(actor, sourceSkill)) {
+      // 双生武魂：AI 该亮第二个的时候，它的魂技照列（结算时先亮再出）；界面（playerPicking）不列，玩家要用得自己先开。
+      if (preview.spiritBlocksSkill?.(actor, sourceSkill) && !(input.playerPicking !== true && String(input.actionOpportunity?.role || 'ACTIVE').toUpperCase() === 'ACTIVE'
+        && preview.secondSpiritUnlocks?.(actor, sourceSkill) && !holdSecondSpirit(worldSnapshot, actor))) {
         recordRejected({ actionKind: 'RELEASE_SKILL', sourceActionId: `${actorId}:skill:${sourceSkillId}`, rejectionCode: 'RULE_SPIRIT_UNRELEASED',
           skillId: sourceSkillId, skillName: sourceSkillName });
         return;
@@ -14347,7 +14358,7 @@
     if (!preview.spiritUnreleased?.(unit)) return all;
     const held = r20UsableCache.get(unit);
     if (held && held.all === all) return held.usable;
-    const usable = all.filter(entry => !preview.spiritBlocksSkill(unit, entry?.skill || {}));
+    const usable = all.filter(entry => !preview.spiritBlocksSkill(unit, entry?.skill || {}) || preview.secondSpiritUnlocks?.(unit, entry?.skill || {}));
     r20UsableCache.set(unit, { all, usable });
     return usable;
   }
@@ -16940,6 +16951,14 @@
     if (!roles) { roles = (Array.isArray(units) ? units : []).map(unit => (unit ? r20UnitRole(unit) : '强攻')); if (Array.isArray(units)) r20RaceRoleCache.set(units, roles); }
     return roles.length >= count ? roles : [...roles, ...new Array(count - roles.length).fill('强攻')];
   }
+  // 双生武魂（用户 2026-12-08「第二武魂是主要底牌，可以是处于下风时亮」「知根知底的对手不需要隐藏」）：没落下风、对面又不全认识时，
+  // AI 先藏着第二个。只管 AI 挑不挑；界面上玩家随时可以开。
+  function holdSecondSpirit(world = {}, actor = {}) {
+    if (preview.sideBehind(world, actor)) return false;
+    const own = sideOf(world, actor);
+    const foes = preview.listUnits(world).filter(entry => entry.side !== own && preview.isBattleCapable(entry.unit) && !entry.unit?.召唤键);
+    return !(foes.length && foes.every(entry => sideIntimate(world, actor, entry.unit)));
+  }
   function r20NecessityPrune(request, candidateIds, frozenById) {
     if (!isPreparedDecisionRequest(request) || String(request.actionOpportunity?.role || 'ACTIVE').toUpperCase() !== 'ACTIVE') return null;
     const table = r20Facts(request), actorRow = table.index.get(String(request.actorId || ''));
@@ -17023,6 +17042,9 @@
       }
       // LWCS_TUNE.NECESSITY_OFF：关掉的规则（名字里含其中任一词），排查用。
       if (rule && !(root.__LWCS_TUNE__?.NECESSITY_OFF || []).some(word => rule.includes(word))) out.set(candidateId, rule);
+    }
+    if (holdSecondSpirit(request.visibleWorld, units[actorRow])) {
+      for (const candidateId of candidateIds) if (String(frozenById.get(candidateId)?.declaration?.releaseSlot || '') === '第2武魂') out.set(candidateId, '第二武魂先藏着：没落下风、对面又不熟');
     }
     root.__LWCS_DECISION_DEBUG__?.onNecessityPrune?.({ request, candidates: candidateIds.length, pruned: out });
     if (r20LedgerCurrent) r20LedgerNote('剪枝', { rule: '必要性', candidates: candidateIds.length, pruned: out, dry: root.__LWCS_TUNE__?.NECESSITY_DRY === true });
@@ -19228,7 +19250,7 @@
     if (declaration.bait === true) return '卖破绽';
     if (declaration.waitFor) return `等${world ? r20UnitLabel(world, String(declaration.waitFor.unitId || '')) : String(declaration.waitFor.unitId || '').split(':').pop()}先出手`;
     if (declaration.humanShield) return `人盾·${world ? r20UnitLabel(world, String(declaration.humanShield.unitId || '')) : String(declaration.humanShield.unitId || '').split(':').pop()}`;
-    const label = kind === 'EQUIP' && declaration.releaseSlot ? (declaration.releaseSlot === '武魂' ? '开武魂' : /^砸(?:装备)?·/.test(String(declaration.releaseSlot)) ? name || '砸控制物' : String(declaration.releaseSlot))
+    const label = kind === 'EQUIP' && declaration.releaseSlot ? (declaration.releaseSlot === '武魂' ? '开武魂' : declaration.releaseSlot === '第2武魂' ? '开第二武魂' : /^砸(?:装备)?·/.test(String(declaration.releaseSlot)) ? name || '砸控制物' : String(declaration.releaseSlot))
       : declaration.concede === true ? '认输' : kind === 'DEFEND' && declaration.deflect === true ? '卸力' : kind === 'EVADE' && declaration.retreat === true ? '后撤闪避' : name || R20_KIND_LABELS[kind] || kind;
     // 造物（ML2）：当场谁用、交给谁留着。
     const eaters = preview.deliveryEaters(declaration), keeper = kind === 'RELEASE_SKILL' && !eaters.length ? String(declaration.creationRecipientId || '') : '';
@@ -19251,6 +19273,7 @@
       : kind === 'DEFEND' && declaration.humanShield ? '拿人挡这一击' : kind === 'DEFEND' && declaration.deflect === true ? '卸开这一击' : declaration.concede === true ? '喊认输' : kind === 'DEFEND' ? '防住这一击' : kind === 'EVADE' && declaration.retreat === true ? '闪开并退到后排' : kind === 'EVADE' ? '躲开这一击' : kind === 'PASS_OPPORTUNITY' ? '硬吃这一击、省下应对' : '以魂技应对';
     if (role === 'COUNTER') return '反击';
     if (kind === 'EQUIP' && declaration.releaseSlot === '武魂') return '开武魂';
+    if (kind === 'EQUIP' && declaration.releaseSlot === '第2武魂') return '开第二武魂';
     if (kind === 'DEFEND' && declaration.bait === true) return '卖破绽引对方来打';
     if (['DEFEND', 'EVADE', 'PASS_OPPORTUNITY'].includes(kind)) return kind === 'PASS_OPPORTUNITY' ? '保存资源、等待' : '等对方先出手';
     const top = (row.terms || []).filter(term => term.v > 0).sort((left, right) => right.v - left.v)[0];
@@ -19598,7 +19621,7 @@
     if (!candidate) return false;
     if (String(request?.actionOpportunity?.role || 'ACTIVE').toUpperCase() !== 'ACTIVE') return false;
     const declaration = candidate.declaration || {}, kind = String(declaration.actionKind || '').trim().toUpperCase();
-    if (kind === 'EQUIP' && ['武魂', '生命之火'].includes(String(declaration.releaseSlot || '').trim())) return false;
+    if (kind === 'EQUIP' && ['武魂', '第2武魂', '生命之火'].includes(String(declaration.releaseSlot || '').trim())) return false;
     if (['WITHDRAW', 'TRUCE'].includes(kind) || declaration.concede === true) return false;
     const actor = findUnitInWorld(request.visibleWorld, request.actorId);
     return !!actor && actor.__battleRuntime?.spiritHidden !== true && (preview.spiritReleaseOptions?.(actor) || []).some(option => option?.slot === '武魂');
@@ -20655,7 +20678,7 @@
     if (idle && actorRow !== undefined && String(request.actionOpportunity?.role || 'ACTIVE').toUpperCase() === 'ACTIVE') {
       const chainDecl = candidate?.declaration || {}, chainKind = String(chainDecl.actionKind || '').toUpperCase(), chainActor = table.units[actorRow];
       const chainBudget = Number(preview.CONTINUOUS_ACTION_BUDGET) || 40;
-      const spiritRelease = chainKind === 'EQUIP' && ['武魂', '生命之火'].includes(String(chainDecl.releaseSlot || '').trim());
+      const spiritRelease = chainKind === 'EQUIP' && ['武魂', '第2武魂', '生命之火'].includes(String(chainDecl.releaseSlot || '').trim());
       // 瞬发位移（瞬移 / 换位，前摇入战归 0）同开武魂接着动（运行时连续行动，用户 2026-12-06）。
       const instantPosition = chainKind === 'RELEASE_SKILL' && preview.isInstantPositionSkill?.(chainDecl.skill || {}) === true;
       // 分发的前摇也算用掉的（运行时同）。
@@ -23803,6 +23826,7 @@
     costAffordable,
     checkSkillCostAffordable,
     enumerateCandidates,
+    holdSecondSpirit,
     targetProfile,
     typicalSystemStat,
     buildInitialBelief,

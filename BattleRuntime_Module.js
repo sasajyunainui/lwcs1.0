@@ -1395,20 +1395,23 @@
 
   // 开武魂（信息模型 0a）: 「武魂已释放」 put in the 「武魂未释放」 key (BattlePreview spiritReleasedMarker), the panel back at once,
   // and a ledger fact (its look, 表象名称, is what everyone sees). `event` carries the action's identity when it is one.
-  function releaseSpiritInPlace(combatData = {}, unit = {}, event = {}) {
-    if (!previewRuntime.spiritUnreleased?.(unit)) return null;
+  // slot 缺省第一个武魂（应对时顺带开的只开它）；第二个要单独开。已经开着的返回 null。
+  function releaseSpiritInPlace(combatData = {}, unit = {}, event = {}, slot = '') {
+    const opened = previewRuntime.spiritMarkerAfter?.(unit, slot);
+    if (!opened) return null;
     const before = unit.状态效果[previewRuntime.SPIRIT_UNRELEASED_KEY];
-    unit.状态效果[previewRuntime.SPIRIT_UNRELEASED_KEY] = previewRuntime.spiritReleasedMarker(unit);
+    const second = slot === '第2武魂', releasedName = second ? '第二武魂已释放' : '武魂已释放';
+    unit.状态效果[previewRuntime.SPIRIT_UNRELEASED_KEY] = opened;
     unit.final = buildCombatFinalStats(unit);
     return writeLedgerEvent(combatData, {
       eventKind: 'state_apply', round: Number(combatData?.回合 || 0), actorName: previewRuntime.unitName(unit), targetName: previewRuntime.unitName(unit),
       actorId: previewRuntime.unitId(unit), targetId: previewRuntime.unitId(unit),
-      actionName: '开武魂', actionType: event.actionType || 'EQUIP', actorControl: event.actorControl || 'SYSTEM', actionRole: event.actionRole || 'ACTIVE',
+      actionName: second ? '开第二武魂' : '开武魂', actionType: event.actionType || 'EQUIP', actorControl: event.actorControl || 'SYSTEM', actionRole: event.actionRole || 'ACTIVE',
       actionId: event.actionId || '', sourceActionId: event.actionId || '', parentNodeId: event.chainNodeId || '', sourceNodeId: event.chainNodeId || '',
       result: 'applied', resultState: 'APPLIED', primaryOutcome: 'state_applied', duration: 1, effectPrototype: '状态施加', factType: 'STATE',
       sourceEffectId: event.sourceEffectId || '', operation: 'STATE_APPLY',
-      meta: { source: 'structured_runtime', effectIndex: event.effectIndex ?? 0, stateName: '武魂已释放', resolutionReason: 'SPIRIT_RELEASED',
-        before: before?.状态 || '', after: '武魂已释放', appearance: cloneValue(unit.状态效果[previewRuntime.SPIRIT_UNRELEASED_KEY].__武魂外观 || []), operation: 'STATE_APPLY' },
+      meta: { source: 'structured_runtime', effectIndex: event.effectIndex ?? 0, stateName: releasedName, resolutionReason: 'SPIRIT_RELEASED',
+        before: before?.状态 || '', after: releasedName, appearance: cloneValue((opened.__武魂外观 || []).filter(entry => !second || entry.武魂 === '第2武魂')), operation: 'STATE_APPLY' },
     });
   }
 
@@ -4611,7 +4614,7 @@
       const equipment = cloneValue(declaration.skill || {});
       return { id: declaration.actionId, type: 'equipment', action_type: declaration?.releaseSlot ? '释放装备' : '穿戴装备', name: equipment.name || equipment.名称 || '装备', skill: equipment, target_name: targetName || actor.name || actor.名称 || '',
         // 释放斗铠 / 机甲（S80-A）的前摇按字数 / 品级（BattlePreview armourReleaseOptions）；穿戴背包里的装备照旧 10。
-        cast_time: ['武魂', '生命之火'].includes(declaration?.releaseSlot) ? 0 : declaration?.releaseSlot ? Math.max(1, Number(equipment.前摇) || 10) : 10, __equipmentSignature: String(declaration?.equipmentSignature || '').trim() };
+        cast_time: ['武魂', '第2武魂', '生命之火'].includes(declaration?.releaseSlot) ? 0 : declaration?.releaseSlot ? Math.max(1, Number(equipment.前摇) || 10) : 10, __equipmentSignature: String(declaration?.equipmentSignature || '').trim() };
     }
     const actionType = {
       BASIC_ATTACK: '常规攻击', DEFEND: '防御', EVADE: '闪避', COUNTER: '反击',
@@ -11586,6 +11589,10 @@
           before: spent ? cloneValue(spent) : null, triggeringEventId: String(actionEvent?.eventId || '') } } });
     }
     if (!stateTick && actionRole === 'ACTIVE') recordActiveActionLogs(combatData, actor, declaration, actionKind);
+    // 双生武魂：主动放第二套魂技（含起蓄）时一宣告就亮第二武魂（零前摇、不占行动）。
+    if (!stateTick && actionRole === 'ACTIVE' && actionKind === 'RELEASE_SKILL' && previewRuntime.secondSpiritUnlocks?.(actor, declaration?.skill)) {
+      releaseSpiritInPlace(combatData, actor, { actionType: 'EQUIP', actorControl, actionRole, actionId, chainNodeId }, '第2武魂');
+    }
     return {
       combatData,
       declaration,
@@ -14496,9 +14503,10 @@
           }));
           return;
         }
-        if (stateName === '武魂已释放' && previewRuntime.spiritUnreleased?.(target)) {
-          facts.push(releaseSpiritInPlace(combatData, target, { actionType: actionKind, actorControl, actionRole, actionId: actionEvent.actionId,
-            chainNodeId: actionEvent.chainNodeId, sourceEffectId, effectIndex }));
+        if (stateName === '武魂已释放' || stateName === '第二武魂已释放') {
+          const released = releaseSpiritInPlace(combatData, target, { actionType: actionKind, actorControl, actionRole, actionId: actionEvent.actionId,
+            chainNodeId: actionEvent.chainNodeId, sourceEffectId, effectIndex }, previewRuntime.spiritSlotOfReleaseState(stateName));
+          if (released) facts.push(released);
           return;
         }
         const duration = Math.max(1, Number(effect?.持续回合 || 1));
@@ -20979,7 +20987,7 @@
               });
               let chained = false;
               // 开武魂（用户 2026-11-17「不占行动」）: windup 0 and once a battle, so it goes on to the turn's action.
-              const spiritRelease = chainKind === 'EQUIP' && ['武魂', '生命之火'].includes(String(shared.declaration?.releaseSlot || '').trim());
+              const spiritRelease = chainKind === 'EQUIP' && ['武魂', '第2武魂', '生命之火'].includes(String(shared.declaration?.releaseSlot || '').trim());
               // 瞬发位移（用户 2026-12-06「该不该像开武魂那样不占行动　可以接着动」）: a pure 瞬移 / 换位 skill has its 前摇 set to 0 on
               // entering battle (normalizeInstantPositionWindup), which the windup > 0 test below used to read as "no chain". It now
               // goes on to the turn's action like 开武魂. The other conditions stand: a 换位 onto an enemy still able to answer ends the
