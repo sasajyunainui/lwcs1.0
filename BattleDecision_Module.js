@@ -1727,7 +1727,7 @@
       : /辅助|治疗|食物/.test(system) ? { str: 0.78, def: 0.9, agi: 0.95 } : { str: 1.08, def: 1, agi: 0.96 };
   // 应对时顺带开武魂（用户 2026-11-17）: an enemy with its 武魂 unreleased and not hidden releases it as it answers a move
   // (BattleRuntime releaseSpiritInPlace), so a move on it is valued against it released.
-  const spiritOpensOnAnswer = unit => !!preview.spiritUnreleased?.(unit) && unit?.__battleRuntime?.spiritHidden !== true;
+  const spiritOpensOnAnswer = (unit, world) => !!preview.spiritUnreleased?.(unit) && unit?.__battleRuntime?.spiritHidden !== true && !preview.spiritHeldBack?.(world, unit);
   function skillObservationClass(skill = {}) {
     if (String(skill?.承载方式 || '').trim() === '造物承载') return '造物';
     const effect = preview.collectEffects(skill)[0];
@@ -1917,12 +1917,12 @@
         // games); released, 0.47. The actor itself stays as it is: releasing is one of its own candidates.
         // 画成已开时把拿掉的「武魂未释放」原样留在 __武魂按已开（公开：有没有开武魂人人看得见）——这回合被控 / 不能应对的人挨打时开不了
         //   （应对时才顺带开），实际按没开的面板挨；决策方要按它算这一下（SPIRIT 余项，12-06）。
-        if (sideOf(worldSnapshot, sourceUnit) === actorSide && preview.unitId(sourceUnit) !== preview.unitId(sourceActor) && spiritOpensOnAnswer(sourceUnit)) {
+        if (sideOf(worldSnapshot, sourceUnit) === actorSide && preview.unitId(sourceUnit) !== preview.unitId(sourceActor) && spiritOpensOnAnswer(sourceUnit, worldSnapshot)) {
           unit.__武魂按已开 = cloneValue(unit.状态效果[preview.SPIRIT_UNRELEASED_KEY]);
           delete unit.状态效果[preview.SPIRIT_UNRELEASED_KEY];
           unit.final = { ...(unit.final || {}), ...preview.buildNumericCombatStats(unit, Number(worldSnapshot?.当前世界tick ?? worldSnapshot?.当前tick ?? 0)) };
         }
-        if (sideOf(worldSnapshot, sourceUnit) !== actorSide && spiritOpensOnAnswer(sourceUnit)) {
+        if (sideOf(worldSnapshot, sourceUnit) !== actorSide && spiritOpensOnAnswer(sourceUnit, worldSnapshot)) {
           unit.__武魂按已开 = cloneValue(unit.状态效果[preview.SPIRIT_UNRELEASED_KEY]);
           delete unit.状态效果[preview.SPIRIT_UNRELEASED_KEY];
           unit.final = { ...(unit.final || {}), ...preview.buildNumericCombatStats(unit, Number(worldSnapshot?.当前世界tick ?? worldSnapshot?.当前tick ?? 0)) };
@@ -2010,11 +2010,13 @@
       const staminaMax = toward(baseStats.vit_max * typical.vit_max, bareMax('体力'));
       // 应对时顺带开武魂: an enemy that has not hidden its 武魂 meets a move released (spiritOpensOnAnswer).
       const sustainKeys = new Map(); // 维持中的状态：真实键 / 状态编号 → 画面里的键，维持载体的指向照它换
-      const states = Object.fromEntries((beliefUnit.visibleStates || []).filter(state => !(String(state?.name || '').trim() === '武魂未释放' && spiritOpensOnAnswer(sourceUnit))).map((state, index) => {
-        const pictureKey = `visible:${id}:${index}`;
+      const states = Object.fromEntries((beliefUnit.visibleStates || []).filter(state => !(String(state?.name || '').trim() === '武魂未释放' && spiritOpensOnAnswer(sourceUnit, worldSnapshot))).map((state, index) => {
+        // 「武魂未释放」要沿用规则认的键名（preview spiritUnreleased 按键判）：换了键，没开的对手会被读成已开。
+        const pictureKey = String(state?.name || '').trim() === '武魂未释放' ? preview.SPIRIT_UNRELEASED_KEY : `visible:${id}:${index}`;
         if (state?.sustainKey) [state.sustainKey, state.sustainId].filter(Boolean).forEach(real => sustainKeys.set(real, pictureKey));
         return [pictureKey, {
         状态: String(state?.name || '').trim(),
+        ...(pictureKey === preview.SPIRIT_UNRELEASED_KEY ? { __武魂未释放: true } : {}),
         duration: Math.max(0, Number(state?.duration || 0)),
         类型: String(state?.type || '').trim(),
         战斗效果: cloneValue(state?.combatEffect || {}),
@@ -2106,7 +2108,7 @@
         ...(() => { const sealable = preview.sealableEquipment(sourceUnit); return Object.keys(sealable).length ? { __可封装备: sealable } : {}; })(),
         状态效果: states,
         // 画成已开时拿掉的那条看得见的「武魂未释放」（名字、面板减半比例照 visibleStates）留在 __武魂按已开：这回合被控 / 不能应对的人开不了（SPIRIT 余项，12-06）。
-        ...(spiritOpensOnAnswer(sourceUnit) ? (() => { const vs = (beliefUnit.visibleStates || []).find(state => String(state?.name || '').trim() === '武魂未释放'); return vs ? { __武魂按已开: {
+        ...(spiritOpensOnAnswer(sourceUnit, worldSnapshot) ? (() => { const vs = (beliefUnit.visibleStates || []).find(state => String(state?.name || '').trim() === '武魂未释放'); return vs ? { __武魂按已开: {
           状态: '武魂未释放', 状态名称: '武魂未释放', 类型: String(vs?.type || '').trim(), duration: Math.max(0, Number(vs?.duration || 0)), 持续回合: Math.max(0, Number(vs?.duration || 0)),
           面板修改比例: cloneValue(vs?.panelRatios || {}), 面板固定修正: cloneValue(vs?.panelFixed || {}), __武魂未释放: true } } : {}; })() : {}),
         // 召唤物会哪一招看系别就知道（Z73）；其余人的技能列表看不见。

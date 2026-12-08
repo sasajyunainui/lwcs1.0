@@ -10606,6 +10606,14 @@ function conditionSubject(condition = {}, actor = {}, target = {}, context = {})
       描述: '魂力耗尽，武魂附体撑不住：防御减半，力量、敏捷降两成，防御时轻招也挡不干净；魂力回上来解除', 面板修改比例: { ...SOUL_EXHAUST_PANEL }, 面板固定修正: {} };
   }
   // The release the unit may declare now (BattleDecision): its 武魂 still unreleased.
+  // 逼出武魂（用户 2026-12-08「应该是不开武魂会受伤（掉血）才开」）：胜负条件里点名要逼的人，没开时应对 / 反击 / 协助 / 合力
+  // 都不顺带开；打中且按没开算会掉血时才开（BattleRuntime 结算伤害处），自己要开随时可以。
+  function spiritHeldBack(worldSnapshot = {}, unit = {}) {
+    if (!worldSnapshot?.胜负条件 || !spiritUnreleased(unit)) return false;
+    const objectives = normalizeBattleObjectives(worldSnapshot.胜负条件, worldSnapshot), id = unitId(unit);
+    return [...(objectives.victory?.conditions || []), ...(objectives.defeat?.conditions || [])].some(condition =>
+      condition.type === 'SPIRIT_RELEASED' && objectiveUnits(worldSnapshot, condition).some(entry => unitId(entry?.unit || entry) === id));
+  }
   function spiritReleaseOptions(unit = {}) {
     if (!spiritUnreleased(unit)) return [];
     return [{ slot: '武魂', name: '开武魂', windup: 0,
@@ -28729,6 +28737,7 @@ function conditionSubject(condition = {}, actor = {}, target = {}, context = {})
     spiritReleaseOptions,
     spiritUnreleasedStates,
     spiritUnreleased,
+    spiritHeldBack,
     spiritBlocksSkill,
     engagementTerms,
     suppressionStates,
