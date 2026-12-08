@@ -1,6 +1,6 @@
 /* 此文件由 Build_Runtime_Bundles.cjs 生成，禁止直接编辑。 */
 ;
-/* sources-sha256: MVU_Skill_Runtime.js:4dfe5bead895c8b65a4a7306f00747ea4cec44ef91b2772e3165f39fc89afaa8|MVU_Schema_Runtime.js:a5f4fdc0ab9f7f335f7e603006f6d4f4305bfe5d8c6e3f4f84c832e7ba4d0601|BattlePreview_Module.js:6a3beb98363868538d9b4609516bbef3b2b95ab6ab6c3bc298c4dbe2f3daf362|BehaviorDecisionPipeline_Module.js:c5bf45e392869a6ab1e0f7c46d9b3277f1517f3e7f090e7fdd8f58a360cb47f7|BattleDecision_Module.js:203e3f647061876cbc11a4f6ae4a68b01f7f47609a1372c27ea5d09994567561|BattleRuntime_Module.js:6b7d6e920efd59603a91515acc39b0b1b85e5944f43bc22dac820c04cc430ea2 */
+/* sources-sha256: MVU_Skill_Runtime.js:4dfe5bead895c8b65a4a7306f00747ea4cec44ef91b2772e3165f39fc89afaa8|MVU_Schema_Runtime.js:a5f4fdc0ab9f7f335f7e603006f6d4f4305bfe5d8c6e3f4f84c832e7ba4d0601|BattlePreview_Module.js:75bbb3ef82bb028fb29038f56f5819305123b8b553bf75d40a6ca66e5af93e29|BehaviorDecisionPipeline_Module.js:c5bf45e392869a6ab1e0f7c46d9b3277f1517f3e7f090e7fdd8f58a360cb47f7|BattleDecision_Module.js:81a370d37d5c2d21a6c44edba8f4fe8cbda1afaa92e0d66d34a9432b0c41ff3a|BattleRuntime_Module.js:102cbfd1c00c34926a8b24051727d959b36f7a536414334aefb9b8d824e0ba94 */
 ;
 /* source: MVU_Skill_Runtime.js */
 // 从 MVU.js 机械拆分：技能机制注册表、技能生成、COST、预算、技能编译、基础属性与派生结算。
@@ -62591,7 +62591,8 @@ function conditionSubject(condition = {}, actor = {}, target = {}, context = {})
     const primarySuccessProbability = new Map();
     const primaryOutcomeKeyByTarget = new Map();
     const primaryOutcomeDistributionByTarget = new Map();
-    let actionDamageMultiplier = 1;
+    // 追上去打（对打完就走的来招，BattleDecision 应对候选带 chase）：伤害按追得上的期望份额打折。
+    let actionDamageMultiplier = declaration?.chase ? clamp(Number(declaration.chase.factor) || 0, 0, 1) : 1;
     if (String(declaration?.actionKind || '').trim().toUpperCase() === 'WITHDRAW') {
       const contest = buildWithdrawalContest(worldSnapshot, actor);
       ledger.addOutcome({
@@ -65936,9 +65937,16 @@ function conditionSubject(condition = {}, actor = {}, target = {}, context = {})
   const WITHDRAWAL_PARITY_RATIO = 1 / 1.08;
   const WITHDRAWAL_ODDS_STEEPNESS = 6.6;
   const WITHDRAWAL_MIN_SUCCESS = 0.03;
+  // 追得上追不上只比身体（用户 2026-12-08「就算精神力跟上了，速度跟不上的话怎么反击」）：敏捷与体力，减速 / 控制等状态照算；
+  // 精神力锁定与精神力余量只管闪避的较量（calculateReactionContest），不进追击、脱身追击与撤离。
+  function chasePressure(unit, stance) {
+    const own = unitOnce(unit, 'pressParts', pressurePartsOf);
+    return Math.max(0, own.agilityBreakdown.value * 0.72 * (0.75 + own.staminaRatio * 0.25) * pressureStance(stance) * own.reactionScale +
+      own.dodgeModifier + own.reactionModifier - own.hardControlPenalty);
+  }
   function estimateWithdrawal(actor = {}, pursuer = {}) {
-    const withdrawalScore = calculateWithdrawalPressure(actor, pursuer, 'WITHDRAW');
-    const pursuitScore = calculateWithdrawalPressure(pursuer, actor, 'PURSUIT');
+    const withdrawalScore = chasePressure(actor, 'WITHDRAW');
+    const pursuitScore = chasePressure(pursuer, 'PURSUIT');
     const ratio = withdrawalScore / Math.max(1, pursuitScore);
     const successProbability = !(ratio > 0) ? 0
       : Math.max(WITHDRAWAL_MIN_SUCCESS, 1 / (1 + Math.pow(WITHDRAWAL_PARITY_RATIO / ratio, WITHDRAWAL_ODDS_STEEPNESS)));
@@ -66042,17 +66050,7 @@ function conditionSubject(condition = {}, actor = {}, target = {}, context = {})
         // 但缠着它的人白打它一下（heldBy，BattleRuntime 按脱身追击结算）。
         const heldDelta = Number(withdrawalHolders(worldSnapshot, actorId, actorSide, left.unit).length > 0) - Number(withdrawalHolders(worldSnapshot, actorId, actorSide, right.unit).length > 0);
         if (heldDelta) return heldDelta;
-        const pressureDelta =
-          calculateWithdrawalPressure(
-            right.unit,
-            actor,
-            'PURSUIT',
-          ) -
-          calculateWithdrawalPressure(
-            left.unit,
-            actor,
-            'PURSUIT',
-          );
+        const pressureDelta = chasePressure(right.unit, 'PURSUIT') - chasePressure(left.unit, 'PURSUIT');
         return Math.abs(pressureDelta) > 1e-9
           ? pressureDelta
           : unitId(left.unit).localeCompare(unitId(right.unit));
@@ -81235,11 +81233,14 @@ function conditionSubject(condition = {}, actor = {}, target = {}, context = {})
       if (clashConfidence(declaration) > 0) out.push({ candidateId: id, declaration });
     }
     // 硬吃还手（用户 11-24「对方可以选择硬承受这次伤害并打出反击，这样才会让敏攻系不敢近身压制」）：不挡不闪，整下吃下，同时一记普攻打回去
-    // （tradeBack，换血的普攻版）——只对留在面前的近身来招（打完就走的够不着）。
+    // （tradeBack，换血的普攻版）。来招是打完就走时，这一下就是「追上去打」（用户 12-08 选 A：追要占掉应对）：近身普攻追得上才打得到，
+    // 带上期望份额 chase.factor（预演按它折伤害，结算当场掷）。
     if (clashable && !hasStateFlag(actor, 'disarm') && opportunity.intercept !== true &&
-      preview.declarationDamageClass?.(incomingMove) === 'MELEE' && incoming.hitAndRun !== true) {
+      preview.declarationDamageClass?.(incomingMove) === 'MELEE') {
       const id = `${actorId}:trade:basic`;
-      out.push({ candidateId: id, declaration: { actionId: id, actorId, actionKind: 'BASIC_ATTACK', targetIds: [sourceId], skill: basicAttackSkill(actor), tradeBack: true } });
+      const declaration = { actionId: id, actorId, actionKind: 'BASIC_ATTACK', targetIds: [sourceId], skill: basicAttackSkill(actor), tradeBack: true };
+      const factor = incoming.hitAndRun === true && preview.declarationDamageClass?.(declaration) === 'MELEE' ? r20ChaseFactor(worldSnapshot, source, actor) : 1;
+      if (factor > 0) out.push({ candidateId: id, declaration: factor < 1 ? { ...declaration, chase: { factor } } : declaration });
     }
     if (hasStateFlag(actor, 'silence') || preview.isSummonSkillDisabled(actor)) return out;
     const intensity = preview.battleIntensity(worldSnapshot, input.battleIntent);
@@ -91326,12 +91327,20 @@ function conditionSubject(condition = {}, actor = {}, target = {}, context = {})
     const key = prepared ? 'braced' : 'guard';
     return bits[key] ?? (bits[key] = preview.calculateGuardBaseMultiplier(unit, attacker, prepared));
   };
+  // 追上去打的期望份额（对打完就走的人）：走不掉打实、半走掉一半、走掉打空；他丢得下（对手被硬控 / 在蓄力）时追不到。
+  const r20ChaseFactor = (world, leaver, pursuer) => {
+    if (!preview.estimateWithdrawal || preview.disengageIsSafe(world, leaver, pursuer)) return 0;
+    const estimate = preview.estimateWithdrawal(leaver, pursuer);
+    return estimate.failureProbability + estimate.partialProbability / 2;
+  };
   const r20TradeBasic = (unit, attacker, incoming = null) => {
     const move = incoming || R20_ASSUMED_MOVE;
-    if (hasStateFlag(unit, 'disarm') || move?.hitAndRun === true || preview.declarationDamageClass?.(move) !== 'MELEE') return { tradeBasic: 0 };
+    if (hasStateFlag(unit, 'disarm') || preview.declarationDamageClass?.(move) !== 'MELEE') return { tradeBasic: 0 };
     const bits = r20PairBits(unit, attacker);
-    if (!bits) return r20TradeBasicStrike(unit, attacker);
-    return bits.trade || (bits.trade = r20TradeBasicStrike(unit, attacker));
+    const base = !bits ? r20TradeBasicStrike(unit, attacker) : bits.trade || (bits.trade = r20TradeBasicStrike(unit, attacker));
+    if (move?.hitAndRun !== true || !(base.tradeBasic > 0) || preview.declarationDamageClass?.({ actionKind: 'BASIC_ATTACK', skill: basicAttackSkill(unit) }) !== 'MELEE') return base;
+    const factor = r20ChaseFactor(r20World, attacker, unit);
+    return factor > 0 ? { ...base, tradeBasic: base.tradeBasic * factor } : { tradeBasic: 0 };
   };
   const r20TradeBasicStrike = (unit, attacker) => {
     const declaration = { actorId: preview.unitId(unit), actionKind: 'BASIC_ATTACK', targetIds: [preview.unitId(attacker)], skill: basicAttackSkill(unit) };
@@ -96049,22 +96058,6 @@ function conditionSubject(condition = {}, actor = {}, target = {}, context = {})
         } else remaining[actorRow] = Math.max(0, remaining[actorRow] - (table.lockCost?.[actorRow] || 0));
       }
     }
-    // 打完就走走不走得掉（HIT_RUN_ESCAPE，见 r20HitRunCaught）：被打的人追上来那一下按三种结局先结（BattleRuntime 同一判定）——走掉不挨、半走掉挨半下、走不掉挨一下；
-    // 这一下够得着出局线的结局记进存活（alive），剩余按这一手打的目标的写法取不分结局的期望（倒下的结局剩 0；拆「倒下 / 站着」两支时站着那支取 剩余 ÷ 存活）。
-    // 直接从剩余里扣期望会扣到 0：推演不把开局剩 0 的人算倒下，成了打不着的人，对方赢不了（11-27 1v1-0447-o1：打完就走估值 0.0008 → 0.106）；
-    // 「倒下」那支开局就一边全倒，靠 RACE_START_DECIDED 才按输算（见 r20Race，11-27 1v1-0344-o2 0.037 → 0.17）。
-    const hitRunCaught = actorRow !== undefined ? r20HitRunCaught(after, findUnitInWorld(after, request.actorId) || table.units[actorRow], candidate?.declaration) : null;
-    if (hitRunCaught?.strike > 0 && alive[actorRow] > 0) {
-      const left = remaining[actorRow];
-      let kept = 1 - hitRunCaught.fail - hitRunCaught.partial, keptLeft = kept * left, down = 0;
-      for (const [chance, hit] of [[hitRunCaught.fail, hitRunCaught.strike], [hitRunCaught.partial, hitRunCaught.strike / 2]]) {
-        if (!(chance > 0)) continue;
-        if (hit >= left - 1e-9) down += chance; else { kept += chance; keptLeft += chance * (left - hit); }
-      }
-      alive[actorRow] *= 1 - down;
-      remaining[actorRow] = keptLeft;
-      if (trace) trace.hitRun = { fail: Number(hitRunCaught.fail.toFixed(4)), partial: Number(hitRunCaught.partial.toFixed(4)), strike: Number(hitRunCaught.strike.toFixed(4)), left: Number(left.toFixed(4)), down: Number(down.toFixed(4)) };
-    } else if (hitRunCaught && trace) trace.hitRun = { fail: 0, partial: 0, strike: 0, safe: true };
     // 召回召唤物（Z28）：它这一手之后离场。
     const recalledId = String(declaration?.releaseSlot || '').startsWith('召回召唤物·') ? String(declaration.releaseSlot).slice('召回召唤物·'.length) : '';
     if (recalledId) { const row = table.index.get(recalledId); if (row !== undefined) { alive[row] = 0; remaining[row] = 0; seen += 1; } }
@@ -96521,7 +96514,7 @@ function conditionSubject(condition = {}, actor = {}, target = {}, context = {})
     const outcomes = raceOutcomes && actorRow !== undefined
       ? r20OutcomeStates(table, own, raceOutcomes, table.units[actorRow], findUnitInWorld(after, request.actorId) || table.units[actorRow]) : null;
     // 自身暴露的代价（SELF_EXPOSURE_RISK，见 r20SelfExposure）：站到对面面前硬打，按自身扛不扛得住与对面没看清的程度扣。
-    const selfExposure = r20SelfExposure(request, table, actorRow, candidate, hitRunCaught?.stay);
+    const selfExposure = r20SelfExposure(request, table, actorRow, candidate);
     if (selfExposure > 0 && trace?.terms) trace.terms.push({ k: 'selfExposure', v: -selfExposure, f: '自身暴露：站到对面面前硬打（按自身扛不扛得住同等级典型强攻系一下、对面没看清的程度）' });
     return { value: race + tempo + granted + objective + leave + info + regen + feint + foeDrain - cost - fusionCost - asset - restraint - reveal - idleStance - selfExposure + doomGuard - injuryAfter + injuryCure, idleStance, selfExposure, doomGuard, injuryAfter, injuryCure, race, tempo, granted, objective, leave, info, regen, feint, foeDrain, cost, fusionCost, asset, restraint, reveal, revealWary, revealLearn, diag, counter, rebuilt: rebuilt.length, added: added.length, outside,
       seen: seen + added.length + Number(granted !== 0) + Number(objective !== 0) + Number(leave !== 0), ...(outcomes ? { outcomes } : {}),
@@ -97367,28 +97360,14 @@ function conditionSubject(condition = {}, actor = {}, target = {}, context = {})
     r20TypicalStrikers.set(at, striker);
     return striker;
   }
-  // 打完就走走不走得掉（HIT_RUN_ESCAPE，用户 11-27「打完就走是想走就能走吗？」→ 按敏捷比判）：被打的那个人（第一个目标）
-  // 在这一手之后（after 世界）追，撤离对追击判定（BattlePreview estimateWithdrawal，BattleRuntime 同一判定）——走不掉挨他一下普攻、留在面前，
-  // 半走掉挨半下；他被硬控、在蓄力或倒下时走得掉（disengageIsSafe）。返回走不掉（fail = stay，留在面前）、半走掉的概率与他一下普攻（strike，自己生命上限的份额）；
-  // 不是打完就走返回 null。
-  function r20HitRunCaught(world, actor, declaration) {
-    if (declaration?.hitAndRun !== true || !actor || !preview.estimateWithdrawal) return null;
-    const pursuer = findUnitInWorld(world, (Array.isArray(declaration.targetIds) ? declaration.targetIds : [])[0]);
-    if (!pursuer || !preview.isBattleCapable(pursuer) || preview.disengageIsSafe(world, actor, pursuer)) return { fail: 0, partial: 0, strike: 0, stay: 0 };
-    const estimate = preview.estimateWithdrawal(actor, pursuer);
-    const strike = Math.max(0, Number(preview.incomingMoveDamage(pursuer, { actionKind: 'BASIC_ATTACK', targetIds: [preview.unitId(actor)] }, actor, world)) || 0);
-    return { fail: estimate.failureProbability, partial: estimate.partialProbability, strike: strike / Math.max(1, preview.readHpMax(actor)), stay: estimate.failureProbability };
-  }
   const r20SelfExposureCache = new WeakMap();
-  // stay：打完就走时走不掉（留在面前）的概率（r20HitRunCaught）。
-  function r20SelfExposure(request, table, actorRow, candidate, stay = null) {
+  // 打完就走的追击只在对手应对时选了追才发生（用户 12-08 选 A），代价记在对手的应对组合里（r20TradeBasic），这里按走掉算。
+  function r20SelfExposure(request, table, actorRow, candidate) {
     const weight = Number(root.__LWCS_TUNE__?.SELF_EXPOSURE_RISK);
     if (!(weight > 0) || actorRow === undefined) return 0;
     const declaration = candidate?.declaration || {}, kind = String(declaration.actionKind || '').toUpperCase();
     if (!['BASIC_ATTACK', 'RELEASE_SKILL'].includes(kind) || declaration.flank || declaration.retreat) return 0;
-    const staying = declaration.hitAndRun ? Number(stay) || 0 : 1;
-    if (!(staying > 0)) return 0;
-    if (preview.declarationDamageClass?.(declaration) !== 'MELEE') return 0;
+    if (declaration.hitAndRun || preview.declarationDamageClass?.(declaration) !== 'MELEE') return 0;
     const own = table.sides[actorRow], targets = (Array.isArray(declaration.targetIds) ? declaration.targetIds : []).map(id => table.index.get(String(id)));
     if (!targets.some(row => row !== undefined && table.sides[row] !== own)) return 0;
     let base = r20SelfExposureCache.get(request);
@@ -97404,7 +97383,7 @@ function conditionSubject(condition = {}, actor = {}, target = {}, context = {})
       }
       r20SelfExposureCache.set(request, base);
     }
-    return weight * base * staying * R20_WIN_VALUE;
+    return weight * base * R20_WIN_VALUE;
   }
   // 换了人的世界：保留不可枚举的字段（战斗账本、运行态等），只换参战者。
   // 世界常是冻结的：复制属性描述时直接给参战者换上新值（不能复制后再赋值）。
@@ -111958,7 +111937,9 @@ function conditionSubject(condition = {}, actor = {}, target = {}, context = {})
       };
     };
     // 卖破绽（T32, BattlePreview BAIT_COUNTER_BONUS）: the strike back out of a bait hits the harder; used up by it.
-    let actionDamageMultiplier = actionRole === 'COUNTER' && actor?.__battleRuntime?.baitCounter === true ? Number(previewRuntime.BAIT_COUNTER_BONUS) || 1 : 1;
+    // input.damageScale：追上去打只追到一半（打完就走的来招，见应对结算处）。
+    let actionDamageMultiplier = (actionRole === 'COUNTER' && actor?.__battleRuntime?.baitCounter === true ? Number(previewRuntime.BAIT_COUNTER_BONUS) || 1 : 1) *
+      (Number.isFinite(input?.damageScale) ? input.damageScale : 1);
     if (actionRole === 'COUNTER' && actor?.__battleRuntime?.baitCounter === true) { const { baitCounter, ...rest } = actor.__battleRuntime; actor.__battleRuntime = rest; }
     const captureSpecialPassiveHp = () => actionRole === 'STATE_TICK' || Number(ensureCombatRuntime(combatData).passiveConsumerDepth || 0) > 0
       ? null : new Map(listCombatUnits(combatData).map(unit => [previewRuntime.unitId(unit), previewRuntime.readHp(unit)]));
@@ -114226,42 +114207,18 @@ function conditionSubject(condition = {}, actor = {}, target = {}, context = {})
         if (declaration?.hitAndRun !== true) recordEngagement(combatData, actor, unit);
       });
     }
-    // 打完就走走不走得掉（HIT_RUN_ESCAPE，用户 11-27「打完就走是想走就能走吗？」→ 按敏捷比判，与撤离被追击、脱身追击同一个 estimateWithdrawal；11-28）：
-    // 被打的人（第一个目标）追——走掉：退回后排；半走掉：退回后排、挨他半下普攻；走不掉：留在面前、和他缠在一起、挨他一下普攻。他被硬控、在蓄力或倒下时走得掉（disengageIsSafe）。
-    let hitRunOutcome = 'SUCCESS', hitRunEscape = null;
-    if (declaration?.hitAndRun === true && previewRuntime.declarationDamageClass?.(declaration) === 'MELEE' && structuredActorPhysicallyAlive(actor)) {
-      const pursuerId = String((Array.isArray(declaration?.targetIds) ? declaration.targetIds : [])[0] || '');
-      const pursuer = pursuerId ? listCombatUnits(combatData).find(unit => String(previewRuntime.unitId(unit)) === pursuerId) : null;
-      if (pursuer && previewRuntime.isBattleCapable(pursuer) && !previewRuntime.disengageIsSafe(combatData, actor, pursuer)) {
-        const estimate = previewRuntime.estimateWithdrawal(actor, pursuer), roll = Math.random();
-        hitRunOutcome = roll < estimate.successProbability ? 'SUCCESS' : roll < estimate.successProbability + estimate.partialProbability ? 'PARTIAL' : 'FAILURE';
-        // 每次判定都进账本（走掉 / 半走掉记在退回后排那条 position_shift 的 meta.escape，走不掉记一条 hit_run_held）。
-        hitRunEscape = { withdrawalOutcome: hitRunOutcome, pursuerId: previewRuntime.unitId(pursuer), successProbability: estimate.successProbability, partialProbability: estimate.partialProbability, roll, ratio: estimate.ratio };
-        if (hitRunOutcome !== 'SUCCESS') {
-          const strike = Math.max(0, Number(previewRuntime.incomingMoveDamage(pursuer, { actionKind: 'BASIC_ATTACK', targetIds: [previewRuntime.unitId(actor)] }, actor, combatData)) || 0);
-          const beforeHp = previewRuntime.readHp(actor);
-          const afterHp = writeCombatResource(actor, 'hp', beforeHp - knockdownHeldLoss(actor, (hitRunOutcome === 'PARTIAL' ? 0.5 : 1) * strike, knockdownFloorOf(combatData, actor)));
-          const appliedDamage = Math.max(0, beforeHp - afterHp);
-          if (appliedDamage > 1e-9) facts.push(writeLedgerEvent(combatData, {
-            eventKind: 'hit_result', round: Number(combatData?.回合 || 0),
-            actorId: previewRuntime.unitId(pursuer), actorName: previewRuntime.unitName(pursuer),
-            targetId: previewRuntime.unitId(actor), targetName: previewRuntime.unitName(actor), targetIds: [previewRuntime.unitId(actor)],
-            actionName: '打完就走被追', sourceActionName: actionName, actionType: 'WITHDRAW_PURSUIT', actorControl: 'SYSTEM', actionRole: 'REACTION',
-            actionId: actionEvent.actionId, sourceActionId: actionEvent.actionId, parentNodeId: actionEvent.chainNodeId || '', sourceNodeId: actionEvent.chainNodeId || '',
-            result: 'hit', resultState: 'SUCCESS', actionStatus: 'COMPLETED', primaryOutcome: 'pursuit_damage', appliedDamage, factType: 'DAMAGE',
-            effectPrototype: '撤离追击', sourceEffectId: `${actionEvent.actionId}:hit_run:${previewRuntime.unitId(pursuer)}`, operation: 'DAMAGE',
-            meta: { source: 'structured_runtime', hitAndRun: true, withdrawalOutcome: hitRunOutcome, pursuerId: previewRuntime.unitId(pursuer),
-              successProbability: estimate.successProbability, partialProbability: estimate.partialProbability, roll,
-              before: beforeHp, after: afterHp, delta: -appliedDamage, damage: appliedDamage, appliedDamage, directHpDamage: true, sourceActionId: actionEvent.actionId },
-          }));
-        }
-        if (hitRunOutcome === 'FAILURE') {
-          recordEngagement(combatData, actor, pursuer);
-          facts.push(writeMechanicEvent(combatData, { eventKind: 'hit_run_held', actionName: '打完就走没走掉', actionRole: String(actionEvent?.actionRole || 'ACTIVE'), actorControl: String(actionEvent?.actorControl || 'AI'),
-            actorId: previewRuntime.unitId(actor), actorName: previewRuntime.unitName(actor), targetId: previewRuntime.unitId(pursuer), targetName: previewRuntime.unitName(pursuer),
-            actionId: actionEvent.actionId, sourceActionId: actionEvent.actionId, parentNodeId: actionEvent.chainNodeId || '', sourceNodeId: actionEvent.chainNodeId || '',
-            result: 'front', meta: { escape: hitRunEscape } }));
-        }
+    // 打完就走走不走得掉（用户 2026-12-08 选 A：追击要占掉对手这次应对，不再是应对之外白送的一下）：只有应对时选了近身打回去的人才追，
+    // 追不追得上在他应对时掷过（见应对结算处的 hitRunEscape）；没人追就稳稳退走。走不掉：留在面前、和追上的人缠在一起。
+    const hitRunEscape = input?.actionContext?.hitRunEscape || null;
+    const hitRunOutcome = hitRunEscape?.withdrawalOutcome || 'SUCCESS';
+    if (declaration?.hitAndRun === true && hitRunOutcome === 'FAILURE' && structuredActorPhysicallyAlive(actor)) {
+      const pursuer = listCombatUnits(combatData).find(unit => String(previewRuntime.unitId(unit)) === String(hitRunEscape.pursuerId));
+      if (pursuer && previewRuntime.isBattleCapable(pursuer)) {
+        recordEngagement(combatData, actor, pursuer);
+        facts.push(writeMechanicEvent(combatData, { eventKind: 'hit_run_held', actionName: '打完就走没走掉', actionRole: String(actionEvent?.actionRole || 'ACTIVE'), actorControl: String(actionEvent?.actorControl || 'AI'),
+          actorId: previewRuntime.unitId(actor), actorName: previewRuntime.unitName(actor), targetId: previewRuntime.unitId(pursuer), targetName: previewRuntime.unitName(pursuer),
+          actionId: actionEvent.actionId, sourceActionId: actionEvent.actionId, parentNodeId: actionEvent.chainNodeId || '', sourceNodeId: actionEvent.chainNodeId || '',
+          result: 'front', meta: { escape: hitRunEscape } }));
       }
     }
     // 打完就走（BattlePreview HIT_RUN_*，用户 11-24）：近身出手后同一次行动退回后排（走不掉的留在面前）。
@@ -116088,7 +116045,9 @@ function conditionSubject(condition = {}, actor = {}, target = {}, context = {})
       parentNodeId: parentActionEvent.chainNodeId || '',
       reactionNodeId: parentActionEvent.chainNodeId || '',
     });
-    const settlement = executeStructuredDeclaration({ combatData, declaration, actionContext });
+    // input.chaseScale（追上去打）：0 = 没追上、打空（体力和消耗照付），0.5 = 只追到一半。
+    const settlement = executeStructuredDeclaration({ combatData, declaration, actionContext,
+      ...(Number.isFinite(input?.chaseScale) ? (input.chaseScale > 0 ? { damageScale: input.chaseScale } : { voidEffects: true }) : {}) });
     const counterGrantProfile = previewRuntime.declarationCounterGrantProfile(declaration);
     return {
       actionKind,
@@ -119922,10 +119881,31 @@ function conditionSubject(condition = {}, actor = {}, target = {}, context = {})
               const reactionSettlementStartedAt = collectPerformanceBreakdown
                 ? performanceNow()
                 : 0;
+              // 打完就走的来招：选了近身打回去（普攻或近身魂技）= 追上去打，当场掷追不追得上（撤离对追击判定）；对轰、抢先是正面接招，不算追。
+              let chaseScale = null;
+              if (shared.declaration?.hitAndRun === true && !reactionDeclaration?.engagement &&
+                ['BASIC_ATTACK', 'RELEASE_SKILL'].includes(String(reactionDeclaration?.actionKind || '').trim().toUpperCase()) &&
+                previewRuntime.declarationDamageClass?.(shared.declaration) === 'MELEE' && previewRuntime.declarationDamageClass?.(reactionDeclaration) === 'MELEE' &&
+                (Array.isArray(reactionDeclaration.targetIds) ? reactionDeclaration.targetIds : []).some(id => isUnitIdentityMatch(sourceActor, id))) {
+                let outcome = 'SUCCESS', estimate = null, roll = null;
+                if (!previewRuntime.disengageIsSafe(combatData, sourceActor, actor)) {
+                  estimate = previewRuntime.estimateWithdrawal(sourceActor, actor);
+                  roll = Math.random();
+                  outcome = roll < estimate.successProbability ? 'SUCCESS' : roll < estimate.successProbability + estimate.partialProbability ? 'PARTIAL' : 'FAILURE';
+                }
+                chaseScale = outcome === 'SUCCESS' ? 0 : outcome === 'PARTIAL' ? 0.5 : 1;
+                // 几个人都追时按追得最紧的那个定走不走得掉。
+                const rank = { SUCCESS: 0, PARTIAL: 1, FAILURE: 2 }, prior = shared.actionContext.hitRunEscape;
+                if (!prior || rank[outcome] > rank[prior.withdrawalOutcome]) {
+                  shared.actionContext.hitRunEscape = { withdrawalOutcome: outcome, pursuerId: actorId,
+                    ...(estimate ? { successProbability: estimate.successProbability, partialProbability: estimate.partialProbability, roll, ratio: estimate.ratio } : {}) };
+                }
+              }
               const reaction = settleStructuredReaction({
                 combatData,
                 reactor: actor,
                 sourceActor,
+                chaseScale,
                 declaration: reactionDeclaration,
                 incomingDeclaration: shared.declaration,
                 hitTarget: listCombatUnits(combatData).find(unit => isUnitIdentityMatch(unit, reactionTargetId)) || actor,
