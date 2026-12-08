@@ -13343,7 +13343,7 @@
               const threatMode = String(combatData?.战斗意图 || '').trim();
               if (previewRuntime.lethalDamageThreat({ worldSnapshot: combatData, battleIntent: { mode: threatMode, objectives: combatData?.胜负条件 || {} },
                 target, segments: threatSegments, actionId: actionEvent.actionId,
-                perSegmentDamage: previewRuntime.calculateSettledSegmentDamage(Math.max(0, Number(threatBasis.operands.rawDamage || 0)), threatSegments, threatMultiplier),
+                perSegmentDamage: previewRuntime.calculateSettledSegmentDamage(Math.max(0, Number(threatBasis.operands.rawDamage || 0)), threatSegments, threatMultiplier, previewRuntime.readHpMax(target)),
                 shieldBefore: currentShieldTotal(target, effect, actor) })) {
                 settlePassiveSkillConsumers(combatData, Number(combatData?.回合 || 0), {
                   phases: [previewRuntime.PASSIVE_LETHAL_PHASE],
@@ -13412,7 +13412,7 @@
             Number(actualDamageBasis.operands.rawDamage || 0),
           );
           const segmentDamage = totalDamage / segments;
-          const segmentDamageBeforeReaction = previewRuntime.calculateSettledSegmentDamage(totalDamage, segments, 1);
+          const segmentDamageBeforeReaction = previewRuntime.calculateSettledSegmentDamage(totalDamage, segments, 1, previewRuntime.readHpMax(target));
           const hitProbability = Math.max(0, Math.min(1, previewRuntime.estimateHitProbability(actor, target, effect, null, null, resolvedTargets.length,
             { initiative: actionRole === 'ACTIVE' })));
           const hitModifierAttribution = typeof previewRuntime.estimateHitProbabilityAttribution === 'function'
@@ -13559,7 +13559,7 @@
             const lifeFloor = protectedBattle
               ? previewRuntime.calculateNonlethalHpFloor(combatData, target, { mode: battleMode, objectives: combatData?.胜负条件 || {} })
               : 0;
-            const plainSegmentDamage = previewRuntime.calculateSettledSegmentDamage(totalDamage, segments, reactionDamageMultiplier);
+            const plainSegmentDamage = previewRuntime.calculateSettledSegmentDamage(totalDamage, segments, reactionDamageMultiplier, previewRuntime.readHpMax(target));
             const threatDamage = refereeHitScale === 1 ? plainSegmentDamage : Math.floor(plainSegmentDamage * refereeHitScale);
             const alreadyOut = !!String(target?.__战斗失能原因 || '').trim();
             // 接战链 阶段三 (structuredRefereeIntervention): in a match a hit that would take the unit under the line brings the
@@ -13737,6 +13737,8 @@
                 rawDamageTotal: totalDamage,
                 incomingDamage,
                 defenseMultiplier: reactionDamageMultiplier,
+                // 抹零（BattlePreview damageNegligible）：打中了但整招不到生命上限 1%，记「没破防」。
+                ...(previewRuntime.damageNegligible(totalDamage * reactionDamageMultiplier, previewRuntime.readHpMax(target)) ? { unpenetrated: true } : {}),
                 // 落下比例（破防按它判，BattlePreview GUARD_BREAK_LANDED）：应对减伤、护盾、减伤状态之后落到身上的 ÷ 这一段整招（不受剩余血量截断）。
                 // 整招已乘过目标的减伤状态（targetMultiplier），所以比例里再乘一次，只算减、不算增（增伤不算多落下）。
                 landedShare: Math.max(0, Math.min(1, (settledSegmentDamage - Number(shieldResult.absorbed || 0)) / Math.max(1e-9, segmentDamage))) *
@@ -15560,7 +15562,7 @@
     const hits = victims.map(victim => {
       const raw = Math.max(0, Math.round(Number(previewRuntime.buildDamageBasis(effect, actor, victim, null, { basisView: 'RUNTIME_ACTUAL', snapshotRevision: 'accum-burst',
         resourceDriveEnabled: true, targetCount: 1, actionDamageMultiplier: 1, reactionDamageMultiplier: 1 })?.operands?.rawDamage) || 0));
-      const shield = absorbRuntimeShield(victim, raw, effect, actor), hpBefore = previewRuntime.readHp(victim);
+      const shield = absorbRuntimeShield(victim, previewRuntime.damageNegligible(raw, previewRuntime.readHpMax(victim)) ? 0 : raw, effect, actor), hpBefore = previewRuntime.readHp(victim);
       const dealt = Math.min(hpBefore, Math.max(0, Number(shield.remainingDamage) || 0));
       if (dealt > 0) setUnitHp(victim, hpBefore - dealt);
       if (dealt > 0) writeStateHpTick(combatData, victim, previewRuntime.unitName(victim), { sourceActorId: base.actorId, sourceActorName: base.actorName,

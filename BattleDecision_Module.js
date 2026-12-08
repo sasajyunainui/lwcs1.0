@@ -12903,7 +12903,7 @@
       const floor = floorRules.spar ? preview.calculateNonlethalHpFloor(worldSnapshot, recipient, {}) : floorRules.knockdownFloor;
       const outcome = preview.expectedSegmentedDamageOutcome({ segments, applicationProbability: 1,
         perSegmentDamage: preview.calculateSettledSegmentDamage(preview.calculateBaseDamage(effect, actor, recipient, null,
-          { targetCount, resourceDriveEnabled }), segments, 1),
+          { targetCount, resourceDriveEnabled }), segments, 1, preview.readHpMax(recipient)),
         hitProbability: preview.estimateHitProbability(actor, recipient, effect, null),
         ...preview.incomingShieldProfile(recipient, effect, actor), hpDamageLimit: Math.max(0, hp - floor),
         deathSaveCount: floor > 0 ? 0 : preview.deathSaveCount(recipient), ruleBlockCount: preview.ruleBlockCount(recipient) });

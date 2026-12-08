@@ -1754,6 +1754,7 @@
     if (kind === 'hit_result') {
       if (event?.ruleCode === 'RULE_DEFENSE_BLOCK_CONSUMED') return `${target || '目标'}的免伤效果挡下${actor}的【${action}】，消耗1次免伤，本段未扣减生命`;
       const deathSave = deathSaveText(event);
+      if (meta?.unpenetrated === true && !(damage > 0)) return `${actor}以【${action}】命中${target || '目标'}，但没能破防，生命未减`;
       if (damage > 0) {
         const defenseMultiplier = typeof meta?.defenseMultiplier === 'number' ? meta.defenseMultiplier : NaN;
         const shieldAbsorb = number(meta?.shieldAbsorb, 0);

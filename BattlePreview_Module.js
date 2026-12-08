@@ -8150,6 +8150,7 @@
           formula.rawDamage,
           formula.segments,
           reactionDamageMultiplier,
+          readHpMax(target),
         ),
         modifierAttribution: formula.modifierAttribution,
         // 落下比例要用（GUARD_BREAK_LANDED）：目标的限定减伤，operands 里没有。
@@ -8294,11 +8295,17 @@
     });
   }
 
-  function calculateSettledSegmentDamage(totalDamage = 0, segments = 1, damageMultiplier = 1) {
+  // 抹零（用户 2026-12-08「低于1%的伤害直接抹去，记为不破防」）：一招对一个目标打下去的伤害（整招合计、应对减伤之后、护盾之前）
+  // 不到他生命上限的 1% → 0。只用在伤害要落到生命上的地方；砸控制物 / 装备、控制物耐久这类借公式算的量不抹。
+  const NEGLIGIBLE_DAMAGE_SHARE = 0.01;
+  function damageNegligible(amount = 0, targetHpMax = 0) {
+    return Number(amount) > 0 && Number(targetHpMax) > 0 && Number(amount) < Number(targetHpMax) * NEGLIGIBLE_DAMAGE_SHARE;
+  }
+  function calculateSettledSegmentDamage(totalDamage = 0, segments = 1, damageMultiplier = 1, targetHpMax = 0) {
     const segmentCount = Math.max(1, Math.floor(Number(segments || 1)));
     const multiplier = clamp(Number(damageMultiplier ?? 1), 0, 1);
     const positiveDamage = Math.max(0, Number(totalDamage || 0));
-    if (!(positiveDamage > 0) || !(multiplier > 0)) return 0;
+    if (!(positiveDamage > 0) || !(multiplier > 0) || damageNegligible(positiveDamage * multiplier, targetHpMax)) return 0;
     return Math.max(1, Math.round(positiveDamage / segmentCount * multiplier));
   }
 
@@ -16324,7 +16331,7 @@ function conditionSubject(condition = {}, actor = {}, target = {}, context = {})
               damageContext?.evadeProbability ?? 0), 0, 1);
             const threatened = threatEvade < 1 - 1e-12 && lethalDamageThreat({ worldSnapshot: overlay.snapshot(), battleIntent: damageContext.battleIntent || {},
               target: threatTarget, segments: threatSegments, actionId: damageContext.rootActionId,
-              perSegmentDamage: calculateSettledSegmentDamage(threatBasis.operands.rawDamage, threatSegments, threatMultiplier * threatEnvironment),
+              perSegmentDamage: calculateSettledSegmentDamage(threatBasis.operands.rawDamage, threatSegments, threatMultiplier * threatEnvironment, readHpMax(threatTarget)),
               shieldBefore: incomingShieldProfile(threatTarget, effect, threatActor).shieldBefore });
             lethalPrelude = threatened ? damageContext.damagePreludeResolver({ worldSnapshot: overlay.snapshot(), actor: threatActor,
               target: threatTarget, targetId: unitId(target), effect, effectInstanceId: damageContext.effectInstanceId,
@@ -16452,6 +16459,7 @@ function conditionSubject(condition = {}, actor = {}, target = {}, context = {})
             rawDamage,
             segments,
             reactionDamageMultiplier * environmentDamageMultiplier,
+            readHpMax(currentTarget),
           );
           const reviveTarget = !nonlethalHpFloor && segments * perSegmentDamage >= shieldBefore + hpDamageLimit && hasDamageRevival(currentTarget) ? currentTarget : null;
           const reflectRatio = unitId(actor) !== unitId(target) ? counterDamageRatio(currentTarget, { attacker: actor, incomingEffect: effect }) : 0;
@@ -16514,7 +16522,7 @@ function conditionSubject(condition = {}, actor = {}, target = {}, context = {})
                 : null;
               return { probability: branch.probability / conditionedMass, hpBefore, ...incomingShieldProfile(branchTarget, effect, branchActor),
                 perSegmentDamage: calculateSettledSegmentDamage(branchBasis.operands.rawDamage, segments,
-                  branchReactionMultiplier * environmentDamageMultiplier),
+                  branchReactionMultiplier * environmentDamageMultiplier, readHpMax(branchTarget)),
                 hitProbability: clamp(branchResolvedHit !== null && branchResolvedHit !== undefined && Number.isFinite(Number(branchResolvedHit))
                   ? Number(branchResolvedHit) : branchBaseHit, 0, 1),
                 hpDamageLimit: Math.max(0, hpBefore - nonlethalHpFloor), deathSaveCount: nonlethalHpFloor > 0 ? 0 : deathSaveCount(branchTarget, chargeScope), ruleBlockCount: ruleBlockCount(branchTarget, chargeScope),
@@ -16543,7 +16551,7 @@ function conditionSubject(condition = {}, actor = {}, target = {}, context = {})
                   resourceDriveEnabled: String(context.declaration?.actionKind || '').trim().toUpperCase() !== 'BASIC_ATTACK',
                 });
                 damageByCount.set(branch.targetCount, calculateSettledSegmentDamage(basis.operands.rawDamage, segments,
-                  reactionDamageMultiplier * environmentDamageMultiplier));
+                  reactionDamageMultiplier * environmentDamageMultiplier, readHpMax(currentTarget)));
               }
               return { probability: branch.probability / mass, hpBefore: readHp(currentTarget), hpDamageLimit,
                 hitProbability, ...shieldProfile, assignments: branch.assignments, perSegmentDamage: damageByCount.get(branch.targetCount) };
@@ -19782,6 +19790,7 @@ function conditionSubject(condition = {}, actor = {}, target = {}, context = {})
             rawDamage,
             segments,
             1,
+            readHpMax(target),
           );
           const nonlethalIntent = isProtectedBattle(worldSnapshot, battleIntent);
           const nonlethalHpFloor = nonlethalIntent
@@ -21894,6 +21903,7 @@ function conditionSubject(condition = {}, actor = {}, target = {}, context = {})
               damageBasis.operands.rawDamage,
               segments,
               1,
+              readHpMax(target),
             );
             const hitProbabilityResolver = row?.hitProbabilityResolver ||
               input?.hitProbabilityResolver;
@@ -28505,6 +28515,7 @@ function conditionSubject(condition = {}, actor = {}, target = {}, context = {})
     calculateDefensePenetration,
     calculateDamageTargetCoverage,
     calculateSettledSegmentDamage,
+    damageNegligible,
     normalizeEffectProbability,
     estimateHitProbabilityAttribution,
     effectTargetsAllies,
