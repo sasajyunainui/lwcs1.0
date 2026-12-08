@@ -1,6 +1,6 @@
 /* 此文件由 Build_Runtime_Bundles.cjs 生成，禁止直接编辑。 */
 ;
-/* sources-sha256: LWCS_Location_Path.js:d483d4dfbbe0ae338fc379acba9fb7b6a2cdeedb16573650dd58930ab08dd205|LWCS_Message_Semantics.js:e5f1994102ba6f4952bcb26b7738625c71017973f2394702fc741fcb512c074a|LWCS_Host_Compatibility.js:79f8a996a913b1ebd6f50fdbd3e11653e67142c69ddfda4e46f8ac55b7e8a608|LWCS_TT_AutoUpdate_Debug.js:eac053d8254946452ab7dd84782ebd3ef6051da9fdd2cbcff5318e5d22f8847e|LWCS_Database_Adapter.js:bd356163d184e6a6190653498cdc4e7f869cc218300cda0b611dfd26ec3c572a|mvu_logic_bridge.js:83935194f91e7e44e4fadf3e67b5cfeb869ec6758a87af9a99d18aee079ea819|cockpit/designer-model.js:09c05123dece0cb7693eb567a26e8f0355e684bee918995e2fc989c78e80f112|cockpit/locations.js:643eb8e5b8825c411b5467585e53e126be2f27cd4bf7ce247fe292a085a1ccf7|cockpit/cockpit.js:3918de44bc55238469a281fd0110d658159a97e0dc087f0e5f13c614b414d141|cockpit/pages-role.js:27bf5ed939a8ef0de80a10bb5a6c2114c41cd6f6ce0d8344d37fbfec3b95a0eb|cockpit/designer-sim.js:17f7d4c4048c846074f0ef7c06050b2addd43616466175bd38c370bc00c8dde4|cockpit/designer-ui.js:3186f2fe7ee869fba3ae8c23982d2557a0128152974a1f2763b82690b6be954b|cockpit/pages-ability.js:ea8009c57ae78294a2cd950b702533ac77b0f0c0c8979f0628ac07cf2dcfd710|cockpit/pages-supplies.js:4a0c021d1c0b4e4038dafb49ce66259c6d7230e0ba28cadbb23f833d01b7dfd5|cockpit/pages-map.js:af5f7b677e110ae261456d28dada635e23967a18104ea09ee189bc2961ba44d0|cockpit/pages-world.js:14f0089a4d639c1aa625e70295bd5fba84299910f5f7cfe26747547d47adac82|cockpit/pages-terminal.js:8aabecf5ea039b0619e36c13bbb6f2b7b2053e8d730c69cf90b8ff1f6adb6af1|TradeUI_Module.js:c0421946e544aa53bc6035e4787ae28e391fa0281d47dd971eb0fb8a879ede74|ProfessionUI_Module.js:ba25aa1b65bb9da7020e3730ee57b7ecb92d06cdad338293cb5cb43ccb541afa|CompetitionPrivilegeUI_Module.js:8f21922d81f3b5b5de09a7e109ed8ad2978495b3910d5a2fb57274736174eca2|BattlePreview_Module.js:75bbb3ef82bb028fb29038f56f5819305123b8b553bf75d40a6ca66e5af93e29|BehaviorDecisionPipeline_Module.js:c5bf45e392869a6ab1e0f7c46d9b3277f1517f3e7f090e7fdd8f58a360cb47f7|BattleDecision_Module.js:81a370d37d5c2d21a6c44edba8f4fe8cbda1afaa92e0d66d34a9432b0c41ff3a|BattleRuntime_Module.js:102cbfd1c00c34926a8b24051727d959b36f7a536414334aefb9b8d824e0ba94|BattleReport_Module.js:5180646c2ec2181c37cad410f5df337de042e9fae7321a854872f2a2c67bdbf2|BattleUI_Module.js:6f358d0c235918eee9ae8e74d17527acf455973006e8c173f25527ac07cc5256|Database_Module.js:8d26f2b0aa9d71f29415d5e2b75dce414eeadb9918d10e36db49d54d6829f60f */
+/* sources-sha256: LWCS_Location_Path.js:d483d4dfbbe0ae338fc379acba9fb7b6a2cdeedb16573650dd58930ab08dd205|LWCS_Message_Semantics.js:e5f1994102ba6f4952bcb26b7738625c71017973f2394702fc741fcb512c074a|LWCS_Host_Compatibility.js:79f8a996a913b1ebd6f50fdbd3e11653e67142c69ddfda4e46f8ac55b7e8a608|LWCS_TT_AutoUpdate_Debug.js:eac053d8254946452ab7dd84782ebd3ef6051da9fdd2cbcff5318e5d22f8847e|LWCS_Database_Adapter.js:bd356163d184e6a6190653498cdc4e7f869cc218300cda0b611dfd26ec3c572a|mvu_logic_bridge.js:83935194f91e7e44e4fadf3e67b5cfeb869ec6758a87af9a99d18aee079ea819|cockpit/designer-model.js:09c05123dece0cb7693eb567a26e8f0355e684bee918995e2fc989c78e80f112|cockpit/locations.js:643eb8e5b8825c411b5467585e53e126be2f27cd4bf7ce247fe292a085a1ccf7|cockpit/cockpit.js:3918de44bc55238469a281fd0110d658159a97e0dc087f0e5f13c614b414d141|cockpit/pages-role.js:27bf5ed939a8ef0de80a10bb5a6c2114c41cd6f6ce0d8344d37fbfec3b95a0eb|cockpit/designer-sim.js:17f7d4c4048c846074f0ef7c06050b2addd43616466175bd38c370bc00c8dde4|cockpit/designer-ui.js:3186f2fe7ee869fba3ae8c23982d2557a0128152974a1f2763b82690b6be954b|cockpit/pages-ability.js:ea8009c57ae78294a2cd950b702533ac77b0f0c0c8979f0628ac07cf2dcfd710|cockpit/pages-supplies.js:4a0c021d1c0b4e4038dafb49ce66259c6d7230e0ba28cadbb23f833d01b7dfd5|cockpit/pages-map.js:af5f7b677e110ae261456d28dada635e23967a18104ea09ee189bc2961ba44d0|cockpit/pages-world.js:14f0089a4d639c1aa625e70295bd5fba84299910f5f7cfe26747547d47adac82|cockpit/pages-terminal.js:8aabecf5ea039b0619e36c13bbb6f2b7b2053e8d730c69cf90b8ff1f6adb6af1|TradeUI_Module.js:c0421946e544aa53bc6035e4787ae28e391fa0281d47dd971eb0fb8a879ede74|ProfessionUI_Module.js:ba25aa1b65bb9da7020e3730ee57b7ecb92d06cdad338293cb5cb43ccb541afa|CompetitionPrivilegeUI_Module.js:8f21922d81f3b5b5de09a7e109ed8ad2978495b3910d5a2fb57274736174eca2|BattlePreview_Module.js:319d56b81ec3803d0ef12823859ca60f0d067b8ad381a860bd74084a2497ae7d|BehaviorDecisionPipeline_Module.js:c5bf45e392869a6ab1e0f7c46d9b3277f1517f3e7f090e7fdd8f58a360cb47f7|BattleDecision_Module.js:81a370d37d5c2d21a6c44edba8f4fe8cbda1afaa92e0d66d34a9432b0c41ff3a|BattleRuntime_Module.js:102cbfd1c00c34926a8b24051727d959b36f7a536414334aefb9b8d824e0ba94|BattleReport_Module.js:5180646c2ec2181c37cad410f5df337de042e9fae7321a854872f2a2c67bdbf2|BattleUI_Module.js:6f358d0c235918eee9ae8e74d17527acf455973006e8c173f25527ac07cc5256|Database_Module.js:8d26f2b0aa9d71f29415d5e2b75dce414eeadb9918d10e36db49d54d6829f60f */
 ;
 /* source: LWCS_Location_Path.js */
 /* LWCS 地点路径：存档地点树的共用解析（交易模块、桥接、座舱共用） */
@@ -65532,6 +65532,28 @@ window.mountProfessionUI = function(containerElement, snapshot, options = {}) {
     const mental = Math.max(1, Number(base.men_max)) * typical.men_max;
     return power * clamp(readResourceMax(actor, '精神力') / Math.max(1, mental), SUMMON_MENTAL_SPAN[0], SUMMON_MENTAL_SPAN[1]);
   }
+  // 召唤上限（用户 2026-12-08「还是看精神力吧，上限是能召唤出相当于自己精神力8成的」）：精神力不超过召唤者精神力上限八成的强攻系最高等级，
+  // 召唤物实力不超过那一级的强攻系（和 templateSummonPanel 的 target 同一口径：力 / 防 / 敏 / 生命的几何平均），等级也不超过那一级。本命召唤兽另算（等于主人等级）。
+  const SUMMON_MENTAL_CAP = 0.8;
+  function templateSummonCap(actor = {}) {
+    const base = root.__LWCS_GET_BASE_STATS__, typicalOf = root.__LWCS_BATTLE_DECISION__?.typicalSystemStat;
+    const limit = readResourceMax(actor, '精神力') * SUMMON_MENTAL_CAP;
+    const open = { power: Infinity, level: Infinity };
+    if (typeof base !== 'function' || typeof typicalOf !== 'function' || !(limit > 0)) return open;
+    const striker = level => {
+      const row = base(level), typical = typicalOf(level, '强攻系');
+      return row && typical && Number(typical.men_max) > 0 ? { row, typical, level } : null;
+    };
+    let found = striker(1);
+    for (let level = 2; level <= TEMPLATE_SUMMON_LEVEL_CAP; level += 1) {
+      const next = striker(level);
+      if (!next || next.row.men_max * next.typical.men_max > limit) break;
+      found = next;
+    }
+    if (!found) return open;
+    const { row, typical } = found;
+    return { level: found.level, power: Math.pow(Math.max(1, row.str * typical.str) * Math.max(1, row.def * typical.def) * Math.max(1, row.agi * typical.agi) * Math.max(1, row.vit_max * typical.hp_max), 1 / 4) };
+  }
   function templateSummonPanel(actor = {}, effect = {}, chosenClass = '') {
     if (String(effect?.原型 || '').trim() !== '召唤生成' || summonFixedPanel(effect)) return null;
     if (['本命召唤兽', '分身'].includes(String(effect?.召唤单位类型 || effect?.召唤类型 || '').trim()) || Number(effect?.继承属性比例) > 0) return null;
@@ -65539,7 +65561,7 @@ window.mountProfessionUI = function(containerElement, snapshot, options = {}) {
     if (!(strength > 0) || typeof root.__LWCS_GET_BASE_STATS__ !== 'function') return null;
     const base = level => root.__LWCS_GET_BASE_STATS__(level) || null;
     const power = row => Math.pow(['str', 'def', 'agi', 'vit_max'].reduce((product, key) => product * Math.max(1, Number(row?.[key]) || 1), 1), 1 / 4);
-    const target = templateSummonHostPower(actor) * strength * TEMPLATE_SUMMON_INHERIT_EQUIV;
+    const cap = templateSummonCap(actor), target = Math.min(templateSummonHostPower(actor) * strength * TEMPLATE_SUMMON_INHERIT_EQUIV, cap.power);
     let level = 1;
     while (level < TEMPLATE_SUMMON_LEVEL_CAP && base(level + 1) && power(base(level + 1)) <= target) level += 1;
     const low = base(level), high = base(level + 1) || low;
@@ -65555,8 +65577,8 @@ window.mountProfessionUI = function(containerElement, snapshot, options = {}) {
     const picked = classes.find(name => name === wanted || name === `${wanted}系` || `${name}系` === wanted) || classes[0] || '';
     const shape = picked ? summonClassShape(picked) : null;
     const value = (key, shapeKey = key) => Math.max(1, Math.floor(blend[key] * scale * (shape ? shape[shapeKey] : 1)));
-    return Object.freeze({ hp: value('vit_max', 'hp_max'), vit: value('vit_max'), sp: value('sp_max'), men: value('men_max'),
-      str: value('str'), def: value('def'), agi: value('agi'), level: Math.max(1, Math.round(level + step)), summonClass: picked });
+    return Object.freeze({ hp: value('vit_max', 'hp_max'), vit: value('vit_max'), sp: value('sp_max'), men: Math.max(1, Math.min(value('men_max'), Math.floor(readResourceMax(actor, '精神力') * SUMMON_MENTAL_CAP) || Infinity)),
+      str: value('str'), def: value('def'), agi: value('agi'), level: Math.max(1, Math.min(cap.level, Math.round(level + step))), summonClass: picked });
   }
   // 本命召唤兽的面板（Z63，用户 12-01「本命召唤兽的实力是跟随召唤师成长的」）：等级 = 主人等级，等级表 × 继承属性比例，写了系别的按系别形状分配
   //（同模板召唤 summonClassShape，只改分配不改总量）。没写系别的照旧（null，走等级表等比）。

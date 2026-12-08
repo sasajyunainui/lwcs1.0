@@ -1,6 +1,6 @@
 /* 此文件由 Build_Runtime_Bundles.cjs 生成，禁止直接编辑。 */
 ;
-/* sources-sha256: LWCS_Location_Path.js:d483d4dfbbe0ae338fc379acba9fb7b6a2cdeedb16573650dd58930ab08dd205|TradeUI_Module.js:c0421946e544aa53bc6035e4787ae28e391fa0281d47dd971eb0fb8a879ede74|ProfessionUI_Module.js:ba25aa1b65bb9da7020e3730ee57b7ecb92d06cdad338293cb5cb43ccb541afa|CompetitionPrivilegeUI_Module.js:8f21922d81f3b5b5de09a7e109ed8ad2978495b3910d5a2fb57274736174eca2|BattlePreview_Module.js:75bbb3ef82bb028fb29038f56f5819305123b8b553bf75d40a6ca66e5af93e29|BehaviorDecisionPipeline_Module.js:c5bf45e392869a6ab1e0f7c46d9b3277f1517f3e7f090e7fdd8f58a360cb47f7|BattleDecision_Module.js:81a370d37d5c2d21a6c44edba8f4fe8cbda1afaa92e0d66d34a9432b0c41ff3a|BattleRuntime_Module.js:102cbfd1c00c34926a8b24051727d959b36f7a536414334aefb9b8d824e0ba94|BattleReport_Module.js:5180646c2ec2181c37cad410f5df337de042e9fae7321a854872f2a2c67bdbf2|BattleUI_Module.js:6f358d0c235918eee9ae8e74d17527acf455973006e8c173f25527ac07cc5256 */
+/* sources-sha256: LWCS_Location_Path.js:d483d4dfbbe0ae338fc379acba9fb7b6a2cdeedb16573650dd58930ab08dd205|TradeUI_Module.js:c0421946e544aa53bc6035e4787ae28e391fa0281d47dd971eb0fb8a879ede74|ProfessionUI_Module.js:ba25aa1b65bb9da7020e3730ee57b7ecb92d06cdad338293cb5cb43ccb541afa|CompetitionPrivilegeUI_Module.js:8f21922d81f3b5b5de09a7e109ed8ad2978495b3910d5a2fb57274736174eca2|BattlePreview_Module.js:319d56b81ec3803d0ef12823859ca60f0d067b8ad381a860bd74084a2497ae7d|BehaviorDecisionPipeline_Module.js:c5bf45e392869a6ab1e0f7c46d9b3277f1517f3e7f090e7fdd8f58a360cb47f7|BattleDecision_Module.js:81a370d37d5c2d21a6c44edba8f4fe8cbda1afaa92e0d66d34a9432b0c41ff3a|BattleRuntime_Module.js:102cbfd1c00c34926a8b24051727d959b36f7a536414334aefb9b8d824e0ba94|BattleReport_Module.js:5180646c2ec2181c37cad410f5df337de042e9fae7321a854872f2a2c67bdbf2|BattleUI_Module.js:6f358d0c235918eee9ae8e74d17527acf455973006e8c173f25527ac07cc5256 */
 ;
 /* source: LWCS_Location_Path.js */
 /* LWCS 地点路径：存档地点树的共用解析（交易模块、桥接、座舱共用） */
@@ -10614,6 +10614,28 @@ window.mountProfessionUI = function(containerElement, snapshot, options = {}) {
     const mental = Math.max(1, Number(base.men_max)) * typical.men_max;
     return power * clamp(readResourceMax(actor, '精神力') / Math.max(1, mental), SUMMON_MENTAL_SPAN[0], SUMMON_MENTAL_SPAN[1]);
   }
+  // 召唤上限（用户 2026-12-08「还是看精神力吧，上限是能召唤出相当于自己精神力8成的」）：精神力不超过召唤者精神力上限八成的强攻系最高等级，
+  // 召唤物实力不超过那一级的强攻系（和 templateSummonPanel 的 target 同一口径：力 / 防 / 敏 / 生命的几何平均），等级也不超过那一级。本命召唤兽另算（等于主人等级）。
+  const SUMMON_MENTAL_CAP = 0.8;
+  function templateSummonCap(actor = {}) {
+    const base = root.__LWCS_GET_BASE_STATS__, typicalOf = root.__LWCS_BATTLE_DECISION__?.typicalSystemStat;
+    const limit = readResourceMax(actor, '精神力') * SUMMON_MENTAL_CAP;
+    const open = { power: Infinity, level: Infinity };
+    if (typeof base !== 'function' || typeof typicalOf !== 'function' || !(limit > 0)) return open;
+    const striker = level => {
+      const row = base(level), typical = typicalOf(level, '强攻系');
+      return row && typical && Number(typical.men_max) > 0 ? { row, typical, level } : null;
+    };
+    let found = striker(1);
+    for (let level = 2; level <= TEMPLATE_SUMMON_LEVEL_CAP; level += 1) {
+      const next = striker(level);
+      if (!next || next.row.men_max * next.typical.men_max > limit) break;
+      found = next;
+    }
+    if (!found) return open;
+    const { row, typical } = found;
+    return { level: found.level, power: Math.pow(Math.max(1, row.str * typical.str) * Math.max(1, row.def * typical.def) * Math.max(1, row.agi * typical.agi) * Math.max(1, row.vit_max * typical.hp_max), 1 / 4) };
+  }
   function templateSummonPanel(actor = {}, effect = {}, chosenClass = '') {
     if (String(effect?.原型 || '').trim() !== '召唤生成' || summonFixedPanel(effect)) return null;
     if (['本命召唤兽', '分身'].includes(String(effect?.召唤单位类型 || effect?.召唤类型 || '').trim()) || Number(effect?.继承属性比例) > 0) return null;
@@ -10621,7 +10643,7 @@ window.mountProfessionUI = function(containerElement, snapshot, options = {}) {
     if (!(strength > 0) || typeof root.__LWCS_GET_BASE_STATS__ !== 'function') return null;
     const base = level => root.__LWCS_GET_BASE_STATS__(level) || null;
     const power = row => Math.pow(['str', 'def', 'agi', 'vit_max'].reduce((product, key) => product * Math.max(1, Number(row?.[key]) || 1), 1), 1 / 4);
-    const target = templateSummonHostPower(actor) * strength * TEMPLATE_SUMMON_INHERIT_EQUIV;
+    const cap = templateSummonCap(actor), target = Math.min(templateSummonHostPower(actor) * strength * TEMPLATE_SUMMON_INHERIT_EQUIV, cap.power);
     let level = 1;
     while (level < TEMPLATE_SUMMON_LEVEL_CAP && base(level + 1) && power(base(level + 1)) <= target) level += 1;
     const low = base(level), high = base(level + 1) || low;
@@ -10637,8 +10659,8 @@ window.mountProfessionUI = function(containerElement, snapshot, options = {}) {
     const picked = classes.find(name => name === wanted || name === `${wanted}系` || `${name}系` === wanted) || classes[0] || '';
     const shape = picked ? summonClassShape(picked) : null;
     const value = (key, shapeKey = key) => Math.max(1, Math.floor(blend[key] * scale * (shape ? shape[shapeKey] : 1)));
-    return Object.freeze({ hp: value('vit_max', 'hp_max'), vit: value('vit_max'), sp: value('sp_max'), men: value('men_max'),
-      str: value('str'), def: value('def'), agi: value('agi'), level: Math.max(1, Math.round(level + step)), summonClass: picked });
+    return Object.freeze({ hp: value('vit_max', 'hp_max'), vit: value('vit_max'), sp: value('sp_max'), men: Math.max(1, Math.min(value('men_max'), Math.floor(readResourceMax(actor, '精神力') * SUMMON_MENTAL_CAP) || Infinity)),
+      str: value('str'), def: value('def'), agi: value('agi'), level: Math.max(1, Math.min(cap.level, Math.round(level + step))), summonClass: picked });
   }
   // 本命召唤兽的面板（Z63，用户 12-01「本命召唤兽的实力是跟随召唤师成长的」）：等级 = 主人等级，等级表 × 继承属性比例，写了系别的按系别形状分配
   //（同模板召唤 summonClassShape，只改分配不改总量）。没写系别的照旧（null，走等级表等比）。
