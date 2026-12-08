@@ -1,6 +1,6 @@
 /* 此文件由 Build_Runtime_Bundles.cjs 生成，禁止直接编辑。 */
 ;
-/* sources-sha256: LWCS_Location_Path.js:d483d4dfbbe0ae338fc379acba9fb7b6a2cdeedb16573650dd58930ab08dd205|LWCS_Message_Semantics.js:e5f1994102ba6f4952bcb26b7738625c71017973f2394702fc741fcb512c074a|LWCS_Host_Compatibility.js:79f8a996a913b1ebd6f50fdbd3e11653e67142c69ddfda4e46f8ac55b7e8a608|LWCS_TT_AutoUpdate_Debug.js:eac053d8254946452ab7dd84782ebd3ef6051da9fdd2cbcff5318e5d22f8847e|LWCS_Database_Adapter.js:bd356163d184e6a6190653498cdc4e7f869cc218300cda0b611dfd26ec3c572a|mvu_logic_bridge.js:83935194f91e7e44e4fadf3e67b5cfeb869ec6758a87af9a99d18aee079ea819|cockpit/designer-model.js:09c05123dece0cb7693eb567a26e8f0355e684bee918995e2fc989c78e80f112|cockpit/locations.js:643eb8e5b8825c411b5467585e53e126be2f27cd4bf7ce247fe292a085a1ccf7|cockpit/cockpit.js:3918de44bc55238469a281fd0110d658159a97e0dc087f0e5f13c614b414d141|cockpit/pages-role.js:27bf5ed939a8ef0de80a10bb5a6c2114c41cd6f6ce0d8344d37fbfec3b95a0eb|cockpit/designer-sim.js:17f7d4c4048c846074f0ef7c06050b2addd43616466175bd38c370bc00c8dde4|cockpit/designer-ui.js:3186f2fe7ee869fba3ae8c23982d2557a0128152974a1f2763b82690b6be954b|cockpit/pages-ability.js:ea8009c57ae78294a2cd950b702533ac77b0f0c0c8979f0628ac07cf2dcfd710|cockpit/pages-supplies.js:4a0c021d1c0b4e4038dafb49ce66259c6d7230e0ba28cadbb23f833d01b7dfd5|cockpit/pages-map.js:af5f7b677e110ae261456d28dada635e23967a18104ea09ee189bc2961ba44d0|cockpit/pages-world.js:14f0089a4d639c1aa625e70295bd5fba84299910f5f7cfe26747547d47adac82|cockpit/pages-terminal.js:8aabecf5ea039b0619e36c13bbb6f2b7b2053e8d730c69cf90b8ff1f6adb6af1|TradeUI_Module.js:c0421946e544aa53bc6035e4787ae28e391fa0281d47dd971eb0fb8a879ede74|ProfessionUI_Module.js:ba25aa1b65bb9da7020e3730ee57b7ecb92d06cdad338293cb5cb43ccb541afa|CompetitionPrivilegeUI_Module.js:8f21922d81f3b5b5de09a7e109ed8ad2978495b3910d5a2fb57274736174eca2|BattlePreview_Module.js:46cb60f919a81d7e4aaea3b2a6b023a8b6005b7064751c4f39caf93bf0a3f737|BehaviorDecisionPipeline_Module.js:c5bf45e392869a6ab1e0f7c46d9b3277f1517f3e7f090e7fdd8f58a360cb47f7|BattleDecision_Module.js:81a370d37d5c2d21a6c44edba8f4fe8cbda1afaa92e0d66d34a9432b0c41ff3a|BattleRuntime_Module.js:5928bf07ed805a6351d3b108dfc76eb031e09cc4dac6342427b2e72aeccd1a94|BattleReport_Module.js:5180646c2ec2181c37cad410f5df337de042e9fae7321a854872f2a2c67bdbf2|BattleUI_Module.js:6f358d0c235918eee9ae8e74d17527acf455973006e8c173f25527ac07cc5256|Database_Module.js:8d26f2b0aa9d71f29415d5e2b75dce414eeadb9918d10e36db49d54d6829f60f */
+/* sources-sha256: LWCS_Location_Path.js:d483d4dfbbe0ae338fc379acba9fb7b6a2cdeedb16573650dd58930ab08dd205|LWCS_Message_Semantics.js:e5f1994102ba6f4952bcb26b7738625c71017973f2394702fc741fcb512c074a|LWCS_Host_Compatibility.js:79f8a996a913b1ebd6f50fdbd3e11653e67142c69ddfda4e46f8ac55b7e8a608|LWCS_TT_AutoUpdate_Debug.js:eac053d8254946452ab7dd84782ebd3ef6051da9fdd2cbcff5318e5d22f8847e|LWCS_Database_Adapter.js:bd356163d184e6a6190653498cdc4e7f869cc218300cda0b611dfd26ec3c572a|mvu_logic_bridge.js:83935194f91e7e44e4fadf3e67b5cfeb869ec6758a87af9a99d18aee079ea819|cockpit/designer-model.js:09c05123dece0cb7693eb567a26e8f0355e684bee918995e2fc989c78e80f112|cockpit/locations.js:643eb8e5b8825c411b5467585e53e126be2f27cd4bf7ce247fe292a085a1ccf7|cockpit/cockpit.js:3918de44bc55238469a281fd0110d658159a97e0dc087f0e5f13c614b414d141|cockpit/pages-role.js:27bf5ed939a8ef0de80a10bb5a6c2114c41cd6f6ce0d8344d37fbfec3b95a0eb|cockpit/designer-sim.js:17f7d4c4048c846074f0ef7c06050b2addd43616466175bd38c370bc00c8dde4|cockpit/designer-ui.js:3186f2fe7ee869fba3ae8c23982d2557a0128152974a1f2763b82690b6be954b|cockpit/pages-ability.js:ea8009c57ae78294a2cd950b702533ac77b0f0c0c8979f0628ac07cf2dcfd710|cockpit/pages-supplies.js:4a0c021d1c0b4e4038dafb49ce66259c6d7230e0ba28cadbb23f833d01b7dfd5|cockpit/pages-map.js:af5f7b677e110ae261456d28dada635e23967a18104ea09ee189bc2961ba44d0|cockpit/pages-world.js:14f0089a4d639c1aa625e70295bd5fba84299910f5f7cfe26747547d47adac82|cockpit/pages-terminal.js:8aabecf5ea039b0619e36c13bbb6f2b7b2053e8d730c69cf90b8ff1f6adb6af1|TradeUI_Module.js:c0421946e544aa53bc6035e4787ae28e391fa0281d47dd971eb0fb8a879ede74|ProfessionUI_Module.js:ba25aa1b65bb9da7020e3730ee57b7ecb92d06cdad338293cb5cb43ccb541afa|CompetitionPrivilegeUI_Module.js:8f21922d81f3b5b5de09a7e109ed8ad2978495b3910d5a2fb57274736174eca2|BattlePreview_Module.js:46cb60f919a81d7e4aaea3b2a6b023a8b6005b7064751c4f39caf93bf0a3f737|BehaviorDecisionPipeline_Module.js:c5bf45e392869a6ab1e0f7c46d9b3277f1517f3e7f090e7fdd8f58a360cb47f7|BattleDecision_Module.js:81a370d37d5c2d21a6c44edba8f4fe8cbda1afaa92e0d66d34a9432b0c41ff3a|BattleRuntime_Module.js:a8e941b03c76d096d8c59c0bdd5da9574f3ab0c4b4be4e3719b810b4b00bfd7b|BattleReport_Module.js:5180646c2ec2181c37cad410f5df337de042e9fae7321a854872f2a2c67bdbf2|BattleUI_Module.js:6f358d0c235918eee9ae8e74d17527acf455973006e8c173f25527ac07cc5256|Database_Module.js:8d26f2b0aa9d71f29415d5e2b75dce414eeadb9918d10e36db49d54d6829f60f */
 ;
 /* source: LWCS_Location_Path.js */
 /* LWCS 地点路径：存档地点树的共用解析（交易模块、桥接、座舱共用） */
@@ -126795,9 +126795,8 @@ function conditionSubject(condition = {}, actor = {}, target = {}, context = {})
     return previewRuntime.isBattleCapable(unit);
   }
 
-  function resolveDeclaredSkill(declaration = {}, actor = {}) {
-    if (String(declaration?.actionKind || '').trim() !== 'RELEASE_SKILL') return declaration;
-    const rawSkill = declaration?.skill;
+  // 本人招表里的原版（按 id / 名字认），招表里没有返回 undefined。
+  function ownSkillOf(rawSkill, actor = {}) {
     const skills = decisionRuntime.collectSkills(actor)
       .filter(skill => skill && typeof skill === 'object');
     const rawSkillKeys = new Set(
@@ -126815,7 +126814,7 @@ function conditionSubject(condition = {}, actor = {}, target = {}, context = {})
         .map(value => String(value || '').trim())
         .filter(Boolean),
     );
-    const skill = skills.find(candidate => {
+    return skills.find(candidate => {
       const candidateKeys = [
         candidate?.id,
         candidate?.技能ID,
@@ -126827,6 +126826,12 @@ function conditionSubject(condition = {}, actor = {}, target = {}, context = {})
       ].map(value => String(value || '').trim()).filter(Boolean);
       return candidateKeys.some(key => rawSkillKeys.has(key));
     });
+  }
+
+  function resolveDeclaredSkill(declaration = {}, actor = {}) {
+    if (String(declaration?.actionKind || '').trim() !== 'RELEASE_SKILL') return declaration;
+    const rawSkill = declaration?.skill;
+    const skill = ownSkillOf(rawSkill, actor);
     // 蓄力放出来的那一份（仓促出手 abandonChargeToAnswer、蓄力迎击 chargeMeetSkill）威力已按蓄了多少缩过，按声明里这一份结算：
     // 按招名换回本人招表里的原版会把缩小的威力丢掉（仓促出手一直打出满威力，12-08 查出）。
     const cutShort = !!rawSkill && typeof rawSkill === 'object' && (rawSkill.__hastyRelease === true || rawSkill.__chargeRelease === true);
@@ -134210,13 +134215,19 @@ function conditionSubject(condition = {}, actor = {}, target = {}, context = {})
     // battle (BattlePreview copySourceSkill reads it); the 反噬 cost added to a cast is not the skill's own.
     if (actionKind === 'RELEASE_SKILL' && declaration?.skill && typeof declaration.skill === 'object' && Array.isArray(declaration.skill._效果数组)) {
       actor.__battleRuntime = actor.__battleRuntime && typeof actor.__battleRuntime === 'object' ? actor.__battleRuntime : {};
+      // 复制到的是原招（用户 2026-12-08）：不带出手者身上状态改写过的倍率与消耗、也不带仓促 / 迎击缩过的威力；蓄力迎击 / 佯装
+      // 那份按去掉后缀的原招认；招表里没有的（临时给的招）只能按这一次声明的记。
+      const shownName = String(declaration.skill.魂技名 || declaration.skill.name || '').trim();
+      const plainName = shownName.replace(/（(?:佯装蓄力|蓄力迎击)）$/, '');
+      const own = (plainName !== shownName ? ownSkillOf(plainName, actor) : undefined) || ownSkillOf(declaration.skill, actor);
+      const source = own && Array.isArray(own._效果数组) ? own : declaration.skill;
       actor.__battleRuntime.lastReleasedSkill = {
-        魂技名: String(declaration.skill.魂技名 || declaration.skill.name || '').trim(),
-        id: String(declaration.skill.id || declaration.skill.技能ID || '').trim(),
-        消耗: cloneValue(declaration.skill.消耗 ?? '无'),
+        魂技名: String(source.魂技名 || source.name || declaration.skill.魂技名 || declaration.skill.name || '').trim(),
+        id: String(source.id || source.技能ID || declaration.skill.id || '').trim(),
+        消耗: cloneValue(source.消耗 ?? '无'),
         // 魂技消耗成长：被复制的魂技带着锚定，复制者按自己的资源上限放大（付的是「固定+N%」，放大要跟着）。
-        ...(declaration.skill._锚定消耗 && typeof declaration.skill._锚定消耗 === 'object' ? { _锚定消耗: cloneValue(declaration.skill._锚定消耗) } : {}),
-        _效果数组: cloneValue(declaration.skill._效果数组.filter(effect => effect?.__施技反噬 !== true)),
+        ...(source._锚定消耗 && typeof source._锚定消耗 === 'object' ? { _锚定消耗: cloneValue(source._锚定消耗) } : {}),
+        _效果数组: cloneValue(source._效果数组.filter(effect => effect?.__施技反噬 !== true)),
         round: Number(combatData?.回合 || 0),
       };
     }
