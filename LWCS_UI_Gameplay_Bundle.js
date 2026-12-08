@@ -1,6 +1,6 @@
 /* 此文件由 Build_Runtime_Bundles.cjs 生成，禁止直接编辑。 */
 ;
-/* sources-sha256: LWCS_Location_Path.js:d483d4dfbbe0ae338fc379acba9fb7b6a2cdeedb16573650dd58930ab08dd205|TradeUI_Module.js:c0421946e544aa53bc6035e4787ae28e391fa0281d47dd971eb0fb8a879ede74|ProfessionUI_Module.js:ba25aa1b65bb9da7020e3730ee57b7ecb92d06cdad338293cb5cb43ccb541afa|CompetitionPrivilegeUI_Module.js:8f21922d81f3b5b5de09a7e109ed8ad2978495b3910d5a2fb57274736174eca2|BattlePreview_Module.js:81727031cc681a35c92d6841343801f10c4a9dedc8668a4370d062bb0f81c8ad|BehaviorDecisionPipeline_Module.js:c5bf45e392869a6ab1e0f7c46d9b3277f1517f3e7f090e7fdd8f58a360cb47f7|BattleDecision_Module.js:d6f0cf58068b5d3157c9275bdf4973a9e90723968024a6a2a8b515779716c52e|BattleRuntime_Module.js:78da73f05dd124c5b73fae0ff8a6a1a12f4701f60e6a67cebf54227ce3b1da13|BattleReport_Module.js:71fac1cb0cf7e82b5c61dd46c5fe2740d34271b2298e1834fde1acca8c4b7f98|BattleUI_Module.js:6d0cf767e14cc08a9177510eeee186fb053a7655fff5d06eaac145b736e5b889 */
+/* sources-sha256: LWCS_Location_Path.js:d483d4dfbbe0ae338fc379acba9fb7b6a2cdeedb16573650dd58930ab08dd205|TradeUI_Module.js:c0421946e544aa53bc6035e4787ae28e391fa0281d47dd971eb0fb8a879ede74|ProfessionUI_Module.js:ba25aa1b65bb9da7020e3730ee57b7ecb92d06cdad338293cb5cb43ccb541afa|CompetitionPrivilegeUI_Module.js:8f21922d81f3b5b5de09a7e109ed8ad2978495b3910d5a2fb57274736174eca2|BattlePreview_Module.js:cac2f5f4417b1c17e91c345bbcea9568fa63188c1c448e5e4ef5ea3181c32250|BehaviorDecisionPipeline_Module.js:c5bf45e392869a6ab1e0f7c46d9b3277f1517f3e7f090e7fdd8f58a360cb47f7|BattleDecision_Module.js:04bfb744686c500f9c0a40fa56aedff402f4f71af67accb5c35ce18daef773ed|BattleRuntime_Module.js:78da73f05dd124c5b73fae0ff8a6a1a12f4701f60e6a67cebf54227ce3b1da13|BattleReport_Module.js:71fac1cb0cf7e82b5c61dd46c5fe2740d34271b2298e1834fde1acca8c4b7f98|BattleUI_Module.js:6d0cf767e14cc08a9177510eeee186fb053a7655fff5d06eaac145b736e5b889 */
 ;
 /* source: LWCS_Location_Path.js */
 /* LWCS 地点路径：存档地点树的共用解析（交易模块、桥接、座舱共用） */
@@ -8609,12 +8609,16 @@ window.mountProfessionUI = function(containerElement, snapshot, options = {}) {
     return key === 'men' ? MAX_GAIN_RESOURCES.精神力 : key === 'vit' ? MAX_GAIN_RESOURCES.体力 : MAX_GAIN_RESOURCES.魂力;
   }
   // 一种资源的上限变化落到当前值上。返回记账的变化量。
+  // 记账可以是负的：斗铠 / 机甲没释放（或换下）把上限压到本体以下时，当前值同样按比例缩，不然装备那份成了看不见的备用量，受过伤的人
+  // 读出来是满的。别的压低上限的状态照旧只截断。
+  const armourCutsMaxima = unit => Object.values(unit?.状态效果 || {}).some(state =>
+    state && (state.__装备未释放 || state.__换下槽位 === '斗铠' || state.__换下槽位 === '机甲'));
   function syncResourceMaxGain(unit = null, resource = 'HP', { credit = true } = {}) {
     if (!unit || typeof unit !== 'object' || Object.isFrozen(unit)) return 0;
     const spec = maxGainResourceOf(resource);
     const base = spec.base(unit), maximum = spec.maximum(unit);
-    const bonus = Math.max(0, maximum - base);
-    const credited = Math.max(0, Number(unit[spec.ledgerKey] || 0));
+    const bonus = maximum > base || armourCutsMaxima(unit) ? maximum - base : 0;
+    const credited = Number(unit[spec.ledgerKey] || 0);
     if (bonus === credited) return 0;
     if (credit) {
       const previousMax = base + credited;
@@ -8622,7 +8626,7 @@ window.mountProfessionUI = function(containerElement, snapshot, options = {}) {
       // 升高、回落都按比例（11-18 用户选方案 1）。
       spec.write(unit, scaleToMaximum(current, previousMax, maximum));
     }
-    if (bonus > 0) unit[spec.ledgerKey] = bonus;
+    if (bonus !== 0) unit[spec.ledgerKey] = bonus;
     else delete unit[spec.ledgerKey];
     return bonus - credited;
   }
@@ -8658,8 +8662,10 @@ window.mountProfessionUI = function(containerElement, snapshot, options = {}) {
   function persistedResourceValue(unit = {}, resource = 'HP') {
     if (!unit || typeof unit !== 'object') return null;
     const spec = maxGainResourceOf(resource);
-    const base = spec.base(unit), maximum = spec.maximum(unit);
-    if (!(maximum > base)) return null;
+    const base = spec.base(unit), credited = Number(unit[spec.ledgerKey] || 0);
+    // 记账为负（斗铠 / 机甲没释放）：当前值是按压低后的上限记的，照样折回本体。
+    const maximum = credited < 0 ? base + credited : spec.maximum(unit);
+    if (!(maximum > base || credited < 0)) return null;
     return Math.min(base, scaleToMaximum(spec.current(unit), maximum, base));
   }
 
@@ -14190,8 +14196,8 @@ window.mountProfessionUI = function(containerElement, snapshot, options = {}) {
   // 远程的攻只看魂力（用户 11-29「远程不看力量吗」；11-15「远程应该主要靠魂力」，旧值 0.3）。LWCS_TUNE RANGED_STRENGTH_SHARE 0.3 = 旧。
   // 魂力折算的基准：本级标准力量 ÷ 本级标准魂力，再乘本级「典型强攻近身攻击 ÷ 魂力折算」（SOUL_ATTACK_LEVEL_RATIO）。等级把魂力涨得远快于力量，
   // 除以本级标准后这份成长被抹掉，而力量另有训练和魂骨（45 级 1.1 倍、95 级 1.5 倍），魂力那份越到高级越弱；乘回来后各级魂力与近身同步。
-  // 道具（对应等级）和召唤物没有训练成长，不乘。测量：lwcs-runs/soulk.mjs（强攻、均衡倾向 10 人的中位）；100 级以上标准力量一跳 2.45 倍而训练不跟着涨，强攻 20 人中位 0.93～0.98（soulk100.mjs，原取 1.2 时远程、魂力招在百级以上高出近身约三成）。
-  const SOUL_ATTACK_LEVEL_RATIO = Object.freeze([[10, 1], [20, 1.03], [30, 1.06], [40, 1.09], [50, 1.12], [60, 1.18], [70, 1.24], [80, 1.32], [90, 1.42], [95, 1.53], [99, 1.6], [100, 0.93], [130, 0.98]]);
+  // 道具（对应等级）和召唤物没有训练成长，不乘。属性重做后按新身体曲线重测（12-08，各级 20 个均衡倾向强攻中位、扣掉装备、关掉生成器的疲劳减半，跑时带 LWCS_SPIRIT_TENDENCY=0；review-pack/attr-redo-001/soulk-new-001.mjs）。
+  const SOUL_ATTACK_LEVEL_RATIO = Object.freeze([[10, 1], [20, 1.02], [30, 1.06], [40, 1.09], [50, 1.09], [60, 1.17], [70, 1.24], [80, 1.33], [90, 1.39], [95, 1.49], [99, 1.66], [100, 1.68], [105, 1.7], [110, 1.78], [120, 1.81], [130, 1.89]]);
   function soulAttackLevelRatio(level = 1) {
     const rows = SOUL_ATTACK_LEVEL_RATIO, index = rows.findIndex(([at]) => at >= level);
     if (index < 0) return rows[rows.length - 1][1];
@@ -14271,18 +14277,78 @@ window.mountProfessionUI = function(containerElement, snapshot, options = {}) {
   function declarationIsRanged(declaration = null) {
     return !!declaration && declarationDamageClass(declaration) === 'RANGED';
   }
-  // 魂力 put on the 力量 scale of the unit's level (the level table's 力量 ÷ 魂力上限).
+  // 生效装备的标准收益（属性重做 12-08）：魂力、精神的折算参考 = 本级标准 + 它（只按本级标准会把装备给的魂力当成低等级人的天赋放大几倍）。
+  // 没释放 / 换下的不算，释放中按耐久打折；看到的局面里对手单位直接带 __装备参考（只含看得见的装备，BattleDecision）。
+  const gearGainMemo = new WeakMap();
+  function wornGearGains(unit = {}) {
+    if (unit?.__装备参考 && typeof unit.__装备参考 === 'object') return unit.__装备参考;
+    const equipment = battleEquipment(unit);
+    const read = root.__LWCS_MVU_SCHEMA_RUNTIME__?.读取装备标准收益;
+    if (!equipment || typeof equipment !== 'object' || typeof read !== 'function') return null;
+    const level = unitLevelOf(unit), cached = gearGainMemo.get(equipment);
+    if (cached && cached.level === level) return cached.gains;
+    const gains = {};
+    for (const slot of ['斗铠', '机甲', '武器', '防具']) {
+      const gain = read(slot, equipment[slot], unit) || {};
+      const entry = { str: Number(gain.力量) || 0, sp: Number(gain.魂力上限) || 0, men: Number(gain.精神力上限) || 0 };
+      if (entry.str || entry.sp || entry.men) gains[slot] = entry;
+    }
+    gearGainMemo.set(equipment, { level, gains });
+    return gains;
+  }
+  // 看到的局面用：对手身上看得见的那几件的参考收益。
+  function seenGearGains(unit = {}, hidden = []) {
+    return Object.fromEntries(Object.entries(wornGearGains(unit) || {}).filter(([slot]) => !(hidden || []).includes(slot)));
+  }
+  function armourReferenceFactor(unit = {}, slot = '') {
+    let unreleased = false, release = null;
+    for (const key in unit?.状态效果) {
+      const state = unit.状态效果[key], name = state?.状态;
+      if (name === `换下·${slot}`) return 0;
+      if (name === `${slot}释放`) release = state;
+      else if (name === `${slot}未释放`) unreleased = true;
+    }
+    if (!release) return unreleased ? 0 : 1;
+    const max = Number(release.__装备耐久上限) || 0, left = Number(release.__装备耐久) || 0;
+    return !(max > 0) ? 1 : left <= 0 ? 0 : left / max < 0.5 ? 0.5 : 1;
+  }
+  // 装备把标准力量顶到了哪一级（成长修正按这一级取）。
+  let growthLevelSource = null, growthLevelMemo = new Map();
+  function levelOfStandardStrength(level = 1, strength = 0) {
+    if (growthLevelSource !== root.__LWCS_GET_BASE_STATS__) { growthLevelSource = root.__LWCS_GET_BASE_STATS__; growthLevelMemo = new Map(); }
+    const key = `${level}:${Math.round(strength)}`;
+    let found = growthLevelMemo.get(key);
+    if (found !== undefined) return found;
+    let at = level;
+    while (at < 200 && Number(levelBaseStats(at + 1)?.str) <= strength) at += 1;
+    const here = Number(levelBaseStats(at)?.str), next = Number(levelBaseStats(at + 1)?.str);
+    found = next > here && strength > here ? at + Math.min(1, (strength - here) / (next - here)) : at;
+    growthLevelMemo.set(key, found);
+    return found;
+  }
+  function attackReference(actor = {}, base = {}, level = 1) {
+    let str = 0, sp = 0, men = 0;
+    const gains = isSummonUnit(actor) ? null : wornGearGains(actor);
+    for (const slot in gains) {
+      const factor = slot === '斗铠' || slot === '机甲' ? armourReferenceFactor(actor, slot) : 1;
+      str += gains[slot].str * factor; sp += gains[slot].sp * factor; men += gains[slot].men * factor;
+    }
+    const strength = Number(base.str) + str;
+    return { str: strength, sp: Number(base.sp_max) + sp, men, growthLevel: str > 0 ? levelOfStandardStrength(level, strength) : level };
+  }
+  // 魂力 put on the 力量 scale: 参考力量 ÷ 参考魂力上限（本级标准 + 生效装备），再乘成长修正。
   function rangedAttackStat(actor = {}, strength = 0, soulMax = 0, share = RANGED_STRENGTH_SHARE, grown = true) {
     const level = unitLevelOf(actor);
     const base = typeof root.__LWCS_GET_BASE_STATS__ === 'function' ? levelBaseStats(level) : null;
-    const scale = Number(base?.str) > 0 && Number(base?.sp_max) > 0 ? Number(base.str) / Number(base.sp_max) : 0;
-    if (!(scale > 0) || !(soulMax > 0)) return strength;
-    return share * strength + (1 - share) * soulMax * scale * (grown && !isSummonUnit(actor) ? soulAttackLevelRatio(level) : 1);
+    if (!(Number(base?.str) > 0) || !(Number(base?.sp_max) > 0) || !(soulMax > 0)) return strength;
+    const reference = attackReference(actor, base, level);
+    return share * strength + (1 - share) * soulMax * reference.str / reference.sp * (grown && !isSummonUnit(actor) ? soulAttackLevelRatio(reference.growthLevel) : 1);
   }
   // 精神攻击的攻（W10，用户 11-29「嗯，一起做吧，数字你自己根据公式再调」）：精神力和力量不同量级（精神系精神力 ÷ 强攻力量 45 级 0.6、75 级 0.3、95 级 1.0、99 级 0.4），
   // 直接当攻击量，精神系魂技打强攻是强攻近身魂技的 0.08～1.55 倍。攻击量 = MENTAL_ATTACK_SCALE × 本级标准力量 × 成长比（SOUL_ATTACK_LEVEL_RATIO）×
   // 自己精神力 ÷ 本级典型精神系精神力（= 标准 × TYPICAL_MENTAL_RATIO，抄自 BattleDecision TYPICAL_SYSTEM_STAT 精神系 men_max 列，那张表重校准时一起换）；
-  // 攻防比、资源驱动仍是精神力对精神力，不看防御；跨级压缩改用力量标准比。带对应等级的物品按该级典型精神系算。测量 tools/battle-analytics/attr-measure.mjs --mental 1。
+  // 攻防比、资源驱动仍是精神力对精神力，不看防御。带对应等级的物品按该级典型精神系算。测量 tools/battle-analytics/attr-measure.mjs --mental 1。
+  // 属性重做（12-08）：这里只给生命伤害的量级——参考力量、参考精神力同魂力折算（本级标准 + 生效装备），不带任何等级压缩；精神力的等级压缩只留在攻防项。
   // LWCS_TUNE MENTAL_ATTACK_SCALE 0 = 旧。
   const MENTAL_ATTACK_SCALE = Math.max(0, Number(root.__LWCS_TUNE__?.MENTAL_ATTACK_SCALE ?? 0.75));
   const TYPICAL_MENTAL_RATIO = Object.freeze([[5, 1.688], [10, 1.667], [20, 1.7], [30, 1.997], [40, 2.185], [50, 2.325], [60, 2.327], [70, 2.537], [80, 3.269], [90, 4.37], [95, 7.773], [99, 10.234], [105, 10.461]]);
@@ -14293,13 +14359,13 @@ window.mountProfessionUI = function(containerElement, snapshot, options = {}) {
     return low + (high - low) * (level - lowLevel) / (highLevel - lowLevel);
   }
   // 精神力 → 攻击量的倍数（与自己的精神力高低无关）。
-  function mentalAttackScale(attacker = {}, target = {}, grown = true) {
+  function mentalAttackScale(attacker = {}, grown = true) {
     const level = unitLevelOf(attacker);
     const base = typeof root.__LWCS_GET_BASE_STATS__ === 'function' ? levelBaseStats(level) : null;
     if (!(MENTAL_ATTACK_SCALE > 0) || !(Number(base?.str) > 0) || !(Number(base?.men_max) > 0)) return 1;
-    const gap = Math.pow(levelScaleRatio(attacker, target, 'MELEE') / levelScaleRatio(attacker, target, 'MENTAL'), DAMAGE_GAP_EXPONENT - 1);
-    return MENTAL_ATTACK_SCALE * Number(base.str) * (grown && !isSummonUnit(attacker) ? soulAttackLevelRatio(level) : 1) /
-      (Number(base.men_max) * typicalMentalRatio(level)) * gap;
+    const reference = attackReference(attacker, base, level);
+    return MENTAL_ATTACK_SCALE * reference.str * (grown && !isSummonUnit(attacker) ? soulAttackLevelRatio(reference.growthLevel) : 1) /
+      (Number(base.men_max) * typicalMentalRatio(level) + reference.men);
   }
   // The 精神力 a ranged strike costs besides its stamina (the level table's 精神力上限 × RANGED_MENTAL_RATE).
   function rangedActionMentalCost(actor = {}) {
@@ -14336,22 +14402,21 @@ window.mountProfessionUI = function(containerElement, snapshot, options = {}) {
     return clamp(Math.pow(Math.max(0.01, actorMax / Math.max(1, targetMax)), 0.45), 0.35, RESOURCE_DRIVE_CAP);
   }
   // 跨等级（用户 2026-11-14「97 8对99不会是被99随手秒的那种」「不能去掉魂力驱动，这属于核心设定」「那就乙试一下吧」）：
-  // 只压缩等级差：两边等级标准面板之比 L 在攻击里按 L^DAMAGE_GAP_EXPONENT 计（攻 × L^(γ-1)），其余照旧 攻 × 攻/(攻+防)。
-  // 同级 L=1 原样；魂骨、系别带来的面板差不压缩，防御越高受伤越少（曾锚在防守方防御上，防御 +91% 的魂骨反而多挨 43%）。
+  // 属性重做（12-08，外部意见、用户定按它做）：身体曲线改缓后物理不再压缩等级差，只看实际攻防。精神力百级后仍每十级十倍，精神的攻防项保留：
+  // 两边等级标准精神力之比 L 在攻防比里按 L^MENTAL_GAP_EXPONENT 计；同级 L=1 原样。生命伤害的量级不带这层压缩（mentalAttackScale）。
   // 魂力驱动保留、上限 1.85 → 1.5（95 级后魂力每级翻倍，两级就顶格）。
-  const DAMAGE_GAP_EXPONENT = 0.3, RESOURCE_DRIVE_CAP = 1.5;
+  const MENTAL_GAP_EXPONENT = 0.3, RESOURCE_DRIVE_CAP = 1.5;
   // 伤害总系数（Z46，11-28 用户「打 10～15 回合左右，拉锯战 20～30」）：攻防公式末尾的系数，默认 0.15（11-30 切，原 0.4）；LWCS_TUNE DAMAGE_SCALE 0.4 回旧。
   // 11-24 定：攻 ≥ 防用立方、攻 < 防不变（KA；trio-001 三对 96 局：敏攻挨打约强攻 2.9 倍，防御对强攻 41%）。
   const DAMAGE_CURVE_EXP = Number(root.__LWCS_TUNE__?.DAMAGE_CURVE_EXP ?? 3), MENTAL_DAMAGE_CURVE_EXP = Number(root.__LWCS_TUNE__?.MENTAL_DAMAGE_CURVE_EXP ?? 1);
   // 攻低于防（g < 1）那一侧另用 DAMAGE_CURVE_EXP_LOW（用户 11-24「防御系太强了……对强攻系胜率应该在4成左右」：对称立方让高防御一侧也受益）。默认同 DAMAGE_CURVE_EXP。
   const DAMAGE_CURVE_EXP_LOW = Number(root.__LWCS_TUNE__?.DAMAGE_CURVE_EXP_LOW ?? 1);
-  function levelScaleRatio(actor = {}, target = {}, damageClass = '') {
+  function levelScaleRatio(actor = {}, target = {}) {
     if (typeof root.__LWCS_GET_BASE_STATS__ !== 'function') return 1;
     const levelOf = unit => Number(unit?.属性?.等级 ?? unit?.等级 ?? unit?.level ?? 0);
     const own = levelOf(actor), their = levelOf(target);
     if (!(own > 0) || !(their > 0) || own === their) return 1;
-    const key = damageClass === 'MENTAL' ? 'men_max' : 'str';
-    const mine = Number(levelBaseStats(own)?.[key]), theirs = Number(levelBaseStats(their)?.[key]);
+    const mine = Number(levelBaseStats(own)?.men_max), theirs = Number(levelBaseStats(their)?.men_max);
     return mine > 0 && theirs > 0 ? mine / theirs : 1;
   }
 
@@ -14699,13 +14764,13 @@ window.mountProfessionUI = function(containerElement, snapshot, options = {}) {
     } else if (damageClass === 'TRUE') {
       total = attack * powerRatio * DAMAGE_FORMULA_SCALE;
     } else {
-      const effectiveAttack = attack * Math.pow(levelScaleRatio(attacker, target, damageClass), DAMAGE_GAP_EXPONENT - 1);
-      const gap = effectiveAttack / Math.max(1, defense);
+      const gapAttack = damageClass === 'MENTAL' ? attack * Math.pow(levelScaleRatio(attacker, target), MENTAL_GAP_EXPONENT - 1) : attack;
+      const gap = gapAttack / Math.max(1, defense);
       // 减伤曲线（DAMAGE_CURVE_EXP，用户 2026-11-24「敏攻受到的伤害还是太低了……3 倍左右更合理」）：g/(g+1) 防御再低也只到同攻防的 2 倍，
       // 改为 (g/(g+1))^k × 2^(k−1)——同攻防不变，防御的差别（含防御增益）放大。只作用于物理（防御）；精神伤害（精神力对精神力）另见 MENTAL_DAMAGE_CURVE_EXP。
       const curve = damageClass === 'MENTAL' ? MENTAL_DAMAGE_CURVE_EXP : gap < 1 ? DAMAGE_CURVE_EXP_LOW : DAMAGE_CURVE_EXP;
       const mitigation = curve === 1 ? gap / (gap + 1) : Math.pow(gap / (gap + 1), curve) * Math.pow(2, curve - 1);
-      total = effectiveAttack * (damageClass === 'MENTAL' ? mentalAttackScale(attacker, target, !itemBase) : 1) * powerRatio * mitigation * DAMAGE_FORMULA_SCALE * resourceDrive;
+      total = attack * (damageClass === 'MENTAL' ? mentalAttackScale(attacker, !itemBase) : 1) * powerRatio * mitigation * DAMAGE_FORMULA_SCALE * resourceDrive;
     }
     const actorMultiplier = actorProfile
       ? actorProfile.outgoingDamageMultiplier
@@ -14797,7 +14862,7 @@ window.mountProfessionUI = function(containerElement, snapshot, options = {}) {
     if (!['DECISION_VISIBLE', 'BELIEF', 'RUNTIME_ACTUAL'].includes(basisView)) {
       throw new Error(`DAMAGE_BASIS_VIEW_INVALID:${basisView || 'missing'}`);
     }
-    const formulaVersion = 'R9_DAMAGE_FORMULA_V5';
+    const formulaVersion = 'R9_DAMAGE_FORMULA_V6';
     const targetCoverage = calculateDamageTargetCoverage(effect, options?.targetCount);
     const actionEffectMultiplier = Math.max(0, Number(options?.actionDamageMultiplier ?? 1));
     const formula = calculateDamageFormula(
@@ -14919,7 +14984,7 @@ window.mountProfessionUI = function(containerElement, snapshot, options = {}) {
       if (!['DECISION_VISIBLE', 'BELIEF', 'RUNTIME_ACTUAL'].includes(String(basis.basisView || '').trim())) {
         throw new Error(`DAMAGE_BASIS_VIEW_INVALID:${String(basis.basisView || '')}`);
       }
-      if (basis.formulaVersion !== 'R9_DAMAGE_FORMULA_V5') {
+      if (basis.formulaVersion !== 'R9_DAMAGE_FORMULA_V6') {
         throw new Error(`DAMAGE_BASIS_FORMULA_VERSION_INVALID:${String(basis.formulaVersion || '')}`);
       }
       const operands = basis.operands;
@@ -17916,6 +17981,12 @@ function conditionSubject(condition = {}, actor = {}, target = {}, context = {})
     for (const [label, key] of EQUIPMENT_SEAL_STATS) {
       const value = Number(bonus?.[label]);
       if (value > 0) panel[key] = value;
+    }
+    // 斗铠 / 机甲没释放（或换下）时魂力、体力、生命上限也不给（用户 2026-12-08「没释放当然不能给」）；封禁走 EQUIPMENT_SEAL_STATS，仍不动上限。
+    if (slot === '斗铠' || slot === '机甲') {
+      const soul = Number(bonus?.魂力上限), stamina = Number(bonus?.体力上限);
+      if (soul > 0) panel.sp_max = soul;
+      if (stamina > 0) { panel.vit_max = stamina; panel.hp_max = stamina; }
     }
     return panel;
   }
@@ -35574,6 +35645,7 @@ function conditionSubject(condition = {}, actor = {}, target = {}, context = {})
     armourReleaseOptions,
     armourUnreleasedStates,
     wornArmourSight,
+    seenGearGains,
     spiritReleaseOptions,
     spiritUnreleasedStates,
     spiritUnreleased,
@@ -45095,19 +45167,19 @@ function conditionSubject(condition = {}, actor = {}, target = {}, context = {})
   // 列顺序 [str, def, agi, men_max, sp_max, hp_max, vit_max]。
   const TYPICAL_SYSTEM_STAT_KEYS = Object.freeze(["str","def","agi","men_max","sp_max","hp_max","vit_max"]);
   const TYPICAL_SYSTEM_STAT_BY_LEVEL = Object.freeze([
-    [5, {强攻系: [1.3, 1.263, 0.562, 1, 1, 1, 1], 敏攻系: [0.461, 0.765, 1.125, 1, 1, 1, 1], 防御系: [1.134, 1.862, 0.369, 1, 1, 1, 1], 控制系: [0.756, 1.097, 0.627, 1.188, 1, 1, 1], 元素系: [0.793, 0.765, 0.562, 1.5, 1, 1, 1], 精神系: [0.535, 0.765, 0.498, 1.688, 1, 1, 1], 辅助系: [0.461, 0.765, 0.369, 1.188, 1, 1, 1], 治疗系: [0.461, 0.765, 0.369, 1.188, 1, 1, 1], 召唤系: [0.535, 0.765, 0.498, 1.313, 1, 1, 1], 食物系: [0.461, 0.765, 0.369, 1.188, 1, 1, 1]}],
-    [10, {强攻系: [1.294, 1.26, 0.566, 1, 1, 1, 1], 敏攻系: [0.464, 0.766, 1.132, 1, 1, 1, 1], 防御系: [1.132, 1.864, 0.375, 1, 1, 1, 1], 控制系: [0.753, 1.094, 0.63, 1.185, 1, 1, 1], 元素系: [0.792, 0.766, 0.566, 1.481, 1, 1, 1], 精神系: [0.541, 0.766, 0.502, 1.667, 1, 1, 1], 辅助系: [0.464, 0.766, 0.375, 1.185, 1, 1, 1], 治疗系: [0.464, 0.766, 0.375, 1.185, 1, 1, 1], 召唤系: [0.541, 0.766, 0.502, 1.333, 1, 1, 1], 食物系: [0.464, 0.766, 0.375, 1.185, 1, 1, 1]}],
-    [20, {强攻系: [1.328, 1.285, 0.574, 1, 1, 1.024, 1.024], 敏攻系: [0.483, 0.786, 1.145, 1, 1, 1.024, 1.024], 防御系: [1.162, 1.896, 0.385, 1, 1, 1.024, 1.024], 控制系: [0.777, 1.119, 0.64, 1.2, 1, 1.024, 1.024], 元素系: [0.816, 0.786, 0.574, 1.5, 1, 1.024, 1.024], 精神系: [0.56, 0.786, 0.51, 1.7, 1, 1.024, 1.024], 辅助系: [0.483, 0.786, 0.385, 1.2, 1, 1.024, 1.024], 治疗系: [0.483, 0.786, 0.385, 1.2, 1, 1.024, 1.024], 召唤系: [0.56, 0.786, 0.51, 1.333, 1, 1.024, 1.024], 食物系: [0.483, 0.786, 0.385, 1.2, 1, 1.024, 1.024]}],
-    [30, {强攻系: [1.395, 1.335, 0.603, 1.188, 1.026, 1.078, 1.078], 敏攻系: [0.533, 0.833, 1.183, 1.188, 1.026, 1.078, 1.078], 防御系: [1.226, 1.952, 0.411, 1.188, 1.026, 1.078, 1.078], 控制系: [0.836, 1.168, 0.668, 1.422, 1.026, 1.078, 1.078], 元素系: [0.876, 0.833, 0.603, 1.769, 1.026, 1.078, 1.078], 精神系: [0.613, 0.833, 0.54, 1.997, 1.026, 1.078, 1.078], 辅助系: [0.533, 0.833, 0.411, 1.422, 1.026, 1.078, 1.078], 治疗系: [0.533, 0.833, 0.411, 1.422, 1.026, 1.078, 1.078], 召唤系: [0.613, 0.833, 0.54, 1.587, 1.026, 1.078, 1.078], 食物系: [0.533, 0.833, 0.411, 1.422, 1.026, 1.078, 1.078]}],
-    [40, {强攻系: [1.454, 1.388, 0.624, 1.31, 1.002, 1.123, 1.123], 敏攻系: [0.562, 0.869, 1.214, 1.31, 1.002, 1.123, 1.123], 防御系: [1.281, 2.02, 0.425, 1.31, 1.002, 1.123, 1.123], 控制系: [0.876, 1.216, 0.69, 1.561, 1.002, 1.123, 1.123], 元素系: [0.918, 0.869, 0.624, 1.936, 1.002, 1.123, 1.123], 精神系: [0.644, 0.869, 0.558, 2.185, 1.002, 1.123, 1.123], 辅助系: [0.562, 0.869, 0.425, 1.561, 1.002, 1.123, 1.123], 治疗系: [0.562, 0.869, 0.425, 1.561, 1.002, 1.123, 1.123], 召唤系: [0.644, 0.869, 0.558, 1.749, 1.002, 1.123, 1.123], 食物系: [0.562, 0.869, 0.425, 1.561, 1.002, 1.123, 1.123]}],
-    [50, {强攻系: [1.499, 1.428, 0.642, 1.402, 1.001, 1.16, 1.16], 敏攻系: [0.586, 0.898, 1.239, 1.402, 1.001, 1.16, 1.16], 防御系: [1.322, 2.071, 0.438, 1.402, 1.001, 1.16, 1.16], 控制系: [0.909, 1.251, 0.709, 1.667, 1.001, 1.16, 1.16], 元素系: [0.951, 0.898, 0.642, 2.061, 1.001, 1.16, 1.16], 精神系: [0.672, 0.898, 0.575, 2.325, 1.001, 1.16, 1.16], 辅助系: [0.586, 0.898, 0.438, 1.667, 1.001, 1.16, 1.16], 治疗系: [0.586, 0.898, 0.438, 1.667, 1.001, 1.16, 1.16], 召唤系: [0.672, 0.898, 0.575, 1.865, 1.001, 1.16, 1.16], 食物系: [0.586, 0.898, 0.438, 1.667, 1.001, 1.16, 1.16]}],
-    [60, {强攻系: [1.54, 1.464, 0.656, 1.416, 1.007, 1.191, 1.191], 敏攻系: [0.617, 0.923, 1.264, 1.416, 1.007, 1.191, 1.191], 防御系: [1.359, 2.117, 0.451, 1.416, 1.007, 1.191, 1.191], 控制系: [0.941, 1.285, 0.723, 1.677, 1.007, 1.191, 1.191], 元素系: [0.983, 0.923, 0.656, 2.067, 1.007, 1.191, 1.191], 精神系: [0.702, 0.923, 0.588, 2.327, 1.007, 1.191, 1.191], 辅助系: [0.617, 0.923, 0.451, 1.677, 1.007, 1.191, 1.191], 治疗系: [0.617, 0.923, 0.451, 1.677, 1.007, 1.191, 1.191], 召唤系: [0.702, 0.923, 0.588, 1.872, 1.007, 1.191, 1.191], 食物系: [0.617, 0.923, 0.451, 1.677, 1.007, 1.191, 1.191]}],
-    [70, {强攻系: [1.67, 1.571, 0.702, 1.548, 1.028, 1.295, 1.295], 敏攻系: [0.68, 1.006, 1.342, 1.548, 1.028, 1.295, 1.295], 防御系: [1.48, 2.26, 0.486, 1.548, 1.028, 1.295, 1.295], 控制系: [1.034, 1.384, 0.774, 1.834, 1.028, 1.295, 1.295], 元素系: [1.079, 1.006, 0.702, 2.257, 1.029, 1.295, 1.295], 精神系: [0.773, 1.006, 0.63, 2.537, 1.029, 1.295, 1.295], 辅助系: [0.68, 1.006, 0.486, 1.834, 1.028, 1.295, 1.295], 治疗系: [0.68, 1.006, 0.486, 1.834, 1.028, 1.295, 1.295], 召唤系: [0.773, 1.006, 0.63, 2.046, 1.029, 1.295, 1.295], 食物系: [0.68, 1.006, 0.486, 1.834, 1.028, 1.295, 1.295]}],
-    [80, {强攻系: [1.724, 1.613, 0.721, 2.021, 1.003, 1.33, 1.33], 敏攻系: [0.723, 1.039, 1.367, 2.021, 1.003, 1.33, 1.33], 防御系: [1.529, 2.311, 0.506, 2.021, 1.003, 1.33, 1.33], 控制系: [1.079, 1.421, 0.793, 2.382, 1.008, 1.33, 1.33], 元素系: [1.124, 1.039, 0.721, 2.915, 1.008, 1.33, 1.33], 精神系: [0.818, 1.039, 0.649, 3.269, 1.008, 1.33, 1.33], 辅助系: [0.723, 1.039, 0.506, 2.382, 1.008, 1.33, 1.33], 治疗系: [0.723, 1.039, 0.506, 2.382, 1.008, 1.33, 1.33], 召唤系: [0.818, 1.039, 0.649, 2.649, 1.008, 1.33, 1.33], 食物系: [0.723, 1.039, 0.506, 2.382, 1.008, 1.33, 1.33]}],
-    [90, {强攻系: [1.867, 1.737, 0.825, 2.713, 1.014, 1.45, 1.45], 敏攻系: [0.832, 1.149, 1.494, 2.713, 1.014, 1.45, 1.45], 防御系: [1.662, 2.462, 0.594, 2.713, 1.014, 1.45, 1.45], 控制系: [1.198, 1.539, 0.901, 3.191, 1.014, 1.45, 1.45], 元素系: [1.245, 1.149, 0.825, 3.901, 1.014, 1.45, 1.45], 精神系: [0.93, 1.149, 0.749, 4.37, 1.014, 1.45, 1.45], 辅助系: [0.832, 1.149, 0.594, 3.191, 1.014, 1.45, 1.45], 治疗系: [0.832, 1.149, 0.594, 3.191, 1.014, 1.45, 1.45], 召唤系: [0.93, 1.149, 0.749, 3.547, 1.014, 1.45, 1.45], 食物系: [0.832, 1.149, 0.594, 3.191, 1.014, 1.45, 1.45]}],
-    [95, {强攻系: [1.986, 1.84, 0.837, 4.906, 1.01, 1.547, 1.547], 敏攻系: [0.876, 1.219, 1.518, 4.906, 1.01, 1.547, 1.547], 防御系: [1.781, 2.58, 0.6, 4.906, 1.01, 1.547, 1.547], 控制系: [1.284, 1.636, 0.914, 5.737, 1.01, 1.547, 1.547], 元素系: [1.336, 1.219, 0.837, 6.964, 1.01, 1.547, 1.547], 精神系: [0.984, 1.219, 0.759, 7.773, 1.01, 1.547, 1.547], 辅助系: [0.876, 1.219, 0.6, 5.737, 1.01, 1.547, 1.547], 治疗系: [0.876, 1.219, 0.6, 5.737, 1.01, 1.547, 1.547], 召唤系: [0.984, 1.219, 0.759, 6.354, 1.01, 1.547, 1.547], 食物系: [0.876, 1.219, 0.6, 5.737, 1.01, 1.547, 1.547]}],
-    [99, {强攻系: [2.162, 1.935, 0.887, 6.73, 1.002, 1.712, 1.712], 敏攻系: [0.992, 1.302, 1.582, 6.73, 1.002, 1.712, 1.712], 防御系: [1.944, 2.688, 0.646, 6.73, 1.002, 1.712, 1.712], 控制系: [1.422, 1.727, 0.966, 7.764, 1.002, 1.712, 1.712], 元素系: [1.475, 1.302, 0.887, 9.258, 1.002, 1.712, 1.712], 精神系: [1.108, 1.302, 0.808, 10.234, 1.002, 1.712, 1.712], 辅助系: [0.992, 1.302, 0.646, 7.764, 1.002, 1.712, 1.712], 治疗系: [0.992, 1.302, 0.646, 7.764, 1.002, 1.712, 1.712], 召唤系: [1.108, 1.302, 0.808, 8.516, 1.002, 1.712, 1.712], 食物系: [0.992, 1.302, 0.646, 7.764, 1.002, 1.712, 1.712]}],
-    [105, {强攻系: [1.787, 1.644, 0.667, 6.845, 1.025, 1.748, 1.748], 敏攻系: [0.797, 1.094, 1.201, 6.845, 1.025, 1.748, 1.748], 防御系: [1.6, 2.295, 0.48, 6.845, 1.025, 1.748, 1.748], 控制系: [1.157, 1.463, 0.728, 7.904, 1.025, 1.748, 1.748], 元素系: [1.202, 1.094, 0.667, 9.45, 1.025, 1.748, 1.748], 精神系: [0.893, 1.094, 0.606, 10.461, 1.025, 1.748, 1.748], 辅助系: [0.797, 1.094, 0.48, 7.904, 1.025, 1.748, 1.748], 治疗系: [0.797, 1.094, 0.48, 7.904, 1.025, 1.748, 1.748], 召唤系: [0.893, 1.094, 0.606, 8.682, 1.025, 1.748, 1.748], 食物系: [0.797, 1.094, 0.48, 7.904, 1.025, 1.748, 1.748]}],
+    [5, {强攻系: [1.295, 1.263, 0.563, 1, 1, 1, 1], 敏攻系: [0.467, 0.764, 1.125, 1, 1, 1, 1], 防御系: [1.136, 1.869, 0.372, 1, 1, 1, 1], 控制系: [0.754, 1.094, 0.626, 1.188, 1, 1, 1], 元素系: [0.786, 0.764, 0.563, 1.5, 1, 1, 1], 精神系: [0.541, 0.764, 0.499, 1.688, 1, 1, 1], 辅助系: [0.467, 0.764, 0.372, 1.188, 1, 1, 1], 治疗系: [0.467, 0.764, 0.372, 1.188, 1, 1, 1], 召唤系: [0.541, 0.764, 0.499, 1.313, 1, 1, 1], 食物系: [0.467, 0.764, 0.372, 1.188, 1, 1, 1]}],
+    [10, {强攻系: [1.299, 1.261, 0.562, 1, 1, 1, 1], 敏攻系: [0.463, 0.765, 1.129, 1, 1, 1, 1], 防御系: [1.134, 1.866, 0.373, 1, 1, 1, 1], 控制系: [0.756, 1.096, 0.628, 1.185, 1, 1, 1], 元素系: [0.794, 0.765, 0.562, 1.481, 1, 1, 1], 精神系: [0.539, 0.765, 0.501, 1.667, 1, 1, 1], 辅助系: [0.463, 0.765, 0.373, 1.185, 1, 1, 1], 治疗系: [0.463, 0.765, 0.373, 1.185, 1, 1, 1], 召唤系: [0.539, 0.765, 0.501, 1.333, 1, 1, 1], 食物系: [0.463, 0.765, 0.373, 1.185, 1, 1, 1]}],
+    [20, {强攻系: [1.326, 1.284, 0.574, 1, 1, 1.024, 1.024], 敏攻系: [0.484, 0.786, 1.148, 1, 1, 1.024, 1.024], 防御系: [1.162, 1.894, 0.385, 1, 1, 1.024, 1.024], 控制系: [0.776, 1.117, 0.64, 1.2, 1, 1.024, 1.024], 元素系: [0.815, 0.786, 0.574, 1.5, 1, 1.024, 1.024], 精神系: [0.56, 0.786, 0.512, 1.7, 1, 1.024, 1.024], 辅助系: [0.484, 0.786, 0.385, 1.2, 1, 1.024, 1.024], 治疗系: [0.484, 0.786, 0.385, 1.2, 1, 1.024, 1.024], 召唤系: [0.56, 0.786, 0.512, 1.333, 1, 1.024, 1.024], 食物系: [0.484, 0.786, 0.385, 1.2, 1, 1.024, 1.024]}],
+    [30, {强攻系: [1.394, 1.334, 0.602, 1.188, 1.026, 1.077, 1.077], 敏攻系: [0.532, 0.832, 1.181, 1.188, 1.026, 1.077, 1.077], 防御系: [1.225, 1.95, 0.409, 1.188, 1.026, 1.077, 1.077], 控制系: [0.835, 1.168, 0.667, 1.422, 1.026, 1.077, 1.077], 元素系: [0.874, 0.832, 0.602, 1.769, 1.026, 1.077, 1.077], 精神系: [0.612, 0.832, 0.538, 1.997, 1.026, 1.077, 1.077], 辅助系: [0.532, 0.832, 0.409, 1.422, 1.026, 1.077, 1.077], 治疗系: [0.532, 0.832, 0.409, 1.422, 1.026, 1.077, 1.077], 召唤系: [0.612, 0.832, 0.538, 1.587, 1.026, 1.077, 1.077], 食物系: [0.532, 0.832, 0.409, 1.422, 1.026, 1.077, 1.077]}],
+    [40, {强攻系: [1.454, 1.388, 0.624, 1.31, 1.002, 1.123, 1.123], 敏攻系: [0.562, 0.869, 1.213, 1.31, 1.002, 1.123, 1.123], 防御系: [1.28, 2.019, 0.425, 1.31, 1.002, 1.123, 1.123], 控制系: [0.876, 1.215, 0.69, 1.561, 1.002, 1.123, 1.123], 元素系: [0.917, 0.869, 0.624, 1.936, 1.002, 1.123, 1.123], 精神系: [0.644, 0.869, 0.558, 2.185, 1.002, 1.123, 1.123], 辅助系: [0.562, 0.869, 0.425, 1.561, 1.002, 1.123, 1.123], 治疗系: [0.562, 0.869, 0.425, 1.561, 1.002, 1.123, 1.123], 召唤系: [0.644, 0.869, 0.558, 1.749, 1.002, 1.123, 1.123], 食物系: [0.562, 0.869, 0.425, 1.561, 1.002, 1.123, 1.123]}],
+    [50, {强攻系: [1.499, 1.428, 0.641, 1.402, 1.001, 1.16, 1.16], 敏攻系: [0.587, 0.898, 1.238, 1.402, 1.001, 1.16, 1.16], 防御系: [1.322, 2.07, 0.437, 1.402, 1.001, 1.16, 1.16], 控制系: [0.909, 1.251, 0.708, 1.667, 1.001, 1.16, 1.16], 元素系: [0.951, 0.898, 0.641, 2.061, 1.001, 1.16, 1.16], 精神系: [0.672, 0.898, 0.574, 2.325, 1.001, 1.16, 1.16], 辅助系: [0.587, 0.898, 0.437, 1.667, 1.001, 1.16, 1.16], 治疗系: [0.587, 0.898, 0.437, 1.667, 1.001, 1.16, 1.16], 召唤系: [0.672, 0.898, 0.574, 1.865, 1.001, 1.16, 1.16], 食物系: [0.587, 0.898, 0.437, 1.667, 1.001, 1.16, 1.16]}],
+    [60, {强攻系: [1.539, 1.463, 0.656, 1.416, 1.007, 1.19, 1.19], 敏攻系: [0.614, 0.922, 1.265, 1.416, 1.007, 1.19, 1.19], 防御系: [1.357, 2.116, 0.45, 1.416, 1.007, 1.19, 1.19], 控制系: [0.937, 1.283, 0.724, 1.677, 1.007, 1.19, 1.19], 元素系: [0.979, 0.922, 0.656, 2.067, 1.007, 1.19, 1.19], 精神系: [0.699, 0.922, 0.588, 2.327, 1.007, 1.19, 1.19], 辅助系: [0.614, 0.922, 0.45, 1.677, 1.007, 1.19, 1.19], 治疗系: [0.614, 0.922, 0.45, 1.677, 1.007, 1.19, 1.19], 召唤系: [0.699, 0.922, 0.588, 1.872, 1.007, 1.19, 1.19], 食物系: [0.614, 0.922, 0.45, 1.677, 1.007, 1.19, 1.19]}],
+    [70, {强攻系: [1.67, 1.571, 0.702, 1.548, 1.028, 1.295, 1.295], 敏攻系: [0.679, 1.006, 1.342, 1.548, 1.028, 1.295, 1.295], 防御系: [1.48, 2.26, 0.485, 1.548, 1.028, 1.295, 1.295], 控制系: [1.033, 1.384, 0.774, 1.834, 1.028, 1.295, 1.295], 元素系: [1.078, 1.006, 0.702, 2.257, 1.029, 1.295, 1.295], 精神系: [0.773, 1.006, 0.63, 2.537, 1.029, 1.295, 1.295], 辅助系: [0.679, 1.006, 0.485, 1.834, 1.028, 1.295, 1.295], 治疗系: [0.679, 1.006, 0.485, 1.834, 1.028, 1.295, 1.295], 召唤系: [0.773, 1.006, 0.63, 2.046, 1.029, 1.295, 1.295], 食物系: [0.679, 1.006, 0.485, 1.834, 1.028, 1.295, 1.295]}],
+    [80, {强攻系: [1.723, 1.613, 0.72, 2.021, 1.003, 1.33, 1.33], 敏攻系: [0.72, 1.035, 1.367, 2.021, 1.003, 1.33, 1.33], 防御系: [1.528, 2.31, 0.504, 2.021, 1.003, 1.33, 1.33], 控制系: [1.075, 1.421, 0.793, 2.382, 1.008, 1.33, 1.33], 元素系: [1.12, 1.035, 0.72, 2.915, 1.008, 1.33, 1.33], 精神系: [0.814, 1.035, 0.648, 3.269, 1.008, 1.33, 1.33], 辅助系: [0.72, 1.035, 0.504, 2.382, 1.008, 1.33, 1.33], 治疗系: [0.72, 1.035, 0.504, 2.382, 1.008, 1.33, 1.33], 召唤系: [0.814, 1.035, 0.648, 2.649, 1.008, 1.33, 1.33], 食物系: [0.72, 1.035, 0.504, 2.382, 1.008, 1.33, 1.33]}],
+    [90, {强攻系: [1.867, 1.737, 0.804, 2.713, 1.014, 1.45, 1.45], 敏攻系: [0.809, 1.13, 1.473, 2.713, 1.014, 1.45, 1.45], 防御系: [1.662, 2.462, 0.573, 2.713, 1.014, 1.45, 1.45], 控制系: [1.179, 1.537, 0.88, 3.191, 1.014, 1.45, 1.45], 元素系: [1.227, 1.13, 0.804, 3.901, 1.014, 1.45, 1.45], 精神系: [0.906, 1.13, 0.728, 4.37, 1.014, 1.45, 1.45], 辅助系: [0.809, 1.13, 0.573, 3.191, 1.014, 1.45, 1.45], 治疗系: [0.809, 1.13, 0.573, 3.191, 1.014, 1.45, 1.45], 召唤系: [0.906, 1.13, 0.731, 3.547, 1.014, 1.45, 1.45], 食物系: [0.809, 1.13, 0.573, 3.191, 1.014, 1.45, 1.45]}],
+    [95, {强攻系: [1.961, 1.809, 0.822, 4.906, 1.01, 1.526, 1.526], 敏攻系: [0.869, 1.2, 1.504, 4.906, 1.01, 1.526, 1.526], 防御系: [1.755, 2.534, 0.582, 4.906, 1.01, 1.526, 1.526], 控制系: [1.265, 1.609, 0.901, 5.737, 1.01, 1.526, 1.526], 元素系: [1.316, 1.2, 0.822, 6.964, 1.01, 1.526, 1.526], 精神系: [0.975, 1.2, 0.743, 7.773, 1.01, 1.526, 1.526], 辅助系: [0.869, 1.2, 0.582, 5.737, 1.01, 1.526, 1.526], 治疗系: [0.869, 1.2, 0.582, 5.737, 1.01, 1.526, 1.526], 召唤系: [0.984, 1.219, 0.751, 6.354, 1.01, 1.526, 1.526], 食物系: [0.869, 1.2, 0.582, 5.737, 1.01, 1.526, 1.526]}],
+    [99, {强攻系: [2.195, 1.997, 0.902, 6.73, 1.002, 1.712, 1.712], 敏攻系: [1.004, 1.344, 1.596, 6.73, 1.002, 1.712, 1.712], 防御系: [1.972, 2.759, 0.657, 6.73, 1.002, 1.712, 1.712], 控制系: [1.441, 1.784, 0.981, 7.764, 1.002, 1.712, 1.712], 元素系: [1.495, 1.344, 0.902, 9.258, 1.002, 1.712, 1.712], 精神系: [1.121, 1.344, 0.822, 10.234, 1.002, 1.712, 1.712], 辅助系: [1.004, 1.344, 0.657, 7.764, 1.002, 1.712, 1.712], 治疗系: [1.004, 1.344, 0.657, 7.764, 1.002, 1.712, 1.712], 召唤系: [1.121, 1.344, 0.822, 8.516, 1.002, 1.712, 1.712], 食物系: [1.004, 1.344, 0.657, 7.764, 1.002, 1.712, 1.712]}],
+    [105, {强攻系: [2.297, 2.09, 0.959, 6.845, 1.025, 1.76, 1.76], 敏攻系: [1.103, 1.438, 1.659, 6.845, 1.025, 1.76, 1.76], 防御系: [2.075, 2.85, 0.711, 6.845, 1.025, 1.76, 1.76], 控制系: [1.542, 1.877, 1.039, 7.904, 1.025, 1.76, 1.76], 元素系: [1.597, 1.438, 0.959, 9.45, 1.025, 1.76, 1.76], 精神系: [1.221, 1.438, 0.877, 10.461, 1.025, 1.76, 1.76], 辅助系: [1.103, 1.438, 0.711, 7.904, 1.025, 1.76, 1.76], 治疗系: [1.103, 1.438, 0.711, 7.904, 1.025, 1.76, 1.76], 召唤系: [1.221, 1.438, 0.877, 8.682, 1.025, 1.76, 1.76], 食物系: [1.103, 1.438, 0.711, 7.904, 1.025, 1.76, 1.76]}],
   ]);
   function typicalSystemStat(level = 1, system = '') {
     const rows = TYPICAL_SYSTEM_STAT_BY_LEVEL, index = rows.findIndex(([at]) => at >= level);
@@ -45660,7 +45732,9 @@ function conditionSubject(condition = {}, actor = {}, target = {}, context = {})
       const systemScale = systemCalib ? { str: 1, def: 1, agi: 1 } : Object.fromEntries(['str', 'def', 'agi'].map(key => [key, blend(name => systemPanelScale(name)[key], systemBelief)]));
       const typicalAttack = blend(name => typicalAttackRatio(perceivedLevel, name), systemBelief);
       const typical = systemCalib ? Object.fromEntries(TYPICAL_SYSTEM_STAT_KEYS.map(key => [key, blend(name => typicalSystemStat(perceivedLevel, name)[key], systemBelief)])) : typicalStatRatio(perceivedLevel);
-      const hpMax = toward(baseStats.vit_max * typical.hp_max, preview.readHpMax(sourceUnit));
+      // 斗铠 / 机甲给的生命上限同样先扣掉、再加回看得见那几件（真值按不带装备释放 / 未释放状态读）。
+      const unarmoured = { ...sourceUnit, 状态效果: Object.fromEntries(Object.entries(sourceUnit?.状态效果 || {}).filter(([, state]) => !state?.__装备未释放 && !state?.__装备释放)) };
+      const hpMax = toward(baseStats.vit_max * typical.hp_max, bareTruth('hp_max', preview.readHpMax(unarmoured))) + gear('hp_max');
       const hp = hpMax * clamp(beliefUnit.hpRatio ?? 1, 0, 1);
       const resourceRatios = beliefUnit.resources || {};
       // An enemy's resources are not public: each is taken as the deciding unit's own share of it (both sides start a
@@ -45683,9 +45757,9 @@ function conditionSubject(condition = {}, actor = {}, target = {}, context = {})
         return senses && Number.isFinite(truth) ? truth : toward(start, truth); };
       // 资源上限的真值按不带状态的底子读：readResourceMax 含状态面板修正，看得见的状态在画面单位上会再算一次。
       const stateless = { ...sourceUnit, 状态效果: {} }, bareMax = resource => preview.readResourceMax(stateless, resource);
-      const soulMax = toward(baseStats.sp_max * typical.sp_max, bareMax('魂力'));
+      const soulMax = toward(baseStats.sp_max * typical.sp_max, bareTruth('sp_max', bareMax('魂力'))) + gear('sp_max');
       const spiritMax = toward(baseStats.men_max * typical.men_max * shapeOf('men_max'), bareTruth('men_max', bareMax('精神力'))) + gear('men_max');
-      const staminaMax = toward(baseStats.vit_max * typical.vit_max, bareMax('体力'));
+      const staminaMax = toward(baseStats.vit_max * typical.vit_max, bareTruth('vit_max', bareMax('体力'))) + gear('vit_max');
       // 应对时顺带开武魂: an enemy that has not hidden its 武魂 meets a move released (spiritOpensOnAnswer).
       const sustainKeys = new Map(); // 维持中的状态：真实键 / 状态编号 → 画面里的键，维持载体的指向照它换
       const states = Object.fromEntries((beliefUnit.visibleStates || []).filter(state => !(String(state?.name || '').trim() === '武魂未释放' && spiritOpensOnAnswer(sourceUnit, worldSnapshot))).map((state, index) => {
@@ -45763,6 +45837,7 @@ function conditionSubject(condition = {}, actor = {}, target = {}, context = {})
         hp,
         HP: hp,
         hp_max: hpMax,
+        __装备参考: preview.seenGearGains(sourceUnit, armour.hidden),
         sp: poolOf('魂力', resourceRatios.soul ?? unknownShare('sp')),
         sp_max: soulMax,
         men: poolOf('精神力', resourceRatios.spirit ?? unknownShare('men')),

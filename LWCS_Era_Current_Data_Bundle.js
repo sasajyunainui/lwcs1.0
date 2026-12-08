@@ -1,6 +1,6 @@
 /* 此文件由 Build_Runtime_Bundles.cjs 生成，禁止直接编辑。 */
 ;
-/* sources-sha256: CharacterLibrary.js:18cbc27ff0cb25b0f0376b6b163ee6b469b11edd91ee039b42d19222b86617fb|ItemLibrary.js:975a40e78451dcd735e52f95f24ba362e19451ba4fc3be3737dafaee83841b9a|FactionLibrary.js:255b37b457bfca7deb43134747c9165b31dded4ad76838ba20c369eaee318200|LocationLibrary.js:beea8cf8be9d358499a679f679d73ae4ca96ece3d8af9113ff031b1b296472ea|timeline.js:26b59eba2d288d6ce89b4e1fa60d9ea3c39ffec882d6deaccf2c8b20316ac35d */
+/* sources-sha256: CharacterLibrary.js:6c18c923706e8a55d9eef147ab00e4c43c83c07045b973e90e0e374d7eb0a279|ItemLibrary.js:384fc05f0add67e4051265ad2b56e2d66a01cc3c9fcd2ec4d521a47fe83e4b68|FactionLibrary.js:255b37b457bfca7deb43134747c9165b31dded4ad76838ba20c369eaee318200|LocationLibrary.js:beea8cf8be9d358499a679f679d73ae4ca96ece3d8af9113ff031b1b296472ea|timeline.js:26b59eba2d288d6ce89b4e1fa60d9ea3c39ffec882d6deaccf2c8b20316ac35d */
 ;
 /* source: CharacterLibrary.js */
 !(function () {
@@ -26322,11 +26322,10 @@
               },
               已掌握情报: ['弑神级定装魂导炮弹', '源泉核心改造', '人造封号斗罗计划'],
               装备: {
-                机甲: {
-                  等级: '规格外机甲',
+                防具: {
                   名称: '源泉核心驱动机甲',
-                  状态: '可用',
                   装备状态: '已装备',
+                  绑定者: '凌梓晨',
                 },
               },
               外貌: {
@@ -65173,6 +65172,32 @@
       "基础使用次数": 1
     ,
       "装备槽位": "武器"
+    },
+    "源泉核心驱动机甲": {
+      "品质": "神器",
+      "描述": "凌梓晨专属。单体正向循环源泉核心驱动的粉色单人机甲，由手背粉色宝石唤出，没有魂力的人穿上也有九十五级左右的实力，主炮全力一击相当于九十九级。造价是普通神级机甲十倍以上，只做出这一套。",
+      "基础价格": 80000000000,
+      "默认货币": "联邦币",
+      "装备槽位": "防具",
+      "基础耐久": 200000,
+      "装备技能": {
+        "源泉主炮": {
+          "魂技名": "源泉主炮",
+          "画面描述": "源泉核心全功率灌入主炮，一道粉色光柱轰向目标。",
+          "承载方式": "直接生效",
+          "消耗": "魂力:180000",
+          "前摇": 22,
+          "_效果数组": [
+            {
+              "原型": "伤害结算",
+              "目标": "单体",
+              "威力倍率": 3000,
+              "对应等级": 103,
+              "伤害类型": "远程攻击"
+            }
+          ]
+        }
+      }
     },
     "金刚琢": {
       "品质": "神器",
