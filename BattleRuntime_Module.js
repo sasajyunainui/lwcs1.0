@@ -8911,8 +8911,35 @@
     return { log: logs.join(' '), broken };
   }
 
+  // 召唤维持费（用户 2026-12-08「每个召唤物都有每回合维持费，支付精神力和魂力，具体数值你来定。本命召唤物没有」）：回合末主人为每只付它
+  // 自己精神力上限的一成、魂力上限的半成（魂力按不超过主人上限的那份算）；付不起的那只当场消散。本回合刚召出来的不收。
+  function chargeSummonUpkeep(combatData = {}, logs = []) {
+    const round = Number(combatData?.回合 || 0);
+    for (const summon of [...listSummonCombatUnits(combatData)]) {
+      if (previewRuntime.isBondedSummon(summon) || summon.__生成回合 === round || !previewRuntime.isBattleCapable(summon)) continue;
+      const host = listPrimaryCombatUnits(combatData).find(unit => isUnitIdentityMatch(summon.__宿主, unit));
+      if (!host || !isUnitAbleToFight(host)) continue;
+      const cost = previewRuntime.summonUpkeepCost(summon, host);
+      const name = previewRuntime.unitName(summon) || '召唤物', hostName = previewRuntime.unitName(host) || '宿主';
+      if (previewRuntime.readResource(host, '精神力') < cost.精神力 || previewRuntime.readResource(host, '魂力') < cost.魂力) {
+        logs.push(removeSummonUnit(combatData, summon, '维持费不足'));
+        continue;
+      }
+      writeCombatResource(host, 'men', previewRuntime.readResource(host, '精神力') - cost.精神力);
+      writeCombatResource(host, 'sp', previewRuntime.readResource(host, '魂力') - cost.魂力);
+      writeLedgerEvent(combatData, {
+        eventKind: 'state_tick', round, actorName: hostName, targetName: hostName,
+        actionName: `维持${name}`, actionType: 'summon_upkeep', actorControl: 'AI', actionRole: 'STATE_TICK',
+        result: 'paid', resultState: 'SUCCESS', ruleCode: 'SUMMON_UPKEEP',
+        actorId: previewRuntime.unitId(host), targetId: previewRuntime.unitId(host), sourceActionId: '', allowImplicitActionSource: false,
+        meta: { source: 'structured_runtime', summonId: previewRuntime.unitId(summon), mental: cost.精神力, soul: cost.魂力 },
+      });
+    }
+  }
+
   function settleBattleRoundEnd(combatData = {}, logs = [], adapterOptions = {}) {
     recordBattlePositions(combatData);
+    chargeSummonUpkeep(combatData, logs);
     const rootData = combatLedgerRoot(combatData), previousObservation = periodicResourcePhaseByWorld.get(rootData);
     const observation = { version: 1, scope: 'PERIODIC_STATE_RESOURCE_PHASES', round: Number(combatData.回合 || 0),
       status: previousObservation?.round === Number(combatData.回合 || 0) ? 'MULTIPLE_PHASES' : 'RUNNING',
@@ -11073,7 +11100,7 @@
       actor.状态效果[stateKey] = sourceState;
       const summon = {
         id: key, name: displayName, 名称: displayName, 召唤键: key, 预演召唤键: previewSummonKey,
-        类型: summonType, 召唤单位类型: summonType, 单位性质: '召唤物', 行动模式: mode,
+        类型: summonType, 召唤单位类型: summonType, 单位性质: '召唤物', 行动模式: mode, __生成回合: Number(combatData?.回合 || 0),
         ...(mode === '护卫' ? { 承伤规则: String(effect?.承伤规则 || '护卫承伤').trim() || '护卫承伤' } : {}),
         level: fixed?.level ?? summonLevel, 等级: fixed?.level ?? summonLevel,
         ...(fixed?.summonClass ? { 系别: fixed.summonClass } : {}),

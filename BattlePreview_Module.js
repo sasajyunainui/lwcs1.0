@@ -3943,6 +3943,15 @@
     return String(unit?.单位性质 || unit?.类型 || '').trim() === '召唤物' ||
       Boolean(unit?.召唤键 || unit?.__battleRuntime?.summonWindow);
   }
+  // 召唤维持费（用户 2026-12-08「每个召唤物都有每回合维持费……本命召唤物没有」；BattleRuntime chargeSummonUpkeep 与推演同读）：主人每回合为每只付
+  // 它自己精神力上限的一成、魂力上限的半成（魂力按不超过主人上限的那份）。
+  const SUMMON_UPKEEP_MENTAL = 0.1, SUMMON_UPKEEP_SOUL = 0.05;
+  const isBondedSummon = unit => String(unit?.召唤单位类型 || unit?.类型 || '').trim() === '本命召唤兽';
+  function summonUpkeepCost(summon = {}, host = {}) {
+    if (isBondedSummon(summon)) return { 精神力: 0, 魂力: 0 };
+    return { 精神力: Math.ceil(Math.max(0, readResourceMax(summon, '精神力')) * SUMMON_UPKEEP_MENTAL),
+      魂力: Math.ceil(Math.max(0, Math.min(readResourceMax(summon, '魂力'), readResourceMax(host, '魂力'))) * SUMMON_UPKEEP_SOUL) };
+  }
 
   function isSummonSkillDisabled(unit = {}) {
     return unit.__禁用召唤技能 === true && isSummonUnit(unit);
@@ -28349,6 +28358,7 @@ function conditionSubject(condition = {}, actor = {}, target = {}, context = {})
     isTargetableFoe,
     structuredControlConsumesActiveOpportunity,
     isSummonUnit,
+    isBondedSummon, summonUpkeepCost,
     isSummonSkillDisabled,
     shouldTriggerTraumaUnconscious,
     INJURY_PARTS, INJURY_LEVEL_NAMES, INJURY_STEP, DAMAGE_CURVE_EXP, DAMAGE_CURVE_EXP_LOW, injuryLossPerCheck, injuryOutPerCheck, injuryAfterPerCheck, injuryEnabled, injuryChance, injuryCheckCount, injuryPickPart, injuryPartShares, injuryPanelRatios, injuryStateKey, injuryLevelOf, injuryConsequence, INJURY_HEAL_ORDER, injuryCureLevel, injuryCureParts, injuryCurePrice, isInjuryState, archivedInjuryStates, archivedInjuriesAfter, cureArchivedInjuries,
