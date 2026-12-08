@@ -1987,9 +1987,9 @@
       const typicalAttack = blend(name => typicalAttackRatio(perceivedLevel, name), systemBelief);
       const typical = systemCalib ? Object.fromEntries(TYPICAL_SYSTEM_STAT_KEYS.map(key => [key, blend(name => typicalSystemStat(perceivedLevel, name)[key], systemBelief)])) : typicalStatRatio(perceivedLevel);
       // 斗铠 / 机甲给的生命上限同样先扣掉、再加回看得见那几件（真值按不带装备释放 / 未释放状态读）。
-      const unarmoured = { ...sourceUnit, 状态效果: Object.fromEntries(Object.entries(sourceUnit?.状态效果 || {}).filter(([, state]) => !state?.__装备未释放 && !state?.__装备释放)) };
+      const unarmoured = { ...sourceUnit, 状态效果: Object.fromEntries(Object.entries(sourceUnit?.状态效果 || {}).filter(([, state]) =>
+        !state?.__装备未释放 && !state?.__装备释放 && String(state?.状态 || state?.状态名称 || '') !== '封甲')) };
       const hpMax = toward(baseStats.vit_max * typical.hp_max, bareTruth('hp_max', preview.readHpMax(unarmoured))) + gear('hp_max');
-      const hp = hpMax * clamp(beliefUnit.hpRatio ?? 1, 0, 1);
       const resourceRatios = beliefUnit.resources || {};
       // An enemy's resources are not public: each is taken as the deciding unit's own share of it (both sides start a
       // battle full and spend as it goes on). It used to be a flat half, which made every enemy look drained from the
@@ -2068,8 +2068,10 @@
       const pictureAgility = toward(combatBase * systemScale.agi * typical.agi * shapeOf('agi') * (systemCalib ? 1 : blend(name => systemAgilityCorrection(perceivedLevel, name))), bareTruth('agi', truePanel('agi'))) + gear('agi');
       const boundLow = Number(beliefState?.agilityBounds?.[id]?.lo) || 0, boundHigh = Number(beliefState?.agilityBounds?.[id]?.hi) || Infinity;
       // 当前值按画面的有效上限（底子 + 看得见的状态）摆：观察到的比例是对有效上限量的。
-      const picturedPools = { sp_max: soulMax, men_max: spiritMax, vit_max: staminaMax, 状态效果: states };
+      const picturedPools = { hp_max: hpMax, sp_max: soulMax, men_max: spiritMax, vit_max: staminaMax, 状态效果: states };
       const poolOf = (resource, share) => preview.readResourceMax(picturedPools, resource) * clamp(share, 0, 1);
+      // 生命同样按有效上限摆（看得见的装备被压住时，按扣之前的上限摆会把血读高）。
+      const hp = preview.readHpMax(picturedPools) * clamp(beliefUnit.hpRatio ?? 1, 0, 1);
       const projected = {
         id,
         name: preview.unitName(sourceUnit),
@@ -15120,7 +15122,7 @@
   function r20LandChance(caster, other, effects, effect) {
     // 没破防不挂（BattlePreview attackUnpenetrated）：以伤害为主的招破不了他的防，其余效果落不到他身上。
     const lead = preview.damageLedEffect(effects);
-    if (lead && effect !== lead && !preview.effectTargetsAllies(effect) && preview.attackUnpenetrated(caster, other, effects)) return 0;
+    if (lead && effect !== lead && !preview.effectTargetsAllies(effect) && preview.effectStoppedUnpenetrated(preview.attackUnpenetrated(caster, other, effects), effect)) return 0;
     const primary = effects?.[0];
     if (!primary || effect !== primary && String(effect?.生效方式 || '').trim() !== '跟随主原型' || /自身|友方|己方/.test(String(primary?.目标 || '')) || !String(primary?.原型 || '').trim()) return 1;
     const damage = String(primary.原型).trim() === '伤害结算';

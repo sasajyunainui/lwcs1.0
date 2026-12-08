@@ -12484,8 +12484,9 @@
     const primaryResolutionByTarget = new Map();
     const primaryOutcomeByTarget = new Map();
     const primaryTerminatedByTarget = new Map();
-    // 没破防不挂（BattlePreview damageLedEffect）：以伤害为主的招，整招被抹零的目标，后面打向他的非伤害效果都不生效。
-    const unpenetratedTargetIds = new Set();
+    // 没破防不挂（BattlePreview damageLedEffect）：以伤害为主的招，整招被抹零或被护盾整个挡下的目标，后面打向他的非伤害效果都不生效
+    // （目标→原因，例外见 effectStoppedUnpenetrated）。
+    const unpenetratedTargetIds = new Map();
     const damageLed = !!previewRuntime.damageLedEffect(baseEffects);
     const outcomeSamples = new Map();
     const sampleEffectOutcome = ({
@@ -12907,7 +12908,7 @@
           }, effect)
         : triggeredTargets;
       const reachedTargets = unpenetratedTargetIds.size && prototype !== '伤害结算' && !effect?.条件分支?.length
-        ? conditionedTargets.filter(target => !unpenetratedTargetIds.has(previewRuntime.unitId(target))) : conditionedTargets;
+        ? conditionedTargets.filter(target => !previewRuntime.effectStoppedUnpenetrated(unpenetratedTargetIds.get(previewRuntime.unitId(target)), effect)) : conditionedTargets;
       const unrolledTargets = refereeTakenTargetIds.size
         ? reachedTargets.filter(target => !refereeTakenTargetIds.has(previewRuntime.unitId(target))) : reachedTargets;
       // 主效果判命中（用户 2026-11-15「魂技设计是分为主效果，副效果的，副效果可以不看命中率，但主效果应该和伤害魂技一样计算命中率」）:
@@ -13442,7 +13443,7 @@
             ? Number(previewRuntime.pincerCut?.(target, actor) || 0) : 0;
           positionOnceAttacked = true;
           if (reaction?.evaded !== true) positionOnceRolledTargets.add(target);
-          let anySegmentHit = false;
+          let anySegmentHit = false, shieldTookHere = 0, shieldPassedHere = 0;
           // 接战链 阶段三: what a referee's guard skill leaves of this effect's damage on this unit (structuredRefereeIntervention).
           let refereeHitScale = 1;
           for (let segment = 0; segment < segments; segment += 1) {
@@ -13668,6 +13669,8 @@
             const toolShieldSources = Object.fromEntries(Object.entries(target?.状态效果 || {})
               .filter(([, state]) => state?.__魂导器来源 && Number(state.shield_value) > 0).map(([key, state]) => [key, state.__魂导器来源]));
             const shieldResult = absorbRuntimeShield(target, incomingDamage, effect, actor);
+            shieldTookHere += Number(shieldResult.absorbed) || 0;
+            shieldPassedHere += Math.max(0, Number(shieldResult.remainingDamage) || 0);
             const overflow = Math.max(0, Number(shieldResult.remainingDamage) || 0);
             const brokenTool = overflow > 0 ? [...(shieldResult.absorptions || [])].reverse().find(entry => toolShieldSources[entry.stateName] && !(Number(entry.after) > 0)) : null;
             (brokenTool ? [brokenTool] : []).forEach(entry => {
@@ -13848,9 +13851,13 @@
             }
             settleSpecialPassiveBoundary(specialSegmentHp, facts.slice(specialSegmentFactStart), sourceEffectId, segment + 1, previewRuntime.unitId(target));
           }
-          // 没破防：按他应对之后、护盾之前的整招伤害判（同抹零）；闪开的也记，打中都挂不上的东西不会因为闪开反倒挂上。
+          // 没破防：整招抹零；或打中的段全被护盾吃掉、一点没穿过去。一段没打中（闪开）的按「打中了盾挡不挡得住」判，打中都挂不上的
+          // 东西不会因为闪开反倒挂上。
           if (damageLed && inferUnitSide(combatData, target) !== inferUnitSide(combatData, actor)) {
-            if (previewRuntime.damageNegligible(totalDamage * reactionDamageMultiplier, previewRuntime.readHpMax(target))) unpenetratedTargetIds.add(previewRuntime.unitId(target));
+            const whole = totalDamage * reactionDamageMultiplier;
+            const why = previewRuntime.damageNegligible(whole, previewRuntime.readHpMax(target)) ? 'NEGLIGIBLE'
+              : shieldPassedHere > 0 ? '' : shieldTookHere > 0 ? 'SHIELD' : previewRuntime.damageStopped(whole, actor, target, effect);
+            if (why) unpenetratedTargetIds.set(previewRuntime.unitId(target), why);
             else unpenetratedTargetIds.delete(previewRuntime.unitId(target));
           }
           if (isPrimaryEffect) {

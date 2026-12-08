@@ -1878,7 +1878,7 @@
   // 记账可以是负的：斗铠 / 机甲没释放（或换下）把上限压到本体以下时，当前值同样按比例缩，不然装备那份成了看不见的备用量，受过伤的人
   // 读出来是满的。别的压低上限的状态照旧只截断。
   const armourCutsMaxima = unit => Object.values(unit?.状态效果 || {}).some(state =>
-    state && (state.__装备未释放 || state.__换下槽位 === '斗铠' || state.__换下槽位 === '机甲'));
+    state && (state.__装备未释放 || state.__换下槽位 === '斗铠' || state.__换下槽位 === '机甲' || (state.状态 || state.状态名称) === '封甲'));
   function syncResourceMaxGain(unit = null, resource = 'HP', { credit = true } = {}) {
     if (!unit || typeof unit !== 'object' || Object.isFrozen(unit)) return 0;
     const spec = maxGainResourceOf(resource);
@@ -7566,17 +7566,21 @@
   function seenGearGains(unit = {}, hidden = []) {
     return Object.fromEntries(Object.entries(wornGearGains(unit) || {}).filter(([slot]) => !(hidden || []).includes(slot)));
   }
+  // 释放中的装备按耐久打几折（没有释放状态 / 没记耐久 = 原样）。
+  function releasedArmourFactor(release = null) {
+    const max = Number(release?.__装备耐久上限) || 0, left = Number(release?.__装备耐久) || 0;
+    return !(max > 0) ? 1 : left <= 0 ? 0 : left / max < 0.5 ? 0.5 : 1;
+  }
   function armourReferenceFactor(unit = {}, slot = '') {
     let unreleased = false, release = null;
     for (const key in unit?.状态效果) {
       const state = unit.状态效果[key], name = state?.状态;
-      if (name === `换下·${slot}`) return 0;
+      if (name === `换下·${slot}` || name === '封甲') return 0;
       if (name === `${slot}释放`) release = state;
       else if (name === `${slot}未释放`) unreleased = true;
     }
     if (!release) return unreleased ? 0 : 1;
-    const max = Number(release.__装备耐久上限) || 0, left = Number(release.__装备耐久) || 0;
-    return !(max > 0) ? 1 : left <= 0 ? 0 : left / max < 0.5 ? 0.5 : 1;
+    return releasedArmourFactor(release);
   }
   // 装备把标准力量顶到了哪一级（成长修正按这一级取）。
   let growthLevelSource = null, growthLevelMemo = new Map();
@@ -8394,15 +8398,30 @@
     });
     return String(lead?.原型 || '').trim() === '伤害结算' ? lead : null;
   }
-  // 估值侧（旧 AI、新核心）按公式判这一招对他破不破得了防；结算和预演按自己算出来的实际伤害判，不走这里。
+  // 这么多伤害打下去为什么一点没落到身上：'NEGLIGIBLE' 抹零、'SHIELD' 护盾整个挡下（用户 2026-12-08「护盾要改」）、'' 打得穿。
+  function damageStopped(amount = 0, actor = {}, target = {}, effect = {}) {
+    const hpMax = readHpMax(target);
+    if (damageNegligible(amount, hpMax)) return 'NEGLIGIBLE';
+    if (!(Number(amount) > 0)) return '';
+    const shield = incomingShieldProfile(target, effect, actor).shieldBefore;
+    if (!(shield > 0)) return '';
+    const segments = Math.max(1, Math.floor(Number(effect?.攻击段数 ?? effect?.段数 ?? 1)) || 1);
+    return segments * calculateSettledSegmentDamage(amount, segments, 1, hpMax) <= shield ? 'SHIELD' : '';
+  }
+  // 没破防时这条附带效果落不落得到他身上。例外：护盾挡下时，打向他的削盾照常（它打的就是盾）。
+  function effectStoppedUnpenetrated(why = '', effect = {}) {
+    return !!why && !(why === 'SHIELD' && String(effect?.原型 || '').trim() === '护盾变化' && !effectTargetsAllies(effect));
+  }
+  // 估值侧（旧 AI、新核心）按公式判这一招对他破不破得了防（返回原因，空串 = 破得了）；结算和预演按自己算出来的实际伤害判，不走这里。
   function attackUnpenetrated(actor = {}, target = {}, effects = [], options = {}) {
     const lead = damageLedEffect(effects);
-    return !!lead && damageNegligible(calculateBaseDamage(lead, actor, target, null, { resourceDriveEnabled: lead.基础动作 !== '普攻', ...options }), readHpMax(target));
+    return lead ? damageStopped(calculateBaseDamage(lead, actor, target, null, { resourceDriveEnabled: lead.基础动作 !== '普攻', ...options }), actor, target, lead) : '';
   }
-  // 预演投影里记「这一招没破他防的目标」（unpenetrated：这一招的集合，不以伤害为主的招传 null）。
+  // 预演投影里记「这一招没破他防的目标」（unpenetrated：这一招的 目标→原因，不以伤害为主的招传 null）。
   function noteUnpenetrated(unpenetrated, actor, target, effect, amount) {
     if (!unpenetrated || unitId(target) === unitId(actor) || effectTargetsAllies(effect)) return;
-    if (damageNegligible(amount, readHpMax(target))) unpenetrated.add(unitId(target));
+    const why = damageStopped(amount, actor, target, effect);
+    if (why) unpenetrated.set(unitId(target), why);
     else unpenetrated.delete(unitId(target));
   }
 
@@ -10487,8 +10506,8 @@ function conditionSubject(condition = {}, actor = {}, target = {}, context = {})
   // 封禁装备 (用户 2026-11-13："可以封禁装备的技能组（前提是属性差一定范围内，不包含武器，单指的斗铠 机甲）"；"成功率用魂力
   // 判定"；"魂力相当于封禁率10成"；"下限定为1.5倍"；神器附带的缴械"可以无条件封武器（超神器除外）"、"也能封器武魂……前提也是
   // 100级以下"): 缴械 seals the target's weapon, 封甲 its 斗铠 and 机甲 — for the state's rounds each counts as taken off: what
-  // it adds to 力量 / 防御 / 敏捷 / 精神力上限 is taken off the panel (面板固定修正; the HP, 魂力 and 体力 maxima are left as
-  // they are), its passives and skills are out (sealedEquipmentSlots). A super-artifact weapon is not sealed. A skill's
+  // it adds to 力量 / 防御 / 敏捷 / 精神力上限 is taken off the panel (面板固定修正; 封甲 also takes the HP, 魂力 and 体力
+  // maxima the armour gives — 用户 2026-12-08「封甲要改」), its passives and skills are out (sealedEquipmentSlots). A super-artifact weapon is not sealed. A skill's
   // seal lands by the two units' 魂力上限: certain at an equal or greater, falling evenly to none where the target's is
   // EQUIPMENT_SEAL_SOUL_LIMIT times the caster's; an artifact's (无条件封禁) lands as it is, and its 缴械 also seals a 器武魂
   // of a unit under level 100 (no basic attack, none of that spirit's skills). Nothing to seal: the effect is nothing.
@@ -11248,12 +11267,16 @@ function conditionSubject(condition = {}, actor = {}, target = {}, context = {})
       const value = Number(bonus?.[label]);
       if (value > 0) panel[key] = value;
     }
-    // 斗铠 / 机甲没释放（或换下）时魂力、体力、生命上限也不给（用户 2026-12-08「没释放当然不能给」）；封禁走 EQUIPMENT_SEAL_STATS，仍不动上限。
-    if (slot === '斗铠' || slot === '机甲') {
-      const soul = Number(bonus?.魂力上限), stamina = Number(bonus?.体力上限);
-      if (soul > 0) panel.sp_max = soul;
-      if (stamina > 0) { panel.vit_max = stamina; panel.hp_max = stamina; }
-    }
+    // 斗铠 / 机甲没释放（或换下）时魂力、体力、生命上限也不给（用户 2026-12-08「没释放当然不能给」）。
+    if (slot === '斗铠' || slot === '机甲') Object.assign(panel, armourPoolBonus(bonus));
+    return panel;
+  }
+  // 斗铠 / 机甲给的三项上限（没释放、换下、封甲都拿走）。
+  function armourPoolBonus(bonus = {}) {
+    const panel = {};
+    const soul = Number(bonus?.魂力上限), stamina = Number(bonus?.体力上限);
+    if (soul > 0) panel.sp_max = soul;
+    if (stamina > 0) { panel.vit_max = stamina; panel.hp_max = stamina; }
     return panel;
   }
   // What of `unit`'s equipment a seal can take: { 武器 / 斗铠 / 机甲: its 属性加成, 器武魂: true } — read off the unit,
@@ -11286,10 +11309,14 @@ function conditionSubject(condition = {}, actor = {}, target = {}, context = {})
       const bonus = sealable[slot];
       if (!bonus) continue;
       sealed.push(slot);
+      // 封甲连魂力、体力、生命上限一起拿走（用户 2026-12-08「封甲要改」）；释放中半损的只拿走它现在给的那份。
+      const armour = slot === '斗铠' || slot === '机甲';
+      const factor = armour ? releasedArmourFactor(armourReleaseState(target, slot)) : 1;
       for (const [label, key] of EQUIPMENT_SEAL_STATS) {
-        const value = Number(bonus?.[label]);
+        const value = Math.round(Number(bonus?.[label]) * factor);
         if (value > 0) fixed[key] = (fixed[key] || 0) - value;
       }
+      if (armour) for (const [key, value] of Object.entries(armourPoolBonus(bonus))) fixed[key] = (fixed[key] || 0) - Math.round(value * factor);
     }
     const unconditional = effect?.无条件封禁 === true;
     if (unconditional && slots.includes('武器') && Number(target?.属性?.等级 ?? target?.等级 ?? target?.level ?? 0) < 100 && sealable.器武魂) {
@@ -16136,7 +16163,7 @@ function conditionSubject(condition = {}, actor = {}, target = {}, context = {})
     if (depth > MAX_RECURSION_DEPTH) throw new Error('battle_preview_recursion_depth_exceeded');
     // 没破防不挂（damageLedEffect）
     if (context?.unpenetratedTargetIds?.size && !effect?.条件分支?.length && String(effect?.原型 || '').trim() !== '伤害结算') {
-      targets = targets.filter(target => !context.unpenetratedTargetIds.has(unitId(target)));
+      targets = targets.filter(target => !effectStoppedUnpenetrated(context.unpenetratedTargetIds.get(unitId(target)), effect));
       if (!targets.length) return;
     }
     if (
@@ -19884,7 +19911,7 @@ function conditionSubject(condition = {}, actor = {}, target = {}, context = {})
         changedUnitIds.add(unitId(actor));
       }
     }
-    const unpenetratedTargetIds = damageLedEffect(basis.effects) ? new Set() : null;
+    const unpenetratedTargetIds = damageLedEffect(basis.effects) ? new Map() : null;
     basis.effects.forEach((effect, effectIndex) => {
       const prototype = String(effect?.原型 || '').trim();
       if (
@@ -19921,7 +19948,7 @@ function conditionSubject(condition = {}, actor = {}, target = {}, context = {})
         const targetId = unitId(target);
         const windowId =
           `round:${Number(worldSnapshot?.回合 || 0)}:effect:${effectIndex}`;
-        if (prototype !== '伤害结算' && unpenetratedTargetIds?.has(targetId)) return;
+        if (prototype !== '伤害结算' && effectStoppedUnpenetrated(unpenetratedTargetIds?.get(targetId), effect)) return;
         if (prototype === '伤害结算') {
           const damageBasis = buildDamageBasis(
             skillBoundEffect(effect, basis.declaration?.skill),
@@ -20614,7 +20641,7 @@ function conditionSubject(condition = {}, actor = {}, target = {}, context = {})
       limit: MAX_PREVIEW_NODES,
       activeFingerprints: new Set(),
     };
-    const unpenetratedTargetIds = damageLedEffect(basis.effects) ? new Set() : null;
+    const unpenetratedTargetIds = damageLedEffect(basis.effects) ? new Map() : null;
     basis.effects.forEach((effect, effectIndex) => {
       if (
         !String(effect?.原型 || '').trim() &&
@@ -22023,7 +22050,7 @@ function conditionSubject(condition = {}, actor = {}, target = {}, context = {})
         }
         return projected;
       };
-      const unpenetratedTargetIds = damageLedEffect(effects) ? new Set() : null;
+      const unpenetratedTargetIds = damageLedEffect(effects) ? new Map() : null;
       effects.forEach((effect, effectIndex) => {
         if (hardInvalid) return;
         if (!routeScalarEffectAffectsHealth(effect)) return;
@@ -22059,7 +22086,7 @@ function conditionSubject(condition = {}, actor = {}, target = {}, context = {})
           }
           if (!effectConditionEnabled(effect, branchWorld, branchActor, target)) continue;
           const windowId = `round:${Number(branchWorld?.回合 || 0)}:effect:${effectIndex}`;
-          if (prototype !== '伤害结算' && unpenetratedTargetIds?.has(targetId)) continue;
+          if (prototype !== '伤害结算' && effectStoppedUnpenetrated(unpenetratedTargetIds?.get(targetId), effect)) continue;
           if (prototype === '伤害结算') {
             if (hasGatedShield(target) || hasGatedShield(baselineTarget)) { hardInvalid = true; statefulFallback = 'LEVEL_GATED_SHIELD'; break; }
             if (deathSaveCount(target) > 0) { hardInvalid = true; statefulFallback = 'DEATH_SAVE_STATE'; break; }
@@ -24170,7 +24197,7 @@ function conditionSubject(condition = {}, actor = {}, target = {}, context = {})
     // came to nothing on (`nullifiedTargetIds`: it won or evened a clash against it, or a preemption held) takes none of it.
     const nullifiedTargetIds = Array.isArray(input?.nullifiedTargetIds) && input.nullifiedTargetIds.length
       ? new Set(input.nullifiedTargetIds.map(value => String(value || '').trim())) : null;
-    const unpenetratedTargetIds = damageLedEffect(effects.slice(grants.length)) ? new Set() : null;
+    const unpenetratedTargetIds = damageLedEffect(effects.slice(grants.length)) ? new Map() : null;
     (input.__engagementVoidEffects === true ? [] : effects).forEach((effect, index) => {
       const effectWorldSnapshot = overlay.snapshot();
       const effectActor = overlay.readUnit(unitId(actor)) || actor;
@@ -28701,6 +28728,8 @@ function conditionSubject(condition = {}, actor = {}, target = {}, context = {})
     damageNegligible,
     damageLedEffect,
     attackUnpenetrated,
+    damageStopped,
+    effectStoppedUnpenetrated,
     normalizeEffectProbability,
     estimateHitProbabilityAttribution,
     effectTargetsAllies,
