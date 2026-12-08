@@ -2091,6 +2091,7 @@
         hp,
         HP: hp,
         hp_max: hpMax,
+        __装备参考: preview.seenGearGains(sourceUnit, armour.hidden),
         sp: poolOf('魂力', resourceRatios.soul ?? unknownShare('sp')),
         sp_max: soulMax,
         men: poolOf('精神力', resourceRatios.spirit ?? unknownShare('men')),

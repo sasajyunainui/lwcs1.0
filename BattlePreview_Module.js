@@ -7462,8 +7462,8 @@
   // 远程的攻只看魂力（用户 11-29「远程不看力量吗」；11-15「远程应该主要靠魂力」，旧值 0.3）。LWCS_TUNE RANGED_STRENGTH_SHARE 0.3 = 旧。
   // 魂力折算的基准：本级标准力量 ÷ 本级标准魂力，再乘本级「典型强攻近身攻击 ÷ 魂力折算」（SOUL_ATTACK_LEVEL_RATIO）。等级把魂力涨得远快于力量，
   // 除以本级标准后这份成长被抹掉，而力量另有训练和魂骨（45 级 1.1 倍、95 级 1.5 倍），魂力那份越到高级越弱；乘回来后各级魂力与近身同步。
-  // 道具（对应等级）和召唤物没有训练成长，不乘。测量：lwcs-runs/soulk.mjs（强攻、均衡倾向 10 人的中位）；100 级以上标准力量一跳 2.45 倍而训练不跟着涨，强攻 20 人中位 0.93～0.98（soulk100.mjs，原取 1.2 时远程、魂力招在百级以上高出近身约三成）。
-  const SOUL_ATTACK_LEVEL_RATIO = Object.freeze([[10, 1], [20, 1.03], [30, 1.06], [40, 1.09], [50, 1.12], [60, 1.18], [70, 1.24], [80, 1.32], [90, 1.42], [95, 1.53], [99, 1.6], [100, 0.93], [130, 0.98]]);
+  // 道具（对应等级）和召唤物没有训练成长，不乘。属性重做后按新身体曲线重测（12-08，各级 20 个强攻中位、扣掉装备、关掉生成器的疲劳减半；review-pack/attr-redo-001/soulk-new-001.mjs）。
+  const SOUL_ATTACK_LEVEL_RATIO = Object.freeze([[10, 1.13], [20, 1.15], [30, 1.18], [40, 1.2], [50, 1.22], [60, 1.31], [70, 1.37], [80, 1.46], [90, 1.52], [95, 1.61], [99, 1.75], [100, 1.83], [105, 1.98], [110, 1.91], [120, 1.92], [130, 1.96]]);
   function soulAttackLevelRatio(level = 1) {
     const rows = SOUL_ATTACK_LEVEL_RATIO, index = rows.findIndex(([at]) => at >= level);
     if (index < 0) return rows[rows.length - 1][1];
@@ -7543,18 +7543,78 @@
   function declarationIsRanged(declaration = null) {
     return !!declaration && declarationDamageClass(declaration) === 'RANGED';
   }
-  // 魂力 put on the 力量 scale of the unit's level (the level table's 力量 ÷ 魂力上限).
+  // 生效装备的标准收益（属性重做 12-08）：魂力、精神的折算参考 = 本级标准 + 它（只按本级标准会把装备给的魂力当成低等级人的天赋放大几倍）。
+  // 没释放 / 换下的不算，释放中按耐久打折；看到的局面里对手单位直接带 __装备参考（只含看得见的装备，BattleDecision）。
+  const gearGainMemo = new WeakMap();
+  function wornGearGains(unit = {}) {
+    if (unit?.__装备参考 && typeof unit.__装备参考 === 'object') return unit.__装备参考;
+    const equipment = battleEquipment(unit);
+    const read = root.__LWCS_MVU_SCHEMA_RUNTIME__?.读取装备标准收益;
+    if (!equipment || typeof equipment !== 'object' || typeof read !== 'function') return null;
+    const level = unitLevelOf(unit), cached = gearGainMemo.get(equipment);
+    if (cached && cached.level === level) return cached.gains;
+    const gains = {};
+    for (const slot of ['斗铠', '机甲', '武器', '防具']) {
+      const gain = read(slot, equipment[slot], unit) || {};
+      const entry = { str: Number(gain.力量) || 0, sp: Number(gain.魂力上限) || 0, men: Number(gain.精神力上限) || 0 };
+      if (entry.str || entry.sp || entry.men) gains[slot] = entry;
+    }
+    gearGainMemo.set(equipment, { level, gains });
+    return gains;
+  }
+  // 看到的局面用：对手身上看得见的那几件的参考收益。
+  function seenGearGains(unit = {}, hidden = []) {
+    return Object.fromEntries(Object.entries(wornGearGains(unit) || {}).filter(([slot]) => !(hidden || []).includes(slot)));
+  }
+  function armourReferenceFactor(unit = {}, slot = '') {
+    let unreleased = false, release = null;
+    for (const key in unit?.状态效果) {
+      const state = unit.状态效果[key], name = state?.状态;
+      if (name === `换下·${slot}`) return 0;
+      if (name === `${slot}释放`) release = state;
+      else if (name === `${slot}未释放`) unreleased = true;
+    }
+    if (!release) return unreleased ? 0 : 1;
+    const max = Number(release.__装备耐久上限) || 0, left = Number(release.__装备耐久) || 0;
+    return !(max > 0) ? 1 : left <= 0 ? 0 : left / max < 0.5 ? 0.5 : 1;
+  }
+  // 装备把标准力量顶到了哪一级（成长修正按这一级取）。
+  let growthLevelSource = null, growthLevelMemo = new Map();
+  function levelOfStandardStrength(level = 1, strength = 0) {
+    if (growthLevelSource !== root.__LWCS_GET_BASE_STATS__) { growthLevelSource = root.__LWCS_GET_BASE_STATS__; growthLevelMemo = new Map(); }
+    const key = `${level}:${Math.round(strength)}`;
+    let found = growthLevelMemo.get(key);
+    if (found !== undefined) return found;
+    let at = level;
+    while (at < 200 && Number(levelBaseStats(at + 1)?.str) <= strength) at += 1;
+    const here = Number(levelBaseStats(at)?.str), next = Number(levelBaseStats(at + 1)?.str);
+    found = next > here && strength > here ? at + Math.min(1, (strength - here) / (next - here)) : at;
+    growthLevelMemo.set(key, found);
+    return found;
+  }
+  function attackReference(actor = {}, base = {}, level = 1) {
+    let str = 0, sp = 0, men = 0;
+    const gains = isSummonUnit(actor) ? null : wornGearGains(actor);
+    for (const slot in gains) {
+      const factor = slot === '斗铠' || slot === '机甲' ? armourReferenceFactor(actor, slot) : 1;
+      str += gains[slot].str * factor; sp += gains[slot].sp * factor; men += gains[slot].men * factor;
+    }
+    const strength = Number(base.str) + str;
+    return { str: strength, sp: Number(base.sp_max) + sp, men, growthLevel: str > 0 ? levelOfStandardStrength(level, strength) : level };
+  }
+  // 魂力 put on the 力量 scale: 参考力量 ÷ 参考魂力上限（本级标准 + 生效装备），再乘成长修正。
   function rangedAttackStat(actor = {}, strength = 0, soulMax = 0, share = RANGED_STRENGTH_SHARE, grown = true) {
     const level = unitLevelOf(actor);
     const base = typeof root.__LWCS_GET_BASE_STATS__ === 'function' ? levelBaseStats(level) : null;
-    const scale = Number(base?.str) > 0 && Number(base?.sp_max) > 0 ? Number(base.str) / Number(base.sp_max) : 0;
-    if (!(scale > 0) || !(soulMax > 0)) return strength;
-    return share * strength + (1 - share) * soulMax * scale * (grown && !isSummonUnit(actor) ? soulAttackLevelRatio(level) : 1);
+    if (!(Number(base?.str) > 0) || !(Number(base?.sp_max) > 0) || !(soulMax > 0)) return strength;
+    const reference = attackReference(actor, base, level);
+    return share * strength + (1 - share) * soulMax * reference.str / reference.sp * (grown && !isSummonUnit(actor) ? soulAttackLevelRatio(reference.growthLevel) : 1);
   }
   // 精神攻击的攻（W10，用户 11-29「嗯，一起做吧，数字你自己根据公式再调」）：精神力和力量不同量级（精神系精神力 ÷ 强攻力量 45 级 0.6、75 级 0.3、95 级 1.0、99 级 0.4），
   // 直接当攻击量，精神系魂技打强攻是强攻近身魂技的 0.08～1.55 倍。攻击量 = MENTAL_ATTACK_SCALE × 本级标准力量 × 成长比（SOUL_ATTACK_LEVEL_RATIO）×
   // 自己精神力 ÷ 本级典型精神系精神力（= 标准 × TYPICAL_MENTAL_RATIO，抄自 BattleDecision TYPICAL_SYSTEM_STAT 精神系 men_max 列，那张表重校准时一起换）；
-  // 攻防比、资源驱动仍是精神力对精神力，不看防御；跨级压缩改用力量标准比。带对应等级的物品按该级典型精神系算。测量 tools/battle-analytics/attr-measure.mjs --mental 1。
+  // 攻防比、资源驱动仍是精神力对精神力，不看防御。带对应等级的物品按该级典型精神系算。测量 tools/battle-analytics/attr-measure.mjs --mental 1。
+  // 属性重做（12-08）：这里只给生命伤害的量级——参考力量、参考精神力同魂力折算（本级标准 + 生效装备），不带任何等级压缩；精神力的等级压缩只留在攻防项。
   // LWCS_TUNE MENTAL_ATTACK_SCALE 0 = 旧。
   const MENTAL_ATTACK_SCALE = Math.max(0, Number(root.__LWCS_TUNE__?.MENTAL_ATTACK_SCALE ?? 0.75));
   const TYPICAL_MENTAL_RATIO = Object.freeze([[5, 1.688], [10, 1.667], [20, 1.7], [30, 1.997], [40, 2.185], [50, 2.325], [60, 2.327], [70, 2.537], [80, 3.269], [90, 4.37], [95, 7.773], [99, 10.234], [105, 10.461]]);
@@ -7565,13 +7625,13 @@
     return low + (high - low) * (level - lowLevel) / (highLevel - lowLevel);
   }
   // 精神力 → 攻击量的倍数（与自己的精神力高低无关）。
-  function mentalAttackScale(attacker = {}, target = {}, grown = true) {
+  function mentalAttackScale(attacker = {}, grown = true) {
     const level = unitLevelOf(attacker);
     const base = typeof root.__LWCS_GET_BASE_STATS__ === 'function' ? levelBaseStats(level) : null;
     if (!(MENTAL_ATTACK_SCALE > 0) || !(Number(base?.str) > 0) || !(Number(base?.men_max) > 0)) return 1;
-    const gap = Math.pow(levelScaleRatio(attacker, target, 'MELEE') / levelScaleRatio(attacker, target, 'MENTAL'), DAMAGE_GAP_EXPONENT - 1);
-    return MENTAL_ATTACK_SCALE * Number(base.str) * (grown && !isSummonUnit(attacker) ? soulAttackLevelRatio(level) : 1) /
-      (Number(base.men_max) * typicalMentalRatio(level)) * gap;
+    const reference = attackReference(attacker, base, level);
+    return MENTAL_ATTACK_SCALE * reference.str * (grown && !isSummonUnit(attacker) ? soulAttackLevelRatio(reference.growthLevel) : 1) /
+      (Number(base.men_max) * typicalMentalRatio(level) + reference.men);
   }
   // The 精神力 a ranged strike costs besides its stamina (the level table's 精神力上限 × RANGED_MENTAL_RATE).
   function rangedActionMentalCost(actor = {}) {
@@ -7608,22 +7668,21 @@
     return clamp(Math.pow(Math.max(0.01, actorMax / Math.max(1, targetMax)), 0.45), 0.35, RESOURCE_DRIVE_CAP);
   }
   // 跨等级（用户 2026-11-14「97 8对99不会是被99随手秒的那种」「不能去掉魂力驱动，这属于核心设定」「那就乙试一下吧」）：
-  // 只压缩等级差：两边等级标准面板之比 L 在攻击里按 L^DAMAGE_GAP_EXPONENT 计（攻 × L^(γ-1)），其余照旧 攻 × 攻/(攻+防)。
-  // 同级 L=1 原样；魂骨、系别带来的面板差不压缩，防御越高受伤越少（曾锚在防守方防御上，防御 +91% 的魂骨反而多挨 43%）。
+  // 属性重做（12-08，外部意见、用户定按它做）：身体曲线改缓后物理不再压缩等级差，只看实际攻防。精神力百级后仍每十级十倍，精神的攻防项保留：
+  // 两边等级标准精神力之比 L 在攻防比里按 L^MENTAL_GAP_EXPONENT 计；同级 L=1 原样。生命伤害的量级不带这层压缩（mentalAttackScale）。
   // 魂力驱动保留、上限 1.85 → 1.5（95 级后魂力每级翻倍，两级就顶格）。
-  const DAMAGE_GAP_EXPONENT = 0.3, RESOURCE_DRIVE_CAP = 1.5;
+  const MENTAL_GAP_EXPONENT = 0.3, RESOURCE_DRIVE_CAP = 1.5;
   // 伤害总系数（Z46，11-28 用户「打 10～15 回合左右，拉锯战 20～30」）：攻防公式末尾的系数，默认 0.15（11-30 切，原 0.4）；LWCS_TUNE DAMAGE_SCALE 0.4 回旧。
   // 11-24 定：攻 ≥ 防用立方、攻 < 防不变（KA；trio-001 三对 96 局：敏攻挨打约强攻 2.9 倍，防御对强攻 41%）。
   const DAMAGE_CURVE_EXP = Number(root.__LWCS_TUNE__?.DAMAGE_CURVE_EXP ?? 3), MENTAL_DAMAGE_CURVE_EXP = Number(root.__LWCS_TUNE__?.MENTAL_DAMAGE_CURVE_EXP ?? 1);
   // 攻低于防（g < 1）那一侧另用 DAMAGE_CURVE_EXP_LOW（用户 11-24「防御系太强了……对强攻系胜率应该在4成左右」：对称立方让高防御一侧也受益）。默认同 DAMAGE_CURVE_EXP。
   const DAMAGE_CURVE_EXP_LOW = Number(root.__LWCS_TUNE__?.DAMAGE_CURVE_EXP_LOW ?? 1);
-  function levelScaleRatio(actor = {}, target = {}, damageClass = '') {
+  function levelScaleRatio(actor = {}, target = {}) {
     if (typeof root.__LWCS_GET_BASE_STATS__ !== 'function') return 1;
     const levelOf = unit => Number(unit?.属性?.等级 ?? unit?.等级 ?? unit?.level ?? 0);
     const own = levelOf(actor), their = levelOf(target);
     if (!(own > 0) || !(their > 0) || own === their) return 1;
-    const key = damageClass === 'MENTAL' ? 'men_max' : 'str';
-    const mine = Number(levelBaseStats(own)?.[key]), theirs = Number(levelBaseStats(their)?.[key]);
+    const mine = Number(levelBaseStats(own)?.men_max), theirs = Number(levelBaseStats(their)?.men_max);
     return mine > 0 && theirs > 0 ? mine / theirs : 1;
   }
 
@@ -7971,13 +8030,13 @@
     } else if (damageClass === 'TRUE') {
       total = attack * powerRatio * DAMAGE_FORMULA_SCALE;
     } else {
-      const effectiveAttack = attack * Math.pow(levelScaleRatio(attacker, target, damageClass), DAMAGE_GAP_EXPONENT - 1);
-      const gap = effectiveAttack / Math.max(1, defense);
+      const gapAttack = damageClass === 'MENTAL' ? attack * Math.pow(levelScaleRatio(attacker, target), MENTAL_GAP_EXPONENT - 1) : attack;
+      const gap = gapAttack / Math.max(1, defense);
       // 减伤曲线（DAMAGE_CURVE_EXP，用户 2026-11-24「敏攻受到的伤害还是太低了……3 倍左右更合理」）：g/(g+1) 防御再低也只到同攻防的 2 倍，
       // 改为 (g/(g+1))^k × 2^(k−1)——同攻防不变，防御的差别（含防御增益）放大。只作用于物理（防御）；精神伤害（精神力对精神力）另见 MENTAL_DAMAGE_CURVE_EXP。
       const curve = damageClass === 'MENTAL' ? MENTAL_DAMAGE_CURVE_EXP : gap < 1 ? DAMAGE_CURVE_EXP_LOW : DAMAGE_CURVE_EXP;
       const mitigation = curve === 1 ? gap / (gap + 1) : Math.pow(gap / (gap + 1), curve) * Math.pow(2, curve - 1);
-      total = effectiveAttack * (damageClass === 'MENTAL' ? mentalAttackScale(attacker, target, !itemBase) : 1) * powerRatio * mitigation * DAMAGE_FORMULA_SCALE * resourceDrive;
+      total = attack * (damageClass === 'MENTAL' ? mentalAttackScale(attacker, !itemBase) : 1) * powerRatio * mitigation * DAMAGE_FORMULA_SCALE * resourceDrive;
     }
     const actorMultiplier = actorProfile
       ? actorProfile.outgoingDamageMultiplier
@@ -8069,7 +8128,7 @@
     if (!['DECISION_VISIBLE', 'BELIEF', 'RUNTIME_ACTUAL'].includes(basisView)) {
       throw new Error(`DAMAGE_BASIS_VIEW_INVALID:${basisView || 'missing'}`);
     }
-    const formulaVersion = 'R9_DAMAGE_FORMULA_V5';
+    const formulaVersion = 'R9_DAMAGE_FORMULA_V6';
     const targetCoverage = calculateDamageTargetCoverage(effect, options?.targetCount);
     const actionEffectMultiplier = Math.max(0, Number(options?.actionDamageMultiplier ?? 1));
     const formula = calculateDamageFormula(
@@ -8191,7 +8250,7 @@
       if (!['DECISION_VISIBLE', 'BELIEF', 'RUNTIME_ACTUAL'].includes(String(basis.basisView || '').trim())) {
         throw new Error(`DAMAGE_BASIS_VIEW_INVALID:${String(basis.basisView || '')}`);
       }
-      if (basis.formulaVersion !== 'R9_DAMAGE_FORMULA_V5') {
+      if (basis.formulaVersion !== 'R9_DAMAGE_FORMULA_V6') {
         throw new Error(`DAMAGE_BASIS_FORMULA_VERSION_INVALID:${String(basis.formulaVersion || '')}`);
       }
       const operands = basis.operands;
@@ -28852,6 +28911,7 @@ function conditionSubject(condition = {}, actor = {}, target = {}, context = {})
     armourReleaseOptions,
     armourUnreleasedStates,
     wornArmourSight,
+    seenGearGains,
     spiritReleaseOptions,
     spiritUnreleasedStates,
     spiritUnreleased,
