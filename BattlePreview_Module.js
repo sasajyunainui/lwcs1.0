@@ -23898,7 +23898,8 @@ function conditionSubject(condition = {}, actor = {}, target = {}, context = {})
     const primarySuccessProbability = new Map();
     const primaryOutcomeKeyByTarget = new Map();
     const primaryOutcomeDistributionByTarget = new Map();
-    let actionDamageMultiplier = 1;
+    // 追上去打（对打完就走的来招，BattleDecision 应对候选带 chase）：伤害按追得上的期望份额打折。
+    let actionDamageMultiplier = declaration?.chase ? clamp(Number(declaration.chase.factor) || 0, 0, 1) : 1;
     if (String(declaration?.actionKind || '').trim().toUpperCase() === 'WITHDRAW') {
       const contest = buildWithdrawalContest(worldSnapshot, actor);
       ledger.addOutcome({
@@ -27243,9 +27244,16 @@ function conditionSubject(condition = {}, actor = {}, target = {}, context = {})
   const WITHDRAWAL_PARITY_RATIO = 1 / 1.08;
   const WITHDRAWAL_ODDS_STEEPNESS = 6.6;
   const WITHDRAWAL_MIN_SUCCESS = 0.03;
+  // 追得上追不上只比身体（用户 2026-12-08「就算精神力跟上了，速度跟不上的话怎么反击」）：敏捷与体力，减速 / 控制等状态照算；
+  // 精神力锁定与精神力余量只管闪避的较量（calculateReactionContest），不进追击、脱身追击与撤离。
+  function chasePressure(unit, stance) {
+    const own = unitOnce(unit, 'pressParts', pressurePartsOf);
+    return Math.max(0, own.agilityBreakdown.value * 0.72 * (0.75 + own.staminaRatio * 0.25) * pressureStance(stance) * own.reactionScale +
+      own.dodgeModifier + own.reactionModifier - own.hardControlPenalty);
+  }
   function estimateWithdrawal(actor = {}, pursuer = {}) {
-    const withdrawalScore = calculateWithdrawalPressure(actor, pursuer, 'WITHDRAW');
-    const pursuitScore = calculateWithdrawalPressure(pursuer, actor, 'PURSUIT');
+    const withdrawalScore = chasePressure(actor, 'WITHDRAW');
+    const pursuitScore = chasePressure(pursuer, 'PURSUIT');
     const ratio = withdrawalScore / Math.max(1, pursuitScore);
     const successProbability = !(ratio > 0) ? 0
       : Math.max(WITHDRAWAL_MIN_SUCCESS, 1 / (1 + Math.pow(WITHDRAWAL_PARITY_RATIO / ratio, WITHDRAWAL_ODDS_STEEPNESS)));
@@ -27349,17 +27357,7 @@ function conditionSubject(condition = {}, actor = {}, target = {}, context = {})
         // 但缠着它的人白打它一下（heldBy，BattleRuntime 按脱身追击结算）。
         const heldDelta = Number(withdrawalHolders(worldSnapshot, actorId, actorSide, left.unit).length > 0) - Number(withdrawalHolders(worldSnapshot, actorId, actorSide, right.unit).length > 0);
         if (heldDelta) return heldDelta;
-        const pressureDelta =
-          calculateWithdrawalPressure(
-            right.unit,
-            actor,
-            'PURSUIT',
-          ) -
-          calculateWithdrawalPressure(
-            left.unit,
-            actor,
-            'PURSUIT',
-          );
+        const pressureDelta = chasePressure(right.unit, 'PURSUIT') - chasePressure(left.unit, 'PURSUIT');
         return Math.abs(pressureDelta) > 1e-9
           ? pressureDelta
           : unitId(left.unit).localeCompare(unitId(right.unit));
