@@ -1,6 +1,6 @@
 /* 此文件由 Build_Runtime_Bundles.cjs 生成，禁止直接编辑。 */
 ;
-/* sources-sha256: MVU_Skill_Runtime.js:4dfe5bead895c8b65a4a7306f00747ea4cec44ef91b2772e3165f39fc89afaa8|MVU_Schema_Runtime.js:a5f4fdc0ab9f7f335f7e603006f6d4f4305bfe5d8c6e3f4f84c832e7ba4d0601|BattlePreview_Module.js:13e01f842b88e2af742d97491856f40b1d7184ad93afeb5e57a23b07b94c311a|BehaviorDecisionPipeline_Module.js:c5bf45e392869a6ab1e0f7c46d9b3277f1517f3e7f090e7fdd8f58a360cb47f7|BattleDecision_Module.js:548604822f8812320d3c96db5365f844134ae20aa83c0422edbec00026d4b1f9|BattleRuntime_Module.js:18f88378bec827792745d89bd943bfbdd3cd4a27922b01d3dc970735ec942643 */
+/* sources-sha256: MVU_Skill_Runtime.js:4dfe5bead895c8b65a4a7306f00747ea4cec44ef91b2772e3165f39fc89afaa8|MVU_Schema_Runtime.js:a5f4fdc0ab9f7f335f7e603006f6d4f4305bfe5d8c6e3f4f84c832e7ba4d0601|BattlePreview_Module.js:104c61f89db1c68e012983b7b1c3cc89c81b4007e92e05349819988a7c319fc3|BehaviorDecisionPipeline_Module.js:c5bf45e392869a6ab1e0f7c46d9b3277f1517f3e7f090e7fdd8f58a360cb47f7|BattleDecision_Module.js:62099fd9a3c68176e7c03f13cb9f48705f18858b36365f1b048857a8436afded|BattleRuntime_Module.js:c46f4006562553b976044abdfaf2a4f40960427af41f14920e2d97eeadaa249b */
 ;
 /* source: MVU_Skill_Runtime.js */
 // 从 MVU.js 机械拆分：技能机制注册表、技能生成、COST、预算、技能编译、基础属性与派生结算。
@@ -49299,6 +49299,14 @@ function conditionSubject(condition = {}, actor = {}, target = {}, context = {})
       描述: '魂力耗尽，武魂附体撑不住：防御减半，力量、敏捷降两成，防御时轻招也挡不干净；魂力回上来解除', 面板修改比例: { ...SOUL_EXHAUST_PANEL }, 面板固定修正: {} };
   }
   // The release the unit may declare now (BattleDecision): its 武魂 still unreleased.
+  // 逼出武魂（用户 2026-12-08「应该是不开武魂会受伤（掉血）才开」）：胜负条件里点名要逼的人，没开时应对 / 反击 / 协助 / 合力
+  // 都不顺带开；打中且按没开算会掉血时才开（BattleRuntime 结算伤害处），自己要开随时可以。
+  function spiritHeldBack(worldSnapshot = {}, unit = {}) {
+    if (!worldSnapshot?.胜负条件 || !spiritUnreleased(unit)) return false;
+    const objectives = normalizeBattleObjectives(worldSnapshot.胜负条件, worldSnapshot), id = unitId(unit);
+    return [...(objectives.victory?.conditions || []), ...(objectives.defeat?.conditions || [])].some(condition =>
+      condition.type === 'SPIRIT_RELEASED' && objectiveUnits(worldSnapshot, condition).some(entry => unitId(entry?.unit || entry) === id));
+  }
   function spiritReleaseOptions(unit = {}) {
     if (!spiritUnreleased(unit)) return [];
     return [{ slot: '武魂', name: '开武魂', windup: 0,
@@ -67422,6 +67430,7 @@ function conditionSubject(condition = {}, actor = {}, target = {}, context = {})
     spiritReleaseOptions,
     spiritUnreleasedStates,
     spiritUnreleased,
+    spiritHeldBack,
     spiritBlocksSkill,
     engagementTerms,
     suppressionStates,
@@ -77239,7 +77248,7 @@ function conditionSubject(condition = {}, actor = {}, target = {}, context = {})
       : /辅助|治疗|食物/.test(system) ? { str: 0.78, def: 0.9, agi: 0.95 } : { str: 1.08, def: 1, agi: 0.96 };
   // 应对时顺带开武魂（用户 2026-11-17）: an enemy with its 武魂 unreleased and not hidden releases it as it answers a move
   // (BattleRuntime releaseSpiritInPlace), so a move on it is valued against it released.
-  const spiritOpensOnAnswer = unit => !!preview.spiritUnreleased?.(unit) && unit?.__battleRuntime?.spiritHidden !== true;
+  const spiritOpensOnAnswer = (unit, world) => !!preview.spiritUnreleased?.(unit) && unit?.__battleRuntime?.spiritHidden !== true && !preview.spiritHeldBack?.(world, unit);
   function skillObservationClass(skill = {}) {
     if (String(skill?.承载方式 || '').trim() === '造物承载') return '造物';
     const effect = preview.collectEffects(skill)[0];
@@ -77429,12 +77438,12 @@ function conditionSubject(condition = {}, actor = {}, target = {}, context = {})
         // games); released, 0.47. The actor itself stays as it is: releasing is one of its own candidates.
         // 画成已开时把拿掉的「武魂未释放」原样留在 __武魂按已开（公开：有没有开武魂人人看得见）——这回合被控 / 不能应对的人挨打时开不了
         //   （应对时才顺带开），实际按没开的面板挨；决策方要按它算这一下（SPIRIT 余项，12-06）。
-        if (sideOf(worldSnapshot, sourceUnit) === actorSide && preview.unitId(sourceUnit) !== preview.unitId(sourceActor) && spiritOpensOnAnswer(sourceUnit)) {
+        if (sideOf(worldSnapshot, sourceUnit) === actorSide && preview.unitId(sourceUnit) !== preview.unitId(sourceActor) && spiritOpensOnAnswer(sourceUnit, worldSnapshot)) {
           unit.__武魂按已开 = cloneValue(unit.状态效果[preview.SPIRIT_UNRELEASED_KEY]);
           delete unit.状态效果[preview.SPIRIT_UNRELEASED_KEY];
           unit.final = { ...(unit.final || {}), ...preview.buildNumericCombatStats(unit, Number(worldSnapshot?.当前世界tick ?? worldSnapshot?.当前tick ?? 0)) };
         }
-        if (sideOf(worldSnapshot, sourceUnit) !== actorSide && spiritOpensOnAnswer(sourceUnit)) {
+        if (sideOf(worldSnapshot, sourceUnit) !== actorSide && spiritOpensOnAnswer(sourceUnit, worldSnapshot)) {
           unit.__武魂按已开 = cloneValue(unit.状态效果[preview.SPIRIT_UNRELEASED_KEY]);
           delete unit.状态效果[preview.SPIRIT_UNRELEASED_KEY];
           unit.final = { ...(unit.final || {}), ...preview.buildNumericCombatStats(unit, Number(worldSnapshot?.当前世界tick ?? worldSnapshot?.当前tick ?? 0)) };
@@ -77522,11 +77531,13 @@ function conditionSubject(condition = {}, actor = {}, target = {}, context = {})
       const staminaMax = toward(baseStats.vit_max * typical.vit_max, bareMax('体力'));
       // 应对时顺带开武魂: an enemy that has not hidden its 武魂 meets a move released (spiritOpensOnAnswer).
       const sustainKeys = new Map(); // 维持中的状态：真实键 / 状态编号 → 画面里的键，维持载体的指向照它换
-      const states = Object.fromEntries((beliefUnit.visibleStates || []).filter(state => !(String(state?.name || '').trim() === '武魂未释放' && spiritOpensOnAnswer(sourceUnit))).map((state, index) => {
-        const pictureKey = `visible:${id}:${index}`;
+      const states = Object.fromEntries((beliefUnit.visibleStates || []).filter(state => !(String(state?.name || '').trim() === '武魂未释放' && spiritOpensOnAnswer(sourceUnit, worldSnapshot))).map((state, index) => {
+        // 「武魂未释放」要沿用规则认的键名（preview spiritUnreleased 按键判）：换了键，没开的对手会被读成已开。
+        const pictureKey = String(state?.name || '').trim() === '武魂未释放' ? preview.SPIRIT_UNRELEASED_KEY : `visible:${id}:${index}`;
         if (state?.sustainKey) [state.sustainKey, state.sustainId].filter(Boolean).forEach(real => sustainKeys.set(real, pictureKey));
         return [pictureKey, {
         状态: String(state?.name || '').trim(),
+        ...(pictureKey === preview.SPIRIT_UNRELEASED_KEY ? { __武魂未释放: true } : {}),
         duration: Math.max(0, Number(state?.duration || 0)),
         类型: String(state?.type || '').trim(),
         战斗效果: cloneValue(state?.combatEffect || {}),
@@ -77618,7 +77629,7 @@ function conditionSubject(condition = {}, actor = {}, target = {}, context = {})
         ...(() => { const sealable = preview.sealableEquipment(sourceUnit); return Object.keys(sealable).length ? { __可封装备: sealable } : {}; })(),
         状态效果: states,
         // 画成已开时拿掉的那条看得见的「武魂未释放」（名字、面板减半比例照 visibleStates）留在 __武魂按已开：这回合被控 / 不能应对的人开不了（SPIRIT 余项，12-06）。
-        ...(spiritOpensOnAnswer(sourceUnit) ? (() => { const vs = (beliefUnit.visibleStates || []).find(state => String(state?.name || '').trim() === '武魂未释放'); return vs ? { __武魂按已开: {
+        ...(spiritOpensOnAnswer(sourceUnit, worldSnapshot) ? (() => { const vs = (beliefUnit.visibleStates || []).find(state => String(state?.name || '').trim() === '武魂未释放'); return vs ? { __武魂按已开: {
           状态: '武魂未释放', 状态名称: '武魂未释放', 类型: String(vs?.type || '').trim(), duration: Math.max(0, Number(vs?.duration || 0)), 持续回合: Math.max(0, Number(vs?.duration || 0)),
           面板修改比例: cloneValue(vs?.panelRatios || {}), 面板固定修正: cloneValue(vs?.panelFixed || {}), __武魂未释放: true } } : {}; })() : {}),
         // 召唤物会哪一招看系别就知道（Z73）；其余人的技能列表看不见。
@@ -111446,7 +111457,8 @@ function conditionSubject(condition = {}, actor = {}, target = {}, context = {})
       // 先开武魂再出（Z31 C，BattleDecision r20Shadow）：决策推演先开更好时声明带 releaseSpirit，出手前就地开武魂（零前摇、不占行动）。
       // 任何时点开武魂（用户 12-05）：反击 / 协助 / 应对出手同样顺带开（同应对节点的规矩，选了隐藏的不开；已开的 releaseSpiritInPlace 不重复）。
       if (previewRuntime.spiritUnreleased?.(actor) && (actionRole === 'ACTIVE' ? declaration?.releaseSpirit === true
-        : ['COUNTER', 'ASSIST', 'REACTION'].includes(String(actionRole || '').toUpperCase()) && actor.__battleRuntime?.spiritHidden !== true)) {
+        : ['COUNTER', 'ASSIST', 'REACTION'].includes(String(actionRole || '').toUpperCase()) && actor.__battleRuntime?.spiritHidden !== true
+          && (!previewRuntime.spiritHeldBack(combatData, actor) || previewRuntime.spiritBlocksSkill(actor, declaration?.skill) === true))) {
         const releaseFact = releaseSpiritInPlace(combatData, actor, { actionType: 'EQUIP', actorControl, actionRole, actionId: actionEvent.actionId, chainNodeId: actionEvent.chainNodeId });
         if (releaseFact) facts.push(releaseFact);
       }
@@ -112764,7 +112776,7 @@ function conditionSubject(condition = {}, actor = {}, target = {}, context = {})
             Math.min(1, Number(reaction?.damageMultiplier ?? 1)),
           );
           const actualSnapshotRevision = `runtime:${String(actionEvent?.actionId || '').trim()}`;
-          const actualDamageBasis = previewRuntime.buildDamageBasis(
+          const buildActualBasis = () => previewRuntime.buildDamageBasis(
             declaration?.skill && typeof declaration.skill === 'object'
               ? { ...effect, 技能: declaration.skill }
               : effect,
@@ -112784,6 +112796,7 @@ function conditionSubject(condition = {}, actor = {}, target = {}, context = {})
               captureModifierAttribution: true,
             },
           );
+          const actualDamageBasis = buildActualBasis();
           previewRuntime.assertDamageBasis(actualDamageBasis, {
             basisView: 'RUNTIME_ACTUAL',
             actorId: previewRuntime.unitId(actor),
@@ -112805,11 +112818,11 @@ function conditionSubject(condition = {}, actor = {}, target = {}, context = {})
             identity: actualDamageBasisMetadata.identity,
             publicOperands: actualDamageBasisMetadata.publicOperands,
           });
-          const totalDamage = Math.max(
+          let totalDamage = Math.max(
             0,
             Number(actualDamageBasis.operands.rawDamage || 0),
           );
-          const segmentDamage = totalDamage / segments;
+          let segmentDamage = totalDamage / segments;
           const segmentDamageBeforeReaction = previewRuntime.calculateSettledSegmentDamage(totalDamage, segments, 1, previewRuntime.readHpMax(target));
           const hitProbability = Math.max(0, Math.min(1, previewRuntime.estimateHitProbability(actor, target, effect, null, null, resolvedTargets.length,
             { initiative: actionRole === 'ACTIVE' })));
@@ -112957,6 +112970,14 @@ function conditionSubject(condition = {}, actor = {}, target = {}, context = {})
             const lifeFloor = protectedBattle
               ? previewRuntime.calculateNonlethalHpFloor(combatData, target, { mode: battleMode, objectives: combatData?.胜负条件 || {} })
               : 0;
+            // 逼出武魂（BattlePreview spiritHeldBack）：打中、按没开算过了抹零和护盾还会掉血，才在这一下之前开，按开了之后结算。
+            if (previewRuntime.spiritHeldBack(combatData, target)
+              && previewRuntime.calculateSettledSegmentDamage(totalDamage, segments, reactionDamageMultiplier, previewRuntime.readHpMax(target)) > threatShield) {
+              const forcedRelease = releaseSpiritInPlace(combatData, target, { actionRole: 'REACTION', actionType: 'EQUIP', actionId: actionEvent.actionId, chainNodeId: actionEvent.chainNodeId });
+              if (forcedRelease) facts.push(forcedRelease);
+              totalDamage = Math.max(0, Number(buildActualBasis().operands.rawDamage || 0));
+              segmentDamage = totalDamage / segments;
+            }
             const plainSegmentDamage = previewRuntime.calculateSettledSegmentDamage(totalDamage, segments, reactionDamageMultiplier, previewRuntime.readHpMax(target));
             const threatDamage = refereeHitScale === 1 ? plainSegmentDamage : Math.floor(plainSegmentDamage * refereeHitScale);
             const alreadyOut = !!String(target?.__战斗失能原因 || '').trim();
@@ -115757,7 +115778,7 @@ function conditionSubject(condition = {}, actor = {}, target = {}, context = {})
     // 多人合力对轰（Z46-合力）：目标在时限内对轰单体来招时，决策层挑同时出招的队友；有人计入（出力 ≥ 来招 15%、人数上限内）就按合力结算。
     const jointPicked = mode === 'CLASH' && input?.intercept !== true && clashInTime && clash ? chooseStructuredClashJoiners(combatData, sourceActor, incomingDeclaration, reactor, declaration) : [];
     // 任何时点开武魂（用户 12-05）：合力对轰加入者照应对的规矩顺带开（零前摇、不占行动；选了隐藏的不开），再算合力结果。
-    for (const entry of jointPicked) if (entry?.unit && entry.unit.__battleRuntime?.spiritHidden !== true) releaseSpiritInPlace(combatData, entry.unit, { actionRole: 'REACTION', actionType: 'EQUIP' });
+    for (const entry of jointPicked) if (entry?.unit && entry.unit.__battleRuntime?.spiritHidden !== true && !previewRuntime.spiritHeldBack(combatData, entry.unit)) releaseSpiritInPlace(combatData, entry.unit, { actionRole: 'REACTION', actionType: 'EQUIP' });
     const joint = jointPicked.length ? previewRuntime.jointClashOutcome(reactor, declaration, jointPicked, sourceActor, incomingDeclaration, combatData) : null;
     const jointOn = !!joint && joint.joiners.some(row => row.counted);
     const reactorOut = jointOn ? joint.reactor.outScale : clash?.outScale;
@@ -119758,7 +119779,7 @@ function conditionSubject(condition = {}, actor = {}, target = {}, context = {})
               // spent, no windup — and meets the move at full panel. __battleRuntime.spiritHidden keeps it hidden (信息模型 0b
               // decides when hiding the look is worth the halving).
               const reactionResume = resumed ? fork.reactionResume : null;
-              if (!reactionResume && actor.__battleRuntime?.spiritHidden !== true) releaseSpiritInPlace(combatData, actor, { actionRole: 'REACTION', actionType: 'EQUIP' });
+              if (!reactionResume && actor.__battleRuntime?.spiritHidden !== true && !previewRuntime.spiritHeldBack(combatData, actor)) releaseSpiritInPlace(combatData, actor, { actionRole: 'REACTION', actionType: 'EQUIP' });
               const reactionTargetId = String(node?.state?.targetId || actorId).trim();
               const summonGuard = node?.state?.summonGuard === true && !!actor?.召唤键;
               const sourceActorId = previewRuntime.unitId(sourceActor);
