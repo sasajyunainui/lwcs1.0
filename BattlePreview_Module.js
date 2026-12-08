@@ -13493,6 +13493,15 @@ function conditionSubject(condition = {}, actor = {}, target = {}, context = {})
         : stateModifierSource(unit,surchargeSource[0],surchargeSource[1],'ACTOR',['SKILL_COST_SETTLEMENT']);
       modifierAttribution.push(Object.freeze({...source,settlement:'消耗',multiplier:1+costSurcharge,linked:!surchargeTied&&!!source.applicationId}));
     }
+    // 按身上状态改写过一遍的技能带 __settledModifiers（下面打）。蓄力存下的招、佯装攥着的招放出来时会再走到这里，不能乘第二遍——否则每过一手
+    // 消耗、威力、前摇各再乘一次（12-08：蓄力迎击连乘四次，消耗到上限的 167%，整场中断；蓄满释放按两遍倍率扣费）。只取归因的读法照给。
+    if (skill?.__settledModifiers === true && options?.attributionOnly !== true) {
+      skillEffectMultiplier = 1;
+      costMultiplier = 1;
+      windupMultiplier = 1;
+      costDelta = 0;
+      windupDelta = 0;
+    }
     if (
       Math.abs(skillEffectMultiplier - 1) <= 1e-12 &&
       Math.abs(costMultiplier - 1) <= 1e-12 &&
@@ -13567,6 +13576,9 @@ function conditionSubject(condition = {}, actor = {}, target = {}, context = {})
       effectiveSkill._效果数组 = [...effectiveSkill._效果数组, { 原型: '资源变化', 目标: '自身', 资源: '生命',
         数值: `-${Number((castBacklash * 100).toFixed(4))}%`, 持续回合: 0, __施技反噬: true }];
     }
+    // 只附了反噬的不打记号（反噬那条自己认重复）。
+    if (Math.abs(skillEffectMultiplier - 1) > 1e-12 || Math.abs(costMultiplier - 1) > 1e-12 ||
+      Math.abs(windupMultiplier - 1) > 1e-12 || costDelta !== 0 || windupDelta !== 0) effectiveSkill.__settledModifiers = true;
     if (settledKey) {
       let byKey = settledSkills.get(skill);
       if (!byKey) settledSkills.set(skill, byKey = new Map());
