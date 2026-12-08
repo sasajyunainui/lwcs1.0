@@ -1875,12 +1875,16 @@
     return key === 'men' ? MAX_GAIN_RESOURCES.精神力 : key === 'vit' ? MAX_GAIN_RESOURCES.体力 : MAX_GAIN_RESOURCES.魂力;
   }
   // 一种资源的上限变化落到当前值上。返回记账的变化量。
+  // 记账可以是负的：斗铠 / 机甲没释放（或换下）把上限压到本体以下时，当前值同样按比例缩，不然装备那份成了看不见的备用量，受过伤的人
+  // 读出来是满的。别的压低上限的状态照旧只截断。
+  const armourCutsMaxima = unit => Object.values(unit?.状态效果 || {}).some(state =>
+    state && (state.__装备未释放 || state.__换下槽位 === '斗铠' || state.__换下槽位 === '机甲'));
   function syncResourceMaxGain(unit = null, resource = 'HP', { credit = true } = {}) {
     if (!unit || typeof unit !== 'object' || Object.isFrozen(unit)) return 0;
     const spec = maxGainResourceOf(resource);
     const base = spec.base(unit), maximum = spec.maximum(unit);
-    const bonus = Math.max(0, maximum - base);
-    const credited = Math.max(0, Number(unit[spec.ledgerKey] || 0));
+    const bonus = maximum > base || armourCutsMaxima(unit) ? maximum - base : 0;
+    const credited = Number(unit[spec.ledgerKey] || 0);
     if (bonus === credited) return 0;
     if (credit) {
       const previousMax = base + credited;
@@ -1888,7 +1892,7 @@
       // 升高、回落都按比例（11-18 用户选方案 1）。
       spec.write(unit, scaleToMaximum(current, previousMax, maximum));
     }
-    if (bonus > 0) unit[spec.ledgerKey] = bonus;
+    if (bonus !== 0) unit[spec.ledgerKey] = bonus;
     else delete unit[spec.ledgerKey];
     return bonus - credited;
   }
@@ -1924,8 +1928,10 @@
   function persistedResourceValue(unit = {}, resource = 'HP') {
     if (!unit || typeof unit !== 'object') return null;
     const spec = maxGainResourceOf(resource);
-    const base = spec.base(unit), maximum = spec.maximum(unit);
-    if (!(maximum > base)) return null;
+    const base = spec.base(unit), credited = Number(unit[spec.ledgerKey] || 0);
+    // 记账为负（斗铠 / 机甲没释放）：当前值是按压低后的上限记的，照样折回本体。
+    const maximum = credited < 0 ? base + credited : spec.maximum(unit);
+    if (!(maximum > base || credited < 0)) return null;
     return Math.min(base, scaleToMaximum(spec.current(unit), maximum, base));
   }
 
@@ -11182,6 +11188,12 @@ function conditionSubject(condition = {}, actor = {}, target = {}, context = {})
     for (const [label, key] of EQUIPMENT_SEAL_STATS) {
       const value = Number(bonus?.[label]);
       if (value > 0) panel[key] = value;
+    }
+    // 斗铠 / 机甲没释放（或换下）时魂力、体力、生命上限也不给（用户 2026-12-08「没释放当然不能给」）；封禁走 EQUIPMENT_SEAL_STATS，仍不动上限。
+    if (slot === '斗铠' || slot === '机甲') {
+      const soul = Number(bonus?.魂力上限), stamina = Number(bonus?.体力上限);
+      if (soul > 0) panel.sp_max = soul;
+      if (stamina > 0) { panel.vit_max = stamina; panel.hp_max = stamina; }
     }
     return panel;
   }

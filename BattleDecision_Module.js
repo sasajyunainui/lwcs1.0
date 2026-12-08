@@ -1986,7 +1986,9 @@
       const systemScale = systemCalib ? { str: 1, def: 1, agi: 1 } : Object.fromEntries(['str', 'def', 'agi'].map(key => [key, blend(name => systemPanelScale(name)[key], systemBelief)]));
       const typicalAttack = blend(name => typicalAttackRatio(perceivedLevel, name), systemBelief);
       const typical = systemCalib ? Object.fromEntries(TYPICAL_SYSTEM_STAT_KEYS.map(key => [key, blend(name => typicalSystemStat(perceivedLevel, name)[key], systemBelief)])) : typicalStatRatio(perceivedLevel);
-      const hpMax = toward(baseStats.vit_max * typical.hp_max, preview.readHpMax(sourceUnit));
+      // 斗铠 / 机甲给的生命上限同样先扣掉、再加回看得见那几件（真值按不带装备释放 / 未释放状态读）。
+      const unarmoured = { ...sourceUnit, 状态效果: Object.fromEntries(Object.entries(sourceUnit?.状态效果 || {}).filter(([, state]) => !state?.__装备未释放 && !state?.__装备释放)) };
+      const hpMax = toward(baseStats.vit_max * typical.hp_max, bareTruth('hp_max', preview.readHpMax(unarmoured))) + gear('hp_max');
       const hp = hpMax * clamp(beliefUnit.hpRatio ?? 1, 0, 1);
       const resourceRatios = beliefUnit.resources || {};
       // An enemy's resources are not public: each is taken as the deciding unit's own share of it (both sides start a
@@ -2009,9 +2011,9 @@
         return senses && Number.isFinite(truth) ? truth : toward(start, truth); };
       // 资源上限的真值按不带状态的底子读：readResourceMax 含状态面板修正，看得见的状态在画面单位上会再算一次。
       const stateless = { ...sourceUnit, 状态效果: {} }, bareMax = resource => preview.readResourceMax(stateless, resource);
-      const soulMax = toward(baseStats.sp_max * typical.sp_max, bareMax('魂力'));
+      const soulMax = toward(baseStats.sp_max * typical.sp_max, bareTruth('sp_max', bareMax('魂力'))) + gear('sp_max');
       const spiritMax = toward(baseStats.men_max * typical.men_max * shapeOf('men_max'), bareTruth('men_max', bareMax('精神力'))) + gear('men_max');
-      const staminaMax = toward(baseStats.vit_max * typical.vit_max, bareMax('体力'));
+      const staminaMax = toward(baseStats.vit_max * typical.vit_max, bareTruth('vit_max', bareMax('体力'))) + gear('vit_max');
       // 应对时顺带开武魂: an enemy that has not hidden its 武魂 meets a move released (spiritOpensOnAnswer).
       const sustainKeys = new Map(); // 维持中的状态：真实键 / 状态编号 → 画面里的键，维持载体的指向照它换
       const states = Object.fromEntries((beliefUnit.visibleStates || []).filter(state => !(String(state?.name || '').trim() === '武魂未释放' && spiritOpensOnAnswer(sourceUnit, worldSnapshot))).map((state, index) => {
