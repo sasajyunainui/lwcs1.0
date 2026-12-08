@@ -1,6 +1,6 @@
 /* 此文件由 Build_Runtime_Bundles.cjs 生成，禁止直接编辑。 */
 ;
-/* sources-sha256: LWCS_Location_Path.js:d483d4dfbbe0ae338fc379acba9fb7b6a2cdeedb16573650dd58930ab08dd205|LWCS_Message_Semantics.js:e5f1994102ba6f4952bcb26b7738625c71017973f2394702fc741fcb512c074a|LWCS_Host_Compatibility.js:79f8a996a913b1ebd6f50fdbd3e11653e67142c69ddfda4e46f8ac55b7e8a608|LWCS_TT_AutoUpdate_Debug.js:eac053d8254946452ab7dd84782ebd3ef6051da9fdd2cbcff5318e5d22f8847e|LWCS_Database_Adapter.js:bd356163d184e6a6190653498cdc4e7f869cc218300cda0b611dfd26ec3c572a|mvu_logic_bridge.js:83935194f91e7e44e4fadf3e67b5cfeb869ec6758a87af9a99d18aee079ea819|cockpit/designer-model.js:09c05123dece0cb7693eb567a26e8f0355e684bee918995e2fc989c78e80f112|cockpit/locations.js:643eb8e5b8825c411b5467585e53e126be2f27cd4bf7ce247fe292a085a1ccf7|cockpit/cockpit.js:3918de44bc55238469a281fd0110d658159a97e0dc087f0e5f13c614b414d141|cockpit/pages-role.js:27bf5ed939a8ef0de80a10bb5a6c2114c41cd6f6ce0d8344d37fbfec3b95a0eb|cockpit/designer-sim.js:17f7d4c4048c846074f0ef7c06050b2addd43616466175bd38c370bc00c8dde4|cockpit/designer-ui.js:3186f2fe7ee869fba3ae8c23982d2557a0128152974a1f2763b82690b6be954b|cockpit/pages-ability.js:ea8009c57ae78294a2cd950b702533ac77b0f0c0c8979f0628ac07cf2dcfd710|cockpit/pages-supplies.js:4a0c021d1c0b4e4038dafb49ce66259c6d7230e0ba28cadbb23f833d01b7dfd5|cockpit/pages-map.js:af5f7b677e110ae261456d28dada635e23967a18104ea09ee189bc2961ba44d0|cockpit/pages-world.js:14f0089a4d639c1aa625e70295bd5fba84299910f5f7cfe26747547d47adac82|cockpit/pages-terminal.js:8aabecf5ea039b0619e36c13bbb6f2b7b2053e8d730c69cf90b8ff1f6adb6af1|TradeUI_Module.js:c0421946e544aa53bc6035e4787ae28e391fa0281d47dd971eb0fb8a879ede74|ProfessionUI_Module.js:ba25aa1b65bb9da7020e3730ee57b7ecb92d06cdad338293cb5cb43ccb541afa|CompetitionPrivilegeUI_Module.js:8f21922d81f3b5b5de09a7e109ed8ad2978495b3910d5a2fb57274736174eca2|BattlePreview_Module.js:06dc9a561a9bff1d23aa8f214e2c0b610d16330a3786286a8ee6cb801b371f26|BehaviorDecisionPipeline_Module.js:c5bf45e392869a6ab1e0f7c46d9b3277f1517f3e7f090e7fdd8f58a360cb47f7|BattleDecision_Module.js:bcbe7e0f965cb6998c3b4b4e6f3d4bcf1b69a1a2e192253382c51e4b9d9b4929|BattleRuntime_Module.js:ccb953f9d33060dd91abd40ad104514256e315ccab67bd2ebab48107fdab5539|BattleReport_Module.js:71fac1cb0cf7e82b5c61dd46c5fe2740d34271b2298e1834fde1acca8c4b7f98|BattleUI_Module.js:6d0cf767e14cc08a9177510eeee186fb053a7655fff5d06eaac145b736e5b889|Database_Module.js:8d26f2b0aa9d71f29415d5e2b75dce414eeadb9918d10e36db49d54d6829f60f */
+/* sources-sha256: LWCS_Location_Path.js:d483d4dfbbe0ae338fc379acba9fb7b6a2cdeedb16573650dd58930ab08dd205|LWCS_Message_Semantics.js:e5f1994102ba6f4952bcb26b7738625c71017973f2394702fc741fcb512c074a|LWCS_Host_Compatibility.js:79f8a996a913b1ebd6f50fdbd3e11653e67142c69ddfda4e46f8ac55b7e8a608|LWCS_TT_AutoUpdate_Debug.js:eac053d8254946452ab7dd84782ebd3ef6051da9fdd2cbcff5318e5d22f8847e|LWCS_Database_Adapter.js:bd356163d184e6a6190653498cdc4e7f869cc218300cda0b611dfd26ec3c572a|mvu_logic_bridge.js:83935194f91e7e44e4fadf3e67b5cfeb869ec6758a87af9a99d18aee079ea819|cockpit/designer-model.js:09c05123dece0cb7693eb567a26e8f0355e684bee918995e2fc989c78e80f112|cockpit/locations.js:643eb8e5b8825c411b5467585e53e126be2f27cd4bf7ce247fe292a085a1ccf7|cockpit/cockpit.js:3918de44bc55238469a281fd0110d658159a97e0dc087f0e5f13c614b414d141|cockpit/pages-role.js:27bf5ed939a8ef0de80a10bb5a6c2114c41cd6f6ce0d8344d37fbfec3b95a0eb|cockpit/designer-sim.js:17f7d4c4048c846074f0ef7c06050b2addd43616466175bd38c370bc00c8dde4|cockpit/designer-ui.js:3186f2fe7ee869fba3ae8c23982d2557a0128152974a1f2763b82690b6be954b|cockpit/pages-ability.js:ea8009c57ae78294a2cd950b702533ac77b0f0c0c8979f0628ac07cf2dcfd710|cockpit/pages-supplies.js:4a0c021d1c0b4e4038dafb49ce66259c6d7230e0ba28cadbb23f833d01b7dfd5|cockpit/pages-map.js:af5f7b677e110ae261456d28dada635e23967a18104ea09ee189bc2961ba44d0|cockpit/pages-world.js:14f0089a4d639c1aa625e70295bd5fba84299910f5f7cfe26747547d47adac82|cockpit/pages-terminal.js:8aabecf5ea039b0619e36c13bbb6f2b7b2053e8d730c69cf90b8ff1f6adb6af1|TradeUI_Module.js:c0421946e544aa53bc6035e4787ae28e391fa0281d47dd971eb0fb8a879ede74|ProfessionUI_Module.js:ba25aa1b65bb9da7020e3730ee57b7ecb92d06cdad338293cb5cb43ccb541afa|CompetitionPrivilegeUI_Module.js:8f21922d81f3b5b5de09a7e109ed8ad2978495b3910d5a2fb57274736174eca2|BattlePreview_Module.js:81727031cc681a35c92d6841343801f10c4a9dedc8668a4370d062bb0f81c8ad|BehaviorDecisionPipeline_Module.js:c5bf45e392869a6ab1e0f7c46d9b3277f1517f3e7f090e7fdd8f58a360cb47f7|BattleDecision_Module.js:d6f0cf58068b5d3157c9275bdf4973a9e90723968024a6a2a8b515779716c52e|BattleRuntime_Module.js:78da73f05dd124c5b73fae0ff8a6a1a12f4701f60e6a67cebf54227ce3b1da13|BattleReport_Module.js:71fac1cb0cf7e82b5c61dd46c5fe2740d34271b2298e1834fde1acca8c4b7f98|BattleUI_Module.js:6d0cf767e14cc08a9177510eeee186fb053a7655fff5d06eaac145b736e5b889|Database_Module.js:8d26f2b0aa9d71f29415d5e2b75dce414eeadb9918d10e36db49d54d6829f60f */
 ;
 /* source: LWCS_Location_Path.js */
 /* LWCS 地点路径：存档地点树的共用解析（交易模块、桥接、座舱共用） */
@@ -69972,6 +69972,27 @@ window.mountProfessionUI = function(containerElement, snapshot, options = {}) {
     return Math.max(1, Math.round(positiveDamage / segmentCount * multiplier));
   }
 
+  // 没破防不挂（用户 2026-12-08「没破防时不挂」）：主效果是伤害的招（效果表里第一条打向敌人的是伤害；伤害前先结算的「机制抹消」不算），
+  // 对某个目标整招伤害被抹零时，这招里其余打在他身上的效果一律不生效；给自己 / 队友的照常。主效果是控制 / 减益的招不受影响。
+  function damageLedEffect(effects = []) {
+    const lead = (Array.isArray(effects) ? effects : []).find(effect => {
+      const prototype = String(effect?.原型 || '').trim();
+      return prototype && prototype !== '机制抹消' && !effectTargetsAllies(effect);
+    });
+    return String(lead?.原型 || '').trim() === '伤害结算' ? lead : null;
+  }
+  // 估值侧（旧 AI、新核心）按公式判这一招对他破不破得了防；结算和预演按自己算出来的实际伤害判，不走这里。
+  function attackUnpenetrated(actor = {}, target = {}, effects = [], options = {}) {
+    const lead = damageLedEffect(effects);
+    return !!lead && damageNegligible(calculateBaseDamage(lead, actor, target, null, { resourceDriveEnabled: lead.基础动作 !== '普攻', ...options }), readHpMax(target));
+  }
+  // 预演投影里记「这一招没破他防的目标」（unpenetrated：这一招的集合，不以伤害为主的招传 null）。
+  function noteUnpenetrated(unpenetrated, actor, target, effect, amount) {
+    if (!unpenetrated || unitId(target) === unitId(actor) || effectTargetsAllies(effect)) return;
+    if (damageNegligible(amount, readHpMax(target))) unpenetrated.add(unitId(target));
+    else unpenetrated.delete(unitId(target));
+  }
+
   function hasDamageRevival(unit = {}, newAction = false) {
     return (newAction || unit.__本阶段已触发复活 !== true) && (Object.values(unit.状态效果 || {}).some(state => Number(state?.战斗效果?.revive_count || 0) > 0) ||
       Boolean(findPassiveReviveCandidate(unit)));
@@ -77694,6 +77715,11 @@ function conditionSubject(condition = {}, actor = {}, target = {}, context = {})
 
   function applyEffect(effect, targets, overlay, ledger, context, depth) {
     if (depth > MAX_RECURSION_DEPTH) throw new Error('battle_preview_recursion_depth_exceeded');
+    // 没破防不挂（damageLedEffect）
+    if (context?.unpenetratedTargetIds?.size && !effect?.条件分支?.length && String(effect?.原型 || '').trim() !== '伤害结算') {
+      targets = targets.filter(target => !context.unpenetratedTargetIds.has(unitId(target)));
+      if (!targets.length) return;
+    }
     if (
       context?.conditionalPlanResolved !== true &&
       (Array.isArray(effect?.条件分支) && effect.条件分支.length || effectResolvesPerTarget(effect))
@@ -78188,6 +78214,7 @@ function conditionSubject(condition = {}, actor = {}, target = {}, context = {})
             reactionDamageMultiplier * environmentDamageMultiplier,
             readHpMax(currentTarget),
           );
+          noteUnpenetrated(context.unpenetratedTargetIds, actor, currentTarget, effect, rawDamage * clamp(reactionDamageMultiplier * environmentDamageMultiplier, 0, 1));
           const reviveTarget = !nonlethalHpFloor && segments * perSegmentDamage >= shieldBefore + hpDamageLimit && hasDamageRevival(currentTarget) ? currentTarget : null;
           const reflectRatio = unitId(actor) !== unitId(target) ? counterDamageRatio(currentTarget, { attacker: actor, incomingEffect: effect }) : 0;
           const reflection = damageFollowUp(overlay.readUnit(unitId(actor)), currentTarget, context.declaration?.skill,
@@ -81438,6 +81465,7 @@ function conditionSubject(condition = {}, actor = {}, target = {}, context = {})
         changedUnitIds.add(unitId(actor));
       }
     }
+    const unpenetratedTargetIds = damageLedEffect(basis.effects) ? new Set() : null;
     basis.effects.forEach((effect, effectIndex) => {
       const prototype = String(effect?.原型 || '').trim();
       if (
@@ -81474,6 +81502,7 @@ function conditionSubject(condition = {}, actor = {}, target = {}, context = {})
         const targetId = unitId(target);
         const windowId =
           `round:${Number(worldSnapshot?.回合 || 0)}:effect:${effectIndex}`;
+        if (prototype !== '伤害结算' && unpenetratedTargetIds?.has(targetId)) return;
         if (prototype === '伤害结算') {
           const damageBasis = buildDamageBasis(
             skillBoundEffect(effect, basis.declaration?.skill),
@@ -81494,6 +81523,7 @@ function conditionSubject(condition = {}, actor = {}, target = {}, context = {})
           );
           assertDamageBasis(damageBasis, { basisView });
           const rawDamage = damageBasis.operands.rawDamage;
+          noteUnpenetrated(unpenetratedTargetIds, actor, target, effect, rawDamage);
           const damageBasisEvidence = damageBasisMetadata(damageBasis, {
             includeFormulaTrace: captureDamageBasisTrace === true || root.__LWCS_DEBUG__?.on === true,
             diagnostic: captureDamageBasisTrace === true || root.__LWCS_DEBUG__?.on === true,
@@ -82165,6 +82195,7 @@ function conditionSubject(condition = {}, actor = {}, target = {}, context = {})
       limit: MAX_PREVIEW_NODES,
       activeFingerprints: new Set(),
     };
+    const unpenetratedTargetIds = damageLedEffect(basis.effects) ? new Set() : null;
     basis.effects.forEach((effect, effectIndex) => {
       if (
         !String(effect?.原型 || '').trim() &&
@@ -82237,6 +82268,7 @@ function conditionSubject(condition = {}, actor = {}, target = {}, context = {})
         projectionContext: effectProjectionContext,
         environmentContext,
         captureDamageBasisTrace: input?.captureDamageBasisTrace === true,
+        unpenetratedTargetIds,
         primaryResolvedEffectByTarget: effectIndex === 0 ? new Map() : undefined,
         primarySucceeded: false,
         primaryOutcomeKeyByTarget,
@@ -83572,6 +83604,7 @@ function conditionSubject(condition = {}, actor = {}, target = {}, context = {})
         }
         return projected;
       };
+      const unpenetratedTargetIds = damageLedEffect(effects) ? new Set() : null;
       effects.forEach((effect, effectIndex) => {
         if (hardInvalid) return;
         if (!routeScalarEffectAffectsHealth(effect)) return;
@@ -83607,6 +83640,7 @@ function conditionSubject(condition = {}, actor = {}, target = {}, context = {})
           }
           if (!effectConditionEnabled(effect, branchWorld, branchActor, target)) continue;
           const windowId = `round:${Number(branchWorld?.回合 || 0)}:effect:${effectIndex}`;
+          if (prototype !== '伤害结算' && unpenetratedTargetIds?.has(targetId)) continue;
           if (prototype === '伤害结算') {
             if (hasGatedShield(target) || hasGatedShield(baselineTarget)) { hardInvalid = true; statefulFallback = 'LEVEL_GATED_SHIELD'; break; }
             if (deathSaveCount(target) > 0) { hardInvalid = true; statefulFallback = 'DEATH_SAVE_STATE'; break; }
@@ -83625,6 +83659,7 @@ function conditionSubject(condition = {}, actor = {}, target = {}, context = {})
               resourceDriveEnabled: String(basis.actionKind || '').trim().toUpperCase() !== 'BASIC_ATTACK',
             });
             assertDamageBasis(damageBasis, { basisView: input?.basisView || 'DECISION_VISIBLE' });
+            noteUnpenetrated(unpenetratedTargetIds, branchActor, target, effect, damageBasis.operands.rawDamage);
             const segments = Math.max(1, Math.floor(Number(effect?.攻击段数 ?? effect?.段数 ?? 1)) || 1);
             const perSegmentDamage = calculateSettledSegmentDamage(
               damageBasis.operands.rawDamage,
@@ -85716,6 +85751,7 @@ function conditionSubject(condition = {}, actor = {}, target = {}, context = {})
     // came to nothing on (`nullifiedTargetIds`: it won or evened a clash against it, or a preemption held) takes none of it.
     const nullifiedTargetIds = Array.isArray(input?.nullifiedTargetIds) && input.nullifiedTargetIds.length
       ? new Set(input.nullifiedTargetIds.map(value => String(value || '').trim())) : null;
+    const unpenetratedTargetIds = damageLedEffect(effects.slice(grants.length)) ? new Set() : null;
     (input.__engagementVoidEffects === true ? [] : effects).forEach((effect, index) => {
       const effectWorldSnapshot = overlay.snapshot();
       const effectActor = overlay.readUnit(unitId(actor)) || actor;
@@ -85777,6 +85813,7 @@ function conditionSubject(condition = {}, actor = {}, target = {}, context = {})
         forcedApplicationProbabilityByEffect:
           input?.forcedApplicationProbabilityByEffect || {},
         actionDamageMultiplier,
+        unpenetratedTargetIds,
         primaryResolvedEffectByTarget: index === 0 ? new Map() : undefined,
         damageOutcomeResolver: input?.damageOutcomeResolver,
         damagePreludeResolver: input?.damagePreludeResolver,
@@ -90243,6 +90280,8 @@ function conditionSubject(condition = {}, actor = {}, target = {}, context = {})
     calculateDamageTargetCoverage,
     calculateSettledSegmentDamage,
     damageNegligible,
+    damageLedEffect,
+    attackUnpenetrated,
     normalizeEffectProbability,
     estimateHitProbabilityAttribution,
     effectTargetsAllies,
@@ -113668,6 +113707,9 @@ function conditionSubject(condition = {}, actor = {}, target = {}, context = {})
     return bare;
   }
   function r20LandChance(caster, other, effects, effect) {
+    // 没破防不挂（BattlePreview attackUnpenetrated）：以伤害为主的招破不了他的防，其余效果落不到他身上。
+    const lead = preview.damageLedEffect(effects);
+    if (lead && effect !== lead && !preview.effectTargetsAllies(effect) && preview.attackUnpenetrated(caster, other, effects)) return 0;
     const primary = effects?.[0];
     if (!primary || effect !== primary && String(effect?.生效方式 || '').trim() !== '跟随主原型' || /自身|友方|己方/.test(String(primary?.目标 || '')) || !String(primary?.原型 || '').trim()) return 1;
     const damage = String(primary.原型).trim() === '伤害结算';
@@ -134949,6 +134991,9 @@ function conditionSubject(condition = {}, actor = {}, target = {}, context = {})
     const primaryResolutionByTarget = new Map();
     const primaryOutcomeByTarget = new Map();
     const primaryTerminatedByTarget = new Map();
+    // 没破防不挂（BattlePreview damageLedEffect）：以伤害为主的招，整招被抹零的目标，后面打向他的非伤害效果都不生效。
+    const unpenetratedTargetIds = new Set();
+    const damageLed = !!previewRuntime.damageLedEffect(baseEffects);
     const outcomeSamples = new Map();
     const sampleEffectOutcome = ({
       effect = {},
@@ -135368,8 +135413,10 @@ function conditionSubject(condition = {}, actor = {}, target = {}, context = {})
             ...declaration, targetIds: triggeredTargets.map(previewRuntime.unitId),
           }, effect)
         : triggeredTargets;
+      const reachedTargets = unpenetratedTargetIds.size && prototype !== '伤害结算' && !effect?.条件分支?.length
+        ? conditionedTargets.filter(target => !unpenetratedTargetIds.has(previewRuntime.unitId(target))) : conditionedTargets;
       const unrolledTargets = refereeTakenTargetIds.size
-        ? conditionedTargets.filter(target => !refereeTakenTargetIds.has(previewRuntime.unitId(target))) : conditionedTargets;
+        ? reachedTargets.filter(target => !refereeTakenTargetIds.has(previewRuntime.unitId(target))) : reachedTargets;
       // 主效果判命中（用户 2026-11-15「魂技设计是分为主效果，副效果的，副效果可以不看命中率，但主效果应该和伤害魂技一样计算命中率」）:
       // a skill's primary effect on an enemy that is not damage — a state, a 判定/属性 debuff, a 位移 — rolls to hit as damage does
       // (BattlePreview estimateHitProbability) and misses an enemy that evaded it; the effects that follow it (跟随主原型) go with it.
@@ -136307,6 +136354,11 @@ function conditionSubject(condition = {}, actor = {}, target = {}, context = {})
                 mental: previewRuntime.classifyDamageType(effect?.伤害类型) === 'MENTAL', rules: battleRule });
             }
             settleSpecialPassiveBoundary(specialSegmentHp, facts.slice(specialSegmentFactStart), sourceEffectId, segment + 1, previewRuntime.unitId(target));
+          }
+          // 没破防：按他应对之后、护盾之前的整招伤害判（同抹零）；闪开的也记，打中都挂不上的东西不会因为闪开反倒挂上。
+          if (damageLed && inferUnitSide(combatData, target) !== inferUnitSide(combatData, actor)) {
+            if (previewRuntime.damageNegligible(totalDamage * reactionDamageMultiplier, previewRuntime.readHpMax(target))) unpenetratedTargetIds.add(previewRuntime.unitId(target));
+            else unpenetratedTargetIds.delete(previewRuntime.unitId(target));
           }
           if (isPrimaryEffect) {
             const targetId = previewRuntime.unitId(target);
