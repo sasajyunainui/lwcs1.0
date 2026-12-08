@@ -1,6 +1,6 @@
 /* 此文件由 Build_Runtime_Bundles.cjs 生成，禁止直接编辑。 */
 ;
-/* sources-sha256: MVU_Skill_Runtime.js:4dfe5bead895c8b65a4a7306f00747ea4cec44ef91b2772e3165f39fc89afaa8|MVU_Schema_Runtime.js:a5f4fdc0ab9f7f335f7e603006f6d4f4305bfe5d8c6e3f4f84c832e7ba4d0601|BattlePreview_Module.js:8ad43a8157bbc07e3367e6602283f9eaa435ee6b163854eee2589c35460a1dca|BehaviorDecisionPipeline_Module.js:c5bf45e392869a6ab1e0f7c46d9b3277f1517f3e7f090e7fdd8f58a360cb47f7|BattleDecision_Module.js:81a370d37d5c2d21a6c44edba8f4fe8cbda1afaa92e0d66d34a9432b0c41ff3a|BattleRuntime_Module.js:5928bf07ed805a6351d3b108dfc76eb031e09cc4dac6342427b2e72aeccd1a94 */
+/* sources-sha256: MVU_Skill_Runtime.js:4dfe5bead895c8b65a4a7306f00747ea4cec44ef91b2772e3165f39fc89afaa8|MVU_Schema_Runtime.js:a5f4fdc0ab9f7f335f7e603006f6d4f4305bfe5d8c6e3f4f84c832e7ba4d0601|BattlePreview_Module.js:46cb60f919a81d7e4aaea3b2a6b023a8b6005b7064751c4f39caf93bf0a3f737|BehaviorDecisionPipeline_Module.js:c5bf45e392869a6ab1e0f7c46d9b3277f1517f3e7f090e7fdd8f58a360cb47f7|BattleDecision_Module.js:81a370d37d5c2d21a6c44edba8f4fe8cbda1afaa92e0d66d34a9432b0c41ff3a|BattleRuntime_Module.js:5928bf07ed805a6351d3b108dfc76eb031e09cc4dac6342427b2e72aeccd1a94 */
 ;
 /* source: MVU_Skill_Runtime.js */
 // 从 MVU.js 机械拆分：技能机制注册表、技能生成、COST、预算、技能编译、基础属性与派生结算。
@@ -52186,6 +52186,15 @@ function conditionSubject(condition = {}, actor = {}, target = {}, context = {})
         : stateModifierSource(unit,surchargeSource[0],surchargeSource[1],'ACTOR',['SKILL_COST_SETTLEMENT']);
       modifierAttribution.push(Object.freeze({...source,settlement:'消耗',multiplier:1+costSurcharge,linked:!surchargeTied&&!!source.applicationId}));
     }
+    // 按身上状态改写过一遍的技能带 __settledModifiers（下面打）。蓄力存下的招、佯装攥着的招放出来时会再走到这里，不能乘第二遍——否则每过一手
+    // 消耗、威力、前摇各再乘一次（12-08：蓄力迎击连乘四次，消耗到上限的 167%，整场中断；蓄满释放按两遍倍率扣费）。只取归因的读法照给。
+    if (skill?.__settledModifiers === true && options?.attributionOnly !== true) {
+      skillEffectMultiplier = 1;
+      costMultiplier = 1;
+      windupMultiplier = 1;
+      costDelta = 0;
+      windupDelta = 0;
+    }
     if (
       Math.abs(skillEffectMultiplier - 1) <= 1e-12 &&
       Math.abs(costMultiplier - 1) <= 1e-12 &&
@@ -52260,6 +52269,9 @@ function conditionSubject(condition = {}, actor = {}, target = {}, context = {})
       effectiveSkill._效果数组 = [...effectiveSkill._效果数组, { 原型: '资源变化', 目标: '自身', 资源: '生命',
         数值: `-${Number((castBacklash * 100).toFixed(4))}%`, 持续回合: 0, __施技反噬: true }];
     }
+    // 只附了反噬的不打记号（反噬那条自己认重复）。
+    if (Math.abs(skillEffectMultiplier - 1) > 1e-12 || Math.abs(costMultiplier - 1) > 1e-12 ||
+      Math.abs(windupMultiplier - 1) > 1e-12 || costDelta !== 0 || windupDelta !== 0) effectiveSkill.__settledModifiers = true;
     if (settledKey) {
       let byKey = settledSkills.get(skill);
       if (!byKey) settledSkills.set(skill, byKey = new Map());

@@ -1,6 +1,6 @@
 /* 此文件由 Build_Runtime_Bundles.cjs 生成，禁止直接编辑。 */
 ;
-/* sources-sha256: LWCS_Location_Path.js:d483d4dfbbe0ae338fc379acba9fb7b6a2cdeedb16573650dd58930ab08dd205|TradeUI_Module.js:c0421946e544aa53bc6035e4787ae28e391fa0281d47dd971eb0fb8a879ede74|ProfessionUI_Module.js:ba25aa1b65bb9da7020e3730ee57b7ecb92d06cdad338293cb5cb43ccb541afa|CompetitionPrivilegeUI_Module.js:8f21922d81f3b5b5de09a7e109ed8ad2978495b3910d5a2fb57274736174eca2|BattlePreview_Module.js:8ad43a8157bbc07e3367e6602283f9eaa435ee6b163854eee2589c35460a1dca|BehaviorDecisionPipeline_Module.js:c5bf45e392869a6ab1e0f7c46d9b3277f1517f3e7f090e7fdd8f58a360cb47f7|BattleDecision_Module.js:81a370d37d5c2d21a6c44edba8f4fe8cbda1afaa92e0d66d34a9432b0c41ff3a|BattleRuntime_Module.js:5928bf07ed805a6351d3b108dfc76eb031e09cc4dac6342427b2e72aeccd1a94|BattleReport_Module.js:5180646c2ec2181c37cad410f5df337de042e9fae7321a854872f2a2c67bdbf2|BattleUI_Module.js:6f358d0c235918eee9ae8e74d17527acf455973006e8c173f25527ac07cc5256 */
+/* sources-sha256: LWCS_Location_Path.js:d483d4dfbbe0ae338fc379acba9fb7b6a2cdeedb16573650dd58930ab08dd205|TradeUI_Module.js:c0421946e544aa53bc6035e4787ae28e391fa0281d47dd971eb0fb8a879ede74|ProfessionUI_Module.js:ba25aa1b65bb9da7020e3730ee57b7ecb92d06cdad338293cb5cb43ccb541afa|CompetitionPrivilegeUI_Module.js:8f21922d81f3b5b5de09a7e109ed8ad2978495b3910d5a2fb57274736174eca2|BattlePreview_Module.js:46cb60f919a81d7e4aaea3b2a6b023a8b6005b7064751c4f39caf93bf0a3f737|BehaviorDecisionPipeline_Module.js:c5bf45e392869a6ab1e0f7c46d9b3277f1517f3e7f090e7fdd8f58a360cb47f7|BattleDecision_Module.js:81a370d37d5c2d21a6c44edba8f4fe8cbda1afaa92e0d66d34a9432b0c41ff3a|BattleRuntime_Module.js:5928bf07ed805a6351d3b108dfc76eb031e09cc4dac6342427b2e72aeccd1a94|BattleReport_Module.js:5180646c2ec2181c37cad410f5df337de042e9fae7321a854872f2a2c67bdbf2|BattleUI_Module.js:6f358d0c235918eee9ae8e74d17527acf455973006e8c173f25527ac07cc5256 */
 ;
 /* source: LWCS_Location_Path.js */
 /* LWCS 地点路径：存档地点树的共用解析（交易模块、桥接、座舱共用） */
@@ -20227,6 +20227,15 @@ function conditionSubject(condition = {}, actor = {}, target = {}, context = {})
         : stateModifierSource(unit,surchargeSource[0],surchargeSource[1],'ACTOR',['SKILL_COST_SETTLEMENT']);
       modifierAttribution.push(Object.freeze({...source,settlement:'消耗',multiplier:1+costSurcharge,linked:!surchargeTied&&!!source.applicationId}));
     }
+    // 按身上状态改写过一遍的技能带 __settledModifiers（下面打）。蓄力存下的招、佯装攥着的招放出来时会再走到这里，不能乘第二遍——否则每过一手
+    // 消耗、威力、前摇各再乘一次（12-08：蓄力迎击连乘四次，消耗到上限的 167%，整场中断；蓄满释放按两遍倍率扣费）。只取归因的读法照给。
+    if (skill?.__settledModifiers === true && options?.attributionOnly !== true) {
+      skillEffectMultiplier = 1;
+      costMultiplier = 1;
+      windupMultiplier = 1;
+      costDelta = 0;
+      windupDelta = 0;
+    }
     if (
       Math.abs(skillEffectMultiplier - 1) <= 1e-12 &&
       Math.abs(costMultiplier - 1) <= 1e-12 &&
@@ -20301,6 +20310,9 @@ function conditionSubject(condition = {}, actor = {}, target = {}, context = {})
       effectiveSkill._效果数组 = [...effectiveSkill._效果数组, { 原型: '资源变化', 目标: '自身', 资源: '生命',
         数值: `-${Number((castBacklash * 100).toFixed(4))}%`, 持续回合: 0, __施技反噬: true }];
     }
+    // 只附了反噬的不打记号（反噬那条自己认重复）。
+    if (Math.abs(skillEffectMultiplier - 1) > 1e-12 || Math.abs(costMultiplier - 1) > 1e-12 ||
+      Math.abs(windupMultiplier - 1) > 1e-12 || costDelta !== 0 || windupDelta !== 0) effectiveSkill.__settledModifiers = true;
     if (settledKey) {
       let byKey = settledSkills.get(skill);
       if (!byKey) settledSkills.set(skill, byKey = new Map());
