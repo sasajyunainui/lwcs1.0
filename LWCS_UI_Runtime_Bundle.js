@@ -1,6 +1,6 @@
 /* 此文件由 Build_Runtime_Bundles.cjs 生成，禁止直接编辑。 */
 ;
-/* sources-sha256: LWCS_Location_Path.js:d483d4dfbbe0ae338fc379acba9fb7b6a2cdeedb16573650dd58930ab08dd205|LWCS_Message_Semantics.js:e5f1994102ba6f4952bcb26b7738625c71017973f2394702fc741fcb512c074a|LWCS_Host_Compatibility.js:79f8a996a913b1ebd6f50fdbd3e11653e67142c69ddfda4e46f8ac55b7e8a608|LWCS_TT_AutoUpdate_Debug.js:eac053d8254946452ab7dd84782ebd3ef6051da9fdd2cbcff5318e5d22f8847e|LWCS_Database_Adapter.js:bd356163d184e6a6190653498cdc4e7f869cc218300cda0b611dfd26ec3c572a|mvu_logic_bridge.js:83935194f91e7e44e4fadf3e67b5cfeb869ec6758a87af9a99d18aee079ea819|cockpit/designer-model.js:09c05123dece0cb7693eb567a26e8f0355e684bee918995e2fc989c78e80f112|cockpit/locations.js:643eb8e5b8825c411b5467585e53e126be2f27cd4bf7ce247fe292a085a1ccf7|cockpit/cockpit.js:3918de44bc55238469a281fd0110d658159a97e0dc087f0e5f13c614b414d141|cockpit/pages-role.js:27bf5ed939a8ef0de80a10bb5a6c2114c41cd6f6ce0d8344d37fbfec3b95a0eb|cockpit/designer-sim.js:17f7d4c4048c846074f0ef7c06050b2addd43616466175bd38c370bc00c8dde4|cockpit/designer-ui.js:3186f2fe7ee869fba3ae8c23982d2557a0128152974a1f2763b82690b6be954b|cockpit/pages-ability.js:ea8009c57ae78294a2cd950b702533ac77b0f0c0c8979f0628ac07cf2dcfd710|cockpit/pages-supplies.js:4a0c021d1c0b4e4038dafb49ce66259c6d7230e0ba28cadbb23f833d01b7dfd5|cockpit/pages-map.js:af5f7b677e110ae261456d28dada635e23967a18104ea09ee189bc2961ba44d0|cockpit/pages-world.js:14f0089a4d639c1aa625e70295bd5fba84299910f5f7cfe26747547d47adac82|cockpit/pages-terminal.js:8aabecf5ea039b0619e36c13bbb6f2b7b2053e8d730c69cf90b8ff1f6adb6af1|TradeUI_Module.js:c0421946e544aa53bc6035e4787ae28e391fa0281d47dd971eb0fb8a879ede74|ProfessionUI_Module.js:ba25aa1b65bb9da7020e3730ee57b7ecb92d06cdad338293cb5cb43ccb541afa|CompetitionPrivilegeUI_Module.js:8f21922d81f3b5b5de09a7e109ed8ad2978495b3910d5a2fb57274736174eca2|BattlePreview_Module.js:cac2f5f4417b1c17e91c345bbcea9568fa63188c1c448e5e4ef5ea3181c32250|BehaviorDecisionPipeline_Module.js:c5bf45e392869a6ab1e0f7c46d9b3277f1517f3e7f090e7fdd8f58a360cb47f7|BattleDecision_Module.js:04bfb744686c500f9c0a40fa56aedff402f4f71af67accb5c35ce18daef773ed|BattleRuntime_Module.js:78da73f05dd124c5b73fae0ff8a6a1a12f4701f60e6a67cebf54227ce3b1da13|BattleReport_Module.js:71fac1cb0cf7e82b5c61dd46c5fe2740d34271b2298e1834fde1acca8c4b7f98|BattleUI_Module.js:6d0cf767e14cc08a9177510eeee186fb053a7655fff5d06eaac145b736e5b889|Database_Module.js:8d26f2b0aa9d71f29415d5e2b75dce414eeadb9918d10e36db49d54d6829f60f */
+/* sources-sha256: LWCS_Location_Path.js:d483d4dfbbe0ae338fc379acba9fb7b6a2cdeedb16573650dd58930ab08dd205|LWCS_Message_Semantics.js:e5f1994102ba6f4952bcb26b7738625c71017973f2394702fc741fcb512c074a|LWCS_Host_Compatibility.js:79f8a996a913b1ebd6f50fdbd3e11653e67142c69ddfda4e46f8ac55b7e8a608|LWCS_TT_AutoUpdate_Debug.js:eac053d8254946452ab7dd84782ebd3ef6051da9fdd2cbcff5318e5d22f8847e|LWCS_Database_Adapter.js:bd356163d184e6a6190653498cdc4e7f869cc218300cda0b611dfd26ec3c572a|mvu_logic_bridge.js:83935194f91e7e44e4fadf3e67b5cfeb869ec6758a87af9a99d18aee079ea819|cockpit/designer-model.js:09c05123dece0cb7693eb567a26e8f0355e684bee918995e2fc989c78e80f112|cockpit/locations.js:643eb8e5b8825c411b5467585e53e126be2f27cd4bf7ce247fe292a085a1ccf7|cockpit/cockpit.js:3918de44bc55238469a281fd0110d658159a97e0dc087f0e5f13c614b414d141|cockpit/pages-role.js:27bf5ed939a8ef0de80a10bb5a6c2114c41cd6f6ce0d8344d37fbfec3b95a0eb|cockpit/designer-sim.js:17f7d4c4048c846074f0ef7c06050b2addd43616466175bd38c370bc00c8dde4|cockpit/designer-ui.js:3186f2fe7ee869fba3ae8c23982d2557a0128152974a1f2763b82690b6be954b|cockpit/pages-ability.js:ea8009c57ae78294a2cd950b702533ac77b0f0c0c8979f0628ac07cf2dcfd710|cockpit/pages-supplies.js:4a0c021d1c0b4e4038dafb49ce66259c6d7230e0ba28cadbb23f833d01b7dfd5|cockpit/pages-map.js:af5f7b677e110ae261456d28dada635e23967a18104ea09ee189bc2961ba44d0|cockpit/pages-world.js:14f0089a4d639c1aa625e70295bd5fba84299910f5f7cfe26747547d47adac82|cockpit/pages-terminal.js:8aabecf5ea039b0619e36c13bbb6f2b7b2053e8d730c69cf90b8ff1f6adb6af1|TradeUI_Module.js:c0421946e544aa53bc6035e4787ae28e391fa0281d47dd971eb0fb8a879ede74|ProfessionUI_Module.js:ba25aa1b65bb9da7020e3730ee57b7ecb92d06cdad338293cb5cb43ccb541afa|CompetitionPrivilegeUI_Module.js:8f21922d81f3b5b5de09a7e109ed8ad2978495b3910d5a2fb57274736174eca2|BattlePreview_Module.js:859fb70ef1648045f7862d354f8fabec0776427443ae8722dd695be40deafc89|BehaviorDecisionPipeline_Module.js:c5bf45e392869a6ab1e0f7c46d9b3277f1517f3e7f090e7fdd8f58a360cb47f7|BattleDecision_Module.js:d27820cbd4302d41d50d222d76350d750de0838032df2beff0101c37ac418d84|BattleRuntime_Module.js:5eea83df9f52dfcb179e2e6b329ebe81b2439aa05cb27fc35476197967372849|BattleReport_Module.js:71fac1cb0cf7e82b5c61dd46c5fe2740d34271b2298e1834fde1acca8c4b7f98|BattleUI_Module.js:6d0cf767e14cc08a9177510eeee186fb053a7655fff5d06eaac145b736e5b889|Database_Module.js:8d26f2b0aa9d71f29415d5e2b75dce414eeadb9918d10e36db49d54d6829f60f */
 ;
 /* source: LWCS_Location_Path.js */
 /* LWCS 地点路径：存档地点树的共用解析（交易模块、桥接、座舱共用） */
@@ -63530,7 +63530,7 @@ window.mountProfessionUI = function(containerElement, snapshot, options = {}) {
   // 记账可以是负的：斗铠 / 机甲没释放（或换下）把上限压到本体以下时，当前值同样按比例缩，不然装备那份成了看不见的备用量，受过伤的人
   // 读出来是满的。别的压低上限的状态照旧只截断。
   const armourCutsMaxima = unit => Object.values(unit?.状态效果 || {}).some(state =>
-    state && (state.__装备未释放 || state.__换下槽位 === '斗铠' || state.__换下槽位 === '机甲'));
+    state && (state.__装备未释放 || state.__换下槽位 === '斗铠' || state.__换下槽位 === '机甲' || (state.状态 || state.状态名称) === '封甲'));
   function syncResourceMaxGain(unit = null, resource = 'HP', { credit = true } = {}) {
     if (!unit || typeof unit !== 'object' || Object.isFrozen(unit)) return 0;
     const spec = maxGainResourceOf(resource);
@@ -69218,17 +69218,21 @@ window.mountProfessionUI = function(containerElement, snapshot, options = {}) {
   function seenGearGains(unit = {}, hidden = []) {
     return Object.fromEntries(Object.entries(wornGearGains(unit) || {}).filter(([slot]) => !(hidden || []).includes(slot)));
   }
+  // 释放中的装备按耐久打几折（没有释放状态 / 没记耐久 = 原样）。
+  function releasedArmourFactor(release = null) {
+    const max = Number(release?.__装备耐久上限) || 0, left = Number(release?.__装备耐久) || 0;
+    return !(max > 0) ? 1 : left <= 0 ? 0 : left / max < 0.5 ? 0.5 : 1;
+  }
   function armourReferenceFactor(unit = {}, slot = '') {
     let unreleased = false, release = null;
     for (const key in unit?.状态效果) {
       const state = unit.状态效果[key], name = state?.状态;
-      if (name === `换下·${slot}`) return 0;
+      if (name === `换下·${slot}` || name === '封甲') return 0;
       if (name === `${slot}释放`) release = state;
       else if (name === `${slot}未释放`) unreleased = true;
     }
     if (!release) return unreleased ? 0 : 1;
-    const max = Number(release.__装备耐久上限) || 0, left = Number(release.__装备耐久) || 0;
-    return !(max > 0) ? 1 : left <= 0 ? 0 : left / max < 0.5 ? 0.5 : 1;
+    return releasedArmourFactor(release);
   }
   // 装备把标准力量顶到了哪一级（成长修正按这一级取）。
   let growthLevelSource = null, growthLevelMemo = new Map();
@@ -70046,15 +70050,30 @@ window.mountProfessionUI = function(containerElement, snapshot, options = {}) {
     });
     return String(lead?.原型 || '').trim() === '伤害结算' ? lead : null;
   }
-  // 估值侧（旧 AI、新核心）按公式判这一招对他破不破得了防；结算和预演按自己算出来的实际伤害判，不走这里。
+  // 这么多伤害打下去为什么一点没落到身上：'NEGLIGIBLE' 抹零、'SHIELD' 护盾整个挡下（用户 2026-12-08「护盾要改」）、'' 打得穿。
+  function damageStopped(amount = 0, actor = {}, target = {}, effect = {}) {
+    const hpMax = readHpMax(target);
+    if (damageNegligible(amount, hpMax)) return 'NEGLIGIBLE';
+    if (!(Number(amount) > 0)) return '';
+    const shield = incomingShieldProfile(target, effect, actor).shieldBefore;
+    if (!(shield > 0)) return '';
+    const segments = Math.max(1, Math.floor(Number(effect?.攻击段数 ?? effect?.段数 ?? 1)) || 1);
+    return segments * calculateSettledSegmentDamage(amount, segments, 1, hpMax) <= shield ? 'SHIELD' : '';
+  }
+  // 没破防时这条附带效果落不落得到他身上。例外：护盾挡下时，打向他的削盾照常（它打的就是盾）。
+  function effectStoppedUnpenetrated(why = '', effect = {}) {
+    return !!why && !(why === 'SHIELD' && String(effect?.原型 || '').trim() === '护盾变化' && !effectTargetsAllies(effect));
+  }
+  // 估值侧（旧 AI、新核心）按公式判这一招对他破不破得了防（返回原因，空串 = 破得了）；结算和预演按自己算出来的实际伤害判，不走这里。
   function attackUnpenetrated(actor = {}, target = {}, effects = [], options = {}) {
     const lead = damageLedEffect(effects);
-    return !!lead && damageNegligible(calculateBaseDamage(lead, actor, target, null, { resourceDriveEnabled: lead.基础动作 !== '普攻', ...options }), readHpMax(target));
+    return lead ? damageStopped(calculateBaseDamage(lead, actor, target, null, { resourceDriveEnabled: lead.基础动作 !== '普攻', ...options }), actor, target, lead) : '';
   }
-  // 预演投影里记「这一招没破他防的目标」（unpenetrated：这一招的集合，不以伤害为主的招传 null）。
+  // 预演投影里记「这一招没破他防的目标」（unpenetrated：这一招的 目标→原因，不以伤害为主的招传 null）。
   function noteUnpenetrated(unpenetrated, actor, target, effect, amount) {
     if (!unpenetrated || unitId(target) === unitId(actor) || effectTargetsAllies(effect)) return;
-    if (damageNegligible(amount, readHpMax(target))) unpenetrated.add(unitId(target));
+    const why = damageStopped(amount, actor, target, effect);
+    if (why) unpenetrated.set(unitId(target), why);
     else unpenetrated.delete(unitId(target));
   }
 
@@ -72139,8 +72158,8 @@ function conditionSubject(condition = {}, actor = {}, target = {}, context = {})
   // 封禁装备 (用户 2026-11-13："可以封禁装备的技能组（前提是属性差一定范围内，不包含武器，单指的斗铠 机甲）"；"成功率用魂力
   // 判定"；"魂力相当于封禁率10成"；"下限定为1.5倍"；神器附带的缴械"可以无条件封武器（超神器除外）"、"也能封器武魂……前提也是
   // 100级以下"): 缴械 seals the target's weapon, 封甲 its 斗铠 and 机甲 — for the state's rounds each counts as taken off: what
-  // it adds to 力量 / 防御 / 敏捷 / 精神力上限 is taken off the panel (面板固定修正; the HP, 魂力 and 体力 maxima are left as
-  // they are), its passives and skills are out (sealedEquipmentSlots). A super-artifact weapon is not sealed. A skill's
+  // it adds to 力量 / 防御 / 敏捷 / 精神力上限 is taken off the panel (面板固定修正; 封甲 also takes the HP, 魂力 and 体力
+  // maxima the armour gives — 用户 2026-12-08「封甲要改」), its passives and skills are out (sealedEquipmentSlots). A super-artifact weapon is not sealed. A skill's
   // seal lands by the two units' 魂力上限: certain at an equal or greater, falling evenly to none where the target's is
   // EQUIPMENT_SEAL_SOUL_LIMIT times the caster's; an artifact's (无条件封禁) lands as it is, and its 缴械 also seals a 器武魂
   // of a unit under level 100 (no basic attack, none of that spirit's skills). Nothing to seal: the effect is nothing.
@@ -72900,12 +72919,16 @@ function conditionSubject(condition = {}, actor = {}, target = {}, context = {})
       const value = Number(bonus?.[label]);
       if (value > 0) panel[key] = value;
     }
-    // 斗铠 / 机甲没释放（或换下）时魂力、体力、生命上限也不给（用户 2026-12-08「没释放当然不能给」）；封禁走 EQUIPMENT_SEAL_STATS，仍不动上限。
-    if (slot === '斗铠' || slot === '机甲') {
-      const soul = Number(bonus?.魂力上限), stamina = Number(bonus?.体力上限);
-      if (soul > 0) panel.sp_max = soul;
-      if (stamina > 0) { panel.vit_max = stamina; panel.hp_max = stamina; }
-    }
+    // 斗铠 / 机甲没释放（或换下）时魂力、体力、生命上限也不给（用户 2026-12-08「没释放当然不能给」）。
+    if (slot === '斗铠' || slot === '机甲') Object.assign(panel, armourPoolBonus(bonus));
+    return panel;
+  }
+  // 斗铠 / 机甲给的三项上限（没释放、换下、封甲都拿走）。
+  function armourPoolBonus(bonus = {}) {
+    const panel = {};
+    const soul = Number(bonus?.魂力上限), stamina = Number(bonus?.体力上限);
+    if (soul > 0) panel.sp_max = soul;
+    if (stamina > 0) { panel.vit_max = stamina; panel.hp_max = stamina; }
     return panel;
   }
   // What of `unit`'s equipment a seal can take: { 武器 / 斗铠 / 机甲: its 属性加成, 器武魂: true } — read off the unit,
@@ -72938,10 +72961,14 @@ function conditionSubject(condition = {}, actor = {}, target = {}, context = {})
       const bonus = sealable[slot];
       if (!bonus) continue;
       sealed.push(slot);
+      // 封甲连魂力、体力、生命上限一起拿走（用户 2026-12-08「封甲要改」）；释放中半损的只拿走它现在给的那份。
+      const armour = slot === '斗铠' || slot === '机甲';
+      const factor = armour ? releasedArmourFactor(armourReleaseState(target, slot)) : 1;
       for (const [label, key] of EQUIPMENT_SEAL_STATS) {
-        const value = Number(bonus?.[label]);
+        const value = Math.round(Number(bonus?.[label]) * factor);
         if (value > 0) fixed[key] = (fixed[key] || 0) - value;
       }
+      if (armour) for (const [key, value] of Object.entries(armourPoolBonus(bonus))) fixed[key] = (fixed[key] || 0) - Math.round(value * factor);
     }
     const unconditional = effect?.无条件封禁 === true;
     if (unconditional && slots.includes('武器') && Number(target?.属性?.等级 ?? target?.等级 ?? target?.level ?? 0) < 100 && sealable.器武魂) {
@@ -77788,7 +77815,7 @@ function conditionSubject(condition = {}, actor = {}, target = {}, context = {})
     if (depth > MAX_RECURSION_DEPTH) throw new Error('battle_preview_recursion_depth_exceeded');
     // 没破防不挂（damageLedEffect）
     if (context?.unpenetratedTargetIds?.size && !effect?.条件分支?.length && String(effect?.原型 || '').trim() !== '伤害结算') {
-      targets = targets.filter(target => !context.unpenetratedTargetIds.has(unitId(target)));
+      targets = targets.filter(target => !effectStoppedUnpenetrated(context.unpenetratedTargetIds.get(unitId(target)), effect));
       if (!targets.length) return;
     }
     if (
@@ -81536,7 +81563,7 @@ function conditionSubject(condition = {}, actor = {}, target = {}, context = {})
         changedUnitIds.add(unitId(actor));
       }
     }
-    const unpenetratedTargetIds = damageLedEffect(basis.effects) ? new Set() : null;
+    const unpenetratedTargetIds = damageLedEffect(basis.effects) ? new Map() : null;
     basis.effects.forEach((effect, effectIndex) => {
       const prototype = String(effect?.原型 || '').trim();
       if (
@@ -81573,7 +81600,7 @@ function conditionSubject(condition = {}, actor = {}, target = {}, context = {})
         const targetId = unitId(target);
         const windowId =
           `round:${Number(worldSnapshot?.回合 || 0)}:effect:${effectIndex}`;
-        if (prototype !== '伤害结算' && unpenetratedTargetIds?.has(targetId)) return;
+        if (prototype !== '伤害结算' && effectStoppedUnpenetrated(unpenetratedTargetIds?.get(targetId), effect)) return;
         if (prototype === '伤害结算') {
           const damageBasis = buildDamageBasis(
             skillBoundEffect(effect, basis.declaration?.skill),
@@ -82266,7 +82293,7 @@ function conditionSubject(condition = {}, actor = {}, target = {}, context = {})
       limit: MAX_PREVIEW_NODES,
       activeFingerprints: new Set(),
     };
-    const unpenetratedTargetIds = damageLedEffect(basis.effects) ? new Set() : null;
+    const unpenetratedTargetIds = damageLedEffect(basis.effects) ? new Map() : null;
     basis.effects.forEach((effect, effectIndex) => {
       if (
         !String(effect?.原型 || '').trim() &&
@@ -83675,7 +83702,7 @@ function conditionSubject(condition = {}, actor = {}, target = {}, context = {})
         }
         return projected;
       };
-      const unpenetratedTargetIds = damageLedEffect(effects) ? new Set() : null;
+      const unpenetratedTargetIds = damageLedEffect(effects) ? new Map() : null;
       effects.forEach((effect, effectIndex) => {
         if (hardInvalid) return;
         if (!routeScalarEffectAffectsHealth(effect)) return;
@@ -83711,7 +83738,7 @@ function conditionSubject(condition = {}, actor = {}, target = {}, context = {})
           }
           if (!effectConditionEnabled(effect, branchWorld, branchActor, target)) continue;
           const windowId = `round:${Number(branchWorld?.回合 || 0)}:effect:${effectIndex}`;
-          if (prototype !== '伤害结算' && unpenetratedTargetIds?.has(targetId)) continue;
+          if (prototype !== '伤害结算' && effectStoppedUnpenetrated(unpenetratedTargetIds?.get(targetId), effect)) continue;
           if (prototype === '伤害结算') {
             if (hasGatedShield(target) || hasGatedShield(baselineTarget)) { hardInvalid = true; statefulFallback = 'LEVEL_GATED_SHIELD'; break; }
             if (deathSaveCount(target) > 0) { hardInvalid = true; statefulFallback = 'DEATH_SAVE_STATE'; break; }
@@ -85822,7 +85849,7 @@ function conditionSubject(condition = {}, actor = {}, target = {}, context = {})
     // came to nothing on (`nullifiedTargetIds`: it won or evened a clash against it, or a preemption held) takes none of it.
     const nullifiedTargetIds = Array.isArray(input?.nullifiedTargetIds) && input.nullifiedTargetIds.length
       ? new Set(input.nullifiedTargetIds.map(value => String(value || '').trim())) : null;
-    const unpenetratedTargetIds = damageLedEffect(effects.slice(grants.length)) ? new Set() : null;
+    const unpenetratedTargetIds = damageLedEffect(effects.slice(grants.length)) ? new Map() : null;
     (input.__engagementVoidEffects === true ? [] : effects).forEach((effect, index) => {
       const effectWorldSnapshot = overlay.snapshot();
       const effectActor = overlay.readUnit(unitId(actor)) || actor;
@@ -90353,6 +90380,8 @@ function conditionSubject(condition = {}, actor = {}, target = {}, context = {})
     damageNegligible,
     damageLedEffect,
     attackUnpenetrated,
+    damageStopped,
+    effectStoppedUnpenetrated,
     normalizeEffectProbability,
     estimateHitProbabilityAttribution,
     effectTargetsAllies,
@@ -100651,9 +100680,9 @@ function conditionSubject(condition = {}, actor = {}, target = {}, context = {})
       const typicalAttack = blend(name => typicalAttackRatio(perceivedLevel, name), systemBelief);
       const typical = systemCalib ? Object.fromEntries(TYPICAL_SYSTEM_STAT_KEYS.map(key => [key, blend(name => typicalSystemStat(perceivedLevel, name)[key], systemBelief)])) : typicalStatRatio(perceivedLevel);
       // 斗铠 / 机甲给的生命上限同样先扣掉、再加回看得见那几件（真值按不带装备释放 / 未释放状态读）。
-      const unarmoured = { ...sourceUnit, 状态效果: Object.fromEntries(Object.entries(sourceUnit?.状态效果 || {}).filter(([, state]) => !state?.__装备未释放 && !state?.__装备释放)) };
+      const unarmoured = { ...sourceUnit, 状态效果: Object.fromEntries(Object.entries(sourceUnit?.状态效果 || {}).filter(([, state]) =>
+        !state?.__装备未释放 && !state?.__装备释放 && String(state?.状态 || state?.状态名称 || '') !== '封甲')) };
       const hpMax = toward(baseStats.vit_max * typical.hp_max, bareTruth('hp_max', preview.readHpMax(unarmoured))) + gear('hp_max');
-      const hp = hpMax * clamp(beliefUnit.hpRatio ?? 1, 0, 1);
       const resourceRatios = beliefUnit.resources || {};
       // An enemy's resources are not public: each is taken as the deciding unit's own share of it (both sides start a
       // battle full and spend as it goes on). It used to be a flat half, which made every enemy look drained from the
@@ -100732,8 +100761,10 @@ function conditionSubject(condition = {}, actor = {}, target = {}, context = {})
       const pictureAgility = toward(combatBase * systemScale.agi * typical.agi * shapeOf('agi') * (systemCalib ? 1 : blend(name => systemAgilityCorrection(perceivedLevel, name))), bareTruth('agi', truePanel('agi'))) + gear('agi');
       const boundLow = Number(beliefState?.agilityBounds?.[id]?.lo) || 0, boundHigh = Number(beliefState?.agilityBounds?.[id]?.hi) || Infinity;
       // 当前值按画面的有效上限（底子 + 看得见的状态）摆：观察到的比例是对有效上限量的。
-      const picturedPools = { sp_max: soulMax, men_max: spiritMax, vit_max: staminaMax, 状态效果: states };
+      const picturedPools = { hp_max: hpMax, sp_max: soulMax, men_max: spiritMax, vit_max: staminaMax, 状态效果: states };
       const poolOf = (resource, share) => preview.readResourceMax(picturedPools, resource) * clamp(share, 0, 1);
+      // 生命同样按有效上限摆（看得见的装备被压住时，按扣之前的上限摆会把血读高）。
+      const hp = preview.readHpMax(picturedPools) * clamp(beliefUnit.hpRatio ?? 1, 0, 1);
       const projected = {
         id,
         name: preview.unitName(sourceUnit),
@@ -113784,7 +113815,7 @@ function conditionSubject(condition = {}, actor = {}, target = {}, context = {})
   function r20LandChance(caster, other, effects, effect) {
     // 没破防不挂（BattlePreview attackUnpenetrated）：以伤害为主的招破不了他的防，其余效果落不到他身上。
     const lead = preview.damageLedEffect(effects);
-    if (lead && effect !== lead && !preview.effectTargetsAllies(effect) && preview.attackUnpenetrated(caster, other, effects)) return 0;
+    if (lead && effect !== lead && !preview.effectTargetsAllies(effect) && preview.effectStoppedUnpenetrated(preview.attackUnpenetrated(caster, other, effects), effect)) return 0;
     const primary = effects?.[0];
     if (!primary || effect !== primary && String(effect?.生效方式 || '').trim() !== '跟随主原型' || /自身|友方|己方/.test(String(primary?.目标 || '')) || !String(primary?.原型 || '').trim()) return 1;
     const damage = String(primary.原型).trim() === '伤害结算';
@@ -135066,8 +135097,9 @@ function conditionSubject(condition = {}, actor = {}, target = {}, context = {})
     const primaryResolutionByTarget = new Map();
     const primaryOutcomeByTarget = new Map();
     const primaryTerminatedByTarget = new Map();
-    // 没破防不挂（BattlePreview damageLedEffect）：以伤害为主的招，整招被抹零的目标，后面打向他的非伤害效果都不生效。
-    const unpenetratedTargetIds = new Set();
+    // 没破防不挂（BattlePreview damageLedEffect）：以伤害为主的招，整招被抹零或被护盾整个挡下的目标，后面打向他的非伤害效果都不生效
+    // （目标→原因，例外见 effectStoppedUnpenetrated）。
+    const unpenetratedTargetIds = new Map();
     const damageLed = !!previewRuntime.damageLedEffect(baseEffects);
     const outcomeSamples = new Map();
     const sampleEffectOutcome = ({
@@ -135489,7 +135521,7 @@ function conditionSubject(condition = {}, actor = {}, target = {}, context = {})
           }, effect)
         : triggeredTargets;
       const reachedTargets = unpenetratedTargetIds.size && prototype !== '伤害结算' && !effect?.条件分支?.length
-        ? conditionedTargets.filter(target => !unpenetratedTargetIds.has(previewRuntime.unitId(target))) : conditionedTargets;
+        ? conditionedTargets.filter(target => !previewRuntime.effectStoppedUnpenetrated(unpenetratedTargetIds.get(previewRuntime.unitId(target)), effect)) : conditionedTargets;
       const unrolledTargets = refereeTakenTargetIds.size
         ? reachedTargets.filter(target => !refereeTakenTargetIds.has(previewRuntime.unitId(target))) : reachedTargets;
       // 主效果判命中（用户 2026-11-15「魂技设计是分为主效果，副效果的，副效果可以不看命中率，但主效果应该和伤害魂技一样计算命中率」）:
@@ -136024,7 +136056,7 @@ function conditionSubject(condition = {}, actor = {}, target = {}, context = {})
             ? Number(previewRuntime.pincerCut?.(target, actor) || 0) : 0;
           positionOnceAttacked = true;
           if (reaction?.evaded !== true) positionOnceRolledTargets.add(target);
-          let anySegmentHit = false;
+          let anySegmentHit = false, shieldTookHere = 0, shieldPassedHere = 0;
           // 接战链 阶段三: what a referee's guard skill leaves of this effect's damage on this unit (structuredRefereeIntervention).
           let refereeHitScale = 1;
           for (let segment = 0; segment < segments; segment += 1) {
@@ -136250,6 +136282,8 @@ function conditionSubject(condition = {}, actor = {}, target = {}, context = {})
             const toolShieldSources = Object.fromEntries(Object.entries(target?.状态效果 || {})
               .filter(([, state]) => state?.__魂导器来源 && Number(state.shield_value) > 0).map(([key, state]) => [key, state.__魂导器来源]));
             const shieldResult = absorbRuntimeShield(target, incomingDamage, effect, actor);
+            shieldTookHere += Number(shieldResult.absorbed) || 0;
+            shieldPassedHere += Math.max(0, Number(shieldResult.remainingDamage) || 0);
             const overflow = Math.max(0, Number(shieldResult.remainingDamage) || 0);
             const brokenTool = overflow > 0 ? [...(shieldResult.absorptions || [])].reverse().find(entry => toolShieldSources[entry.stateName] && !(Number(entry.after) > 0)) : null;
             (brokenTool ? [brokenTool] : []).forEach(entry => {
@@ -136430,9 +136464,13 @@ function conditionSubject(condition = {}, actor = {}, target = {}, context = {})
             }
             settleSpecialPassiveBoundary(specialSegmentHp, facts.slice(specialSegmentFactStart), sourceEffectId, segment + 1, previewRuntime.unitId(target));
           }
-          // 没破防：按他应对之后、护盾之前的整招伤害判（同抹零）；闪开的也记，打中都挂不上的东西不会因为闪开反倒挂上。
+          // 没破防：整招抹零；或打中的段全被护盾吃掉、一点没穿过去。一段没打中（闪开）的按「打中了盾挡不挡得住」判，打中都挂不上的
+          // 东西不会因为闪开反倒挂上。
           if (damageLed && inferUnitSide(combatData, target) !== inferUnitSide(combatData, actor)) {
-            if (previewRuntime.damageNegligible(totalDamage * reactionDamageMultiplier, previewRuntime.readHpMax(target))) unpenetratedTargetIds.add(previewRuntime.unitId(target));
+            const whole = totalDamage * reactionDamageMultiplier;
+            const why = previewRuntime.damageNegligible(whole, previewRuntime.readHpMax(target)) ? 'NEGLIGIBLE'
+              : shieldPassedHere > 0 ? '' : shieldTookHere > 0 ? 'SHIELD' : previewRuntime.damageStopped(whole, actor, target, effect);
+            if (why) unpenetratedTargetIds.set(previewRuntime.unitId(target), why);
             else unpenetratedTargetIds.delete(previewRuntime.unitId(target));
           }
           if (isPrimaryEffect) {
