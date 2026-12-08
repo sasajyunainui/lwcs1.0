@@ -11870,7 +11870,8 @@
     }
     // 复制执行 (用户 2026-11-14「复制目标上一次放的技能」): the skill a unit last released is public and stays on it for the
     // battle (BattlePreview copySourceSkill reads it); the 反噬 cost added to a cast is not the skill's own.
-    if (actionKind === 'RELEASE_SKILL' && declaration?.skill && typeof declaration.skill === 'object' && Array.isArray(declaration.skill._效果数组)) {
+    // 系统自动结算的不算「放招」（用户 2026-12-08）：被动触发、维持中的招每回合再结算都是 STATE_TICK。
+    if (actionKind === 'RELEASE_SKILL' && actionRole !== 'STATE_TICK' && declaration?.skill && typeof declaration.skill === 'object' && Array.isArray(declaration.skill._效果数组)) {
       actor.__battleRuntime = actor.__battleRuntime && typeof actor.__battleRuntime === 'object' ? actor.__battleRuntime : {};
       // 复制到的是原招（用户 2026-12-08）：不带出手者身上状态改写过的倍率与消耗、也不带仓促 / 迎击缩过的威力；蓄力迎击 / 佯装
       // 那份按去掉后缀的原招认；招表里没有的（临时给的招）只能按这一次声明的记。
