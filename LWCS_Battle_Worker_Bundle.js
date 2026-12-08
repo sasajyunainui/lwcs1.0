@@ -1,6 +1,6 @@
 /* 此文件由 Build_Runtime_Bundles.cjs 生成，禁止直接编辑。 */
 ;
-/* sources-sha256: MVU_Skill_Runtime.js:4dfe5bead895c8b65a4a7306f00747ea4cec44ef91b2772e3165f39fc89afaa8|MVU_Schema_Runtime.js:a5f4fdc0ab9f7f335f7e603006f6d4f4305bfe5d8c6e3f4f84c832e7ba4d0601|BattlePreview_Module.js:319d56b81ec3803d0ef12823859ca60f0d067b8ad381a860bd74084a2497ae7d|BehaviorDecisionPipeline_Module.js:c5bf45e392869a6ab1e0f7c46d9b3277f1517f3e7f090e7fdd8f58a360cb47f7|BattleDecision_Module.js:81a370d37d5c2d21a6c44edba8f4fe8cbda1afaa92e0d66d34a9432b0c41ff3a|BattleRuntime_Module.js:102cbfd1c00c34926a8b24051727d959b36f7a536414334aefb9b8d824e0ba94 */
+/* sources-sha256: MVU_Skill_Runtime.js:4dfe5bead895c8b65a4a7306f00747ea4cec44ef91b2772e3165f39fc89afaa8|MVU_Schema_Runtime.js:a5f4fdc0ab9f7f335f7e603006f6d4f4305bfe5d8c6e3f4f84c832e7ba4d0601|BattlePreview_Module.js:8ad43a8157bbc07e3367e6602283f9eaa435ee6b163854eee2589c35460a1dca|BehaviorDecisionPipeline_Module.js:c5bf45e392869a6ab1e0f7c46d9b3277f1517f3e7f090e7fdd8f58a360cb47f7|BattleDecision_Module.js:81a370d37d5c2d21a6c44edba8f4fe8cbda1afaa92e0d66d34a9432b0c41ff3a|BattleRuntime_Module.js:5928bf07ed805a6351d3b108dfc76eb031e09cc4dac6342427b2e72aeccd1a94 */
 ;
 /* source: MVU_Skill_Runtime.js */
 // 从 MVU.js 机械拆分：技能机制注册表、技能生成、COST、预算、技能编译、基础属性与派生结算。
@@ -42636,6 +42636,15 @@ try {
     return String(unit?.单位性质 || unit?.类型 || '').trim() === '召唤物' ||
       Boolean(unit?.召唤键 || unit?.__battleRuntime?.summonWindow);
   }
+  // 召唤维持费（用户 2026-12-08「每个召唤物都有每回合维持费……本命召唤物没有」；BattleRuntime chargeSummonUpkeep 与推演同读）：主人每回合为每只付
+  // 它自己精神力上限的一成、魂力上限的半成（魂力按不超过主人上限的那份）。
+  const SUMMON_UPKEEP_MENTAL = 0.1, SUMMON_UPKEEP_SOUL = 0.05;
+  const isBondedSummon = unit => String(unit?.召唤单位类型 || unit?.类型 || '').trim() === '本命召唤兽';
+  function summonUpkeepCost(summon = {}, host = {}) {
+    if (isBondedSummon(summon)) return { 精神力: 0, 魂力: 0 };
+    return { 精神力: Math.ceil(Math.max(0, readResourceMax(summon, '精神力')) * SUMMON_UPKEEP_MENTAL),
+      魂力: Math.ceil(Math.max(0, Math.min(readResourceMax(summon, '魂力'), readResourceMax(host, '魂力'))) * SUMMON_UPKEEP_SOUL) };
+  }
 
   function isSummonSkillDisabled(unit = {}) {
     return unit.__禁用召唤技能 === true && isSummonUnit(unit);
@@ -67042,6 +67051,7 @@ function conditionSubject(condition = {}, actor = {}, target = {}, context = {})
     isTargetableFoe,
     structuredControlConsumesActiveOpportunity,
     isSummonUnit,
+    isBondedSummon, summonUpkeepCost,
     isSummonSkillDisabled,
     shouldTriggerTraumaUnconscious,
     INJURY_PARTS, INJURY_LEVEL_NAMES, INJURY_STEP, DAMAGE_CURVE_EXP, DAMAGE_CURVE_EXP_LOW, injuryLossPerCheck, injuryOutPerCheck, injuryAfterPerCheck, injuryEnabled, injuryChance, injuryCheckCount, injuryPickPart, injuryPartShares, injuryPanelRatios, injuryStateKey, injuryLevelOf, injuryConsequence, INJURY_HEAL_ORDER, injuryCureLevel, injuryCureParts, injuryCurePrice, isInjuryState, archivedInjuryStates, archivedInjuriesAfter, cureArchivedInjuries,
@@ -108273,8 +108283,35 @@ function conditionSubject(condition = {}, actor = {}, target = {}, context = {})
     return { log: logs.join(' '), broken };
   }
 
+  // 召唤维持费（用户 2026-12-08「每个召唤物都有每回合维持费，支付精神力和魂力，具体数值你来定。本命召唤物没有」）：回合末主人为每只付它
+  // 自己精神力上限的一成、魂力上限的半成（魂力按不超过主人上限的那份算）；付不起的那只当场消散。本回合刚召出来的不收。
+  function chargeSummonUpkeep(combatData = {}, logs = []) {
+    const round = Number(combatData?.回合 || 0);
+    for (const summon of [...listSummonCombatUnits(combatData)]) {
+      if (previewRuntime.isBondedSummon(summon) || summon.__生成回合 === round || !previewRuntime.isBattleCapable(summon)) continue;
+      const host = listPrimaryCombatUnits(combatData).find(unit => isUnitIdentityMatch(summon.__宿主, unit));
+      if (!host || !isUnitAbleToFight(host)) continue;
+      const cost = previewRuntime.summonUpkeepCost(summon, host);
+      const name = previewRuntime.unitName(summon) || '召唤物', hostName = previewRuntime.unitName(host) || '宿主';
+      if (previewRuntime.readResource(host, '精神力') < cost.精神力 || previewRuntime.readResource(host, '魂力') < cost.魂力) {
+        logs.push(removeSummonUnit(combatData, summon, '维持费不足'));
+        continue;
+      }
+      writeCombatResource(host, 'men', previewRuntime.readResource(host, '精神力') - cost.精神力);
+      writeCombatResource(host, 'sp', previewRuntime.readResource(host, '魂力') - cost.魂力);
+      writeLedgerEvent(combatData, {
+        eventKind: 'state_tick', round, actorName: hostName, targetName: hostName,
+        actionName: `维持${name}`, actionType: 'summon_upkeep', actorControl: 'AI', actionRole: 'STATE_TICK',
+        result: 'paid', resultState: 'SUCCESS', ruleCode: 'SUMMON_UPKEEP',
+        actorId: previewRuntime.unitId(host), targetId: previewRuntime.unitId(host), sourceActionId: '', allowImplicitActionSource: false,
+        meta: { source: 'structured_runtime', summonId: previewRuntime.unitId(summon), mental: cost.精神力, soul: cost.魂力 },
+      });
+    }
+  }
+
   function settleBattleRoundEnd(combatData = {}, logs = [], adapterOptions = {}) {
     recordBattlePositions(combatData);
+    chargeSummonUpkeep(combatData, logs);
     const rootData = combatLedgerRoot(combatData), previousObservation = periodicResourcePhaseByWorld.get(rootData);
     const observation = { version: 1, scope: 'PERIODIC_STATE_RESOURCE_PHASES', round: Number(combatData.回合 || 0),
       status: previousObservation?.round === Number(combatData.回合 || 0) ? 'MULTIPLE_PHASES' : 'RUNNING',
@@ -110435,7 +110472,7 @@ function conditionSubject(condition = {}, actor = {}, target = {}, context = {})
       actor.状态效果[stateKey] = sourceState;
       const summon = {
         id: key, name: displayName, 名称: displayName, 召唤键: key, 预演召唤键: previewSummonKey,
-        类型: summonType, 召唤单位类型: summonType, 单位性质: '召唤物', 行动模式: mode,
+        类型: summonType, 召唤单位类型: summonType, 单位性质: '召唤物', 行动模式: mode, __生成回合: Number(combatData?.回合 || 0),
         ...(mode === '护卫' ? { 承伤规则: String(effect?.承伤规则 || '护卫承伤').trim() || '护卫承伤' } : {}),
         level: fixed?.level ?? summonLevel, 等级: fixed?.level ?? summonLevel,
         ...(fixed?.summonClass ? { 系别: fixed.summonClass } : {}),
