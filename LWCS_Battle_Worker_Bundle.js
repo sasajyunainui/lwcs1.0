@@ -1,6 +1,6 @@
 /* 此文件由 Build_Runtime_Bundles.cjs 生成，禁止直接编辑。 */
 ;
-/* sources-sha256: MVU_Skill_Runtime.js:4dfe5bead895c8b65a4a7306f00747ea4cec44ef91b2772e3165f39fc89afaa8|MVU_Schema_Runtime.js:a5f4fdc0ab9f7f335f7e603006f6d4f4305bfe5d8c6e3f4f84c832e7ba4d0601|BattlePreview_Module.js:46cb60f919a81d7e4aaea3b2a6b023a8b6005b7064751c4f39caf93bf0a3f737|BehaviorDecisionPipeline_Module.js:c5bf45e392869a6ab1e0f7c46d9b3277f1517f3e7f090e7fdd8f58a360cb47f7|BattleDecision_Module.js:81a370d37d5c2d21a6c44edba8f4fe8cbda1afaa92e0d66d34a9432b0c41ff3a|BattleRuntime_Module.js:c7502378f1a4483a97cb1c17be7ec4b707088cff4234068a8757424e689fc4b6 */
+/* sources-sha256: MVU_Skill_Runtime.js:4dfe5bead895c8b65a4a7306f00747ea4cec44ef91b2772e3165f39fc89afaa8|MVU_Schema_Runtime.js:a5f4fdc0ab9f7f335f7e603006f6d4f4305bfe5d8c6e3f4f84c832e7ba4d0601|BattlePreview_Module.js:f204aaaac5c10d5b33626fb15fc645fb83d9d32ab98bfd86f4eb9d226256d68d|BehaviorDecisionPipeline_Module.js:c5bf45e392869a6ab1e0f7c46d9b3277f1517f3e7f090e7fdd8f58a360cb47f7|BattleDecision_Module.js:81a370d37d5c2d21a6c44edba8f4fe8cbda1afaa92e0d66d34a9432b0c41ff3a|BattleRuntime_Module.js:c7502378f1a4483a97cb1c17be7ec4b707088cff4234068a8757424e689fc4b6 */
 ;
 /* source: MVU_Skill_Runtime.js */
 // 从 MVU.js 机械拆分：技能机制注册表、技能生成、COST、预算、技能编译、基础属性与派生结算。
@@ -56014,10 +56014,12 @@ function conditionSubject(condition = {}, actor = {}, target = {}, context = {})
           );
           const applicationProbability =
             probabilityProfile.applicationProbability;
+          // 负值就是削盾（结算按正负号走、百分比按现有盾量：BattleRuntime removeRuntimeShield），没写护盾模式也一样
+          const gains = mode === '正向护盾' && !(parseSignedValue(effect?.数值, 100) < 0);
           const realizedRequested = Math.abs(
-            parseSignedValue(effect?.数值, mode === '正向护盾' ? readHpMax(currentTarget) : current)
+            parseSignedValue(effect?.数值, gains ? readHpMax(currentTarget) : current)
           );
-          const realizedDelta = mode === '正向护盾'
+          const realizedDelta = gains
             ? calculateShieldGain(currentTarget, realizedRequested)
             : -Math.min(current, Math.floor(realizedRequested));
           const proposedDelta = realizedDelta * applicationProbability;
@@ -60680,10 +60682,11 @@ function conditionSubject(condition = {}, actor = {}, target = {}, context = {})
             const applicationProbability = forcedProbability === null
               ? clamp(resolvedApplicationProbability, 0, 1)
               : forcedProbability;
+            const gains = mode === '正向护盾' && !(parseSignedValue(effect?.数值, 100) < 0);
             const requested = Math.abs(
-              parseSignedValue(effect?.数值, mode === '正向护盾' ? readHpMax(target) : current),
+              parseSignedValue(effect?.数值, gains ? readHpMax(target) : current),
             );
-            const realizedDelta = mode === '正向护盾'
+            const realizedDelta = gains
               ? calculateShieldGain(target, requested)
               : -Math.min(current, Math.floor(requested));
             const delta = realizedDelta * applicationProbability;

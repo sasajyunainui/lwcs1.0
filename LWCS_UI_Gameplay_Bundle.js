@@ -1,6 +1,6 @@
 /* 此文件由 Build_Runtime_Bundles.cjs 生成，禁止直接编辑。 */
 ;
-/* sources-sha256: LWCS_Location_Path.js:d483d4dfbbe0ae338fc379acba9fb7b6a2cdeedb16573650dd58930ab08dd205|TradeUI_Module.js:c0421946e544aa53bc6035e4787ae28e391fa0281d47dd971eb0fb8a879ede74|ProfessionUI_Module.js:ba25aa1b65bb9da7020e3730ee57b7ecb92d06cdad338293cb5cb43ccb541afa|CompetitionPrivilegeUI_Module.js:8f21922d81f3b5b5de09a7e109ed8ad2978495b3910d5a2fb57274736174eca2|BattlePreview_Module.js:46cb60f919a81d7e4aaea3b2a6b023a8b6005b7064751c4f39caf93bf0a3f737|BehaviorDecisionPipeline_Module.js:c5bf45e392869a6ab1e0f7c46d9b3277f1517f3e7f090e7fdd8f58a360cb47f7|BattleDecision_Module.js:81a370d37d5c2d21a6c44edba8f4fe8cbda1afaa92e0d66d34a9432b0c41ff3a|BattleRuntime_Module.js:c7502378f1a4483a97cb1c17be7ec4b707088cff4234068a8757424e689fc4b6|BattleReport_Module.js:5180646c2ec2181c37cad410f5df337de042e9fae7321a854872f2a2c67bdbf2|BattleUI_Module.js:6f358d0c235918eee9ae8e74d17527acf455973006e8c173f25527ac07cc5256 */
+/* sources-sha256: LWCS_Location_Path.js:d483d4dfbbe0ae338fc379acba9fb7b6a2cdeedb16573650dd58930ab08dd205|TradeUI_Module.js:c0421946e544aa53bc6035e4787ae28e391fa0281d47dd971eb0fb8a879ede74|ProfessionUI_Module.js:ba25aa1b65bb9da7020e3730ee57b7ecb92d06cdad338293cb5cb43ccb541afa|CompetitionPrivilegeUI_Module.js:8f21922d81f3b5b5de09a7e109ed8ad2978495b3910d5a2fb57274736174eca2|BattlePreview_Module.js:f204aaaac5c10d5b33626fb15fc645fb83d9d32ab98bfd86f4eb9d226256d68d|BehaviorDecisionPipeline_Module.js:c5bf45e392869a6ab1e0f7c46d9b3277f1517f3e7f090e7fdd8f58a360cb47f7|BattleDecision_Module.js:81a370d37d5c2d21a6c44edba8f4fe8cbda1afaa92e0d66d34a9432b0c41ff3a|BattleRuntime_Module.js:c7502378f1a4483a97cb1c17be7ec4b707088cff4234068a8757424e689fc4b6|BattleReport_Module.js:5180646c2ec2181c37cad410f5df337de042e9fae7321a854872f2a2c67bdbf2|BattleUI_Module.js:6f358d0c235918eee9ae8e74d17527acf455973006e8c173f25527ac07cc5256 */
 ;
 /* source: LWCS_Location_Path.js */
 /* LWCS 地点路径：存档地点树的共用解析（交易模块、桥接、座舱共用） */
@@ -24055,10 +24055,12 @@ function conditionSubject(condition = {}, actor = {}, target = {}, context = {})
           );
           const applicationProbability =
             probabilityProfile.applicationProbability;
+          // 负值就是削盾（结算按正负号走、百分比按现有盾量：BattleRuntime removeRuntimeShield），没写护盾模式也一样
+          const gains = mode === '正向护盾' && !(parseSignedValue(effect?.数值, 100) < 0);
           const realizedRequested = Math.abs(
-            parseSignedValue(effect?.数值, mode === '正向护盾' ? readHpMax(currentTarget) : current)
+            parseSignedValue(effect?.数值, gains ? readHpMax(currentTarget) : current)
           );
-          const realizedDelta = mode === '正向护盾'
+          const realizedDelta = gains
             ? calculateShieldGain(currentTarget, realizedRequested)
             : -Math.min(current, Math.floor(realizedRequested));
           const proposedDelta = realizedDelta * applicationProbability;
@@ -28721,10 +28723,11 @@ function conditionSubject(condition = {}, actor = {}, target = {}, context = {})
             const applicationProbability = forcedProbability === null
               ? clamp(resolvedApplicationProbability, 0, 1)
               : forcedProbability;
+            const gains = mode === '正向护盾' && !(parseSignedValue(effect?.数值, 100) < 0);
             const requested = Math.abs(
-              parseSignedValue(effect?.数值, mode === '正向护盾' ? readHpMax(target) : current),
+              parseSignedValue(effect?.数值, gains ? readHpMax(target) : current),
             );
-            const realizedDelta = mode === '正向护盾'
+            const realizedDelta = gains
               ? calculateShieldGain(target, requested)
               : -Math.min(current, Math.floor(requested));
             const delta = realizedDelta * applicationProbability;
