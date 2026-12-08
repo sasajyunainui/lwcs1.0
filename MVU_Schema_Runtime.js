@@ -1093,6 +1093,7 @@ function 计算装备属性加成未缩放_V1(装备 = {}, 角色 = {}) {
   const 结果 = {};
   // 损毁的装备不给加成（道具破坏 11-19：战中打坏的兵器、魂导器记「损毁」，修好或神器温养回满后恢复）。
   if (/损毁/.test(String(装备?.装备状态 || ''))) return 结果;
+  if (是源泉驱动机甲_V1(装备)) return 读取源泉驱动机甲加成_V1();
   // 神龙甲 / 神龙枪：按穿戴者等级给同档斗铠的值，替掉物品库里写的百分比；甲不带力量、枪只带力量。
   // 五六字档的百分比保底按本级标准属性（装备这条算式拿不到不含装备的自身面板）。
   const 是神龙甲件 = String(装备?.名称 || '').includes('神龙甲');
@@ -9044,7 +9045,9 @@ function 规范化角色Schema_V1(char) {
         }
       }
       if (!原始已有魂师结构 && isNoSoulPowerTalentTier(char.属性.天赋梯队)) {
+        const 清零前属性 = { ...char.属性 };
         normalizeNoSoulPowerCharacterData(char);
+        套用源泉驱动机甲面板_V1(char, 清零前属性);
         标记本轮等级上升();
         return char;
       }
