@@ -17321,10 +17321,12 @@ function conditionSubject(condition = {}, actor = {}, target = {}, context = {})
           );
           const applicationProbability =
             probabilityProfile.applicationProbability;
+          // 负值就是削盾（结算按正负号走、百分比按现有盾量：BattleRuntime removeRuntimeShield），没写护盾模式也一样
+          const gains = mode === '正向护盾' && !(parseSignedValue(effect?.数值, 100) < 0);
           const realizedRequested = Math.abs(
-            parseSignedValue(effect?.数值, mode === '正向护盾' ? readHpMax(currentTarget) : current)
+            parseSignedValue(effect?.数值, gains ? readHpMax(currentTarget) : current)
           );
-          const realizedDelta = mode === '正向护盾'
+          const realizedDelta = gains
             ? calculateShieldGain(currentTarget, realizedRequested)
             : -Math.min(current, Math.floor(realizedRequested));
           const proposedDelta = realizedDelta * applicationProbability;
@@ -21987,10 +21989,11 @@ function conditionSubject(condition = {}, actor = {}, target = {}, context = {})
             const applicationProbability = forcedProbability === null
               ? clamp(resolvedApplicationProbability, 0, 1)
               : forcedProbability;
+            const gains = mode === '正向护盾' && !(parseSignedValue(effect?.数值, 100) < 0);
             const requested = Math.abs(
-              parseSignedValue(effect?.数值, mode === '正向护盾' ? readHpMax(target) : current),
+              parseSignedValue(effect?.数值, gains ? readHpMax(target) : current),
             );
-            const realizedDelta = mode === '正向护盾'
+            const realizedDelta = gains
               ? calculateShieldGain(target, requested)
               : -Math.min(current, Math.floor(requested));
             const delta = realizedDelta * applicationProbability;
