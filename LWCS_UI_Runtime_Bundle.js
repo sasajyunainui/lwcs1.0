@@ -1,6 +1,6 @@
 /* 此文件由 Build_Runtime_Bundles.cjs 生成，禁止直接编辑。 */
 ;
-/* sources-sha256: LWCS_Location_Path.js:d483d4dfbbe0ae338fc379acba9fb7b6a2cdeedb16573650dd58930ab08dd205|LWCS_Message_Semantics.js:e5f1994102ba6f4952bcb26b7738625c71017973f2394702fc741fcb512c074a|LWCS_Host_Compatibility.js:79f8a996a913b1ebd6f50fdbd3e11653e67142c69ddfda4e46f8ac55b7e8a608|LWCS_TT_AutoUpdate_Debug.js:eac053d8254946452ab7dd84782ebd3ef6051da9fdd2cbcff5318e5d22f8847e|LWCS_Database_Adapter.js:bd356163d184e6a6190653498cdc4e7f869cc218300cda0b611dfd26ec3c572a|mvu_logic_bridge.js:83935194f91e7e44e4fadf3e67b5cfeb869ec6758a87af9a99d18aee079ea819|cockpit/designer-model.js:09c05123dece0cb7693eb567a26e8f0355e684bee918995e2fc989c78e80f112|cockpit/locations.js:643eb8e5b8825c411b5467585e53e126be2f27cd4bf7ce247fe292a085a1ccf7|cockpit/cockpit.js:3918de44bc55238469a281fd0110d658159a97e0dc087f0e5f13c614b414d141|cockpit/pages-role.js:27bf5ed939a8ef0de80a10bb5a6c2114c41cd6f6ce0d8344d37fbfec3b95a0eb|cockpit/designer-sim.js:17f7d4c4048c846074f0ef7c06050b2addd43616466175bd38c370bc00c8dde4|cockpit/designer-ui.js:3186f2fe7ee869fba3ae8c23982d2557a0128152974a1f2763b82690b6be954b|cockpit/pages-ability.js:ea8009c57ae78294a2cd950b702533ac77b0f0c0c8979f0628ac07cf2dcfd710|cockpit/pages-supplies.js:4a0c021d1c0b4e4038dafb49ce66259c6d7230e0ba28cadbb23f833d01b7dfd5|cockpit/pages-map.js:af5f7b677e110ae261456d28dada635e23967a18104ea09ee189bc2961ba44d0|cockpit/pages-world.js:14f0089a4d639c1aa625e70295bd5fba84299910f5f7cfe26747547d47adac82|cockpit/pages-terminal.js:8aabecf5ea039b0619e36c13bbb6f2b7b2053e8d730c69cf90b8ff1f6adb6af1|TradeUI_Module.js:c0421946e544aa53bc6035e4787ae28e391fa0281d47dd971eb0fb8a879ede74|ProfessionUI_Module.js:ba25aa1b65bb9da7020e3730ee57b7ecb92d06cdad338293cb5cb43ccb541afa|CompetitionPrivilegeUI_Module.js:8f21922d81f3b5b5de09a7e109ed8ad2978495b3910d5a2fb57274736174eca2|BattlePreview_Module.js:f204aaaac5c10d5b33626fb15fc645fb83d9d32ab98bfd86f4eb9d226256d68d|BehaviorDecisionPipeline_Module.js:c5bf45e392869a6ab1e0f7c46d9b3277f1517f3e7f090e7fdd8f58a360cb47f7|BattleDecision_Module.js:81a370d37d5c2d21a6c44edba8f4fe8cbda1afaa92e0d66d34a9432b0c41ff3a|BattleRuntime_Module.js:c7502378f1a4483a97cb1c17be7ec4b707088cff4234068a8757424e689fc4b6|BattleReport_Module.js:5180646c2ec2181c37cad410f5df337de042e9fae7321a854872f2a2c67bdbf2|BattleUI_Module.js:6f358d0c235918eee9ae8e74d17527acf455973006e8c173f25527ac07cc5256|Database_Module.js:8d26f2b0aa9d71f29415d5e2b75dce414eeadb9918d10e36db49d54d6829f60f */
+/* sources-sha256: LWCS_Location_Path.js:d483d4dfbbe0ae338fc379acba9fb7b6a2cdeedb16573650dd58930ab08dd205|LWCS_Message_Semantics.js:e5f1994102ba6f4952bcb26b7738625c71017973f2394702fc741fcb512c074a|LWCS_Host_Compatibility.js:79f8a996a913b1ebd6f50fdbd3e11653e67142c69ddfda4e46f8ac55b7e8a608|LWCS_TT_AutoUpdate_Debug.js:eac053d8254946452ab7dd84782ebd3ef6051da9fdd2cbcff5318e5d22f8847e|LWCS_Database_Adapter.js:bd356163d184e6a6190653498cdc4e7f869cc218300cda0b611dfd26ec3c572a|mvu_logic_bridge.js:83935194f91e7e44e4fadf3e67b5cfeb869ec6758a87af9a99d18aee079ea819|cockpit/designer-model.js:09c05123dece0cb7693eb567a26e8f0355e684bee918995e2fc989c78e80f112|cockpit/locations.js:643eb8e5b8825c411b5467585e53e126be2f27cd4bf7ce247fe292a085a1ccf7|cockpit/cockpit.js:3918de44bc55238469a281fd0110d658159a97e0dc087f0e5f13c614b414d141|cockpit/pages-role.js:27bf5ed939a8ef0de80a10bb5a6c2114c41cd6f6ce0d8344d37fbfec3b95a0eb|cockpit/designer-sim.js:17f7d4c4048c846074f0ef7c06050b2addd43616466175bd38c370bc00c8dde4|cockpit/designer-ui.js:3186f2fe7ee869fba3ae8c23982d2557a0128152974a1f2763b82690b6be954b|cockpit/pages-ability.js:ea8009c57ae78294a2cd950b702533ac77b0f0c0c8979f0628ac07cf2dcfd710|cockpit/pages-supplies.js:4a0c021d1c0b4e4038dafb49ce66259c6d7230e0ba28cadbb23f833d01b7dfd5|cockpit/pages-map.js:af5f7b677e110ae261456d28dada635e23967a18104ea09ee189bc2961ba44d0|cockpit/pages-world.js:14f0089a4d639c1aa625e70295bd5fba84299910f5f7cfe26747547d47adac82|cockpit/pages-terminal.js:8aabecf5ea039b0619e36c13bbb6f2b7b2053e8d730c69cf90b8ff1f6adb6af1|TradeUI_Module.js:c0421946e544aa53bc6035e4787ae28e391fa0281d47dd971eb0fb8a879ede74|ProfessionUI_Module.js:ba25aa1b65bb9da7020e3730ee57b7ecb92d06cdad338293cb5cb43ccb541afa|CompetitionPrivilegeUI_Module.js:8f21922d81f3b5b5de09a7e109ed8ad2978495b3910d5a2fb57274736174eca2|BattlePreview_Module.js:13e01f842b88e2af742d97491856f40b1d7184ad93afeb5e57a23b07b94c311a|BehaviorDecisionPipeline_Module.js:c5bf45e392869a6ab1e0f7c46d9b3277f1517f3e7f090e7fdd8f58a360cb47f7|BattleDecision_Module.js:548604822f8812320d3c96db5365f844134ae20aa83c0422edbec00026d4b1f9|BattleRuntime_Module.js:18f88378bec827792745d89bd943bfbdd3cd4a27922b01d3dc970735ec942643|BattleReport_Module.js:71fac1cb0cf7e82b5c61dd46c5fe2740d34271b2298e1834fde1acca8c4b7f98|BattleUI_Module.js:6f358d0c235918eee9ae8e74d17527acf455973006e8c173f25527ac07cc5256|Database_Module.js:8d26f2b0aa9d71f29415d5e2b75dce414eeadb9918d10e36db49d54d6829f60f */
 ;
 /* source: LWCS_Location_Path.js */
 /* LWCS 地点路径：存档地点树的共用解析（交易模块、桥接、座舱共用） */
@@ -69802,6 +69802,7 @@ window.mountProfessionUI = function(containerElement, snapshot, options = {}) {
           formula.rawDamage,
           formula.segments,
           reactionDamageMultiplier,
+          readHpMax(target),
         ),
         modifierAttribution: formula.modifierAttribution,
         // 落下比例要用（GUARD_BREAK_LANDED）：目标的限定减伤，operands 里没有。
@@ -69946,11 +69947,17 @@ window.mountProfessionUI = function(containerElement, snapshot, options = {}) {
     });
   }
 
-  function calculateSettledSegmentDamage(totalDamage = 0, segments = 1, damageMultiplier = 1) {
+  // 抹零（用户 2026-12-08「低于1%的伤害直接抹去，记为不破防」）：一招对一个目标打下去的伤害（整招合计、应对减伤之后、护盾之前）
+  // 不到他生命上限的 1% → 0。只用在伤害要落到生命上的地方；砸控制物 / 装备、控制物耐久这类借公式算的量不抹。
+  const NEGLIGIBLE_DAMAGE_SHARE = 0.01;
+  function damageNegligible(amount = 0, targetHpMax = 0) {
+    return Number(amount) > 0 && Number(targetHpMax) > 0 && Number(amount) < Number(targetHpMax) * NEGLIGIBLE_DAMAGE_SHARE;
+  }
+  function calculateSettledSegmentDamage(totalDamage = 0, segments = 1, damageMultiplier = 1, targetHpMax = 0) {
     const segmentCount = Math.max(1, Math.floor(Number(segments || 1)));
     const multiplier = clamp(Number(damageMultiplier ?? 1), 0, 1);
     const positiveDamage = Math.max(0, Number(totalDamage || 0));
-    if (!(positiveDamage > 0) || !(multiplier > 0)) return 0;
+    if (!(positiveDamage > 0) || !(multiplier > 0) || damageNegligible(positiveDamage * multiplier, targetHpMax)) return 0;
     return Math.max(1, Math.round(positiveDamage / segmentCount * multiplier));
   }
 
@@ -77976,7 +77983,7 @@ function conditionSubject(condition = {}, actor = {}, target = {}, context = {})
               damageContext?.evadeProbability ?? 0), 0, 1);
             const threatened = threatEvade < 1 - 1e-12 && lethalDamageThreat({ worldSnapshot: overlay.snapshot(), battleIntent: damageContext.battleIntent || {},
               target: threatTarget, segments: threatSegments, actionId: damageContext.rootActionId,
-              perSegmentDamage: calculateSettledSegmentDamage(threatBasis.operands.rawDamage, threatSegments, threatMultiplier * threatEnvironment),
+              perSegmentDamage: calculateSettledSegmentDamage(threatBasis.operands.rawDamage, threatSegments, threatMultiplier * threatEnvironment, readHpMax(threatTarget)),
               shieldBefore: incomingShieldProfile(threatTarget, effect, threatActor).shieldBefore });
             lethalPrelude = threatened ? damageContext.damagePreludeResolver({ worldSnapshot: overlay.snapshot(), actor: threatActor,
               target: threatTarget, targetId: unitId(target), effect, effectInstanceId: damageContext.effectInstanceId,
@@ -78104,6 +78111,7 @@ function conditionSubject(condition = {}, actor = {}, target = {}, context = {})
             rawDamage,
             segments,
             reactionDamageMultiplier * environmentDamageMultiplier,
+            readHpMax(currentTarget),
           );
           const reviveTarget = !nonlethalHpFloor && segments * perSegmentDamage >= shieldBefore + hpDamageLimit && hasDamageRevival(currentTarget) ? currentTarget : null;
           const reflectRatio = unitId(actor) !== unitId(target) ? counterDamageRatio(currentTarget, { attacker: actor, incomingEffect: effect }) : 0;
@@ -78166,7 +78174,7 @@ function conditionSubject(condition = {}, actor = {}, target = {}, context = {})
                 : null;
               return { probability: branch.probability / conditionedMass, hpBefore, ...incomingShieldProfile(branchTarget, effect, branchActor),
                 perSegmentDamage: calculateSettledSegmentDamage(branchBasis.operands.rawDamage, segments,
-                  branchReactionMultiplier * environmentDamageMultiplier),
+                  branchReactionMultiplier * environmentDamageMultiplier, readHpMax(branchTarget)),
                 hitProbability: clamp(branchResolvedHit !== null && branchResolvedHit !== undefined && Number.isFinite(Number(branchResolvedHit))
                   ? Number(branchResolvedHit) : branchBaseHit, 0, 1),
                 hpDamageLimit: Math.max(0, hpBefore - nonlethalHpFloor), deathSaveCount: nonlethalHpFloor > 0 ? 0 : deathSaveCount(branchTarget, chargeScope), ruleBlockCount: ruleBlockCount(branchTarget, chargeScope),
@@ -78195,7 +78203,7 @@ function conditionSubject(condition = {}, actor = {}, target = {}, context = {})
                   resourceDriveEnabled: String(context.declaration?.actionKind || '').trim().toUpperCase() !== 'BASIC_ATTACK',
                 });
                 damageByCount.set(branch.targetCount, calculateSettledSegmentDamage(basis.operands.rawDamage, segments,
-                  reactionDamageMultiplier * environmentDamageMultiplier));
+                  reactionDamageMultiplier * environmentDamageMultiplier, readHpMax(currentTarget)));
               }
               return { probability: branch.probability / mass, hpBefore: readHp(currentTarget), hpDamageLimit,
                 hitProbability, ...shieldProfile, assignments: branch.assignments, perSegmentDamage: damageByCount.get(branch.targetCount) };
@@ -81434,6 +81442,7 @@ function conditionSubject(condition = {}, actor = {}, target = {}, context = {})
             rawDamage,
             segments,
             1,
+            readHpMax(target),
           );
           const nonlethalIntent = isProtectedBattle(worldSnapshot, battleIntent);
           const nonlethalHpFloor = nonlethalIntent
@@ -83546,6 +83555,7 @@ function conditionSubject(condition = {}, actor = {}, target = {}, context = {})
               damageBasis.operands.rawDamage,
               segments,
               1,
+              readHpMax(target),
             );
             const hitProbabilityResolver = row?.hitProbabilityResolver ||
               input?.hitProbabilityResolver;
@@ -90157,6 +90167,7 @@ function conditionSubject(condition = {}, actor = {}, target = {}, context = {})
     calculateDefensePenetration,
     calculateDamageTargetCoverage,
     calculateSettledSegmentDamage,
+    damageNegligible,
     normalizeEffectProbability,
     estimateHitProbabilityAttribution,
     effectTargetsAllies,
@@ -111363,7 +111374,7 @@ function conditionSubject(condition = {}, actor = {}, target = {}, context = {})
       const floor = floorRules.spar ? preview.calculateNonlethalHpFloor(worldSnapshot, recipient, {}) : floorRules.knockdownFloor;
       const outcome = preview.expectedSegmentedDamageOutcome({ segments, applicationProbability: 1,
         perSegmentDamage: preview.calculateSettledSegmentDamage(preview.calculateBaseDamage(effect, actor, recipient, null,
-          { targetCount, resourceDriveEnabled }), segments, 1),
+          { targetCount, resourceDriveEnabled }), segments, 1, preview.readHpMax(recipient)),
         hitProbability: preview.estimateHitProbability(actor, recipient, effect, null),
         ...preview.incomingShieldProfile(recipient, effect, actor), hpDamageLimit: Math.max(0, hp - floor),
         deathSaveCount: floor > 0 ? 0 : preview.deathSaveCount(recipient), ruleBlockCount: preview.ruleBlockCount(recipient) });
@@ -135689,7 +135700,7 @@ function conditionSubject(condition = {}, actor = {}, target = {}, context = {})
               const threatMode = String(combatData?.战斗意图 || '').trim();
               if (previewRuntime.lethalDamageThreat({ worldSnapshot: combatData, battleIntent: { mode: threatMode, objectives: combatData?.胜负条件 || {} },
                 target, segments: threatSegments, actionId: actionEvent.actionId,
-                perSegmentDamage: previewRuntime.calculateSettledSegmentDamage(Math.max(0, Number(threatBasis.operands.rawDamage || 0)), threatSegments, threatMultiplier),
+                perSegmentDamage: previewRuntime.calculateSettledSegmentDamage(Math.max(0, Number(threatBasis.operands.rawDamage || 0)), threatSegments, threatMultiplier, previewRuntime.readHpMax(target)),
                 shieldBefore: currentShieldTotal(target, effect, actor) })) {
                 settlePassiveSkillConsumers(combatData, Number(combatData?.回合 || 0), {
                   phases: [previewRuntime.PASSIVE_LETHAL_PHASE],
@@ -135758,7 +135769,7 @@ function conditionSubject(condition = {}, actor = {}, target = {}, context = {})
             Number(actualDamageBasis.operands.rawDamage || 0),
           );
           const segmentDamage = totalDamage / segments;
-          const segmentDamageBeforeReaction = previewRuntime.calculateSettledSegmentDamage(totalDamage, segments, 1);
+          const segmentDamageBeforeReaction = previewRuntime.calculateSettledSegmentDamage(totalDamage, segments, 1, previewRuntime.readHpMax(target));
           const hitProbability = Math.max(0, Math.min(1, previewRuntime.estimateHitProbability(actor, target, effect, null, null, resolvedTargets.length,
             { initiative: actionRole === 'ACTIVE' })));
           const hitModifierAttribution = typeof previewRuntime.estimateHitProbabilityAttribution === 'function'
@@ -135905,7 +135916,7 @@ function conditionSubject(condition = {}, actor = {}, target = {}, context = {})
             const lifeFloor = protectedBattle
               ? previewRuntime.calculateNonlethalHpFloor(combatData, target, { mode: battleMode, objectives: combatData?.胜负条件 || {} })
               : 0;
-            const plainSegmentDamage = previewRuntime.calculateSettledSegmentDamage(totalDamage, segments, reactionDamageMultiplier);
+            const plainSegmentDamage = previewRuntime.calculateSettledSegmentDamage(totalDamage, segments, reactionDamageMultiplier, previewRuntime.readHpMax(target));
             const threatDamage = refereeHitScale === 1 ? plainSegmentDamage : Math.floor(plainSegmentDamage * refereeHitScale);
             const alreadyOut = !!String(target?.__战斗失能原因 || '').trim();
             // 接战链 阶段三 (structuredRefereeIntervention): in a match a hit that would take the unit under the line brings the
@@ -136083,6 +136094,8 @@ function conditionSubject(condition = {}, actor = {}, target = {}, context = {})
                 rawDamageTotal: totalDamage,
                 incomingDamage,
                 defenseMultiplier: reactionDamageMultiplier,
+                // 抹零（BattlePreview damageNegligible）：打中了但整招不到生命上限 1%，记「没破防」。
+                ...(previewRuntime.damageNegligible(totalDamage * reactionDamageMultiplier, previewRuntime.readHpMax(target)) ? { unpenetrated: true } : {}),
                 // 落下比例（破防按它判，BattlePreview GUARD_BREAK_LANDED）：应对减伤、护盾、减伤状态之后落到身上的 ÷ 这一段整招（不受剩余血量截断）。
                 // 整招已乘过目标的减伤状态（targetMultiplier），所以比例里再乘一次，只算减、不算增（增伤不算多落下）。
                 landedShare: Math.max(0, Math.min(1, (settledSegmentDamage - Number(shieldResult.absorbed || 0)) / Math.max(1e-9, segmentDamage))) *
@@ -137906,7 +137919,7 @@ function conditionSubject(condition = {}, actor = {}, target = {}, context = {})
     const hits = victims.map(victim => {
       const raw = Math.max(0, Math.round(Number(previewRuntime.buildDamageBasis(effect, actor, victim, null, { basisView: 'RUNTIME_ACTUAL', snapshotRevision: 'accum-burst',
         resourceDriveEnabled: true, targetCount: 1, actionDamageMultiplier: 1, reactionDamageMultiplier: 1 })?.operands?.rawDamage) || 0));
-      const shield = absorbRuntimeShield(victim, raw, effect, actor), hpBefore = previewRuntime.readHp(victim);
+      const shield = absorbRuntimeShield(victim, previewRuntime.damageNegligible(raw, previewRuntime.readHpMax(victim)) ? 0 : raw, effect, actor), hpBefore = previewRuntime.readHp(victim);
       const dealt = Math.min(hpBefore, Math.max(0, Number(shield.remainingDamage) || 0));
       if (dealt > 0) setUnitHp(victim, hpBefore - dealt);
       if (dealt > 0) writeStateHpTick(combatData, victim, previewRuntime.unitName(victim), { sourceActorId: base.actorId, sourceActorName: base.actorName,
@@ -151476,6 +151489,7 @@ function conditionSubject(condition = {}, actor = {}, target = {}, context = {})
     if (kind === 'hit_result') {
       if (event?.ruleCode === 'RULE_DEFENSE_BLOCK_CONSUMED') return `${target || '目标'}的免伤效果挡下${actor}的【${action}】，消耗1次免伤，本段未扣减生命`;
       const deathSave = deathSaveText(event);
+      if (meta?.unpenetrated === true && !(damage > 0)) return `${actor}以【${action}】命中${target || '目标'}，但没能破防，生命未减`;
       if (damage > 0) {
         const defenseMultiplier = typeof meta?.defenseMultiplier === 'number' ? meta.defenseMultiplier : NaN;
         const shieldAbsorb = number(meta?.shieldAbsorb, 0);
