@@ -8320,6 +8320,27 @@
     return Math.max(1, Math.round(positiveDamage / segmentCount * multiplier));
   }
 
+  // 没破防不挂（用户 2026-12-08「没破防时不挂」）：主效果是伤害的招（效果表里第一条打向敌人的是伤害；伤害前先结算的「机制抹消」不算），
+  // 对某个目标整招伤害被抹零时，这招里其余打在他身上的效果一律不生效；给自己 / 队友的照常。主效果是控制 / 减益的招不受影响。
+  function damageLedEffect(effects = []) {
+    const lead = (Array.isArray(effects) ? effects : []).find(effect => {
+      const prototype = String(effect?.原型 || '').trim();
+      return prototype && prototype !== '机制抹消' && !effectTargetsAllies(effect);
+    });
+    return String(lead?.原型 || '').trim() === '伤害结算' ? lead : null;
+  }
+  // 估值侧（旧 AI、新核心）按公式判这一招对他破不破得了防；结算和预演按自己算出来的实际伤害判，不走这里。
+  function attackUnpenetrated(actor = {}, target = {}, effects = [], options = {}) {
+    const lead = damageLedEffect(effects);
+    return !!lead && damageNegligible(calculateBaseDamage(lead, actor, target, null, { resourceDriveEnabled: lead.基础动作 !== '普攻', ...options }), readHpMax(target));
+  }
+  // 预演投影里记「这一招没破他防的目标」（unpenetrated：这一招的集合，不以伤害为主的招传 null）。
+  function noteUnpenetrated(unpenetrated, actor, target, effect, amount) {
+    if (!unpenetrated || unitId(target) === unitId(actor) || effectTargetsAllies(effect)) return;
+    if (damageNegligible(amount, readHpMax(target))) unpenetrated.add(unitId(target));
+    else unpenetrated.delete(unitId(target));
+  }
+
   function hasDamageRevival(unit = {}, newAction = false) {
     return (newAction || unit.__本阶段已触发复活 !== true) && (Object.values(unit.状态效果 || {}).some(state => Number(state?.战斗效果?.revive_count || 0) > 0) ||
       Boolean(findPassiveReviveCandidate(unit)));
@@ -16042,6 +16063,11 @@ function conditionSubject(condition = {}, actor = {}, target = {}, context = {})
 
   function applyEffect(effect, targets, overlay, ledger, context, depth) {
     if (depth > MAX_RECURSION_DEPTH) throw new Error('battle_preview_recursion_depth_exceeded');
+    // 没破防不挂（damageLedEffect）
+    if (context?.unpenetratedTargetIds?.size && !effect?.条件分支?.length && String(effect?.原型 || '').trim() !== '伤害结算') {
+      targets = targets.filter(target => !context.unpenetratedTargetIds.has(unitId(target)));
+      if (!targets.length) return;
+    }
     if (
       context?.conditionalPlanResolved !== true &&
       (Array.isArray(effect?.条件分支) && effect.条件分支.length || effectResolvesPerTarget(effect))
@@ -16536,6 +16562,7 @@ function conditionSubject(condition = {}, actor = {}, target = {}, context = {})
             reactionDamageMultiplier * environmentDamageMultiplier,
             readHpMax(currentTarget),
           );
+          noteUnpenetrated(context.unpenetratedTargetIds, actor, currentTarget, effect, rawDamage * clamp(reactionDamageMultiplier * environmentDamageMultiplier, 0, 1));
           const reviveTarget = !nonlethalHpFloor && segments * perSegmentDamage >= shieldBefore + hpDamageLimit && hasDamageRevival(currentTarget) ? currentTarget : null;
           const reflectRatio = unitId(actor) !== unitId(target) ? counterDamageRatio(currentTarget, { attacker: actor, incomingEffect: effect }) : 0;
           const reflection = damageFollowUp(overlay.readUnit(unitId(actor)), currentTarget, context.declaration?.skill,
@@ -19786,6 +19813,7 @@ function conditionSubject(condition = {}, actor = {}, target = {}, context = {})
         changedUnitIds.add(unitId(actor));
       }
     }
+    const unpenetratedTargetIds = damageLedEffect(basis.effects) ? new Set() : null;
     basis.effects.forEach((effect, effectIndex) => {
       const prototype = String(effect?.原型 || '').trim();
       if (
@@ -19822,6 +19850,7 @@ function conditionSubject(condition = {}, actor = {}, target = {}, context = {})
         const targetId = unitId(target);
         const windowId =
           `round:${Number(worldSnapshot?.回合 || 0)}:effect:${effectIndex}`;
+        if (prototype !== '伤害结算' && unpenetratedTargetIds?.has(targetId)) return;
         if (prototype === '伤害结算') {
           const damageBasis = buildDamageBasis(
             skillBoundEffect(effect, basis.declaration?.skill),
@@ -19842,6 +19871,7 @@ function conditionSubject(condition = {}, actor = {}, target = {}, context = {})
           );
           assertDamageBasis(damageBasis, { basisView });
           const rawDamage = damageBasis.operands.rawDamage;
+          noteUnpenetrated(unpenetratedTargetIds, actor, target, effect, rawDamage);
           const damageBasisEvidence = damageBasisMetadata(damageBasis, {
             includeFormulaTrace: captureDamageBasisTrace === true || root.__LWCS_DEBUG__?.on === true,
             diagnostic: captureDamageBasisTrace === true || root.__LWCS_DEBUG__?.on === true,
@@ -20513,6 +20543,7 @@ function conditionSubject(condition = {}, actor = {}, target = {}, context = {})
       limit: MAX_PREVIEW_NODES,
       activeFingerprints: new Set(),
     };
+    const unpenetratedTargetIds = damageLedEffect(basis.effects) ? new Set() : null;
     basis.effects.forEach((effect, effectIndex) => {
       if (
         !String(effect?.原型 || '').trim() &&
@@ -20585,6 +20616,7 @@ function conditionSubject(condition = {}, actor = {}, target = {}, context = {})
         projectionContext: effectProjectionContext,
         environmentContext,
         captureDamageBasisTrace: input?.captureDamageBasisTrace === true,
+        unpenetratedTargetIds,
         primaryResolvedEffectByTarget: effectIndex === 0 ? new Map() : undefined,
         primarySucceeded: false,
         primaryOutcomeKeyByTarget,
@@ -21920,6 +21952,7 @@ function conditionSubject(condition = {}, actor = {}, target = {}, context = {})
         }
         return projected;
       };
+      const unpenetratedTargetIds = damageLedEffect(effects) ? new Set() : null;
       effects.forEach((effect, effectIndex) => {
         if (hardInvalid) return;
         if (!routeScalarEffectAffectsHealth(effect)) return;
@@ -21955,6 +21988,7 @@ function conditionSubject(condition = {}, actor = {}, target = {}, context = {})
           }
           if (!effectConditionEnabled(effect, branchWorld, branchActor, target)) continue;
           const windowId = `round:${Number(branchWorld?.回合 || 0)}:effect:${effectIndex}`;
+          if (prototype !== '伤害结算' && unpenetratedTargetIds?.has(targetId)) continue;
           if (prototype === '伤害结算') {
             if (hasGatedShield(target) || hasGatedShield(baselineTarget)) { hardInvalid = true; statefulFallback = 'LEVEL_GATED_SHIELD'; break; }
             if (deathSaveCount(target) > 0) { hardInvalid = true; statefulFallback = 'DEATH_SAVE_STATE'; break; }
@@ -21973,6 +22007,7 @@ function conditionSubject(condition = {}, actor = {}, target = {}, context = {})
               resourceDriveEnabled: String(basis.actionKind || '').trim().toUpperCase() !== 'BASIC_ATTACK',
             });
             assertDamageBasis(damageBasis, { basisView: input?.basisView || 'DECISION_VISIBLE' });
+            noteUnpenetrated(unpenetratedTargetIds, branchActor, target, effect, damageBasis.operands.rawDamage);
             const segments = Math.max(1, Math.floor(Number(effect?.攻击段数 ?? effect?.段数 ?? 1)) || 1);
             const perSegmentDamage = calculateSettledSegmentDamage(
               damageBasis.operands.rawDamage,
@@ -24064,6 +24099,7 @@ function conditionSubject(condition = {}, actor = {}, target = {}, context = {})
     // came to nothing on (`nullifiedTargetIds`: it won or evened a clash against it, or a preemption held) takes none of it.
     const nullifiedTargetIds = Array.isArray(input?.nullifiedTargetIds) && input.nullifiedTargetIds.length
       ? new Set(input.nullifiedTargetIds.map(value => String(value || '').trim())) : null;
+    const unpenetratedTargetIds = damageLedEffect(effects.slice(grants.length)) ? new Set() : null;
     (input.__engagementVoidEffects === true ? [] : effects).forEach((effect, index) => {
       const effectWorldSnapshot = overlay.snapshot();
       const effectActor = overlay.readUnit(unitId(actor)) || actor;
@@ -24125,6 +24161,7 @@ function conditionSubject(condition = {}, actor = {}, target = {}, context = {})
         forcedApplicationProbabilityByEffect:
           input?.forcedApplicationProbabilityByEffect || {},
         actionDamageMultiplier,
+        unpenetratedTargetIds,
         primaryResolvedEffectByTarget: index === 0 ? new Map() : undefined,
         damageOutcomeResolver: input?.damageOutcomeResolver,
         damagePreludeResolver: input?.damagePreludeResolver,
@@ -28591,6 +28628,8 @@ function conditionSubject(condition = {}, actor = {}, target = {}, context = {})
     calculateDamageTargetCoverage,
     calculateSettledSegmentDamage,
     damageNegligible,
+    damageLedEffect,
+    attackUnpenetrated,
     normalizeEffectProbability,
     estimateHitProbabilityAttribution,
     effectTargetsAllies,

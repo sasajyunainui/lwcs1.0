@@ -15115,6 +15115,9 @@
     return bare;
   }
   function r20LandChance(caster, other, effects, effect) {
+    // 没破防不挂（BattlePreview attackUnpenetrated）：以伤害为主的招破不了他的防，其余效果落不到他身上。
+    const lead = preview.damageLedEffect(effects);
+    if (lead && effect !== lead && !preview.effectTargetsAllies(effect) && preview.attackUnpenetrated(caster, other, effects)) return 0;
     const primary = effects?.[0];
     if (!primary || effect !== primary && String(effect?.生效方式 || '').trim() !== '跟随主原型' || /自身|友方|己方/.test(String(primary?.目标 || '')) || !String(primary?.原型 || '').trim()) return 1;
     const damage = String(primary.原型).trim() === '伤害结算';

@@ -12484,6 +12484,9 @@
     const primaryResolutionByTarget = new Map();
     const primaryOutcomeByTarget = new Map();
     const primaryTerminatedByTarget = new Map();
+    // 没破防不挂（BattlePreview damageLedEffect）：以伤害为主的招，整招被抹零的目标，后面打向他的非伤害效果都不生效。
+    const unpenetratedTargetIds = new Set();
+    const damageLed = !!previewRuntime.damageLedEffect(baseEffects);
     const outcomeSamples = new Map();
     const sampleEffectOutcome = ({
       effect = {},
@@ -12903,8 +12906,10 @@
             ...declaration, targetIds: triggeredTargets.map(previewRuntime.unitId),
           }, effect)
         : triggeredTargets;
+      const reachedTargets = unpenetratedTargetIds.size && prototype !== '伤害结算' && !effect?.条件分支?.length
+        ? conditionedTargets.filter(target => !unpenetratedTargetIds.has(previewRuntime.unitId(target))) : conditionedTargets;
       const unrolledTargets = refereeTakenTargetIds.size
-        ? conditionedTargets.filter(target => !refereeTakenTargetIds.has(previewRuntime.unitId(target))) : conditionedTargets;
+        ? reachedTargets.filter(target => !refereeTakenTargetIds.has(previewRuntime.unitId(target))) : reachedTargets;
       // 主效果判命中（用户 2026-11-15「魂技设计是分为主效果，副效果的，副效果可以不看命中率，但主效果应该和伤害魂技一样计算命中率」）:
       // a skill's primary effect on an enemy that is not damage — a state, a 判定/属性 debuff, a 位移 — rolls to hit as damage does
       // (BattlePreview estimateHitProbability) and misses an enemy that evaded it; the effects that follow it (跟随主原型) go with it.
@@ -13842,6 +13847,11 @@
                 mental: previewRuntime.classifyDamageType(effect?.伤害类型) === 'MENTAL', rules: battleRule });
             }
             settleSpecialPassiveBoundary(specialSegmentHp, facts.slice(specialSegmentFactStart), sourceEffectId, segment + 1, previewRuntime.unitId(target));
+          }
+          // 没破防：按他应对之后、护盾之前的整招伤害判（同抹零）；闪开的也记，打中都挂不上的东西不会因为闪开反倒挂上。
+          if (damageLed && inferUnitSide(combatData, target) !== inferUnitSide(combatData, actor)) {
+            if (previewRuntime.damageNegligible(totalDamage * reactionDamageMultiplier, previewRuntime.readHpMax(target))) unpenetratedTargetIds.add(previewRuntime.unitId(target));
+            else unpenetratedTargetIds.delete(previewRuntime.unitId(target));
           }
           if (isPrimaryEffect) {
             const targetId = previewRuntime.unitId(target);
