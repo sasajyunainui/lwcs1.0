@@ -1,6 +1,6 @@
 /* 此文件由 Build_Runtime_Bundles.cjs 生成，禁止直接编辑。 */
 ;
-/* sources-sha256: LWCS_Location_Path.js:d483d4dfbbe0ae338fc379acba9fb7b6a2cdeedb16573650dd58930ab08dd205|TradeUI_Module.js:c0421946e544aa53bc6035e4787ae28e391fa0281d47dd971eb0fb8a879ede74|ProfessionUI_Module.js:ba25aa1b65bb9da7020e3730ee57b7ecb92d06cdad338293cb5cb43ccb541afa|CompetitionPrivilegeUI_Module.js:8f21922d81f3b5b5de09a7e109ed8ad2978495b3910d5a2fb57274736174eca2|BattlePreview_Module.js:ce8784f8741c21a9790136447f76bce02a2bfecbfef7f371e503451308f313bb|BehaviorDecisionPipeline_Module.js:c5bf45e392869a6ab1e0f7c46d9b3277f1517f3e7f090e7fdd8f58a360cb47f7|BattleDecision_Module.js:2b87b414505aed2b6a0849402496dcf0817236cc1015d8ed8cbd43cd11c1bedb|BattleRuntime_Module.js:28dfebf0ccb60721ab3d63585929a50fd2d4fd9c44f093876951292d07a74536|BattleReport_Module.js:4f6e0fc618ce9980c1fed526f549939f39b8336091840978bba9f23ea73efbd4|BattleUI_Module.js:6d0cf767e14cc08a9177510eeee186fb053a7655fff5d06eaac145b736e5b889 */
+/* sources-sha256: LWCS_Location_Path.js:d483d4dfbbe0ae338fc379acba9fb7b6a2cdeedb16573650dd58930ab08dd205|TradeUI_Module.js:c0421946e544aa53bc6035e4787ae28e391fa0281d47dd971eb0fb8a879ede74|ProfessionUI_Module.js:ba25aa1b65bb9da7020e3730ee57b7ecb92d06cdad338293cb5cb43ccb541afa|CompetitionPrivilegeUI_Module.js:8f21922d81f3b5b5de09a7e109ed8ad2978495b3910d5a2fb57274736174eca2|BattlePreview_Module.js:ce8784f8741c21a9790136447f76bce02a2bfecbfef7f371e503451308f313bb|BehaviorDecisionPipeline_Module.js:c5bf45e392869a6ab1e0f7c46d9b3277f1517f3e7f090e7fdd8f58a360cb47f7|BattleDecision_Module.js:1b83701fd8e1d008bc096ca63acf0783535ade0be48f18342e5a720541cbeb89|BattleRuntime_Module.js:28dfebf0ccb60721ab3d63585929a50fd2d4fd9c44f093876951292d07a74536|BattleReport_Module.js:4f6e0fc618ce9980c1fed526f549939f39b8336091840978bba9f23ea73efbd4|BattleUI_Module.js:6d0cf767e14cc08a9177510eeee186fb053a7655fff5d06eaac145b736e5b889 */
 ;
 /* source: LWCS_Location_Path.js */
 /* LWCS 地点路径：存档地点树的共用解析（交易模块、桥接、座舱共用） */
@@ -46307,7 +46307,10 @@ function conditionSubject(condition = {}, actor = {}, target = {}, context = {})
       // A visible state that changes the panel (visibleStates panelRatios / panelFixed) counts in it: a unit with no final
       // panel is read at its bare fields (BattlePreview readCombatStat), so an enemy's +40% buff in plain sight hit no
       // harder (11-16 第 5 题). The panel is built as the engine builds it.
-      if (Object.values(states).some(state => Object.keys(state.面板修改比例 || {}).length || Object.keys(state.面板固定修正 || {}).length)) {
+      // 身心疲劳 M4 起体力也改面板（BattlePreview staminaScaleForUnit：满 ×1.1、三成 ×0.8，只乘力量 / 防御 / 敏捷）：没有面板状态的对手
+      // 原先不补 final，命中 / 伤害读到的是不乘身体系数的底子，闪避较量（readCombatStatBreakdown）却乘了（看板 N-VIS-BODYSCALE）。
+      if (Object.values(states).some(state => Object.keys(state.面板修改比例 || {}).length || Object.keys(state.面板固定修正 || {}).length) ||
+        Math.abs((Number(preview.staminaScaleForUnit(projected)) || 1) - 1) > 1e-9) {
         projected.final = { ...preview.buildNumericCombatStats(projected, Number(worldSnapshot?.当前世界tick ?? worldSnapshot?.当前tick ?? 0)) };
       }
       // 维持载体（费用）看得见（用户 2026-12-06 定，和召唤物的维持一致）：给看得见的维持状态、或替别人付费的载体带过去，指向换成画面里的键；
