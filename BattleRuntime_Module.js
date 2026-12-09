@@ -3999,7 +3999,7 @@
           eventKind: 'resource_change', round: Number(combatData?.回合 || 0),
           actorId: previewRuntime.unitId(entry.unit), actorName: previewRuntime.unitName(entry.unit),
           targetId: previewRuntime.unitId(entry.unit), targetName: previewRuntime.unitName(entry.unit),
-          actionName: entry.source === 'INJURY_STAMINA' ? '受伤扣体力' : '资源跌破一成体力减半', actionType: 'stamina_deduction',
+          actionName: entry.source === 'INJURY_STAMINA' ? '受伤扣体力' : '魂力跌破一成体力削减', actionType: 'stamina_deduction',
           actorControl: 'SYSTEM', actionRole: 'STATE_TICK',
           result: 'loss', resultState: 'LOSS', primaryOutcome: 'resource_reduced', operation: 'REDUCE', ruleCode: entry.source,
           meta: { source: entry.source, resource: '体力', resourceKey: 'vit', delta: entry.after - entry.before, amount: entry.before - entry.after,
@@ -4114,9 +4114,10 @@
     if (resourceKey === 'hp' && nextValue <= 0) clearC2FoodMaintenanceRuntime(unit);
     if (resourceKey === 'hp' && nextValue <= 0 && hpBefore > 0) unit.__battleRuntime = { ...(unit.__battleRuntime || {}),
       hpFallen: options?.settlementAction ? { action: options.settlementAction } : true };
-    // 资源低位砍体力（用户 2026-11-10，同 BattlePreview applyLowResourceStaminaCut）：魂力、精神力各自在一场战斗里第一次
-    // 从上限 10% 以上跌到 10% 以下时，当前剩余体力减半；标记 __battleRuntime.lowResourceStaminaCut 两模块共用。
-    if ((resourceKey === 'sp' || resourceKey === 'men') && maxValue > 0 && fuelBefore >= maxValue * 0.1 && nextValue < maxValue * 0.1) {
+    // 资源低位砍体力（用户 2026-11-10；身心疲劳 V1.0 M5 改，同 BattlePreview applyLowResourceStaminaCut）：魂力在一场战斗里第一次
+    // 从上限 10% 以上跌到 10% 以下时，当前剩余体力 × LOW_RESOURCE_STAMINA_CUT_FACTOR（0.8）；精神力不再砍。标记两模块共用。
+    if ((resourceKey === 'sp' || resourceKey === 'men') && previewRuntime.LOW_RESOURCE_STAMINA_CUT_LABELS.includes(config.statKey) &&
+      maxValue > 0 && fuelBefore >= maxValue * 0.1 && nextValue < maxValue * 0.1) {
       const runtime = unit.__battleRuntime && typeof unit.__battleRuntime === 'object' ? unit.__battleRuntime : {};
       // 维持类真身、融合技发动与维持期间只记待砍，维持结束时砍（BattlePreview staminaCutDeferred / settleDeferredStaminaCut）。
       if (!runtime.lowResourceStaminaCut?.[config.statKey] && previewRuntime.staminaCutDeferred(unit)) {
@@ -4124,7 +4125,7 @@
       } else if (!runtime.lowResourceStaminaCut?.[config.statKey]) {
         unit.__battleRuntime = { ...runtime, lowResourceStaminaCut: { ...(runtime.lowResourceStaminaCut || {}), [config.statKey]: true } };
         const staminaBefore = previewRuntime.readResource(unit, '体力');
-        writeCombatResource(unit, 'vit', staminaBefore * 0.5);
+        writeCombatResource(unit, 'vit', staminaBefore * previewRuntime.LOW_RESOURCE_STAMINA_CUT_FACTOR);
         pendingStaminaDeductions.push({ unit, source: 'LOW_RESOURCE_STAMINA_CUT', before: staminaBefore, after: previewRuntime.readResource(unit, '体力'), trigger: config.statKey });
       }
     }

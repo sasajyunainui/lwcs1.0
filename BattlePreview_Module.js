@@ -12392,17 +12392,21 @@ function conditionSubject(condition = {}, actor = {}, target = {}, context = {})
     if (next <= 0) clearC2FoodMaintenanceRuntime(unit);
   }
 
-  // 资源低位砍体力（用户 2026-11-10）：一场战斗里魂力、精神力各自第一次从上限 10% 以上跌到 10% 以下时，当前剩余体力减半；
-  // 两种都跌破就各砍一次，原因不论（消耗、抽取、燃烧），之后回升再跌不再触发。标记在 __battleRuntime.lowResourceStaminaCut，
-  // 运行时 writeCombatResource 用同一标记与口径。
+  // 资源低位砍体力（用户 2026-11-10；身心疲劳 V1.0 M5〔12-09 夜定稿〕改：只剩魂力一条，减半 → 打八折，精神力跌破一成不再砍）：
+  // 一场战斗里魂力第一次从上限 10% 以上跌到 10% 以下时，当前剩余体力 × LOW_RESOURCE_STAMINA_CUT_FACTOR；原因不论（消耗、抽取、
+  // 燃烧），之后回升再跌不再触发。标记在 __battleRuntime.lowResourceStaminaCut（只给 LOW_RESOURCE_STAMINA_CUT_LABELS 里的资源打），
+  // 运行时 writeCombatResource、旧 AI 应对价、新核心都读这两个常数。
   const LOW_RESOURCE_STAMINA_RATIO = 0.1;
+  const LOW_RESOURCE_STAMINA_CUT_FACTOR = 0.8;
+  const LOW_RESOURCE_STAMINA_CUT_LABELS = Object.freeze(['魂力']);
   function applyLowResourceStaminaCut(unit, label, before, after, maximum) {
+    if (!LOW_RESOURCE_STAMINA_CUT_LABELS.includes(label)) return;
     if (!(maximum > 0) || !(before >= maximum * LOW_RESOURCE_STAMINA_RATIO) || !(after < maximum * LOW_RESOURCE_STAMINA_RATIO)) return;
     const runtime = unit.__battleRuntime && typeof unit.__battleRuntime === 'object' ? unit.__battleRuntime : {};
     if (runtime.lowResourceStaminaCut?.[label]) return;
     const deferred = staminaCutDeferred(unit);
     unit.__battleRuntime = { ...runtime, lowResourceStaminaCut: { ...(runtime.lowResourceStaminaCut || {}), [label]: deferred ? DEFERRED_STAMINA_CUT : true } };
-    if (!deferred) setResource(unit, '体力', readResource(unit, '体力') * 0.5);
+    if (!deferred) setResource(unit, '体力', readResource(unit, '体力') * LOW_RESOURCE_STAMINA_CUT_FACTOR);
   }
   // 维持类武魂真身、武魂融合技（用户 2026-11-14「所有维持类的真身和武魂融合技，维持期间魂力低于一半时，体力不减半。维持结束后
   // 按结束时的体力再减半」——口径是上面这条一成线）：发动（__维持类发动中，运行时扣启动消耗时挂上）与维持（持续效果条目带
@@ -12426,7 +12430,7 @@ function conditionSubject(condition = {}, actor = {}, target = {}, context = {})
     const due = Object.keys(cuts).filter(label => cuts[label] === DEFERRED_STAMINA_CUT);
     if (!due.length) return 0;
     unit.__battleRuntime = { ...unit.__battleRuntime, lowResourceStaminaCut: { ...cuts, ...Object.fromEntries(due.map(label => [label, true])) } };
-    setResource(unit, '体力', readResource(unit, '体力') * 0.5 ** due.length);
+    setResource(unit, '体力', readResource(unit, '体力') * LOW_RESOURCE_STAMINA_CUT_FACTOR ** due.length);
     return due.length;
   }
 
@@ -29248,6 +29252,8 @@ function conditionSubject(condition = {}, actor = {}, target = {}, context = {})
     lifeThreatRatio,
     INJURY_STAMINA_SHARE,
     LOW_RESOURCE_STAMINA_RATIO,
+    LOW_RESOURCE_STAMINA_CUT_FACTOR,
+    LOW_RESOURCE_STAMINA_CUT_LABELS,
     DEFERRED_STAMINA_CUT,
     staminaCutDeferred,
     sustainedAvatarRelease,

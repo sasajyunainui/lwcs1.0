@@ -2129,7 +2129,7 @@
         技能列表: preview.summonMovesSeen(sourceUnit),
         // The skill it released last was seen by everyone (复制执行 copies it: BattlePreview copySourceSkill).
         // How long it has kept to stances is seen too (久守必失: BattlePreview passiveStreakFactor).
-        // So is whether its 体力 has already been halved for running low on 魂力 / 精神力 (资源低位砍体力).
+        // So is whether its 体力 has already been cut for running low on 魂力 (资源低位砍体力).
         // So is a stance it has taken and not yet used (it meets the next hit with it: BattleDecision r20StanceOf).
         // And where it stands (两档距离 T25, BattlePreview unitPosition): in front or held back, plain to see.
         // And who closed in on it this round (夹击 T30, BattlePreview pincerCut), and whom it is locked with (交战关系 11-21, BattlePreview unitsLocked).
@@ -16040,17 +16040,19 @@
     if (mentalMaximum > 0 && typeof preview.actionMentalCost === 'function' && (!r20World || preview.actionStaminaEnabled(r20World))) {
       shares.men += Math.max(0, Number(preview.actionMentalCost(unit, declaration, { role: 'REACTION', nth: preview.answerNthOf(unit, r20World || {}) })) || 0) / mentalMaximum;
     }
-    // 资源低位砍体力 (BattlePreview applyLowResourceStaminaCut): paying it down past the line halves what 体力 is left, once a
-    // battle for each — taken as the race takes 体力, off what the unit has left (the lesser of HP and 体力), in full. A
+    // 资源低位砍体力 (BattlePreview applyLowResourceStaminaCut; 身心疲劳 M5: only 魂力, × 0.8): paying it down past the line
+    // cuts what 体力 is left, once a battle — taken as the race takes 体力, off what the unit has left (the lesser of HP and 体力), in full. A
     // shadowed move pays it in its race; an answer is only priced, and at the resource price a 强攻系 at 14% 魂力 was taken
     // to clash a basic attack with a skill of 9% — then 12% — so a mirror match stood guarding for 300 rounds (11-14).
     let stamina = r20Stamina(unit), cut = 0;
     if (stamina !== null) {
       const hp = preview.readHp(unit) / Math.max(1, preview.readHpMax(unit)), before = Math.min(hp, stamina);
       const ratio = Number(preview.LOW_RESOURCE_STAMINA_RATIO) || 0.1, done = unit?.__battleRuntime?.lowResourceStaminaCut || {};
+      const cutLabels = preview.LOW_RESOURCE_STAMINA_CUT_LABELS || ['魂力', '精神力'], factor = Number(preview.LOW_RESOURCE_STAMINA_CUT_FACTOR) || 0.5;
       for (const key of ['sp', 'men']) {
         const label = labels[key], maximum = preview.readResourceMax(unit, label), now = preview.readResource(unit, label);
-        if (shares[key] > 0 && maximum > 0 && !done[label] && !preview.staminaCutDeferred(unit) && now >= maximum * ratio && now - shares[key] * maximum < maximum * ratio) stamina *= 0.5;
+        if (!cutLabels.includes(label)) continue;
+        if (shares[key] > 0 && maximum > 0 && !done[label] && !preview.staminaCutDeferred(unit) && now >= maximum * ratio && now - shares[key] * maximum < maximum * ratio) stamina *= factor;
       }
       cut = Math.max(0, before - Math.min(hp, stamina));
     }
@@ -19870,7 +19872,7 @@
         if (row === actorRow && until[row] < R20_RACE_ROUNDS && ['魂力', '精神力'].some(resource => preview.readResource(next, resource) < preview.readResource(prior, resource))) {
           expiring.push([row, view, until[row]]);
           const putOff = Object.values(next.__battleRuntime?.lowResourceStaminaCut || {}).filter(mark => mark === preview.DEFERRED_STAMINA_CUT).length;
-          if (putOff) cuts.push({ row, at: until[row], factor: 0.5 ** putOff });
+          if (putOff) cuts.push({ row, at: until[row], factor: (Number(preview.LOW_RESOURCE_STAMINA_CUT_FACTOR) || 0.5) ** putOff });
         }
       } else if (['魂力', '精神力', '体力'].some(resource => preview.readResource(next, resource) !== preview.readResource(prior, resource))) {
         // Only what it can pay for changed: its own cells, for good.
