@@ -1,6 +1,6 @@
 /* 此文件由 Build_Runtime_Bundles.cjs 生成，禁止直接编辑。 */
 ;
-/* sources-sha256: LWCS_Location_Path.js:d483d4dfbbe0ae338fc379acba9fb7b6a2cdeedb16573650dd58930ab08dd205|LWCS_Message_Semantics.js:e5f1994102ba6f4952bcb26b7738625c71017973f2394702fc741fcb512c074a|LWCS_Host_Compatibility.js:79f8a996a913b1ebd6f50fdbd3e11653e67142c69ddfda4e46f8ac55b7e8a608|LWCS_TT_AutoUpdate_Debug.js:eac053d8254946452ab7dd84782ebd3ef6051da9fdd2cbcff5318e5d22f8847e|LWCS_Database_Adapter.js:bd356163d184e6a6190653498cdc4e7f869cc218300cda0b611dfd26ec3c572a|mvu_logic_bridge.js:c1da7790f045d52aefffe9edf17cd7db322bcbd3bc85ac9784a48eec6279c44a|cockpit/designer-model.js:09c05123dece0cb7693eb567a26e8f0355e684bee918995e2fc989c78e80f112|cockpit/locations.js:643eb8e5b8825c411b5467585e53e126be2f27cd4bf7ce247fe292a085a1ccf7|cockpit/cockpit.js:3918de44bc55238469a281fd0110d658159a97e0dc087f0e5f13c614b414d141|cockpit/pages-role.js:27bf5ed939a8ef0de80a10bb5a6c2114c41cd6f6ce0d8344d37fbfec3b95a0eb|cockpit/designer-sim.js:17f7d4c4048c846074f0ef7c06050b2addd43616466175bd38c370bc00c8dde4|cockpit/designer-ui.js:3186f2fe7ee869fba3ae8c23982d2557a0128152974a1f2763b82690b6be954b|cockpit/pages-ability.js:ea8009c57ae78294a2cd950b702533ac77b0f0c0c8979f0628ac07cf2dcfd710|cockpit/pages-supplies.js:4a0c021d1c0b4e4038dafb49ce66259c6d7230e0ba28cadbb23f833d01b7dfd5|cockpit/pages-map.js:af5f7b677e110ae261456d28dada635e23967a18104ea09ee189bc2961ba44d0|cockpit/pages-world.js:14f0089a4d639c1aa625e70295bd5fba84299910f5f7cfe26747547d47adac82|cockpit/pages-terminal.js:8aabecf5ea039b0619e36c13bbb6f2b7b2053e8d730c69cf90b8ff1f6adb6af1|TradeUI_Module.js:c0421946e544aa53bc6035e4787ae28e391fa0281d47dd971eb0fb8a879ede74|ProfessionUI_Module.js:ba25aa1b65bb9da7020e3730ee57b7ecb92d06cdad338293cb5cb43ccb541afa|CompetitionPrivilegeUI_Module.js:8f21922d81f3b5b5de09a7e109ed8ad2978495b3910d5a2fb57274736174eca2|BattlePreview_Module.js:3174a2de2c0fcef4c7a962bf4c3d7ba8e139ace4a7555468559174e199596d2a|BehaviorDecisionPipeline_Module.js:c5bf45e392869a6ab1e0f7c46d9b3277f1517f3e7f090e7fdd8f58a360cb47f7|BattleDecision_Module.js:b04a5f14893af03df45cb4291e0689ce2a433dfc45fdd8cb59c847e69e74b59e|BattleRuntime_Module.js:bd2483a3ae7e9e59ee0bb328731001b8ba966390f22c3a2c22984b483ad85120|BattleReport_Module.js:4f6e0fc618ce9980c1fed526f549939f39b8336091840978bba9f23ea73efbd4|BattleUI_Module.js:6d0cf767e14cc08a9177510eeee186fb053a7655fff5d06eaac145b736e5b889|Database_Module.js:8d26f2b0aa9d71f29415d5e2b75dce414eeadb9918d10e36db49d54d6829f60f */
+/* sources-sha256: LWCS_Location_Path.js:d483d4dfbbe0ae338fc379acba9fb7b6a2cdeedb16573650dd58930ab08dd205|LWCS_Message_Semantics.js:e5f1994102ba6f4952bcb26b7738625c71017973f2394702fc741fcb512c074a|LWCS_Host_Compatibility.js:79f8a996a913b1ebd6f50fdbd3e11653e67142c69ddfda4e46f8ac55b7e8a608|LWCS_TT_AutoUpdate_Debug.js:eac053d8254946452ab7dd84782ebd3ef6051da9fdd2cbcff5318e5d22f8847e|LWCS_Database_Adapter.js:bd356163d184e6a6190653498cdc4e7f869cc218300cda0b611dfd26ec3c572a|mvu_logic_bridge.js:c1da7790f045d52aefffe9edf17cd7db322bcbd3bc85ac9784a48eec6279c44a|cockpit/designer-model.js:09c05123dece0cb7693eb567a26e8f0355e684bee918995e2fc989c78e80f112|cockpit/locations.js:643eb8e5b8825c411b5467585e53e126be2f27cd4bf7ce247fe292a085a1ccf7|cockpit/cockpit.js:3918de44bc55238469a281fd0110d658159a97e0dc087f0e5f13c614b414d141|cockpit/pages-role.js:27bf5ed939a8ef0de80a10bb5a6c2114c41cd6f6ce0d8344d37fbfec3b95a0eb|cockpit/designer-sim.js:17f7d4c4048c846074f0ef7c06050b2addd43616466175bd38c370bc00c8dde4|cockpit/designer-ui.js:3186f2fe7ee869fba3ae8c23982d2557a0128152974a1f2763b82690b6be954b|cockpit/pages-ability.js:ea8009c57ae78294a2cd950b702533ac77b0f0c0c8979f0628ac07cf2dcfd710|cockpit/pages-supplies.js:4a0c021d1c0b4e4038dafb49ce66259c6d7230e0ba28cadbb23f833d01b7dfd5|cockpit/pages-map.js:af5f7b677e110ae261456d28dada635e23967a18104ea09ee189bc2961ba44d0|cockpit/pages-world.js:14f0089a4d639c1aa625e70295bd5fba84299910f5f7cfe26747547d47adac82|cockpit/pages-terminal.js:8aabecf5ea039b0619e36c13bbb6f2b7b2053e8d730c69cf90b8ff1f6adb6af1|TradeUI_Module.js:c0421946e544aa53bc6035e4787ae28e391fa0281d47dd971eb0fb8a879ede74|ProfessionUI_Module.js:ba25aa1b65bb9da7020e3730ee57b7ecb92d06cdad338293cb5cb43ccb541afa|CompetitionPrivilegeUI_Module.js:8f21922d81f3b5b5de09a7e109ed8ad2978495b3910d5a2fb57274736174eca2|BattlePreview_Module.js:834da7ea614baa1a04987ad27a1bad4facb74ac5ca53921ddf08b58f3b71d93a|BehaviorDecisionPipeline_Module.js:c5bf45e392869a6ab1e0f7c46d9b3277f1517f3e7f090e7fdd8f58a360cb47f7|BattleDecision_Module.js:b04a5f14893af03df45cb4291e0689ce2a433dfc45fdd8cb59c847e69e74b59e|BattleRuntime_Module.js:bd2483a3ae7e9e59ee0bb328731001b8ba966390f22c3a2c22984b483ad85120|BattleReport_Module.js:4f6e0fc618ce9980c1fed526f549939f39b8336091840978bba9f23ea73efbd4|BattleUI_Module.js:6d0cf767e14cc08a9177510eeee186fb053a7655fff5d06eaac145b736e5b889|Database_Module.js:8d26f2b0aa9d71f29415d5e2b75dce414eeadb9918d10e36db49d54d6829f60f */
 ;
 /* source: LWCS_Location_Path.js */
 /* LWCS 地点路径：存档地点树的共用解析（交易模块、桥接、座舱共用） */
@@ -63652,7 +63652,11 @@ window.mountProfessionUI = function(containerElement, snapshot, options = {}) {
   // 伤害总系数（见伤害公式 calculateDamage 处注释）与它相对 0.4 的比例：按「一下占多少血」设的轻重线跟着等比走（防御轻重、压制、积蓄打断）。
   const DAMAGE_FORMULA_SCALE = Number(root.__LWCS_TUNE__?.DAMAGE_SCALE ?? 0.15), DAMAGE_HIT_SCALE = DAMAGE_FORMULA_SCALE / 0.4;
   let frozenStaminaScales = null;
-  const STAMINA_DECAY_LINE = 0.3;
+  // 身心疲劳 M4（V1.0 第二份表「身体属性」列，用户 12-09 夜定稿；取代 11-14「低于 3 成才降属性」）：身体系数按 当前体力 ÷ 实际上限 分段线性，
+  // 80% = 1、满 1.1（充沛加成）、60% 0.98、30% 0.8、10% 0.5；0% 原表是「失能」（体力触底走精疲力尽），10% 以下按 10%～20% 的斜率接到 0.35。
+  // 只乘力量、防御、敏捷（buildNumericCombatStats / refreshStaminaAdjustedFinal）。
+  const BODY_STAMINA_CURVE = Object.freeze([[0, 0.35], [0.1, 0.5], [0.2, 0.65], [0.3, 0.8], [0.4, 0.9], [0.5, 0.96], [0.6, 0.98], [0.7, 0.99], [0.8, 1], [0.85, 1.025], [0.9, 1.05], [0.95, 1.075], [1, 1.1]]);
+  const BODY_STAMINA_KEYS = Object.freeze(['str', 'def', 'agi']), BODY_STAMINA_MAX = 1.1;
   function freezeStaminaScales(scales = null) {
     frozenStaminaScales = scales instanceof Map && scales.size ? scales : null;
   }
@@ -63673,13 +63677,7 @@ window.mountProfessionUI = function(containerElement, snapshot, options = {}) {
       )
     );
     if (!hasStaminaField) return 1;
-    // 低于 STAMINA_DECAY_LINE 才降属性（用户 2026-11-14「改成低于3成开始降属性吧」；原先 5 成）：原曲线整段压进 [0, 3 成]，
-    // 3 成 1、1.8 成 0.9、0.9 成 0.75、0 时 0.5。
-    const ratio = clamp(readResource(unit, '体力') / Math.max(1, readResourceMax(unit, '体力')) * 0.5 / STAMINA_DECAY_LINE, 0, 1);
-    if (ratio >= 0.5) return 1;
-    if (ratio >= 0.3) return 0.9 + (ratio - 0.3) * 0.5;
-    if (ratio >= 0.15) return 0.75 + (ratio - 0.15);
-    return 0.5 + ratio * (5 / 3);
+    return mentalCurveAt(BODY_STAMINA_CURVE, readResource(unit, '体力') / Math.max(1, readResourceMax(unit, '体力')));
   }
 
   // R07 / R17: every action costs stamina — an absolute amount, a share of the stamina benchmark of the actor's level:
@@ -64889,14 +64887,16 @@ window.mountProfessionUI = function(containerElement, snapshot, options = {}) {
     if (!unit || typeof unit !== 'object') return unit;
     const finalStats = unit.final && typeof unit.final === 'object' ? unit.final : null;
     if (!finalStats) return unit;
-    const previousScale = clamp(Number(finalStats.__体力衰减系数 ?? 1), 0.01, 1);
+    // 身心疲劳 M4：系数可以 > 1（满体力 1.1），读旧系数的夹子放到 BODY_STAMINA_MAX（夹到 1 的话满体力每写一次体力就多乘一次 1.1）；
+    // 只刷力量 / 防御 / 敏捷，三项资源上限不跟体力走。
+    const previousScale = clamp(Number(finalStats.__体力衰减系数 ?? 1), 0.01, BODY_STAMINA_MAX);
     const nextScale = staminaScaleForUnit(unit);
-    ['str', 'def', 'agi', 'sp_max', 'vit_max', 'men_max'].forEach(key => {
+    BODY_STAMINA_KEYS.forEach(key => {
       const current = Number(finalStats[key]);
       if (!Number.isFinite(current)) return;
       finalStats[key] = Math.max(1, Math.round(current / previousScale * nextScale));
     });
-    if (nextScale < 1) finalStats.__体力衰减系数 = nextScale;
+    if (Math.abs(nextScale - 1) > 1e-9) finalStats.__体力衰减系数 = nextScale;
     else delete finalStats.__体力衰减系数;
     return unit;
   }
@@ -64976,8 +64976,9 @@ window.mountProfessionUI = function(containerElement, snapshot, options = {}) {
     if (final.hp_max !== undefined && final.hp !== undefined) final.hp = Math.min(final.hp, final.hp_max);
     if (final.men_max !== undefined && final.men !== undefined) final.men = Math.min(final.men, final.men_max);
     const staminaScale = staminaScaleForUnit(unit);
-    if (staminaScale < 1) {
-      ['str', 'def', 'agi', 'sp_max', 'vit_max', 'men_max'].forEach(key => {
+    if (Math.abs(staminaScale - 1) > 1e-9) {
+      // 身心疲劳 M4：只乘力量 / 防御 / 敏捷（满体力是加成）
+      BODY_STAMINA_KEYS.forEach(key => {
         if (final[key] !== undefined) final[key] = Number(final[key] || 0) * staminaScale;
       });
       final.__体力衰减系数 = staminaScale;
@@ -65105,13 +65106,14 @@ window.mountProfessionUI = function(containerElement, snapshot, options = {}) {
         calculated += fixed;
       }
     });
-    const staminaScale = Number(
+    // 身心疲劳 M4：体力系数只进力量 / 防御 / 敏捷（满体力是加成，来源名「体力状态」）
+    const staminaScale = !BODY_STAMINA_KEYS.includes(key) ? 1 : Number(
       Object.prototype.hasOwnProperty.call(finalStats, '__体力衰减系数')
         ? finalStats.__体力衰减系数
         : staminaScaleForUnit(unit)
     );
     if (Number.isFinite(staminaScale) && Math.abs(staminaScale - 1) > 1e-9) {
-      modifiers.push({ kind: 'multiply', value: staminaScale, source: '低体力衰减' });
+      modifiers.push({ kind: 'multiply', value: staminaScale, source: '体力状态' });
       calculated *= staminaScale;
     }
     const finalValue = readFirstFinite([finalStats]);
@@ -69572,7 +69574,7 @@ window.mountProfessionUI = function(containerElement, snapshot, options = {}) {
       fullValue = apply(fullValue);
       if (sourceKey !== excludedSourceKey) excludedValue = apply(excludedValue);
     });
-    const staminaScale = Number(staminaScaleForUnit(unit));
+    const staminaScale = BODY_STAMINA_KEYS.includes(key) ? Number(staminaScaleForUnit(unit)) : 1; // 身心疲劳 M4：同面板，只乘力量 / 防御 / 敏捷
     if (Number.isFinite(staminaScale)) {
       fullValue *= staminaScale;
       excludedValue *= staminaScale;
@@ -89314,10 +89316,10 @@ function conditionSubject(condition = {}, actor = {}, target = {}, context = {})
     if (hardControlSource) effectContributions.push({ kind: 'subtract', value: hardControlPenalty, source: `${hardControlSource.source}·无法反应` });
     // 身心疲劳 M1（用户 12-09 夜「量按新曲线读」）：精神那几项按精神反应系数 R（mentalReactionFactorAt，80% = 1、满 1.1、见底 0.5）读，
     // 闪避不另乘 R——conditionFactor 的精神比换成 R，base 里的当前精神力换成 上限 × R，锁定的「量」换成 上限 × R。没有精神力上限的（召唤物、造物）照旧按 0。
-    // 体力比那项（0.25 × 体力比）留到 M4 和身体曲线同版去掉（对照表第五节第 2 条）。
     const reaction = spiritMax > 0 ? mentalReactionFactorAt(spiritRatio) : 0;
     const base = agility * 0.72 + spiritMax * reaction * 0.012 + spiritMax * 0.025;
-    const conditionFactor = 0.35 + reaction * 0.4 + staminaRatio * 0.25;
+    // 身心疲劳 M4（对照表第五节第 2 条）：体力比那项换成满体力时的值 0.25——体力经身体曲线降敏捷体现，不在这里再算一遍。
+    const conditionFactor = 0.35 + reaction * 0.4 + 0.25;
     // 位移重做: 击退 / 换位 leave the unit's next reaction cut by a share (reaction_mult_penalty, one-shot), multiplicative on the base.
     const reactionScale = clamp(stateEffects.reduce((scale, entry) => scale * (1 - clamp(Number(entry.effect?.reaction_mult_penalty || 0), 0, 0.9)), 1), 0.1, 1);
     // 联合锁定（MENTAL_LOCK_JOINT，用户 2026-11-24「锁定应该靠精神力强度（上限）+ 精神力当前 联合体现」「上限体现的是质，当前体现的是量」）：
@@ -89871,7 +89873,6 @@ function conditionSubject(condition = {}, actor = {}, target = {}, context = {})
   function calculateGuardBaseMultiplier(reactor = {}, sourceActor = {}, prepared = false) {
     const defense = Math.max(1, readCombatStat(reactor, 'def'));
     const attack = Math.max(1, readCombatStat(sourceActor, 'str'));
-    const staminaRatio = readResource(reactor, '体力') / Math.max(1, readResourceMax(reactor, '体力'));
     // 防御值决定硬接（用户 2026-11-17 选甲，行为检查目录第 26 题）: the guard keeps GUARD_DEFENSE_MID of the hit off at an even
     // 防御/(防御+力量), GUARD_DEFENSE_SLOPE more or less per unit of that share away from 0.5, within [0, GUARD_DEFENSE_CAP].
     // Until 11-17 it was 0.24 × the share (at most 0.2): a 防御系 of 防御 5080 kept 0.391 of a hit, a 敏攻系 of 2543 0.419,
@@ -89879,7 +89880,7 @@ function conditionSubject(condition = {}, actor = {}, target = {}, context = {})
     const ordinary = clamp(
       0.78 -
       clamp(GUARD_DEFENSE_MID + (defense / (defense + attack) - 0.5) * GUARD_DEFENSE_SLOPE, 0, GUARD_DEFENSE_CAP) -
-      Math.min(0.08, staminaRatio * 0.08),
+      0.08, // 身心疲劳 M4（对照表第五节第 2 条）：原 min(0.08, 体力比 × 0.08)，换成满体力时的值——体力经身体曲线降防御体现
       0.45,
       0.82,
     );
