@@ -1,6 +1,6 @@
 /* 此文件由 Build_Runtime_Bundles.cjs 生成，禁止直接编辑。 */
 ;
-/* sources-sha256: LWCS_Location_Path.js:d483d4dfbbe0ae338fc379acba9fb7b6a2cdeedb16573650dd58930ab08dd205|LWCS_Message_Semantics.js:e5f1994102ba6f4952bcb26b7738625c71017973f2394702fc741fcb512c074a|LWCS_Host_Compatibility.js:79f8a996a913b1ebd6f50fdbd3e11653e67142c69ddfda4e46f8ac55b7e8a608|LWCS_TT_AutoUpdate_Debug.js:eac053d8254946452ab7dd84782ebd3ef6051da9fdd2cbcff5318e5d22f8847e|LWCS_Database_Adapter.js:bd356163d184e6a6190653498cdc4e7f869cc218300cda0b611dfd26ec3c572a|mvu_logic_bridge.js:c1da7790f045d52aefffe9edf17cd7db322bcbd3bc85ac9784a48eec6279c44a|cockpit/designer-model.js:09c05123dece0cb7693eb567a26e8f0355e684bee918995e2fc989c78e80f112|cockpit/locations.js:643eb8e5b8825c411b5467585e53e126be2f27cd4bf7ce247fe292a085a1ccf7|cockpit/cockpit.js:3918de44bc55238469a281fd0110d658159a97e0dc087f0e5f13c614b414d141|cockpit/pages-role.js:27bf5ed939a8ef0de80a10bb5a6c2114c41cd6f6ce0d8344d37fbfec3b95a0eb|cockpit/designer-sim.js:17f7d4c4048c846074f0ef7c06050b2addd43616466175bd38c370bc00c8dde4|cockpit/designer-ui.js:3186f2fe7ee869fba3ae8c23982d2557a0128152974a1f2763b82690b6be954b|cockpit/pages-ability.js:ea8009c57ae78294a2cd950b702533ac77b0f0c0c8979f0628ac07cf2dcfd710|cockpit/pages-supplies.js:4a0c021d1c0b4e4038dafb49ce66259c6d7230e0ba28cadbb23f833d01b7dfd5|cockpit/pages-map.js:af5f7b677e110ae261456d28dada635e23967a18104ea09ee189bc2961ba44d0|cockpit/pages-world.js:14f0089a4d639c1aa625e70295bd5fba84299910f5f7cfe26747547d47adac82|cockpit/pages-terminal.js:8aabecf5ea039b0619e36c13bbb6f2b7b2053e8d730c69cf90b8ff1f6adb6af1|TradeUI_Module.js:c0421946e544aa53bc6035e4787ae28e391fa0281d47dd971eb0fb8a879ede74|ProfessionUI_Module.js:ba25aa1b65bb9da7020e3730ee57b7ecb92d06cdad338293cb5cb43ccb541afa|CompetitionPrivilegeUI_Module.js:8f21922d81f3b5b5de09a7e109ed8ad2978495b3910d5a2fb57274736174eca2|BattlePreview_Module.js:ed08a9dd9122ffb2fb4b2d814644d4122cdbe857fb3f6c9117a1c32c413eed06|BehaviorDecisionPipeline_Module.js:c5bf45e392869a6ab1e0f7c46d9b3277f1517f3e7f090e7fdd8f58a360cb47f7|BattleDecision_Module.js:2b87b414505aed2b6a0849402496dcf0817236cc1015d8ed8cbd43cd11c1bedb|BattleRuntime_Module.js:28dfebf0ccb60721ab3d63585929a50fd2d4fd9c44f093876951292d07a74536|BattleReport_Module.js:4f6e0fc618ce9980c1fed526f549939f39b8336091840978bba9f23ea73efbd4|BattleUI_Module.js:6d0cf767e14cc08a9177510eeee186fb053a7655fff5d06eaac145b736e5b889|Database_Module.js:8d26f2b0aa9d71f29415d5e2b75dce414eeadb9918d10e36db49d54d6829f60f */
+/* sources-sha256: LWCS_Location_Path.js:d483d4dfbbe0ae338fc379acba9fb7b6a2cdeedb16573650dd58930ab08dd205|LWCS_Message_Semantics.js:e5f1994102ba6f4952bcb26b7738625c71017973f2394702fc741fcb512c074a|LWCS_Host_Compatibility.js:79f8a996a913b1ebd6f50fdbd3e11653e67142c69ddfda4e46f8ac55b7e8a608|LWCS_TT_AutoUpdate_Debug.js:eac053d8254946452ab7dd84782ebd3ef6051da9fdd2cbcff5318e5d22f8847e|LWCS_Database_Adapter.js:bd356163d184e6a6190653498cdc4e7f869cc218300cda0b611dfd26ec3c572a|mvu_logic_bridge.js:c1da7790f045d52aefffe9edf17cd7db322bcbd3bc85ac9784a48eec6279c44a|cockpit/designer-model.js:09c05123dece0cb7693eb567a26e8f0355e684bee918995e2fc989c78e80f112|cockpit/locations.js:643eb8e5b8825c411b5467585e53e126be2f27cd4bf7ce247fe292a085a1ccf7|cockpit/cockpit.js:3918de44bc55238469a281fd0110d658159a97e0dc087f0e5f13c614b414d141|cockpit/pages-role.js:27bf5ed939a8ef0de80a10bb5a6c2114c41cd6f6ce0d8344d37fbfec3b95a0eb|cockpit/designer-sim.js:17f7d4c4048c846074f0ef7c06050b2addd43616466175bd38c370bc00c8dde4|cockpit/designer-ui.js:3186f2fe7ee869fba3ae8c23982d2557a0128152974a1f2763b82690b6be954b|cockpit/pages-ability.js:ea8009c57ae78294a2cd950b702533ac77b0f0c0c8979f0628ac07cf2dcfd710|cockpit/pages-supplies.js:4a0c021d1c0b4e4038dafb49ce66259c6d7230e0ba28cadbb23f833d01b7dfd5|cockpit/pages-map.js:af5f7b677e110ae261456d28dada635e23967a18104ea09ee189bc2961ba44d0|cockpit/pages-world.js:14f0089a4d639c1aa625e70295bd5fba84299910f5f7cfe26747547d47adac82|cockpit/pages-terminal.js:8aabecf5ea039b0619e36c13bbb6f2b7b2053e8d730c69cf90b8ff1f6adb6af1|TradeUI_Module.js:c0421946e544aa53bc6035e4787ae28e391fa0281d47dd971eb0fb8a879ede74|ProfessionUI_Module.js:ba25aa1b65bb9da7020e3730ee57b7ecb92d06cdad338293cb5cb43ccb541afa|CompetitionPrivilegeUI_Module.js:8f21922d81f3b5b5de09a7e109ed8ad2978495b3910d5a2fb57274736174eca2|BattlePreview_Module.js:ce8784f8741c21a9790136447f76bce02a2bfecbfef7f371e503451308f313bb|BehaviorDecisionPipeline_Module.js:c5bf45e392869a6ab1e0f7c46d9b3277f1517f3e7f090e7fdd8f58a360cb47f7|BattleDecision_Module.js:2b87b414505aed2b6a0849402496dcf0817236cc1015d8ed8cbd43cd11c1bedb|BattleRuntime_Module.js:28dfebf0ccb60721ab3d63585929a50fd2d4fd9c44f093876951292d07a74536|BattleReport_Module.js:4f6e0fc618ce9980c1fed526f549939f39b8336091840978bba9f23ea73efbd4|BattleUI_Module.js:6d0cf767e14cc08a9177510eeee186fb053a7655fff5d06eaac145b736e5b889|Database_Module.js:8d26f2b0aa9d71f29415d5e2b75dce414eeadb9918d10e36db49d54d6829f60f */
 ;
 /* source: LWCS_Location_Path.js */
 /* LWCS 地点路径：存档地点树的共用解析（交易模块、桥接、座舱共用） */
@@ -69344,7 +69344,7 @@ window.mountProfessionUI = function(containerElement, snapshot, options = {}) {
   function rangedActionMentalCost(actor = {}, declaration = null) {
     if (declaration) return actionMentalCost(actor, declaration);
     if (!(readResourceMax(actor, '精神力') > 0)) return 0;
-    return Math.max(0, standardBattleResources(actor).men * MENTAL_COGNITION_RATES.RANGED_BASIC);
+    return Math.max(0, standardBattleResources(actor).men * MENTAL_COGNITION_RATES.RANGED_BASIC * mentalExperienceFactor(actor));
   }
 
   // 身心疲劳 V1.0 M1（用户 12-09 夜「和外部讨论完了」定稿；对照 身心疲劳V1-对照-20261209.md 第三节 M1）：精神行为费（认知费）+ 警戒费 + 连续应对。
@@ -69362,6 +69362,13 @@ window.mountProfessionUI = function(containerElement, snapshot, options = {}) {
   const MENTAL_ANSWER_KINDS = new Set(['DEFEND', 'DEFLECT', 'EVADE', 'TRADE', 'CLASH', 'PREEMPT', 'COUNTER', 'INTERCEPT', 'JOINT_CLASH', 'ANSWER_SKILL']);
   const MENTAL_ANSWER_STEP = 0.25, MENTAL_ANSWER_CAP = 2;
   const MENTAL_ATTENTION_RATES = Object.freeze({ OUT: 0, MEDITATING: 0, CONTROLLED: 0.005, BESIEGED: 0.020, ENGAGED: 0.015, IDLE: 0.005 });
+  // 身心疲劳 V1.0 M6（用户 12-09 夜定稿）：经验减认知费——认知费（行为 + 应对 + 警戒，即 actionMentalCost / attentionMentalCost /
+  // rangedActionMentalCost 算出的全部）× (1 − MENTAL_EXPERIENCE_RELIEF × 战斗经验)，战斗经验 = battleExperience（年龄 + 天赋推算，
+  // 实际 0.2～0.9 → 减 4%～18%）。专项费（技能写的精神力消耗）、精神攻击造成的损失不减。召唤物同样按 battleExperience（没年龄按等级推）。
+  const MENTAL_EXPERIENCE_RELIEF = 0.2;
+  function mentalExperienceFactor(unit = {}) {
+    return 1 - MENTAL_EXPERIENCE_RELIEF * clamp(Number(battleExperience(unit)) || 0, 0, 1);
+  }
   // 本级标准的体力 / 精神力上限（消耗按它算，疲劳按当前 ÷ 实际上限算）；读不到等级表退回单位自己的上限。
   function standardBattleResources(unit = {}) {
     const own = { vit: readResourceMax(unit, '体力'), men: readResourceMax(unit, '精神力') };
@@ -69433,7 +69440,7 @@ window.mountProfessionUI = function(containerElement, snapshot, options = {}) {
       const answer = answerMentalKind(declaration, { ...ctx, role });
       if (answer) rate = Math.max(Number(MENTAL_COGNITION_RATES[answer]) || 0, ctx?.intercept === true ? MENTAL_COGNITION_RATES.INTERCEPT : 0) * answerMentalStep(ctx?.nth);
     } else rate = activeMentalKinds(declaration).reduce((best, kind) => Math.max(best, Number(MENTAL_COGNITION_RATES[kind]) || 0), 0);
-    return rate > 0 ? Math.max(0, standardBattleResources(unit).men * rate) : 0;
+    return rate > 0 ? Math.max(0, standardBattleResources(unit).men * rate * mentalExperienceFactor(unit)) : 0;
   }
   // 警戒费的档（回合末，互斥取一档，按下面的次序先中先得）：facts = { out 出局 / 昏迷, meditating 冥想中, controlled 整回合被硬控（没出手）,
   // attackers 本回合出手指向它的不同敌方单位数, acted 本回合出过手, charging 攥着蓄力 }。
@@ -69449,7 +69456,7 @@ window.mountProfessionUI = function(containerElement, snapshot, options = {}) {
     if (!(readResourceMax(unit, '精神力') > 0)) return 0;
     const kind = attentionMentalKind(facts);
     const rate = (Number(MENTAL_ATTENTION_RATES[kind]) || 0) + (facts?.charging && kind !== 'OUT' ? MENTAL_COGNITION_RATES.CHARGE_HOLD : 0);
-    return rate > 0 ? Math.max(0, standardBattleResources(unit).men * rate) : 0;
+    return rate > 0 ? Math.max(0, standardBattleResources(unit).men * rate * mentalExperienceFactor(unit)) : 0;
   }
   // 精神反应系数（第二份表「精神反应」列，按当前 ÷ 实际上限分段线性）：80% = 1，满 1.1，见底 0.5。M1 用在闪避较量与精神锁定的「量」
   // （用户 12-09 夜「量按新曲线读」）；M3 起命中、反应窗口、精细操控也读它。
@@ -90550,6 +90557,8 @@ function conditionSubject(condition = {}, actor = {}, target = {}, context = {})
     actionWindup,
     reactionWindupBudget,
     rangedActionMentalCost,
+    MENTAL_EXPERIENCE_RELIEF,
+    mentalExperienceFactor,
     MENTAL_COGNITION_RATES,
     MENTAL_ATTENTION_RATES,
     MENTAL_REACTION_CURVE,

@@ -1,6 +1,6 @@
 /* 此文件由 Build_Runtime_Bundles.cjs 生成，禁止直接编辑。 */
 ;
-/* sources-sha256: LWCS_Location_Path.js:d483d4dfbbe0ae338fc379acba9fb7b6a2cdeedb16573650dd58930ab08dd205|TradeUI_Module.js:c0421946e544aa53bc6035e4787ae28e391fa0281d47dd971eb0fb8a879ede74|ProfessionUI_Module.js:ba25aa1b65bb9da7020e3730ee57b7ecb92d06cdad338293cb5cb43ccb541afa|CompetitionPrivilegeUI_Module.js:8f21922d81f3b5b5de09a7e109ed8ad2978495b3910d5a2fb57274736174eca2|BattlePreview_Module.js:ed08a9dd9122ffb2fb4b2d814644d4122cdbe857fb3f6c9117a1c32c413eed06|BehaviorDecisionPipeline_Module.js:c5bf45e392869a6ab1e0f7c46d9b3277f1517f3e7f090e7fdd8f58a360cb47f7|BattleDecision_Module.js:2b87b414505aed2b6a0849402496dcf0817236cc1015d8ed8cbd43cd11c1bedb|BattleRuntime_Module.js:28dfebf0ccb60721ab3d63585929a50fd2d4fd9c44f093876951292d07a74536|BattleReport_Module.js:4f6e0fc618ce9980c1fed526f549939f39b8336091840978bba9f23ea73efbd4|BattleUI_Module.js:6d0cf767e14cc08a9177510eeee186fb053a7655fff5d06eaac145b736e5b889 */
+/* sources-sha256: LWCS_Location_Path.js:d483d4dfbbe0ae338fc379acba9fb7b6a2cdeedb16573650dd58930ab08dd205|TradeUI_Module.js:c0421946e544aa53bc6035e4787ae28e391fa0281d47dd971eb0fb8a879ede74|ProfessionUI_Module.js:ba25aa1b65bb9da7020e3730ee57b7ecb92d06cdad338293cb5cb43ccb541afa|CompetitionPrivilegeUI_Module.js:8f21922d81f3b5b5de09a7e109ed8ad2978495b3910d5a2fb57274736174eca2|BattlePreview_Module.js:ce8784f8741c21a9790136447f76bce02a2bfecbfef7f371e503451308f313bb|BehaviorDecisionPipeline_Module.js:c5bf45e392869a6ab1e0f7c46d9b3277f1517f3e7f090e7fdd8f58a360cb47f7|BattleDecision_Module.js:2b87b414505aed2b6a0849402496dcf0817236cc1015d8ed8cbd43cd11c1bedb|BattleRuntime_Module.js:28dfebf0ccb60721ab3d63585929a50fd2d4fd9c44f093876951292d07a74536|BattleReport_Module.js:4f6e0fc618ce9980c1fed526f549939f39b8336091840978bba9f23ea73efbd4|BattleUI_Module.js:6d0cf767e14cc08a9177510eeee186fb053a7655fff5d06eaac145b736e5b889 */
 ;
 /* source: LWCS_Location_Path.js */
 /* LWCS 地点路径：存档地点树的共用解析（交易模块、桥接、座舱共用） */
@@ -14419,7 +14419,7 @@ window.mountProfessionUI = function(containerElement, snapshot, options = {}) {
   function rangedActionMentalCost(actor = {}, declaration = null) {
     if (declaration) return actionMentalCost(actor, declaration);
     if (!(readResourceMax(actor, '精神力') > 0)) return 0;
-    return Math.max(0, standardBattleResources(actor).men * MENTAL_COGNITION_RATES.RANGED_BASIC);
+    return Math.max(0, standardBattleResources(actor).men * MENTAL_COGNITION_RATES.RANGED_BASIC * mentalExperienceFactor(actor));
   }
 
   // 身心疲劳 V1.0 M1（用户 12-09 夜「和外部讨论完了」定稿；对照 身心疲劳V1-对照-20261209.md 第三节 M1）：精神行为费（认知费）+ 警戒费 + 连续应对。
@@ -14437,6 +14437,13 @@ window.mountProfessionUI = function(containerElement, snapshot, options = {}) {
   const MENTAL_ANSWER_KINDS = new Set(['DEFEND', 'DEFLECT', 'EVADE', 'TRADE', 'CLASH', 'PREEMPT', 'COUNTER', 'INTERCEPT', 'JOINT_CLASH', 'ANSWER_SKILL']);
   const MENTAL_ANSWER_STEP = 0.25, MENTAL_ANSWER_CAP = 2;
   const MENTAL_ATTENTION_RATES = Object.freeze({ OUT: 0, MEDITATING: 0, CONTROLLED: 0.005, BESIEGED: 0.020, ENGAGED: 0.015, IDLE: 0.005 });
+  // 身心疲劳 V1.0 M6（用户 12-09 夜定稿）：经验减认知费——认知费（行为 + 应对 + 警戒，即 actionMentalCost / attentionMentalCost /
+  // rangedActionMentalCost 算出的全部）× (1 − MENTAL_EXPERIENCE_RELIEF × 战斗经验)，战斗经验 = battleExperience（年龄 + 天赋推算，
+  // 实际 0.2～0.9 → 减 4%～18%）。专项费（技能写的精神力消耗）、精神攻击造成的损失不减。召唤物同样按 battleExperience（没年龄按等级推）。
+  const MENTAL_EXPERIENCE_RELIEF = 0.2;
+  function mentalExperienceFactor(unit = {}) {
+    return 1 - MENTAL_EXPERIENCE_RELIEF * clamp(Number(battleExperience(unit)) || 0, 0, 1);
+  }
   // 本级标准的体力 / 精神力上限（消耗按它算，疲劳按当前 ÷ 实际上限算）；读不到等级表退回单位自己的上限。
   function standardBattleResources(unit = {}) {
     const own = { vit: readResourceMax(unit, '体力'), men: readResourceMax(unit, '精神力') };
@@ -14508,7 +14515,7 @@ window.mountProfessionUI = function(containerElement, snapshot, options = {}) {
       const answer = answerMentalKind(declaration, { ...ctx, role });
       if (answer) rate = Math.max(Number(MENTAL_COGNITION_RATES[answer]) || 0, ctx?.intercept === true ? MENTAL_COGNITION_RATES.INTERCEPT : 0) * answerMentalStep(ctx?.nth);
     } else rate = activeMentalKinds(declaration).reduce((best, kind) => Math.max(best, Number(MENTAL_COGNITION_RATES[kind]) || 0), 0);
-    return rate > 0 ? Math.max(0, standardBattleResources(unit).men * rate) : 0;
+    return rate > 0 ? Math.max(0, standardBattleResources(unit).men * rate * mentalExperienceFactor(unit)) : 0;
   }
   // 警戒费的档（回合末，互斥取一档，按下面的次序先中先得）：facts = { out 出局 / 昏迷, meditating 冥想中, controlled 整回合被硬控（没出手）,
   // attackers 本回合出手指向它的不同敌方单位数, acted 本回合出过手, charging 攥着蓄力 }。
@@ -14524,7 +14531,7 @@ window.mountProfessionUI = function(containerElement, snapshot, options = {}) {
     if (!(readResourceMax(unit, '精神力') > 0)) return 0;
     const kind = attentionMentalKind(facts);
     const rate = (Number(MENTAL_ATTENTION_RATES[kind]) || 0) + (facts?.charging && kind !== 'OUT' ? MENTAL_COGNITION_RATES.CHARGE_HOLD : 0);
-    return rate > 0 ? Math.max(0, standardBattleResources(unit).men * rate) : 0;
+    return rate > 0 ? Math.max(0, standardBattleResources(unit).men * rate * mentalExperienceFactor(unit)) : 0;
   }
   // 精神反应系数（第二份表「精神反应」列，按当前 ÷ 实际上限分段线性）：80% = 1，满 1.1，见底 0.5。M1 用在闪避较量与精神锁定的「量」
   // （用户 12-09 夜「量按新曲线读」）；M3 起命中、反应窗口、精细操控也读它。
@@ -35625,6 +35632,8 @@ function conditionSubject(condition = {}, actor = {}, target = {}, context = {})
     actionWindup,
     reactionWindupBudget,
     rangedActionMentalCost,
+    MENTAL_EXPERIENCE_RELIEF,
+    mentalExperienceFactor,
     MENTAL_COGNITION_RATES,
     MENTAL_ATTENTION_RATES,
     MENTAL_REACTION_CURVE,
