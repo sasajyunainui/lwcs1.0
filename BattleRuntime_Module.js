@@ -5980,7 +5980,9 @@
     const find = id => (id ? units.find(unit => isUnitIdentityMatch(unit, String(id).trim())) : null);
     const attacker = find(answer ? payload.targetId : payload.actorId), target = find(answer ? payload.actorId : payload.targetId);
     const actionId = String(payload.actionId || payload.sourceActionId || '').trim();
+    // 召唤物出手不记；打在召唤物身上的也不记（用户 12-09：接满几招只认打在撑的人身上的）。
     if (!attacker || !target || attacker === target || !actionId || attacker.召唤键 || previewRuntime.isSummonUnit(attacker) ||
+      target.召唤键 || previewRuntime.isSummonUnit(target) ||
       inferUnitSide(combatData, previewRuntime.unitId(attacker)) === inferUnitSide(combatData, previewRuntime.unitId(target))) return;
     const name = previewRuntime.unitName(attacker), targetName = previewRuntime.unitName(target), pair = `${name}>${targetName}`;
     const record = combatData.攻击记录 && typeof combatData.攻击记录 === 'object' ? combatData.攻击记录 : {};

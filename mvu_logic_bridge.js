@@ -28864,8 +28864,15 @@ ${播报文本}
 
   function 构建战斗胜负条件(detail = {}, participants = {}, currentRound = 0) {
     const existing = detail?.胜负条件 && typeof detail.胜负条件 === 'object' ? cloneJsonValue(detail.胜负条件, {}) : null;
-    const victoryConditions = existing?.victory?.conditions || existing?.胜利?.条件 || 解析战斗目标条件列表(detail?.胜利条件, 'victory');
-    const defeatConditions = existing?.defeat?.conditions || existing?.失败?.条件 || 解析战斗目标条件列表(detail?.失败条件, 'defeat');
+    // 接满攻击次数只限一对一（用户 12-09）：别的人数去掉这一条，不让整场开不起来；一组全去掉了就用默认条件。
+    const duel = ['team_player', 'team_enemy'].every(key => (Array.isArray(participants?.[key]) ? participants[key] : []).filter(unit => unit && !unit.召唤键).length === 1);
+    const duelOnly = (list, side) => {
+      if (duel || !Array.isArray(list)) return list;
+      const kept = list.filter(condition => toText(condition?.type || condition?.类型, '').trim() !== 'ATTACKS_ENDURED');
+      return kept.length || !list.length ? kept : [{ type: 'TEAM_INCAPACITATED', side, targetIds: [], scope: 'ALL' }];
+    };
+    const victoryConditions = duelOnly(existing?.victory?.conditions || existing?.胜利?.条件 || 解析战斗目标条件列表(detail?.胜利条件, 'victory'), 'ENEMY');
+    const defeatConditions = duelOnly(existing?.defeat?.conditions || existing?.失败?.条件 || 解析战斗目标条件列表(detail?.失败条件, 'defeat'), 'PLAYER');
     const explicitContract = !!existing || 战斗条件输入存在(detail?.胜利条件) || 战斗条件输入存在(detail?.失败条件);
     const units = [
       ...(Array.isArray(participants?.team_player) ? participants.team_player : []).filter(Boolean).map(unit => ({ unit, side: 'PLAYER' })),
