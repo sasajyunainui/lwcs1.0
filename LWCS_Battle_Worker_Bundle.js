@@ -1,6 +1,6 @@
 /* 此文件由 Build_Runtime_Bundles.cjs 生成，禁止直接编辑。 */
 ;
-/* sources-sha256: MVU_Skill_Runtime.js:f00c99fb0ddfe2e50d7e99a3a767c66ae2ecdabab7d70f3c5ad976a699c861f9|MVU_Schema_Runtime.js:b8a73e012e9f812c014ff5217f2f7046316fb6c0bc777ff0ea13d128f599eece|BattlePreview_Module.js:859fb70ef1648045f7862d354f8fabec0776427443ae8722dd695be40deafc89|BehaviorDecisionPipeline_Module.js:c5bf45e392869a6ab1e0f7c46d9b3277f1517f3e7f090e7fdd8f58a360cb47f7|BattleDecision_Module.js:d27820cbd4302d41d50d222d76350d750de0838032df2beff0101c37ac418d84|BattleRuntime_Module.js:5eea83df9f52dfcb179e2e6b329ebe81b2439aa05cb27fc35476197967372849 */
+/* sources-sha256: MVU_Skill_Runtime.js:f00c99fb0ddfe2e50d7e99a3a767c66ae2ecdabab7d70f3c5ad976a699c861f9|MVU_Schema_Runtime.js:b8a73e012e9f812c014ff5217f2f7046316fb6c0bc777ff0ea13d128f599eece|BattlePreview_Module.js:859fb70ef1648045f7862d354f8fabec0776427443ae8722dd695be40deafc89|BehaviorDecisionPipeline_Module.js:c5bf45e392869a6ab1e0f7c46d9b3277f1517f3e7f090e7fdd8f58a360cb47f7|BattleDecision_Module.js:d27820cbd4302d41d50d222d76350d750de0838032df2beff0101c37ac418d84|BattleRuntime_Module.js:6c7faf2075cde61109c920429c4b8e0c6c096bbae09bcd77ecbbf34688c70b5a */
 ;
 /* source: MVU_Skill_Runtime.js */
 // 从 MVU.js 机械拆分：技能机制注册表、技能生成、COST、预算、技能编译、基础属性与派生结算。
@@ -105835,7 +105835,9 @@ function conditionSubject(condition = {}, actor = {}, target = {}, context = {})
     const find = id => (id ? units.find(unit => isUnitIdentityMatch(unit, String(id).trim())) : null);
     const attacker = find(answer ? payload.targetId : payload.actorId), target = find(answer ? payload.actorId : payload.targetId);
     const actionId = String(payload.actionId || payload.sourceActionId || '').trim();
+    // 召唤物出手不记；打在召唤物身上的也不记（用户 12-09：接满几招只认打在撑的人身上的）。
     if (!attacker || !target || attacker === target || !actionId || attacker.召唤键 || previewRuntime.isSummonUnit(attacker) ||
+      target.召唤键 || previewRuntime.isSummonUnit(target) ||
       inferUnitSide(combatData, previewRuntime.unitId(attacker)) === inferUnitSide(combatData, previewRuntime.unitId(target))) return;
     const name = previewRuntime.unitName(attacker), targetName = previewRuntime.unitName(target), pair = `${name}>${targetName}`;
     const record = combatData.攻击记录 && typeof combatData.攻击记录 === 'object' ? combatData.攻击记录 : {};

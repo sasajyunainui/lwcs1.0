@@ -1,6 +1,6 @@
 /* 此文件由 Build_Runtime_Bundles.cjs 生成，禁止直接编辑。 */
 ;
-/* sources-sha256: LWCS_Location_Path.js:d483d4dfbbe0ae338fc379acba9fb7b6a2cdeedb16573650dd58930ab08dd205|TradeUI_Module.js:c0421946e544aa53bc6035e4787ae28e391fa0281d47dd971eb0fb8a879ede74|ProfessionUI_Module.js:ba25aa1b65bb9da7020e3730ee57b7ecb92d06cdad338293cb5cb43ccb541afa|CompetitionPrivilegeUI_Module.js:8f21922d81f3b5b5de09a7e109ed8ad2978495b3910d5a2fb57274736174eca2|BattlePreview_Module.js:859fb70ef1648045f7862d354f8fabec0776427443ae8722dd695be40deafc89|BehaviorDecisionPipeline_Module.js:c5bf45e392869a6ab1e0f7c46d9b3277f1517f3e7f090e7fdd8f58a360cb47f7|BattleDecision_Module.js:d27820cbd4302d41d50d222d76350d750de0838032df2beff0101c37ac418d84|BattleRuntime_Module.js:5eea83df9f52dfcb179e2e6b329ebe81b2439aa05cb27fc35476197967372849|BattleReport_Module.js:71fac1cb0cf7e82b5c61dd46c5fe2740d34271b2298e1834fde1acca8c4b7f98|BattleUI_Module.js:6d0cf767e14cc08a9177510eeee186fb053a7655fff5d06eaac145b736e5b889 */
+/* sources-sha256: LWCS_Location_Path.js:d483d4dfbbe0ae338fc379acba9fb7b6a2cdeedb16573650dd58930ab08dd205|TradeUI_Module.js:c0421946e544aa53bc6035e4787ae28e391fa0281d47dd971eb0fb8a879ede74|ProfessionUI_Module.js:ba25aa1b65bb9da7020e3730ee57b7ecb92d06cdad338293cb5cb43ccb541afa|CompetitionPrivilegeUI_Module.js:8f21922d81f3b5b5de09a7e109ed8ad2978495b3910d5a2fb57274736174eca2|BattlePreview_Module.js:859fb70ef1648045f7862d354f8fabec0776427443ae8722dd695be40deafc89|BehaviorDecisionPipeline_Module.js:c5bf45e392869a6ab1e0f7c46d9b3277f1517f3e7f090e7fdd8f58a360cb47f7|BattleDecision_Module.js:d27820cbd4302d41d50d222d76350d750de0838032df2beff0101c37ac418d84|BattleRuntime_Module.js:6c7faf2075cde61109c920429c4b8e0c6c096bbae09bcd77ecbbf34688c70b5a|BattleReport_Module.js:71fac1cb0cf7e82b5c61dd46c5fe2740d34271b2298e1834fde1acca8c4b7f98|BattleUI_Module.js:6d0cf767e14cc08a9177510eeee186fb053a7655fff5d06eaac145b736e5b889 */
 ;
 /* source: LWCS_Location_Path.js */
 /* LWCS 地点路径：存档地点树的共用解析（交易模块、桥接、座舱共用） */
@@ -73675,7 +73675,9 @@ function conditionSubject(condition = {}, actor = {}, target = {}, context = {})
     const find = id => (id ? units.find(unit => isUnitIdentityMatch(unit, String(id).trim())) : null);
     const attacker = find(answer ? payload.targetId : payload.actorId), target = find(answer ? payload.actorId : payload.targetId);
     const actionId = String(payload.actionId || payload.sourceActionId || '').trim();
+    // 召唤物出手不记；打在召唤物身上的也不记（用户 12-09：接满几招只认打在撑的人身上的）。
     if (!attacker || !target || attacker === target || !actionId || attacker.召唤键 || previewRuntime.isSummonUnit(attacker) ||
+      target.召唤键 || previewRuntime.isSummonUnit(target) ||
       inferUnitSide(combatData, previewRuntime.unitId(attacker)) === inferUnitSide(combatData, previewRuntime.unitId(target))) return;
     const name = previewRuntime.unitName(attacker), targetName = previewRuntime.unitName(target), pair = `${name}>${targetName}`;
     const record = combatData.攻击记录 && typeof combatData.攻击记录 === 'object' ? combatData.攻击记录 : {};
