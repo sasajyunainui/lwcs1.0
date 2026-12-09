@@ -5979,7 +5979,9 @@
     const units = listCombatUnits(combatData);
     const find = id => (id ? units.find(unit => isUnitIdentityMatch(unit, String(id).trim())) : null);
     const attacker = find(answer ? payload.targetId : payload.actorId), target = find(answer ? payload.actorId : payload.targetId);
-    const actionId = String(payload.actionId || payload.sourceActionId || '').trim();
+    // 一招只记一次：应对事件（pass / dodge / defend）自己的 actionId 是应对的、不是被应对那一招的，要取 sourceActionId，
+    // 否则应对先记一次、同一招随后的 hit_result 带原 id、和「最近」不同又记一次（12-09 查出：一招被应对 = 记两次，接满 5 招实际 3 招就满）
+    const actionId = String((answer ? payload.sourceActionId || payload.actionId : payload.actionId || payload.sourceActionId) || '').trim();
     // 召唤物出手不记；打在召唤物身上的也不记（用户 12-09：接满几招只认打在撑的人身上的）。
     if (!attacker || !target || attacker === target || !actionId || attacker.召唤键 || previewRuntime.isSummonUnit(attacker) ||
       target.召唤键 || previewRuntime.isSummonUnit(target) ||
