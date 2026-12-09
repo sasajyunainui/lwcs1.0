@@ -21156,9 +21156,13 @@
             // lost and the unit acts otherwise this turn (the candidate rules already keep every other skill from it).
             // 蓄着的是普攻时反过来：沉默不拦，缴械才拦（BattlePreview unitStateBlocksMove）。
             const chargedBasic = !!storedCharge && previewRuntime.collectEffects(storedCharge.skill || {}).some(effect => effect?.基础动作 === '普攻');
-            if (storedCharge && Object.values(actor.状态效果 || {}).some(state => chargedBasic
+            const chargeSealed = !!storedCharge && Object.values(actor.状态效果 || {}).some(state => chargedBasic
               ? state?.战斗效果?.disarm === true || /缴械|束手/.test(String(state?.状态 || state?.状态名称 || ''))
-              : state?.战斗效果?.silence === true || /沉默|封技/.test(String(state?.状态 || state?.状态名称 || '')))) {
+              : state?.战斗效果?.silence === true || /沉默|封技/.test(String(state?.状态 || state?.状态名称 || '')));
+            // 武魂回收（用户 12-09「回收中武魂魂技放不出」）：蓄着的武魂魂技同沉默一样放出前作废，这回合改出别的；普攻、魂骨、道具照常放。
+            const chargeRecalled = !!storedCharge && !chargeSealed && !chargedBasic && previewRuntime.soulExhausted(actor)
+              && previewRuntime.spiritBlocksSkill(actor, storedCharge.skill || {}) === true;
+            if (chargeSealed || chargeRecalled) {
               actor.蓄力技能 = null;
               writeLedgerEvent(combatData, {
                 eventKind: 'charge_interrupt', round: Number(combatData.回合 || 0), actorId: previewRuntime.unitId(actor), actorName: previewRuntime.unitName(actor),
@@ -21166,8 +21170,8 @@
                 actionName: normalizeActionDisplayName(storedCharge?.skill?.name || storedCharge?.skill?.魂技名 || storedCharge?.actionName || '蓄力行动'),
                 actionType: 'charge_interrupt', actorControl: node.actorControl, actionRole: node.actionRole,
                 sourceActionId: String(storedCharge?.sourceActionId || '').trim(),
-                result: 'interrupted', resultState: 'ABORTED', ruleCode: chargedBasic ? 'CHARGE_INTERRUPTED_BY_DISARM' : 'CHARGE_INTERRUPTED_BY_SILENCE',
-                meta: { source: 'structured_runtime', grantId: node.grantId, reason: chargedBasic ? 'DISARMED' : 'SILENCED', interruptedActionId: String(storedCharge?.sourceActionId || '').trim() },
+                result: 'interrupted', resultState: 'ABORTED', ruleCode: chargedBasic ? 'CHARGE_INTERRUPTED_BY_DISARM' : chargeRecalled ? 'CHARGE_INTERRUPTED_BY_RECALL' : 'CHARGE_INTERRUPTED_BY_SILENCE',
+                meta: { source: 'structured_runtime', grantId: node.grantId, reason: chargedBasic ? 'DISARMED' : chargeRecalled ? 'SPIRIT_RECALLED' : 'SILENCED', interruptedActionId: String(storedCharge?.sourceActionId || '').trim() },
               });
               storedCharge = null;
             }

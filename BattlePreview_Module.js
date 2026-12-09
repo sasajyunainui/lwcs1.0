@@ -4122,6 +4122,9 @@
   const chargeMeetSkills = new WeakMap();
   function chargeMeetSkill(unit = {}) {
     const charge = unit?.蓄力技能;
+    // 武魂回收中蓄着的武魂魂技不能拿来迎击（同放出时作废，BattleRuntime CHARGE_INTERRUPTED_BY_RECALL）；迎击招改了名，候选处按名字查不到，要在这里挡
+    const heldSkill = isFeint(charge) ? charge?.__佯装?.hidden : charge?.skill;
+    if (heldSkill && soulExhausted(unit) && spiritBlocksSkill(unit, heldSkill)) return null;
     if (isFeint(charge)) {
       const kept = chargeMeetSkills.get(charge);
       if (kept) return kept.skill;
