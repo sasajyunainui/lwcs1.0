@@ -28336,7 +28336,12 @@ function conditionSubject(condition = {}, actor = {}, target = {}, context = {})
     if (!base || !(soul > 0) || !(Number(base.sp_max) > 0)) return strength;
     return Math.max(1, soul * Number(base.str || 1) / Number(base.sp_max));
   }
-  // { multiplier（挨上的份额）, deflected, ratio, failed, unbalance（近身卸开才有）, art（会控鹤擒龙）}；卸不了的来招 null。
+  // 偏开的份额：力量比不到门槛（DEFLECT_FAIL_RATIO，控鹤擒龙每境低 DEFLECT_ART_FAIL）拨不开记 0；否则 (DEFLECT_SHARE_AT_PAR × 力量比 + 境界 × DEFLECT_ART_SHARE)
+  // × 精细操控，夹到 DEFLECT_CAP，再 × 围攻。deflectOutcome 走它；新核心赛跑按体力 / 精神变了以后的力量比、精细操控重算（看板 N-RACE-GUARDCUT）。
+  function deflectedShare(ratio = 0, art = 0, fine = 1, besiege = 1) {
+    return ratio < DEFLECT_FAIL_RATIO - art * DEFLECT_ART_FAIL ? 0 : clamp((DEFLECT_SHARE_AT_PAR * ratio + art * DEFLECT_ART_SHARE) * fine, 0, DEFLECT_CAP) * besiege;
+  }
+  // { multiplier（挨上的份额）, deflected, ratio, failed, unbalance（近身卸开才有）, art（会控鹤擒龙）, artLevel, fine（精细操控）, besiege（围攻）}；卸不了的来招 null。
   function deflectOutcome(reactor = {}, sourceActor = {}, incoming = null) {
     if (!canDeflect(incoming)) return null;
     const ratio = Math.max(0, Number(readCombatStat(reactor, 'str')) || 0) / deflectForce(sourceActor, incoming);
@@ -28344,9 +28349,11 @@ function conditionSubject(condition = {}, actor = {}, target = {}, context = {})
     const failed = ratio < DEFLECT_FAIL_RATIO - art * DEFLECT_ART_FAIL;
     // 围攻：卸开的那份 ×besiegeFactor。
     // 身心疲劳 M3：偏开的份额乘应对方的精细操控（满 1.1、80% 1、见底 0.4），再夹到上限；拨不拨得开（力量比门槛）不变。
-    const deflected = failed ? 0 : clamp((DEFLECT_SHARE_AT_PAR * ratio + art * DEFLECT_ART_SHARE) * unitOnce(reactor, 'mentalFine', mentalFineFactor), 0, DEFLECT_CAP) * besiegeFactor(reactor, sourceActor);
+    // fine / besiege 拨不开时也照读（都是只读；新核心要按它们判体力变了以后卸不卸得开）。
+    const fine = unitOnce(reactor, 'mentalFine', mentalFineFactor), besiege = besiegeFactor(reactor, sourceActor);
+    const deflected = deflectedShare(ratio, art, fine, besiege);
     const melee = declarationDamageClass(incomingMove(incoming)) === 'MELEE';
-    return Object.freeze({ multiplier: 1 - deflected, deflected, ratio, failed, unbalance: !failed && melee ? DEFLECT_UNBALANCE : 0, art: art > 0, artLevel: art });
+    return Object.freeze({ multiplier: 1 - deflected, deflected, ratio, failed, unbalance: !failed && melee ? DEFLECT_UNBALANCE : 0, art: art > 0, artLevel: art, fine, besiege });
   }
   // 失衡：卸开的那一刻给对方加破绽（attackOpening 记 unbalanced），这回合抓空当更容易。
   function applyDeflectUnbalance(sourceActor = {}, outcome = null) {
@@ -29229,7 +29236,7 @@ function conditionSubject(condition = {}, actor = {}, target = {}, context = {})
     suppressionBlocksSkill,
     meditationOptions, meditationSafe, MEDITATION_KEY, guardHoldFor,
     // 两档距离（T25）
-    POSITION_FRONT, POSITION_BACK, ADVANCE_WINDUP_BASE, bodyCondensation, elementDamageProfile, attackElementsOf, bodyElementOf, elementPair, humanShieldOptions, BAIT_OPENING, BAIT_COUNTER_BONUS, FEINT_STRIKE_STAMINA, FEINT_STRIKE_WINDOW, feintStrikeFooled, answerWindup, canFeintStrike, canDeflect, deflectForce, deflectOutcome, applyDeflectUnbalance, DEFLECT_UNBALANCE, DEFLECT_CATCH_BONUS, isEntityControl, entityControls, controlDurability, controlHpLeft, controlStrikeDamage, controlStrikeOptions, controlStrikeOf, applyControlStrike, CONTROL_STRIKE_STATE, advanceStaminaCost, advanceStaminaShares, classifyDamageType, canFlank, flankDetourFor, pincerCut, besiegeFactor, pressTime, pressThreat, basicAttackEffect, PRESS_THREAT_BASE, PRESS_TAKE_SHARE, HIT_RUN_WINDUP, HIT_RUN_COUNTER_MULT, PRESS_SPEED_MIN, PRESS_SPEED_MAX, pressedBudget, isPressedOut, pressedOpportunityOutcome, BESIEGE_KEEP, PRESS_SHARE, FLANK_SURPRISE, unitPosition, setUnitPosition, unitsEngaged, unitsLocked, lockedOpponentsOf, disengageIsSafe, disengageCost, advanceWindupFor, withAdvanceWindup, positionOptions,
+    POSITION_FRONT, POSITION_BACK, ADVANCE_WINDUP_BASE, bodyCondensation, elementDamageProfile, attackElementsOf, bodyElementOf, elementPair, humanShieldOptions, BAIT_OPENING, BAIT_COUNTER_BONUS, FEINT_STRIKE_STAMINA, FEINT_STRIKE_WINDOW, feintStrikeFooled, answerWindup, canFeintStrike, canDeflect, deflectForce, deflectOutcome, deflectedShare, applyDeflectUnbalance, DEFLECT_UNBALANCE, DEFLECT_CATCH_BONUS, isEntityControl, entityControls, controlDurability, controlHpLeft, controlStrikeDamage, controlStrikeOptions, controlStrikeOf, applyControlStrike, CONTROL_STRIKE_STATE, advanceStaminaCost, advanceStaminaShares, classifyDamageType, canFlank, flankDetourFor, pincerCut, besiegeFactor, pressTime, pressThreat, basicAttackEffect, PRESS_THREAT_BASE, PRESS_TAKE_SHARE, HIT_RUN_WINDUP, HIT_RUN_COUNTER_MULT, PRESS_SPEED_MIN, PRESS_SPEED_MAX, pressedBudget, isPressedOut, pressedOpportunityOutcome, BESIEGE_KEEP, PRESS_SHARE, FLANK_SURPRISE, unitPosition, setUnitPosition, unitsEngaged, unitsLocked, lockedOpponentsOf, disengageIsSafe, disengageCost, advanceWindupFor, withAdvanceWindup, positionOptions,
     positionMoveOf, positionShiftOf,
     isFeint,
     feintRecord,
