@@ -1,6 +1,6 @@
 /* 此文件由 Build_Runtime_Bundles.cjs 生成，禁止直接编辑。 */
 ;
-/* sources-sha256: MVU_Skill_Runtime.js:f00c99fb0ddfe2e50d7e99a3a767c66ae2ecdabab7d70f3c5ad976a699c861f9|MVU_Schema_Runtime.js:b8a73e012e9f812c014ff5217f2f7046316fb6c0bc777ff0ea13d128f599eece|BattlePreview_Module.js:859fb70ef1648045f7862d354f8fabec0776427443ae8722dd695be40deafc89|BehaviorDecisionPipeline_Module.js:c5bf45e392869a6ab1e0f7c46d9b3277f1517f3e7f090e7fdd8f58a360cb47f7|BattleDecision_Module.js:d27820cbd4302d41d50d222d76350d750de0838032df2beff0101c37ac418d84|BattleRuntime_Module.js:6c7faf2075cde61109c920429c4b8e0c6c096bbae09bcd77ecbbf34688c70b5a */
+/* sources-sha256: MVU_Skill_Runtime.js:f00c99fb0ddfe2e50d7e99a3a767c66ae2ecdabab7d70f3c5ad976a699c861f9|MVU_Schema_Runtime.js:b8a73e012e9f812c014ff5217f2f7046316fb6c0bc777ff0ea13d128f599eece|BattlePreview_Module.js:7588d310316df80b975f2c34e344dbe28032aaddd2e658b9dcbcff3e0ed076e8|BehaviorDecisionPipeline_Module.js:c5bf45e392869a6ab1e0f7c46d9b3277f1517f3e7f090e7fdd8f58a360cb47f7|BattleDecision_Module.js:d27820cbd4302d41d50d222d76350d750de0838032df2beff0101c37ac418d84|BattleRuntime_Module.js:8105183cd0313d12fe7afb94a34088df6e40b865eaa3800f8e91c19214ae8b38 */
 ;
 /* source: MVU_Skill_Runtime.js */
 // 从 MVU.js 机械拆分：技能机制注册表、技能生成、COST、预算、技能编译、基础属性与派生结算。
@@ -47312,11 +47312,19 @@ try {
     return lead ? damageStopped(calculateBaseDamage(lead, actor, target, null, { resourceDriveEnabled: lead.基础动作 !== '普攻', ...options }), actor, target, lead) : '';
   }
   // 预演投影里记「这一招没破他防的目标」（unpenetrated：这一招的 目标→原因，不以伤害为主的招传 null）。
+  // 整招口径（用户 12-08「没破防时不挂」）：有一段伤害打穿过，后面哪段抹零 / 被盾挡下都不改回没破防（原先后一段盖掉前一段）
+  function notePierce(unpenetrated, id, why) {
+    const pierced = (unpenetrated.pierced ||= new Set());
+    if (!why) {
+      pierced.add(id);
+      unpenetrated.delete(id);
+    } else if (!pierced.has(id)) unpenetrated.set(id, why);
+  }
+
   function noteUnpenetrated(unpenetrated, actor, target, effect, amount) {
     if (!unpenetrated || unitId(target) === unitId(actor) || effectTargetsAllies(effect)) return;
     const why = damageStopped(amount, actor, target, effect);
-    if (why) unpenetrated.set(unitId(target), why);
-    else unpenetrated.delete(unitId(target));
+    notePierce(unpenetrated, unitId(target), why);
   }
 
   function hasDamageRevival(unit = {}, newAction = false) {
@@ -67624,6 +67632,7 @@ function conditionSubject(condition = {}, actor = {}, target = {}, context = {})
     attackUnpenetrated,
     damageStopped,
     effectStoppedUnpenetrated,
+    notePierce,
     normalizeEffectProbability,
     estimateHitProbabilityAttribution,
     effectTargetsAllies,
@@ -113714,8 +113723,7 @@ function conditionSubject(condition = {}, actor = {}, target = {}, context = {})
             const whole = totalDamage * reactionDamageMultiplier;
             const why = previewRuntime.damageNegligible(whole, previewRuntime.readHpMax(target)) ? 'NEGLIGIBLE'
               : shieldPassedHere > 0 ? '' : shieldTookHere > 0 ? 'SHIELD' : previewRuntime.damageStopped(whole, actor, target, effect);
-            if (why) unpenetratedTargetIds.set(previewRuntime.unitId(target), why);
-            else unpenetratedTargetIds.delete(previewRuntime.unitId(target));
+            previewRuntime.notePierce(unpenetratedTargetIds, previewRuntime.unitId(target), why);
           }
           if (isPrimaryEffect) {
             const targetId = previewRuntime.unitId(target);

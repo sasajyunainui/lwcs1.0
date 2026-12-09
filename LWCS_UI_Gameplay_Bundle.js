@@ -1,6 +1,6 @@
 /* 此文件由 Build_Runtime_Bundles.cjs 生成，禁止直接编辑。 */
 ;
-/* sources-sha256: LWCS_Location_Path.js:d483d4dfbbe0ae338fc379acba9fb7b6a2cdeedb16573650dd58930ab08dd205|TradeUI_Module.js:c0421946e544aa53bc6035e4787ae28e391fa0281d47dd971eb0fb8a879ede74|ProfessionUI_Module.js:ba25aa1b65bb9da7020e3730ee57b7ecb92d06cdad338293cb5cb43ccb541afa|CompetitionPrivilegeUI_Module.js:8f21922d81f3b5b5de09a7e109ed8ad2978495b3910d5a2fb57274736174eca2|BattlePreview_Module.js:859fb70ef1648045f7862d354f8fabec0776427443ae8722dd695be40deafc89|BehaviorDecisionPipeline_Module.js:c5bf45e392869a6ab1e0f7c46d9b3277f1517f3e7f090e7fdd8f58a360cb47f7|BattleDecision_Module.js:d27820cbd4302d41d50d222d76350d750de0838032df2beff0101c37ac418d84|BattleRuntime_Module.js:6c7faf2075cde61109c920429c4b8e0c6c096bbae09bcd77ecbbf34688c70b5a|BattleReport_Module.js:71fac1cb0cf7e82b5c61dd46c5fe2740d34271b2298e1834fde1acca8c4b7f98|BattleUI_Module.js:6d0cf767e14cc08a9177510eeee186fb053a7655fff5d06eaac145b736e5b889 */
+/* sources-sha256: LWCS_Location_Path.js:d483d4dfbbe0ae338fc379acba9fb7b6a2cdeedb16573650dd58930ab08dd205|TradeUI_Module.js:c0421946e544aa53bc6035e4787ae28e391fa0281d47dd971eb0fb8a879ede74|ProfessionUI_Module.js:ba25aa1b65bb9da7020e3730ee57b7ecb92d06cdad338293cb5cb43ccb541afa|CompetitionPrivilegeUI_Module.js:8f21922d81f3b5b5de09a7e109ed8ad2978495b3910d5a2fb57274736174eca2|BattlePreview_Module.js:7588d310316df80b975f2c34e344dbe28032aaddd2e658b9dcbcff3e0ed076e8|BehaviorDecisionPipeline_Module.js:c5bf45e392869a6ab1e0f7c46d9b3277f1517f3e7f090e7fdd8f58a360cb47f7|BattleDecision_Module.js:d27820cbd4302d41d50d222d76350d750de0838032df2beff0101c37ac418d84|BattleRuntime_Module.js:8105183cd0313d12fe7afb94a34088df6e40b865eaa3800f8e91c19214ae8b38|BattleReport_Module.js:71fac1cb0cf7e82b5c61dd46c5fe2740d34271b2298e1834fde1acca8c4b7f98|BattleUI_Module.js:6d0cf767e14cc08a9177510eeee186fb053a7655fff5d06eaac145b736e5b889 */
 ;
 /* source: LWCS_Location_Path.js */
 /* LWCS 地点路径：存档地点树的共用解析（交易模块、桥接、座舱共用） */
@@ -15152,11 +15152,19 @@ window.mountProfessionUI = function(containerElement, snapshot, options = {}) {
     return lead ? damageStopped(calculateBaseDamage(lead, actor, target, null, { resourceDriveEnabled: lead.基础动作 !== '普攻', ...options }), actor, target, lead) : '';
   }
   // 预演投影里记「这一招没破他防的目标」（unpenetrated：这一招的 目标→原因，不以伤害为主的招传 null）。
+  // 整招口径（用户 12-08「没破防时不挂」）：有一段伤害打穿过，后面哪段抹零 / 被盾挡下都不改回没破防（原先后一段盖掉前一段）
+  function notePierce(unpenetrated, id, why) {
+    const pierced = (unpenetrated.pierced ||= new Set());
+    if (!why) {
+      pierced.add(id);
+      unpenetrated.delete(id);
+    } else if (!pierced.has(id)) unpenetrated.set(id, why);
+  }
+
   function noteUnpenetrated(unpenetrated, actor, target, effect, amount) {
     if (!unpenetrated || unitId(target) === unitId(actor) || effectTargetsAllies(effect)) return;
     const why = damageStopped(amount, actor, target, effect);
-    if (why) unpenetrated.set(unitId(target), why);
-    else unpenetrated.delete(unitId(target));
+    notePierce(unpenetrated, unitId(target), why);
   }
 
   function hasDamageRevival(unit = {}, newAction = false) {
@@ -35464,6 +35472,7 @@ function conditionSubject(condition = {}, actor = {}, target = {}, context = {})
     attackUnpenetrated,
     damageStopped,
     effectStoppedUnpenetrated,
+    notePierce,
     normalizeEffectProbability,
     estimateHitProbabilityAttribution,
     effectTargetsAllies,
@@ -81554,8 +81563,7 @@ function conditionSubject(condition = {}, actor = {}, target = {}, context = {})
             const whole = totalDamage * reactionDamageMultiplier;
             const why = previewRuntime.damageNegligible(whole, previewRuntime.readHpMax(target)) ? 'NEGLIGIBLE'
               : shieldPassedHere > 0 ? '' : shieldTookHere > 0 ? 'SHIELD' : previewRuntime.damageStopped(whole, actor, target, effect);
-            if (why) unpenetratedTargetIds.set(previewRuntime.unitId(target), why);
-            else unpenetratedTargetIds.delete(previewRuntime.unitId(target));
+            previewRuntime.notePierce(unpenetratedTargetIds, previewRuntime.unitId(target), why);
           }
           if (isPrimaryEffect) {
             const targetId = previewRuntime.unitId(target);
