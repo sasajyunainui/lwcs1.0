@@ -1,6 +1,6 @@
 /* 此文件由 Build_Runtime_Bundles.cjs 生成，禁止直接编辑。 */
 ;
-/* sources-sha256: MVU_Skill_Runtime.js:f00c99fb0ddfe2e50d7e99a3a767c66ae2ecdabab7d70f3c5ad976a699c861f9|MVU_Schema_Runtime.js:b8a73e012e9f812c014ff5217f2f7046316fb6c0bc777ff0ea13d128f599eece|BattlePreview_Module.js:b64d6149c6ced1529e0875f25f9fdadbb2136ea73d69a4a66c56d67668eec2e0|BehaviorDecisionPipeline_Module.js:c5bf45e392869a6ab1e0f7c46d9b3277f1517f3e7f090e7fdd8f58a360cb47f7|BattleDecision_Module.js:fa8c57a52f53a86e0e4a0b8ec95d4dfeecb806d026d7664b714212e3ef6d5567|BattleRuntime_Module.js:faf9aa343086a54b2ccce88ca8cee11cad8b3594d71a3e1b0061d45d1ec14e28 */
+/* sources-sha256: MVU_Skill_Runtime.js:f00c99fb0ddfe2e50d7e99a3a767c66ae2ecdabab7d70f3c5ad976a699c861f9|MVU_Schema_Runtime.js:b8a73e012e9f812c014ff5217f2f7046316fb6c0bc777ff0ea13d128f599eece|BattlePreview_Module.js:b64d6149c6ced1529e0875f25f9fdadbb2136ea73d69a4a66c56d67668eec2e0|BehaviorDecisionPipeline_Module.js:c5bf45e392869a6ab1e0f7c46d9b3277f1517f3e7f090e7fdd8f58a360cb47f7|BattleDecision_Module.js:fa8c57a52f53a86e0e4a0b8ec95d4dfeecb806d026d7664b714212e3ef6d5567|BattleRuntime_Module.js:93e360e8c28a4ce7aec053f1bd3dc22e2bc0ab2efac04dc7702844f4e8c13df3 */
 ;
 /* source: MVU_Skill_Runtime.js */
 // 从 MVU.js 机械拆分：技能机制注册表、技能生成、COST、预算、技能编译、基础属性与派生结算。
@@ -105861,7 +105861,9 @@ function conditionSubject(condition = {}, actor = {}, target = {}, context = {})
     const units = listCombatUnits(combatData);
     const find = id => (id ? units.find(unit => isUnitIdentityMatch(unit, String(id).trim())) : null);
     const attacker = find(answer ? payload.targetId : payload.actorId), target = find(answer ? payload.actorId : payload.targetId);
-    const actionId = String(payload.actionId || payload.sourceActionId || '').trim();
+    // 一招只记一次：应对事件（pass / dodge / defend）自己的 actionId 是应对的、不是被应对那一招的，要取 sourceActionId，
+    // 否则应对先记一次、同一招随后的 hit_result 带原 id、和「最近」不同又记一次（12-09 查出：一招被应对 = 记两次，接满 5 招实际 3 招就满）
+    const actionId = String((answer ? payload.sourceActionId || payload.actionId : payload.actionId || payload.sourceActionId) || '').trim();
     // 召唤物出手不记；打在召唤物身上的也不记（用户 12-09：接满几招只认打在撑的人身上的）。
     if (!attacker || !target || attacker === target || !actionId || attacker.召唤键 || previewRuntime.isSummonUnit(attacker) ||
       target.召唤键 || previewRuntime.isSummonUnit(target) ||

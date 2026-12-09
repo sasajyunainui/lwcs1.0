@@ -1,6 +1,6 @@
 /* 此文件由 Build_Runtime_Bundles.cjs 生成，禁止直接编辑。 */
 ;
-/* sources-sha256: LWCS_Location_Path.js:d483d4dfbbe0ae338fc379acba9fb7b6a2cdeedb16573650dd58930ab08dd205|TradeUI_Module.js:c0421946e544aa53bc6035e4787ae28e391fa0281d47dd971eb0fb8a879ede74|ProfessionUI_Module.js:ba25aa1b65bb9da7020e3730ee57b7ecb92d06cdad338293cb5cb43ccb541afa|CompetitionPrivilegeUI_Module.js:8f21922d81f3b5b5de09a7e109ed8ad2978495b3910d5a2fb57274736174eca2|BattlePreview_Module.js:b64d6149c6ced1529e0875f25f9fdadbb2136ea73d69a4a66c56d67668eec2e0|BehaviorDecisionPipeline_Module.js:c5bf45e392869a6ab1e0f7c46d9b3277f1517f3e7f090e7fdd8f58a360cb47f7|BattleDecision_Module.js:fa8c57a52f53a86e0e4a0b8ec95d4dfeecb806d026d7664b714212e3ef6d5567|BattleRuntime_Module.js:faf9aa343086a54b2ccce88ca8cee11cad8b3594d71a3e1b0061d45d1ec14e28|BattleReport_Module.js:f0e4e371d69b21161a85c455776df9c4cbe7224c97147ac4c7ab2db762d00c10|BattleUI_Module.js:6d0cf767e14cc08a9177510eeee186fb053a7655fff5d06eaac145b736e5b889 */
+/* sources-sha256: LWCS_Location_Path.js:d483d4dfbbe0ae338fc379acba9fb7b6a2cdeedb16573650dd58930ab08dd205|TradeUI_Module.js:c0421946e544aa53bc6035e4787ae28e391fa0281d47dd971eb0fb8a879ede74|ProfessionUI_Module.js:ba25aa1b65bb9da7020e3730ee57b7ecb92d06cdad338293cb5cb43ccb541afa|CompetitionPrivilegeUI_Module.js:8f21922d81f3b5b5de09a7e109ed8ad2978495b3910d5a2fb57274736174eca2|BattlePreview_Module.js:b64d6149c6ced1529e0875f25f9fdadbb2136ea73d69a4a66c56d67668eec2e0|BehaviorDecisionPipeline_Module.js:c5bf45e392869a6ab1e0f7c46d9b3277f1517f3e7f090e7fdd8f58a360cb47f7|BattleDecision_Module.js:fa8c57a52f53a86e0e4a0b8ec95d4dfeecb806d026d7664b714212e3ef6d5567|BattleRuntime_Module.js:93e360e8c28a4ce7aec053f1bd3dc22e2bc0ab2efac04dc7702844f4e8c13df3|BattleReport_Module.js:f0e4e371d69b21161a85c455776df9c4cbe7224c97147ac4c7ab2db762d00c10|BattleUI_Module.js:6d0cf767e14cc08a9177510eeee186fb053a7655fff5d06eaac145b736e5b889 */
 ;
 /* source: LWCS_Location_Path.js */
 /* LWCS 地点路径：存档地点树的共用解析（交易模块、桥接、座舱共用） */
@@ -73701,7 +73701,9 @@ function conditionSubject(condition = {}, actor = {}, target = {}, context = {})
     const units = listCombatUnits(combatData);
     const find = id => (id ? units.find(unit => isUnitIdentityMatch(unit, String(id).trim())) : null);
     const attacker = find(answer ? payload.targetId : payload.actorId), target = find(answer ? payload.actorId : payload.targetId);
-    const actionId = String(payload.actionId || payload.sourceActionId || '').trim();
+    // 一招只记一次：应对事件（pass / dodge / defend）自己的 actionId 是应对的、不是被应对那一招的，要取 sourceActionId，
+    // 否则应对先记一次、同一招随后的 hit_result 带原 id、和「最近」不同又记一次（12-09 查出：一招被应对 = 记两次，接满 5 招实际 3 招就满）
+    const actionId = String((answer ? payload.sourceActionId || payload.actionId : payload.actionId || payload.sourceActionId) || '').trim();
     // 召唤物出手不记；打在召唤物身上的也不记（用户 12-09：接满几招只认打在撑的人身上的）。
     if (!attacker || !target || attacker === target || !actionId || attacker.召唤键 || previewRuntime.isSummonUnit(attacker) ||
       target.召唤键 || previewRuntime.isSummonUnit(target) ||
