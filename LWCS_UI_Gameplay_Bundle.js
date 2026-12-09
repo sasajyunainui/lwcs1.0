@@ -1,6 +1,6 @@
 /* 此文件由 Build_Runtime_Bundles.cjs 生成，禁止直接编辑。 */
 ;
-/* sources-sha256: LWCS_Location_Path.js:d483d4dfbbe0ae338fc379acba9fb7b6a2cdeedb16573650dd58930ab08dd205|TradeUI_Module.js:c0421946e544aa53bc6035e4787ae28e391fa0281d47dd971eb0fb8a879ede74|ProfessionUI_Module.js:ba25aa1b65bb9da7020e3730ee57b7ecb92d06cdad338293cb5cb43ccb541afa|CompetitionPrivilegeUI_Module.js:8f21922d81f3b5b5de09a7e109ed8ad2978495b3910d5a2fb57274736174eca2|BattlePreview_Module.js:834da7ea614baa1a04987ad27a1bad4facb74ac5ca53921ddf08b58f3b71d93a|BehaviorDecisionPipeline_Module.js:c5bf45e392869a6ab1e0f7c46d9b3277f1517f3e7f090e7fdd8f58a360cb47f7|BattleDecision_Module.js:b04a5f14893af03df45cb4291e0689ce2a433dfc45fdd8cb59c847e69e74b59e|BattleRuntime_Module.js:bd2483a3ae7e9e59ee0bb328731001b8ba966390f22c3a2c22984b483ad85120|BattleReport_Module.js:4f6e0fc618ce9980c1fed526f549939f39b8336091840978bba9f23ea73efbd4|BattleUI_Module.js:6d0cf767e14cc08a9177510eeee186fb053a7655fff5d06eaac145b736e5b889 */
+/* sources-sha256: LWCS_Location_Path.js:d483d4dfbbe0ae338fc379acba9fb7b6a2cdeedb16573650dd58930ab08dd205|TradeUI_Module.js:c0421946e544aa53bc6035e4787ae28e391fa0281d47dd971eb0fb8a879ede74|ProfessionUI_Module.js:ba25aa1b65bb9da7020e3730ee57b7ecb92d06cdad338293cb5cb43ccb541afa|CompetitionPrivilegeUI_Module.js:8f21922d81f3b5b5de09a7e109ed8ad2978495b3910d5a2fb57274736174eca2|BattlePreview_Module.js:ed08a9dd9122ffb2fb4b2d814644d4122cdbe857fb3f6c9117a1c32c413eed06|BehaviorDecisionPipeline_Module.js:c5bf45e392869a6ab1e0f7c46d9b3277f1517f3e7f090e7fdd8f58a360cb47f7|BattleDecision_Module.js:2b87b414505aed2b6a0849402496dcf0817236cc1015d8ed8cbd43cd11c1bedb|BattleRuntime_Module.js:28dfebf0ccb60721ab3d63585929a50fd2d4fd9c44f093876951292d07a74536|BattleReport_Module.js:4f6e0fc618ce9980c1fed526f549939f39b8336091840978bba9f23ea73efbd4|BattleUI_Module.js:6d0cf767e14cc08a9177510eeee186fb053a7655fff5d06eaac145b736e5b889 */
 ;
 /* source: LWCS_Location_Path.js */
 /* LWCS 地点路径：存档地点树的共用解析（交易模块、桥接、座舱共用） */
@@ -19126,17 +19126,21 @@ function conditionSubject(condition = {}, actor = {}, target = {}, context = {})
     if (next <= 0) clearC2FoodMaintenanceRuntime(unit);
   }
 
-  // 资源低位砍体力（用户 2026-11-10）：一场战斗里魂力、精神力各自第一次从上限 10% 以上跌到 10% 以下时，当前剩余体力减半；
-  // 两种都跌破就各砍一次，原因不论（消耗、抽取、燃烧），之后回升再跌不再触发。标记在 __battleRuntime.lowResourceStaminaCut，
-  // 运行时 writeCombatResource 用同一标记与口径。
+  // 资源低位砍体力（用户 2026-11-10；身心疲劳 V1.0 M5〔12-09 夜定稿〕改：只剩魂力一条，减半 → 打八折，精神力跌破一成不再砍）：
+  // 一场战斗里魂力第一次从上限 10% 以上跌到 10% 以下时，当前剩余体力 × LOW_RESOURCE_STAMINA_CUT_FACTOR；原因不论（消耗、抽取、
+  // 燃烧），之后回升再跌不再触发。标记在 __battleRuntime.lowResourceStaminaCut（只给 LOW_RESOURCE_STAMINA_CUT_LABELS 里的资源打），
+  // 运行时 writeCombatResource、旧 AI 应对价、新核心都读这两个常数。
   const LOW_RESOURCE_STAMINA_RATIO = 0.1;
+  const LOW_RESOURCE_STAMINA_CUT_FACTOR = 0.8;
+  const LOW_RESOURCE_STAMINA_CUT_LABELS = Object.freeze(['魂力']);
   function applyLowResourceStaminaCut(unit, label, before, after, maximum) {
+    if (!LOW_RESOURCE_STAMINA_CUT_LABELS.includes(label)) return;
     if (!(maximum > 0) || !(before >= maximum * LOW_RESOURCE_STAMINA_RATIO) || !(after < maximum * LOW_RESOURCE_STAMINA_RATIO)) return;
     const runtime = unit.__battleRuntime && typeof unit.__battleRuntime === 'object' ? unit.__battleRuntime : {};
     if (runtime.lowResourceStaminaCut?.[label]) return;
     const deferred = staminaCutDeferred(unit);
     unit.__battleRuntime = { ...runtime, lowResourceStaminaCut: { ...(runtime.lowResourceStaminaCut || {}), [label]: deferred ? DEFERRED_STAMINA_CUT : true } };
-    if (!deferred) setResource(unit, '体力', readResource(unit, '体力') * 0.5);
+    if (!deferred) setResource(unit, '体力', readResource(unit, '体力') * LOW_RESOURCE_STAMINA_CUT_FACTOR);
   }
   // 维持类武魂真身、武魂融合技（用户 2026-11-14「所有维持类的真身和武魂融合技，维持期间魂力低于一半时，体力不减半。维持结束后
   // 按结束时的体力再减半」——口径是上面这条一成线）：发动（__维持类发动中，运行时扣启动消耗时挂上）与维持（持续效果条目带
@@ -19160,7 +19164,7 @@ function conditionSubject(condition = {}, actor = {}, target = {}, context = {})
     const due = Object.keys(cuts).filter(label => cuts[label] === DEFERRED_STAMINA_CUT);
     if (!due.length) return 0;
     unit.__battleRuntime = { ...unit.__battleRuntime, lowResourceStaminaCut: { ...cuts, ...Object.fromEntries(due.map(label => [label, true])) } };
-    setResource(unit, '体力', readResource(unit, '体力') * 0.5 ** due.length);
+    setResource(unit, '体力', readResource(unit, '体力') * LOW_RESOURCE_STAMINA_CUT_FACTOR ** due.length);
     return due.length;
   }
 
@@ -35982,6 +35986,8 @@ function conditionSubject(condition = {}, actor = {}, target = {}, context = {})
     lifeThreatRatio,
     INJURY_STAMINA_SHARE,
     LOW_RESOURCE_STAMINA_RATIO,
+    LOW_RESOURCE_STAMINA_CUT_FACTOR,
+    LOW_RESOURCE_STAMINA_CUT_LABELS,
     DEFERRED_STAMINA_CUT,
     staminaCutDeferred,
     sustainedAvatarRelease,
@@ -46143,7 +46149,7 @@ function conditionSubject(condition = {}, actor = {}, target = {}, context = {})
         技能列表: preview.summonMovesSeen(sourceUnit),
         // The skill it released last was seen by everyone (复制执行 copies it: BattlePreview copySourceSkill).
         // How long it has kept to stances is seen too (久守必失: BattlePreview passiveStreakFactor).
-        // So is whether its 体力 has already been halved for running low on 魂力 / 精神力 (资源低位砍体力).
+        // So is whether its 体力 has already been cut for running low on 魂力 (资源低位砍体力).
         // So is a stance it has taken and not yet used (it meets the next hit with it: BattleDecision r20StanceOf).
         // And where it stands (两档距离 T25, BattlePreview unitPosition): in front or held back, plain to see.
         // And who closed in on it this round (夹击 T30, BattlePreview pincerCut), and whom it is locked with (交战关系 11-21, BattlePreview unitsLocked).
@@ -60054,17 +60060,19 @@ function conditionSubject(condition = {}, actor = {}, target = {}, context = {})
     if (mentalMaximum > 0 && typeof preview.actionMentalCost === 'function' && (!r20World || preview.actionStaminaEnabled(r20World))) {
       shares.men += Math.max(0, Number(preview.actionMentalCost(unit, declaration, { role: 'REACTION', nth: preview.answerNthOf(unit, r20World || {}) })) || 0) / mentalMaximum;
     }
-    // 资源低位砍体力 (BattlePreview applyLowResourceStaminaCut): paying it down past the line halves what 体力 is left, once a
-    // battle for each — taken as the race takes 体力, off what the unit has left (the lesser of HP and 体力), in full. A
+    // 资源低位砍体力 (BattlePreview applyLowResourceStaminaCut; 身心疲劳 M5: only 魂力, × 0.8): paying it down past the line
+    // cuts what 体力 is left, once a battle — taken as the race takes 体力, off what the unit has left (the lesser of HP and 体力), in full. A
     // shadowed move pays it in its race; an answer is only priced, and at the resource price a 强攻系 at 14% 魂力 was taken
     // to clash a basic attack with a skill of 9% — then 12% — so a mirror match stood guarding for 300 rounds (11-14).
     let stamina = r20Stamina(unit), cut = 0;
     if (stamina !== null) {
       const hp = preview.readHp(unit) / Math.max(1, preview.readHpMax(unit)), before = Math.min(hp, stamina);
       const ratio = Number(preview.LOW_RESOURCE_STAMINA_RATIO) || 0.1, done = unit?.__battleRuntime?.lowResourceStaminaCut || {};
+      const cutLabels = preview.LOW_RESOURCE_STAMINA_CUT_LABELS || ['魂力', '精神力'], factor = Number(preview.LOW_RESOURCE_STAMINA_CUT_FACTOR) || 0.5;
       for (const key of ['sp', 'men']) {
         const label = labels[key], maximum = preview.readResourceMax(unit, label), now = preview.readResource(unit, label);
-        if (shares[key] > 0 && maximum > 0 && !done[label] && !preview.staminaCutDeferred(unit) && now >= maximum * ratio && now - shares[key] * maximum < maximum * ratio) stamina *= 0.5;
+        if (!cutLabels.includes(label)) continue;
+        if (shares[key] > 0 && maximum > 0 && !done[label] && !preview.staminaCutDeferred(unit) && now >= maximum * ratio && now - shares[key] * maximum < maximum * ratio) stamina *= factor;
       }
       cut = Math.max(0, before - Math.min(hp, stamina));
     }
@@ -63884,7 +63892,7 @@ function conditionSubject(condition = {}, actor = {}, target = {}, context = {})
         if (row === actorRow && until[row] < R20_RACE_ROUNDS && ['魂力', '精神力'].some(resource => preview.readResource(next, resource) < preview.readResource(prior, resource))) {
           expiring.push([row, view, until[row]]);
           const putOff = Object.values(next.__battleRuntime?.lowResourceStaminaCut || {}).filter(mark => mark === preview.DEFERRED_STAMINA_CUT).length;
-          if (putOff) cuts.push({ row, at: until[row], factor: 0.5 ** putOff });
+          if (putOff) cuts.push({ row, at: until[row], factor: (Number(preview.LOW_RESOURCE_STAMINA_CUT_FACTOR) || 0.5) ** putOff });
         }
       } else if (['魂力', '精神力', '体力'].some(resource => preview.readResource(next, resource) !== preview.readResource(prior, resource))) {
         // Only what it can pay for changed: its own cells, for good.
@@ -71955,7 +71963,7 @@ function conditionSubject(condition = {}, actor = {}, target = {}, context = {})
           eventKind: 'resource_change', round: Number(combatData?.回合 || 0),
           actorId: previewRuntime.unitId(entry.unit), actorName: previewRuntime.unitName(entry.unit),
           targetId: previewRuntime.unitId(entry.unit), targetName: previewRuntime.unitName(entry.unit),
-          actionName: entry.source === 'INJURY_STAMINA' ? '受伤扣体力' : '资源跌破一成体力减半', actionType: 'stamina_deduction',
+          actionName: entry.source === 'INJURY_STAMINA' ? '受伤扣体力' : '魂力跌破一成体力削减', actionType: 'stamina_deduction',
           actorControl: 'SYSTEM', actionRole: 'STATE_TICK',
           result: 'loss', resultState: 'LOSS', primaryOutcome: 'resource_reduced', operation: 'REDUCE', ruleCode: entry.source,
           meta: { source: entry.source, resource: '体力', resourceKey: 'vit', delta: entry.after - entry.before, amount: entry.before - entry.after,
@@ -72070,9 +72078,10 @@ function conditionSubject(condition = {}, actor = {}, target = {}, context = {})
     if (resourceKey === 'hp' && nextValue <= 0) clearC2FoodMaintenanceRuntime(unit);
     if (resourceKey === 'hp' && nextValue <= 0 && hpBefore > 0) unit.__battleRuntime = { ...(unit.__battleRuntime || {}),
       hpFallen: options?.settlementAction ? { action: options.settlementAction } : true };
-    // 资源低位砍体力（用户 2026-11-10，同 BattlePreview applyLowResourceStaminaCut）：魂力、精神力各自在一场战斗里第一次
-    // 从上限 10% 以上跌到 10% 以下时，当前剩余体力减半；标记 __battleRuntime.lowResourceStaminaCut 两模块共用。
-    if ((resourceKey === 'sp' || resourceKey === 'men') && maxValue > 0 && fuelBefore >= maxValue * 0.1 && nextValue < maxValue * 0.1) {
+    // 资源低位砍体力（用户 2026-11-10；身心疲劳 V1.0 M5 改，同 BattlePreview applyLowResourceStaminaCut）：魂力在一场战斗里第一次
+    // 从上限 10% 以上跌到 10% 以下时，当前剩余体力 × LOW_RESOURCE_STAMINA_CUT_FACTOR（0.8）；精神力不再砍。标记两模块共用。
+    if ((resourceKey === 'sp' || resourceKey === 'men') && previewRuntime.LOW_RESOURCE_STAMINA_CUT_LABELS.includes(config.statKey) &&
+      maxValue > 0 && fuelBefore >= maxValue * 0.1 && nextValue < maxValue * 0.1) {
       const runtime = unit.__battleRuntime && typeof unit.__battleRuntime === 'object' ? unit.__battleRuntime : {};
       // 维持类真身、融合技发动与维持期间只记待砍，维持结束时砍（BattlePreview staminaCutDeferred / settleDeferredStaminaCut）。
       if (!runtime.lowResourceStaminaCut?.[config.statKey] && previewRuntime.staminaCutDeferred(unit)) {
@@ -72080,7 +72089,7 @@ function conditionSubject(condition = {}, actor = {}, target = {}, context = {})
       } else if (!runtime.lowResourceStaminaCut?.[config.statKey]) {
         unit.__battleRuntime = { ...runtime, lowResourceStaminaCut: { ...(runtime.lowResourceStaminaCut || {}), [config.statKey]: true } };
         const staminaBefore = previewRuntime.readResource(unit, '体力');
-        writeCombatResource(unit, 'vit', staminaBefore * 0.5);
+        writeCombatResource(unit, 'vit', staminaBefore * previewRuntime.LOW_RESOURCE_STAMINA_CUT_FACTOR);
         pendingStaminaDeductions.push({ unit, source: 'LOW_RESOURCE_STAMINA_CUT', before: staminaBefore, after: previewRuntime.readResource(unit, '体力'), trigger: config.statKey });
       }
     }
