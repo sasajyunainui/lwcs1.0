@@ -8313,6 +8313,24 @@
       modifierAttribution,
     });
   }
+  // 新核心用（只读，结算不调；看板 N-RACE-BODYRAW）：这一下的攻击值（calculateDamageFormula 的 attack，同一取法、不带推演视角）里随出手方
+  // 身体系数（体力曲线乘的力量 / 敏捷，staminaScaleForUnit）变的那份占几成——普攻全随；近身魂技只有 MELEE_SKILL_PHYSICAL_SHARE 那份近身攻击随，
+  // 魂力折算那份不随；远程只有 RANGED_STRENGTH_SHARE 那份力量随。伤害不看物理攻防（精神 / 真实 / 治疗打敌）返回 null；带对应等级的物品按物品
+  // 标准属性出手，返回 0。resourceDriveEnabled 同 calculateDamageFormula（false = 按普攻取攻击值）。
+  function attackBodyShare(effect = {}, actor = {}, resourceDriveEnabled = true) {
+    const damageClass = classifyDamageType(effect?.伤害类型);
+    if (damageClass === 'MENTAL' || damageClass === 'TRUE' || healStrikeDamageShare(effect) > 0) return null;
+    if (Number(effect?.对应等级) > 0 && typeof root.__LWCS_GET_BASE_STATS__ === 'function') return 0;
+    const basicStrike = effect?.基础动作 === '普攻' || resourceDriveEnabled === false;
+    const share = damageClass === 'RANGED' ? RANGED_STRENGTH_SHARE
+      : damageClass === 'MELEE' && !(basicStrike || MELEE_SKILL_PHYSICAL_SHARE >= 1) ? MELEE_SKILL_PHYSICAL_SHARE : 1;
+    if (share >= 1) return 1;
+    const strength = readCombatStat(actor, 'str');
+    const body = share * (damageClass === 'MELEE' ? meleeAttackStat(actor, strength, readCombatStat(actor, 'agi'), MELEE_SKILL_AGILITY_SHARE) : strength);
+    // 魂力折算那份（rangedAttackStat 力量传 0）；读不到本级标准或魂力上限时规则整份按力量出手，这里得 0 → 全随
+    const soul = rangedAttackStat(actor, 0, readResourceMax(actor, '魂力'), share, true);
+    return body + soul > 0 ? body / (body + soul) : 1;
+  }
 
   function buildDamageBasis(
     effect = {},
@@ -29011,6 +29029,7 @@ function conditionSubject(condition = {}, actor = {}, target = {}, context = {})
     effectConditionEnabled,
     resolveConditionalEffectPlan,
     calculateDamageFormula,
+    attackBodyShare,
     buildDamageBasis,
     assertDamageBasis,
     damageBasisMetadata,
