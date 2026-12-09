@@ -1,6 +1,6 @@
 /* 此文件由 Build_Runtime_Bundles.cjs 生成，禁止直接编辑。 */
 ;
-/* sources-sha256: LWCS_Location_Path.js:d483d4dfbbe0ae338fc379acba9fb7b6a2cdeedb16573650dd58930ab08dd205|TradeUI_Module.js:c0421946e544aa53bc6035e4787ae28e391fa0281d47dd971eb0fb8a879ede74|ProfessionUI_Module.js:ba25aa1b65bb9da7020e3730ee57b7ecb92d06cdad338293cb5cb43ccb541afa|CompetitionPrivilegeUI_Module.js:8f21922d81f3b5b5de09a7e109ed8ad2978495b3910d5a2fb57274736174eca2|BattlePreview_Module.js:21ddcbe513f978ae2bac3cb64b29769731126b0bbf7e738228808bcfb8527ce0|BehaviorDecisionPipeline_Module.js:c5bf45e392869a6ab1e0f7c46d9b3277f1517f3e7f090e7fdd8f58a360cb47f7|BattleDecision_Module.js:fa8c57a52f53a86e0e4a0b8ec95d4dfeecb806d026d7664b714212e3ef6d5567|BattleRuntime_Module.js:1104def5bc192b964f4fffee5fb3c55bb518c3e29f4dfca0334b733fee015209|BattleReport_Module.js:8e3deaf7b89da64c4c8c801a40efb1a95b253798f7152f56bad509d5a5040ecd|BattleUI_Module.js:6d0cf767e14cc08a9177510eeee186fb053a7655fff5d06eaac145b736e5b889 */
+/* sources-sha256: LWCS_Location_Path.js:d483d4dfbbe0ae338fc379acba9fb7b6a2cdeedb16573650dd58930ab08dd205|TradeUI_Module.js:c0421946e544aa53bc6035e4787ae28e391fa0281d47dd971eb0fb8a879ede74|ProfessionUI_Module.js:ba25aa1b65bb9da7020e3730ee57b7ecb92d06cdad338293cb5cb43ccb541afa|CompetitionPrivilegeUI_Module.js:8f21922d81f3b5b5de09a7e109ed8ad2978495b3910d5a2fb57274736174eca2|BattlePreview_Module.js:b64d6149c6ced1529e0875f25f9fdadbb2136ea73d69a4a66c56d67668eec2e0|BehaviorDecisionPipeline_Module.js:c5bf45e392869a6ab1e0f7c46d9b3277f1517f3e7f090e7fdd8f58a360cb47f7|BattleDecision_Module.js:fa8c57a52f53a86e0e4a0b8ec95d4dfeecb806d026d7664b714212e3ef6d5567|BattleRuntime_Module.js:faf9aa343086a54b2ccce88ca8cee11cad8b3594d71a3e1b0061d45d1ec14e28|BattleReport_Module.js:f0e4e371d69b21161a85c455776df9c4cbe7224c97147ac4c7ab2db762d00c10|BattleUI_Module.js:6d0cf767e14cc08a9177510eeee186fb053a7655fff5d06eaac145b736e5b889 */
 ;
 /* source: LWCS_Location_Path.js */
 /* LWCS 地点路径：存档地点树的共用解析（交易模块、桥接、座舱共用） */
@@ -17452,7 +17452,8 @@ function conditionSubject(condition = {}, actor = {}, target = {}, context = {})
   }
   // 这一招现在放不出、亮出第二武魂就放得出（不占行动）。AI 在该亮的时候直接列它，结算时先亮再出。
   function secondSpiritUnlocks(unit = {}, skill = {}) {
-    if (!spiritBlocksSkill(unit, skill)) return false;
+    if (!spiritBlocksSkill(unit, skill) || soulExhausted(unit)) return false; // 武魂回收中亮第二武魂也放不出
+    
     const slots = spiritSlotsOf(unit), open = openSpiritSlots(unit);
     if (slots.length < 2 || open.includes(slots[1])) return false;
     const row = spiritSkillIndex(unit).get(String(skill?.魂技名 || skill?.name || skill?.技能名称 || skill?.名称 || '').trim());
@@ -17478,13 +17479,15 @@ function conditionSubject(condition = {}, actor = {}, target = {}, context = {})
       描述: '武魂尚未释放：力量、防御、敏捷减半，不能使用武魂魂技、武魂真身、融合技与自创魂技', 面板修改比例: { str: 0.5, def: 0.5, agi: 0.5 }, 面板固定修正: {},
       __武魂未释放: true }]];
   }
-  // 力竭（用户 11-29 定 B：魂力用光，武魂附体撑不住、防御明显变弱）：已开武魂的人魂力不够付一次普攻 / 防御（basicSoulCost）就力竭——
-  // 防御 ×0.5、敏捷 ×0.8、力量 ×0.8，防御不吃轻击优惠（applyGuardWeight）；魂力回到 SOUL_EXHAUST_EXIT 倍才解除（自然恢复每回合 0.5%，
-  // 不设这条会一回合一跳）。每回合开始由 BattleRuntime settleSoulExhaustion 挂 / 摘（__auto__ 键，驱散、落盘都不碰）。LWCS_TUNE SOUL_EXHAUST false 关。
-  const SOUL_EXHAUST_KEY = '__auto__:力竭', SOUL_EXHAUST_EXIT = 2, SOUL_EXHAUST_PANEL = Object.freeze({ str: 0.8, def: 0.5, agi: 0.8 });
+  // 武魂回收（用户 12-09：魂力触底只影响武魂释放、不是力竭——力竭仍是体力触底〔精疲力尽〕；原 11-29 B「魂力力竭」改成这条）：已开武魂的人魂力不够付一次
+  // 普攻 / 防御（basicSoulCost），武魂就回收——力量、防御、敏捷 ×0.5（同武魂未释放的面板；本来就没释放的人不进回收，不叠成 25%），
+  // 武魂魂技、武魂真身、融合技、自创魂技放不出（spiritBlocksSkill 同未释放；魂骨、道具、普攻、魂导器照常），防御不吃轻击优惠（applyGuardWeight）；
+  // 魂力回到 SOUL_EXHAUST_EXIT 倍才收回（自然恢复每回合 0.5%，不设这条会一回合一跳），收回后武魂自动恢复、不用再开。斗铠、机甲不在此列。
+  // 每回合开始由 BattleRuntime settleSoulExhaustion 挂 / 摘（__auto__ 键，驱散、落盘都不碰）。LWCS_TUNE SOUL_EXHAUST false 关。名字沿用 soulExhausted 系（改名会牵出一串）。
+  const SOUL_EXHAUST_KEY = '__auto__:武魂回收', SOUL_EXHAUST_EXIT = 2, SOUL_EXHAUST_PANEL = Object.freeze({ str: 0.5, def: 0.5, agi: 0.5 });
   const soulExhaustEnabled = () => root.__LWCS_TUNE__?.SOUL_EXHAUST !== false;
   const soulExhausted = unit => !!unit?.状态效果?.[SOUL_EXHAUST_KEY];
-  // 这一刻该不该力竭（当前已力竭的按解除线，没力竭的按进入线）。
+  // 这一刻该不该武魂回收（当前已回收的按解除线，没回收的按进入线）。
   function soulExhaustionDue(unit = {}) {
     if (!soulExhaustEnabled() || !hasMartialSpirit(unit) || spiritUnreleased(unit)) return false;
     const max = readResourceMax(unit, '魂力');
@@ -17493,8 +17496,8 @@ function conditionSubject(condition = {}, actor = {}, target = {}, context = {})
     return readResource(unit, '魂力') < line - 1e-9;
   }
   function soulExhaustState() {
-    return { 状态: '力竭', 状态名称: '力竭', 类型: 'neutral', duration: ARMOUR_LASTING_ROUNDS, 持续回合: ARMOUR_LASTING_ROUNDS,
-      描述: '魂力耗尽，武魂附体撑不住：防御减半，力量、敏捷降两成，防御时轻招也挡不干净；魂力回上来解除', 面板修改比例: { ...SOUL_EXHAUST_PANEL }, 面板固定修正: {} };
+    return { 状态: '武魂回收', 状态名称: '武魂回收', 类型: 'neutral', duration: ARMOUR_LASTING_ROUNDS, 持续回合: ARMOUR_LASTING_ROUNDS,
+      描述: '魂力耗尽，武魂回收：力量、防御、敏捷减半，不能使用武魂魂技、武魂真身、融合技与自创魂技，防御时轻招也挡不干净；魂力回上来武魂自动恢复', 面板修改比例: { ...SOUL_EXHAUST_PANEL }, 面板固定修正: {} };
   }
   // The release the unit may declare now (BattleDecision): its 武魂 still unreleased.
   // 逼出武魂（用户 2026-12-08「应该是不开武魂会受伤（掉血）才开」）：胜负条件里点名要逼的人，没开时应对 / 反击 / 协助 / 合力
@@ -17554,12 +17557,12 @@ function conditionSubject(condition = {}, actor = {}, target = {}, context = {})
     return names;
   }
   function spiritBlocksSkill(unit = {}, skill = {}) {
-    const state = unit?.状态效果?.[SPIRIT_UNRELEASED_KEY];
-    if (!state) return false;
+    const state = unit?.状态效果?.[SPIRIT_UNRELEASED_KEY], recalled = soulExhausted(unit);
+    if (!state && !recalled) return false;
     const name = String(skill?.魂技名 || skill?.name || skill?.技能名称 || skill?.名称 || '').trim();
     const row = name ? spiritSkillIndex(unit).get(name) : null;
     if (!row) return false;
-    if (state.__武魂未释放 === true) return true;
+    if (recalled || state.__武魂未释放 === true) return true; // 武魂回收（魂力触底）= 全部武魂魂技放不出，第二武魂也一样
     const open = openSpiritSlots(unit);
     if (row.all.length) return !row.all.every(slot => open.includes(slot));
     return !row.free && !open.some(slot => row.any.has(slot));
@@ -35692,6 +35695,7 @@ function conditionSubject(condition = {}, actor = {}, target = {}, context = {})
     openSpiritSlots,
     spiritMarkerAfter,
     secondSpiritUnlocks,
+    spiritSkillNames,
     spiritSlotOfReleaseState,
     sideBehind,
     spiritHeldBack,
@@ -77016,7 +77020,7 @@ function conditionSubject(condition = {}, actor = {}, target = {}, context = {})
     });
   }
 
-  // 力竭（BattlePreview soulExhaustionDue）：每回合开始判一次，进入 / 解除各写一条账本（ruleCode SOUL_EXHAUSTED / SOUL_EXHAUST_LIFTED）。
+  // 武魂回收（魂力触底；BattlePreview soulExhaustionDue。「力竭」只指体力触底的精疲力尽）：每回合开始判一次，进入 / 解除各写一条账本（ruleCode SOUL_EXHAUSTED / SOUL_EXHAUST_LIFTED，内部码沿用）。
   function settleSoulExhaustion(combatData = {}) {
     if (!previewRuntime.soulExhaustEnabled?.()) return [];
     const key = previewRuntime.SOUL_EXHAUST_KEY;
@@ -77031,11 +77035,11 @@ function conditionSubject(condition = {}, actor = {}, target = {}, context = {})
       return [writeLedgerEvent(combatData, {
         eventKind: due ? 'state_apply' : 'state_remove', round: Number(combatData?.回合 || 0),
         actorId: previewRuntime.unitId(unit), actorName: name, targetId: previewRuntime.unitId(unit), targetName: name,
-        actionName: '力竭', actionType: 'soul_exhaust', actorControl: 'SYSTEM', actionRole: 'STATE_TICK',
+        actionName: '武魂回收', actionType: 'soul_exhaust', actorControl: 'SYSTEM', actionRole: 'STATE_TICK',
         ruleCode: due ? 'SOUL_EXHAUSTED' : 'SOUL_EXHAUST_LIFTED', result: 'applied', resultState: 'SUCCESS',
         primaryOutcome: due ? 'soul_exhausted' : 'soul_exhaust_lifted', factType: 'STATE', operation: due ? 'STATE_APPLY' : 'STATE_REMOVE',
-        meta: { source: 'structured_runtime', stateName: '力竭', stateKey: key, soul: persistentResourceValue(unit, 'sp'), basicSoulCost: previewRuntime.basicSoulCost(unit, 'DEFEND'),
-          reasonText: due ? `${name}魂力耗尽，武魂附体撑不住，力竭了` : `${name}魂力回上来，武魂重新稳住`, operation: due ? 'STATE_APPLY' : 'STATE_REMOVE' },
+        meta: { source: 'structured_runtime', stateName: '武魂回收', stateKey: key, soul: persistentResourceValue(unit, 'sp'), basicSoulCost: previewRuntime.basicSoulCost(unit, 'DEFEND'),
+          reasonText: due ? `${name}魂力耗尽，武魂回收了` : `${name}魂力回上来，武魂重新附体`, operation: due ? 'STATE_APPLY' : 'STATE_REMOVE' },
       })];
     });
   }
@@ -96987,7 +96991,7 @@ function conditionSubject(condition = {}, actor = {}, target = {}, context = {})
     if (event?.ruleCode === 'MECHANISM_GRANT_EXPIRED') {
       return runtime.describeGrantedStateExpiry(event, target || actor, action || namedState || '授予效果').summary;
     }
-    // 力竭（BattleRuntime settleSoulExhaustion）进入、解除，受伤出局（settleHitInjuries：身亡、昏迷、比赛重伤下场）各一句。
+    // 武魂回收（魂力触底，BattleRuntime settleSoulExhaustion）进入、解除，受伤出局（settleHitInjuries：身亡、昏迷、比赛重伤下场）各一句。
     if (['SOUL_EXHAUSTED', 'SOUL_EXHAUST_LIFTED', 'INJURY', 'INJURY_HEAL'].includes(text(event?.ruleCode)) && text(meta?.reasonText)) return playerSafeText(meta.reasonText, directory);
     // 认输与撤离: leaving the battle reads as its own sentence.
     if (kind === 'state_apply' && meta?.leftBattle === true && text(meta?.reasonText)) return playerSafeText(meta.reasonText, directory);
