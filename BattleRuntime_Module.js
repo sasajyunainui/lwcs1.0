@@ -9298,7 +9298,7 @@
     });
   }
 
-  // 力竭（BattlePreview soulExhaustionDue）：每回合开始判一次，进入 / 解除各写一条账本（ruleCode SOUL_EXHAUSTED / SOUL_EXHAUST_LIFTED）。
+  // 武魂回收（魂力触底；BattlePreview soulExhaustionDue。「力竭」只指体力触底的精疲力尽）：每回合开始判一次，进入 / 解除各写一条账本（ruleCode SOUL_EXHAUSTED / SOUL_EXHAUST_LIFTED，内部码沿用）。
   function settleSoulExhaustion(combatData = {}) {
     if (!previewRuntime.soulExhaustEnabled?.()) return [];
     const key = previewRuntime.SOUL_EXHAUST_KEY;
@@ -9313,11 +9313,11 @@
       return [writeLedgerEvent(combatData, {
         eventKind: due ? 'state_apply' : 'state_remove', round: Number(combatData?.回合 || 0),
         actorId: previewRuntime.unitId(unit), actorName: name, targetId: previewRuntime.unitId(unit), targetName: name,
-        actionName: '力竭', actionType: 'soul_exhaust', actorControl: 'SYSTEM', actionRole: 'STATE_TICK',
+        actionName: '武魂回收', actionType: 'soul_exhaust', actorControl: 'SYSTEM', actionRole: 'STATE_TICK',
         ruleCode: due ? 'SOUL_EXHAUSTED' : 'SOUL_EXHAUST_LIFTED', result: 'applied', resultState: 'SUCCESS',
         primaryOutcome: due ? 'soul_exhausted' : 'soul_exhaust_lifted', factType: 'STATE', operation: due ? 'STATE_APPLY' : 'STATE_REMOVE',
-        meta: { source: 'structured_runtime', stateName: '力竭', stateKey: key, soul: persistentResourceValue(unit, 'sp'), basicSoulCost: previewRuntime.basicSoulCost(unit, 'DEFEND'),
-          reasonText: due ? `${name}魂力耗尽，武魂附体撑不住，力竭了` : `${name}魂力回上来，武魂重新稳住`, operation: due ? 'STATE_APPLY' : 'STATE_REMOVE' },
+        meta: { source: 'structured_runtime', stateName: '武魂回收', stateKey: key, soul: persistentResourceValue(unit, 'sp'), basicSoulCost: previewRuntime.basicSoulCost(unit, 'DEFEND'),
+          reasonText: due ? `${name}魂力耗尽，武魂回收了` : `${name}魂力回上来，武魂重新附体`, operation: due ? 'STATE_APPLY' : 'STATE_REMOVE' },
       })];
     });
   }

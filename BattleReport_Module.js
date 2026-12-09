@@ -1851,7 +1851,7 @@
     if (event?.ruleCode === 'MECHANISM_GRANT_EXPIRED') {
       return runtime.describeGrantedStateExpiry(event, target || actor, action || namedState || '授予效果').summary;
     }
-    // 力竭（BattleRuntime settleSoulExhaustion）进入、解除，受伤出局（settleHitInjuries：身亡、昏迷、比赛重伤下场）各一句。
+    // 武魂回收（魂力触底，BattleRuntime settleSoulExhaustion）进入、解除，受伤出局（settleHitInjuries：身亡、昏迷、比赛重伤下场）各一句。
     if (['SOUL_EXHAUSTED', 'SOUL_EXHAUST_LIFTED', 'INJURY', 'INJURY_HEAL'].includes(text(event?.ruleCode)) && text(meta?.reasonText)) return playerSafeText(meta.reasonText, directory);
     // 认输与撤离: leaving the battle reads as its own sentence.
     if (kind === 'state_apply' && meta?.leftBattle === true && text(meta?.reasonText)) return playerSafeText(meta.reasonText, directory);
