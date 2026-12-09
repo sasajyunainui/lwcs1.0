@@ -16033,6 +16033,11 @@
     if (nature && staminaMaximum > 0 && (!r20World || preview.actionStaminaEnabled(r20World))) {
       shares.vit += Math.max(0, Number(preview.actionStaminaCost(unit, nature, attacker)) || 0) / staminaMaximum;
     }
+    // 身心疲劳 M1：应对的认知费（BattlePreview actionMentalCost 的应对档，按这人本回合第几次应对加价；BattleRuntime payMentalCognition 同价）。
+    const mentalMaximum = preview.readResourceMax(unit, '精神力');
+    if (mentalMaximum > 0 && typeof preview.actionMentalCost === 'function' && (!r20World || preview.actionStaminaEnabled(r20World))) {
+      shares.men += Math.max(0, Number(preview.actionMentalCost(unit, declaration, { role: 'REACTION', nth: preview.answerNthOf(unit, r20World || {}) })) || 0) / mentalMaximum;
+    }
     // 资源低位砍体力 (BattlePreview applyLowResourceStaminaCut): paying it down past the line halves what 体力 is left, once a
     // battle for each — taken as the race takes 体力, off what the unit has left (the lesser of HP and 体力), in full. A
     // shadowed move pays it in its race; an answer is only priced, and at the resource price a 强攻系 at 14% 魂力 was taken
