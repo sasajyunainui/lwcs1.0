@@ -8022,7 +8022,8 @@
     const resourceRatio = Math.max(0.01, actorResourceMax / Math.max(1, targetResourceMax));
     // 基础攻击的等级差已经由力量/防御面板承载；再按魂力上限比放大会对同一等级差重复计权。
     // 魂技仍保留资源驱动，只让无消耗的基础攻击回到纯攻防公式。
-    const resourceDriveApplied = resourceDriveEnabled !== false;
+    // 按效果认普攻（basicStrike）：蓄力放出、估对手手里蓄着的普攻时调用方不知道它是普攻，也不能带驱动。
+    const resourceDriveApplied = !basicStrike;
     const resourceDrive = resourceDriveApplied
       ? clamp(Math.pow(resourceRatio, 0.45), 0.35, RESOURCE_DRIVE_CAP)
       : 1;

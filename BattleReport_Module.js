@@ -1485,6 +1485,7 @@
     }
     if (code === 'CHARGE_INTERRUPTED_BY_PARTNER') return `${actor}的融合蓄力因搭档转去应对而中断`;
     if (code === 'CHARGE_INTERRUPTED_BY_SILENCE') return `${actor}被封住魂技，${skill}的蓄力中断`;
+    if (code === 'CHARGE_INTERRUPTED_BY_DISARM') return `${actor}被缴械，${skill}的蓄力中断`;
     if (code === 'CHARGE_ACTOR_UNAVAILABLE') return `${actor}失去行动能力，${skill}的蓄力中断`;
     if (code === 'CHARGE_RELEASE_NO_LEGAL_TARGET') return `${actor}蓄满的${skill}找不到可打的目标，落空`;
     if (code === 'CHARGE_THROWN_TO_MEET') return feint ? `${actor}亮出佯装时保留的${skill}迎击来袭` : `${actor}把蓄力中的${skill}提前放出迎击`;

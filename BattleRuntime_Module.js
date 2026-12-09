@@ -21152,7 +21152,11 @@
               : null;
             // 沉默/封技 (用户 2026-11-12 "该接的接完"): a silenced unit releases no skill, a charged one included — the charge is
             // lost and the unit acts otherwise this turn (the candidate rules already keep every other skill from it).
-            if (storedCharge && Object.values(actor.状态效果 || {}).some(state => state?.战斗效果?.silence === true || /沉默|封技/.test(String(state?.状态 || state?.状态名称 || '')))) {
+            // 蓄着的是普攻时反过来：沉默不拦，缴械才拦（BattlePreview unitStateBlocksMove）。
+            const chargedBasic = !!storedCharge && previewRuntime.collectEffects(storedCharge.skill || {}).some(effect => effect?.基础动作 === '普攻');
+            if (storedCharge && Object.values(actor.状态效果 || {}).some(state => chargedBasic
+              ? state?.战斗效果?.disarm === true || /缴械|束手/.test(String(state?.状态 || state?.状态名称 || ''))
+              : state?.战斗效果?.silence === true || /沉默|封技/.test(String(state?.状态 || state?.状态名称 || '')))) {
               actor.蓄力技能 = null;
               writeLedgerEvent(combatData, {
                 eventKind: 'charge_interrupt', round: Number(combatData.回合 || 0), actorId: previewRuntime.unitId(actor), actorName: previewRuntime.unitName(actor),
@@ -21160,8 +21164,8 @@
                 actionName: normalizeActionDisplayName(storedCharge?.skill?.name || storedCharge?.skill?.魂技名 || storedCharge?.actionName || '蓄力行动'),
                 actionType: 'charge_interrupt', actorControl: node.actorControl, actionRole: node.actionRole,
                 sourceActionId: String(storedCharge?.sourceActionId || '').trim(),
-                result: 'interrupted', resultState: 'ABORTED', ruleCode: 'CHARGE_INTERRUPTED_BY_SILENCE',
-                meta: { source: 'structured_runtime', grantId: node.grantId, reason: 'SILENCED', interruptedActionId: String(storedCharge?.sourceActionId || '').trim() },
+                result: 'interrupted', resultState: 'ABORTED', ruleCode: chargedBasic ? 'CHARGE_INTERRUPTED_BY_DISARM' : 'CHARGE_INTERRUPTED_BY_SILENCE',
+                meta: { source: 'structured_runtime', grantId: node.grantId, reason: chargedBasic ? 'DISARMED' : 'SILENCED', interruptedActionId: String(storedCharge?.sourceActionId || '').trim() },
               });
               storedCharge = null;
             }

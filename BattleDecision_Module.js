@@ -7149,7 +7149,15 @@
       declaration: defensiveDeclaration(actorId, 'PASS_OPPORTUNITY'),
       voluntaryOpportunityPass: true,
     });
-    if (forcedSkill) return candidates;
+    if (forcedSkill) {
+      // 蓄力放出的普攻还是普攻：声明按 BASIC_ATTACK，扣基础魂力、出手记录、缴械都照普攻走（不记成放了魂技）。
+      if (preview.collectEffects(forcedSkill).some(effect => effect?.基础动作 === '普攻')) {
+        for (const candidate of candidates) {
+          if (candidate?.declaration?.actionKind === 'RELEASE_SKILL') candidate.declaration.actionKind = 'BASIC_ATTACK';
+        }
+      }
+      return candidates;
+    }
     // 被控时的解控出手（BattleRuntime breakout）: only the skills that clear the control, or passing — or 砸 the thing that holds it
     // (破坏控制物 T29, BattlePreview controlStrikeOptions).
     if (input.actionOpportunity?.breakoutOnly === true) return [...candidates.filter(candidate => candidate.voluntaryOpportunityPass === true ||
@@ -19786,8 +19794,13 @@
           if (risk?.副作用类型 === '致死献祭') { alive[row] *= 1 - clamp(Number(risk.触发概率 ?? 1), 0, 1) * clamp(Number(state.__previewApplicationProbability ?? 1), 0, 1); seen += 1; }
         }
         const effect = state?.战斗效果 || {};
-        // 沉默/封技 loses a charge under way (BattleRuntime CHARGE_INTERRUPTED_BY_SILENCE).
-        if (!Object.hasOwn(priorStates, key) && busy && busy[row] > 0 && (effect.silence === true || /沉默|封技/.test(String(state?.状态 || state?.状态名称 || '')))) {
+        // 沉默/封技 loses a charge under way (BattleRuntime CHARGE_INTERRUPTED_BY_SILENCE); a charged basic attack is lost to 缴械
+        // instead (CHARGE_INTERRUPTED_BY_DISARM).
+        const stateName = String(state?.状态 || state?.状态名称 || '');
+        const stopsCharge = preview.collectEffects(table.units[row]?.蓄力技能?.skill || {}).some(item => item?.基础动作 === '普攻')
+          ? effect.disarm === true || /缴械|束手/.test(stateName)
+          : effect.silence === true || /沉默|封技/.test(stateName);
+        if (!Object.hasOwn(priorStates, key) && busy && busy[row] > 0 && stopsCharge) {
           hushed[row] = Math.max(hushed[row] || 0, clamp(Number(state.__previewApplicationProbability ?? 1), 0, 1));
         }
         if (!Object.hasOwn(priorStates, key) && (effect.cannot_act === true || effect.skip_turn === true)) {
