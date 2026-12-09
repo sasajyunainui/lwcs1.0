@@ -7685,7 +7685,7 @@
   function rangedActionMentalCost(actor = {}, declaration = null) {
     if (declaration) return actionMentalCost(actor, declaration);
     if (!(readResourceMax(actor, '精神力') > 0)) return 0;
-    return Math.max(0, standardBattleResources(actor).men * MENTAL_COGNITION_RATES.RANGED_BASIC);
+    return Math.max(0, standardBattleResources(actor).men * MENTAL_COGNITION_RATES.RANGED_BASIC * mentalExperienceFactor(actor));
   }
 
   // 身心疲劳 V1.0 M1（用户 12-09 夜「和外部讨论完了」定稿；对照 身心疲劳V1-对照-20261209.md 第三节 M1）：精神行为费（认知费）+ 警戒费 + 连续应对。
@@ -7703,6 +7703,13 @@
   const MENTAL_ANSWER_KINDS = new Set(['DEFEND', 'DEFLECT', 'EVADE', 'TRADE', 'CLASH', 'PREEMPT', 'COUNTER', 'INTERCEPT', 'JOINT_CLASH', 'ANSWER_SKILL']);
   const MENTAL_ANSWER_STEP = 0.25, MENTAL_ANSWER_CAP = 2;
   const MENTAL_ATTENTION_RATES = Object.freeze({ OUT: 0, MEDITATING: 0, CONTROLLED: 0.005, BESIEGED: 0.020, ENGAGED: 0.015, IDLE: 0.005 });
+  // 身心疲劳 V1.0 M6（用户 12-09 夜定稿）：经验减认知费——认知费（行为 + 应对 + 警戒，即 actionMentalCost / attentionMentalCost /
+  // rangedActionMentalCost 算出的全部）× (1 − MENTAL_EXPERIENCE_RELIEF × 战斗经验)，战斗经验 = battleExperience（年龄 + 天赋推算，
+  // 实际 0.2～0.9 → 减 4%～18%）。专项费（技能写的精神力消耗）、精神攻击造成的损失不减。召唤物同样按 battleExperience（没年龄按等级推）。
+  const MENTAL_EXPERIENCE_RELIEF = 0.2;
+  function mentalExperienceFactor(unit = {}) {
+    return 1 - MENTAL_EXPERIENCE_RELIEF * clamp(Number(battleExperience(unit)) || 0, 0, 1);
+  }
   // 本级标准的体力 / 精神力上限（消耗按它算，疲劳按当前 ÷ 实际上限算）；读不到等级表退回单位自己的上限。
   function standardBattleResources(unit = {}) {
     const own = { vit: readResourceMax(unit, '体力'), men: readResourceMax(unit, '精神力') };
@@ -7774,7 +7781,7 @@
       const answer = answerMentalKind(declaration, { ...ctx, role });
       if (answer) rate = Math.max(Number(MENTAL_COGNITION_RATES[answer]) || 0, ctx?.intercept === true ? MENTAL_COGNITION_RATES.INTERCEPT : 0) * answerMentalStep(ctx?.nth);
     } else rate = activeMentalKinds(declaration).reduce((best, kind) => Math.max(best, Number(MENTAL_COGNITION_RATES[kind]) || 0), 0);
-    return rate > 0 ? Math.max(0, standardBattleResources(unit).men * rate) : 0;
+    return rate > 0 ? Math.max(0, standardBattleResources(unit).men * rate * mentalExperienceFactor(unit)) : 0;
   }
   // 警戒费的档（回合末，互斥取一档，按下面的次序先中先得）：facts = { out 出局 / 昏迷, meditating 冥想中, controlled 整回合被硬控（没出手）,
   // attackers 本回合出手指向它的不同敌方单位数, acted 本回合出过手, charging 攥着蓄力 }。
@@ -7790,7 +7797,7 @@
     if (!(readResourceMax(unit, '精神力') > 0)) return 0;
     const kind = attentionMentalKind(facts);
     const rate = (Number(MENTAL_ATTENTION_RATES[kind]) || 0) + (facts?.charging && kind !== 'OUT' ? MENTAL_COGNITION_RATES.CHARGE_HOLD : 0);
-    return rate > 0 ? Math.max(0, standardBattleResources(unit).men * rate) : 0;
+    return rate > 0 ? Math.max(0, standardBattleResources(unit).men * rate * mentalExperienceFactor(unit)) : 0;
   }
   // 精神反应系数（第二份表「精神反应」列，按当前 ÷ 实际上限分段线性）：80% = 1，满 1.1，见底 0.5。M1 用在闪避较量与精神锁定的「量」
   // （用户 12-09 夜「量按新曲线读」）；M3 起命中、反应窗口、精细操控也读它。
@@ -28891,6 +28898,8 @@ function conditionSubject(condition = {}, actor = {}, target = {}, context = {})
     actionWindup,
     reactionWindupBudget,
     rangedActionMentalCost,
+    MENTAL_EXPERIENCE_RELIEF,
+    mentalExperienceFactor,
     MENTAL_COGNITION_RATES,
     MENTAL_ATTENTION_RATES,
     MENTAL_REACTION_CURVE,
