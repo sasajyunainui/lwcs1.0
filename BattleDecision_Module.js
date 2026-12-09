@@ -2278,7 +2278,10 @@
       // A visible state that changes the panel (visibleStates panelRatios / panelFixed) counts in it: a unit with no final
       // panel is read at its bare fields (BattlePreview readCombatStat), so an enemy's +40% buff in plain sight hit no
       // harder (11-16 第 5 题). The panel is built as the engine builds it.
-      if (Object.values(states).some(state => Object.keys(state.面板修改比例 || {}).length || Object.keys(state.面板固定修正 || {}).length)) {
+      // 身心疲劳 M4 起体力也改面板（BattlePreview staminaScaleForUnit：满 ×1.1、三成 ×0.8，只乘力量 / 防御 / 敏捷）：没有面板状态的对手
+      // 原先不补 final，命中 / 伤害读到的是不乘身体系数的底子，闪避较量（readCombatStatBreakdown）却乘了（看板 N-VIS-BODYSCALE）。
+      if (Object.values(states).some(state => Object.keys(state.面板修改比例 || {}).length || Object.keys(state.面板固定修正 || {}).length) ||
+        Math.abs((Number(preview.staminaScaleForUnit(projected)) || 1) - 1) > 1e-9) {
         projected.final = { ...preview.buildNumericCombatStats(projected, Number(worldSnapshot?.当前世界tick ?? worldSnapshot?.当前tick ?? 0)) };
       }
       // 维持载体（费用）看得见（用户 2026-12-06 定，和召唤物的维持一致）：给看得见的维持状态、或替别人付费的载体带过去，指向换成画面里的键；
