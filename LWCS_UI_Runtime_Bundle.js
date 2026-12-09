@@ -1,6 +1,6 @@
 /* 此文件由 Build_Runtime_Bundles.cjs 生成，禁止直接编辑。 */
 ;
-/* sources-sha256: LWCS_Location_Path.js:d483d4dfbbe0ae338fc379acba9fb7b6a2cdeedb16573650dd58930ab08dd205|LWCS_Message_Semantics.js:e5f1994102ba6f4952bcb26b7738625c71017973f2394702fc741fcb512c074a|LWCS_Host_Compatibility.js:79f8a996a913b1ebd6f50fdbd3e11653e67142c69ddfda4e46f8ac55b7e8a608|LWCS_TT_AutoUpdate_Debug.js:eac053d8254946452ab7dd84782ebd3ef6051da9fdd2cbcff5318e5d22f8847e|LWCS_Database_Adapter.js:bd356163d184e6a6190653498cdc4e7f869cc218300cda0b611dfd26ec3c572a|mvu_logic_bridge.js:c1da7790f045d52aefffe9edf17cd7db322bcbd3bc85ac9784a48eec6279c44a|cockpit/designer-model.js:09c05123dece0cb7693eb567a26e8f0355e684bee918995e2fc989c78e80f112|cockpit/locations.js:643eb8e5b8825c411b5467585e53e126be2f27cd4bf7ce247fe292a085a1ccf7|cockpit/cockpit.js:3918de44bc55238469a281fd0110d658159a97e0dc087f0e5f13c614b414d141|cockpit/pages-role.js:27bf5ed939a8ef0de80a10bb5a6c2114c41cd6f6ce0d8344d37fbfec3b95a0eb|cockpit/designer-sim.js:17f7d4c4048c846074f0ef7c06050b2addd43616466175bd38c370bc00c8dde4|cockpit/designer-ui.js:3186f2fe7ee869fba3ae8c23982d2557a0128152974a1f2763b82690b6be954b|cockpit/pages-ability.js:ea8009c57ae78294a2cd950b702533ac77b0f0c0c8979f0628ac07cf2dcfd710|cockpit/pages-supplies.js:4a0c021d1c0b4e4038dafb49ce66259c6d7230e0ba28cadbb23f833d01b7dfd5|cockpit/pages-map.js:af5f7b677e110ae261456d28dada635e23967a18104ea09ee189bc2961ba44d0|cockpit/pages-world.js:14f0089a4d639c1aa625e70295bd5fba84299910f5f7cfe26747547d47adac82|cockpit/pages-terminal.js:8aabecf5ea039b0619e36c13bbb6f2b7b2053e8d730c69cf90b8ff1f6adb6af1|TradeUI_Module.js:c0421946e544aa53bc6035e4787ae28e391fa0281d47dd971eb0fb8a879ede74|ProfessionUI_Module.js:ba25aa1b65bb9da7020e3730ee57b7ecb92d06cdad338293cb5cb43ccb541afa|CompetitionPrivilegeUI_Module.js:8f21922d81f3b5b5de09a7e109ed8ad2978495b3910d5a2fb57274736174eca2|BattlePreview_Module.js:992bb55d876399982b3cb90e388e49cbb812c356f9230f98380bde14d46dd9b2|BehaviorDecisionPipeline_Module.js:c5bf45e392869a6ab1e0f7c46d9b3277f1517f3e7f090e7fdd8f58a360cb47f7|BattleDecision_Module.js:b04a5f14893af03df45cb4291e0689ce2a433dfc45fdd8cb59c847e69e74b59e|BattleRuntime_Module.js:bd2483a3ae7e9e59ee0bb328731001b8ba966390f22c3a2c22984b483ad85120|BattleReport_Module.js:4f6e0fc618ce9980c1fed526f549939f39b8336091840978bba9f23ea73efbd4|BattleUI_Module.js:6d0cf767e14cc08a9177510eeee186fb053a7655fff5d06eaac145b736e5b889|Database_Module.js:8d26f2b0aa9d71f29415d5e2b75dce414eeadb9918d10e36db49d54d6829f60f */
+/* sources-sha256: LWCS_Location_Path.js:d483d4dfbbe0ae338fc379acba9fb7b6a2cdeedb16573650dd58930ab08dd205|LWCS_Message_Semantics.js:e5f1994102ba6f4952bcb26b7738625c71017973f2394702fc741fcb512c074a|LWCS_Host_Compatibility.js:79f8a996a913b1ebd6f50fdbd3e11653e67142c69ddfda4e46f8ac55b7e8a608|LWCS_TT_AutoUpdate_Debug.js:eac053d8254946452ab7dd84782ebd3ef6051da9fdd2cbcff5318e5d22f8847e|LWCS_Database_Adapter.js:bd356163d184e6a6190653498cdc4e7f869cc218300cda0b611dfd26ec3c572a|mvu_logic_bridge.js:c1da7790f045d52aefffe9edf17cd7db322bcbd3bc85ac9784a48eec6279c44a|cockpit/designer-model.js:09c05123dece0cb7693eb567a26e8f0355e684bee918995e2fc989c78e80f112|cockpit/locations.js:643eb8e5b8825c411b5467585e53e126be2f27cd4bf7ce247fe292a085a1ccf7|cockpit/cockpit.js:3918de44bc55238469a281fd0110d658159a97e0dc087f0e5f13c614b414d141|cockpit/pages-role.js:27bf5ed939a8ef0de80a10bb5a6c2114c41cd6f6ce0d8344d37fbfec3b95a0eb|cockpit/designer-sim.js:17f7d4c4048c846074f0ef7c06050b2addd43616466175bd38c370bc00c8dde4|cockpit/designer-ui.js:3186f2fe7ee869fba3ae8c23982d2557a0128152974a1f2763b82690b6be954b|cockpit/pages-ability.js:ea8009c57ae78294a2cd950b702533ac77b0f0c0c8979f0628ac07cf2dcfd710|cockpit/pages-supplies.js:4a0c021d1c0b4e4038dafb49ce66259c6d7230e0ba28cadbb23f833d01b7dfd5|cockpit/pages-map.js:af5f7b677e110ae261456d28dada635e23967a18104ea09ee189bc2961ba44d0|cockpit/pages-world.js:14f0089a4d639c1aa625e70295bd5fba84299910f5f7cfe26747547d47adac82|cockpit/pages-terminal.js:8aabecf5ea039b0619e36c13bbb6f2b7b2053e8d730c69cf90b8ff1f6adb6af1|TradeUI_Module.js:c0421946e544aa53bc6035e4787ae28e391fa0281d47dd971eb0fb8a879ede74|ProfessionUI_Module.js:ba25aa1b65bb9da7020e3730ee57b7ecb92d06cdad338293cb5cb43ccb541afa|CompetitionPrivilegeUI_Module.js:8f21922d81f3b5b5de09a7e109ed8ad2978495b3910d5a2fb57274736174eca2|BattlePreview_Module.js:3174a2de2c0fcef4c7a962bf4c3d7ba8e139ace4a7555468559174e199596d2a|BehaviorDecisionPipeline_Module.js:c5bf45e392869a6ab1e0f7c46d9b3277f1517f3e7f090e7fdd8f58a360cb47f7|BattleDecision_Module.js:b04a5f14893af03df45cb4291e0689ce2a433dfc45fdd8cb59c847e69e74b59e|BattleRuntime_Module.js:bd2483a3ae7e9e59ee0bb328731001b8ba966390f22c3a2c22984b483ad85120|BattleReport_Module.js:4f6e0fc618ce9980c1fed526f549939f39b8336091840978bba9f23ea73efbd4|BattleUI_Module.js:6d0cf767e14cc08a9177510eeee186fb053a7655fff5d06eaac145b736e5b889|Database_Module.js:8d26f2b0aa9d71f29415d5e2b75dce414eeadb9918d10e36db49d54d6829f60f */
 ;
 /* source: LWCS_Location_Path.js */
 /* LWCS 地点路径：存档地点树的共用解析（交易模块、桥接、座舱共用） */
@@ -64666,7 +64666,8 @@ window.mountProfessionUI = function(containerElement, snapshot, options = {}) {
     return reactionBudgetAt(answerWindup(attacker, declaration, reactor), naturalActionOrderProfile(attacker).effectiveAgility, declarationIsRanged(declaration), reactor);
   }
   function reactionBudgetAt(windup, attackerAgility, ranged, reactor) {
-    const multiplier = unitOnce(reactor, 'answerWindow', reactionWindowMultiplier);
+    // 身心疲劳 M3：应对窗口再乘应对方的精神反应（满 1.1、80% 1、见底 0.5）。
+    const multiplier = unitOnce(reactor, 'answerWindow', reactionWindowMultiplier) * unitOnce(reactor, 'mentalReaction', mentalReactionFactor);
     if (windup > CONTINUOUS_ACTION_BUDGET) return CONTINUOUS_ACTION_BUDGET * multiplier;
     if (!(attackerAgility > 0)) return CONTINUOUS_ACTION_BUDGET * multiplier;
     return multiplier * Math.min(
@@ -69451,16 +69452,39 @@ window.mountProfessionUI = function(containerElement, snapshot, options = {}) {
   // 精神反应系数（第二份表「精神反应」列，按当前 ÷ 实际上限分段线性）：80% = 1，满 1.1，见底 0.5。M1 用在闪避较量与精神锁定的「量」
   // （用户 12-09 夜「量按新曲线读」）；M3 起命中、反应窗口、精细操控也读它。
   const MENTAL_REACTION_CURVE = Object.freeze([[0, 0.5], [0.1, 0.65], [0.2, 0.78], [0.3, 0.88], [0.4, 0.94], [0.5, 0.96], [0.6, 0.98], [0.7, 0.99], [0.8, 1], [0.85, 1.025], [0.9, 1.05], [0.95, 1.075], [1, 1.1]]);
-  function mentalReactionFactorAt(ratio = 1) {
-    const rows = MENTAL_REACTION_CURVE, at = clamp(Number(ratio) || 0, 0, 1);
+  // 身心疲劳 M3（第二份表「精神命中」「精细操控」列）：攻方精神命中乘在命中上（近身 0.5 + 0.5F、远程 / 精神 F，estimateHitProbability 与主动闪避
+  // calculateDodgeProbability）；应对窗口乘应对方精神反应（reactionBudgetAt）；精细操控只接卸力（deflectOutcome）。没有精神力上限的不吃。
+  const MENTAL_HIT_CURVE = Object.freeze([[0, 0.55], [0.1, 0.7], [0.2, 0.82], [0.3, 0.9], [0.4, 0.94], [0.5, 0.97], [0.6, 0.98], [0.7, 0.99], [0.8, 1], [0.85, 1.02], [0.9, 1.04], [0.95, 1.06], [1, 1.08]]);
+  const MENTAL_FINE_CURVE = Object.freeze([[0, 0.4], [0.1, 0.55], [0.2, 0.7], [0.3, 0.82], [0.4, 0.92], [0.5, 0.96], [0.6, 0.98], [0.7, 0.99], [0.8, 1], [0.85, 1.025], [0.9, 1.05], [0.95, 1.075], [1, 1.1]]);
+  function mentalCurveAt(rows = MENTAL_REACTION_CURVE, ratio = 1) {
+    const at = clamp(Number(ratio) || 0, 0, 1);
     const index = rows.findIndex(([share]) => share >= at);
     if (index <= 0) return rows[Math.max(0, index)][1];
     const [lowShare, low] = rows[index - 1], [highShare, high] = rows[index];
     return low + (high - low) * (at - lowShare) / (highShare - lowShare);
   }
-  function mentalReactionFactor(unit = {}) {
+  function mentalReactionFactorAt(ratio = 1) {
+    return mentalCurveAt(MENTAL_REACTION_CURVE, ratio);
+  }
+  // 当前精神力占实际上限；没有精神力上限 = null（不吃精神疲劳）。
+  function mentalRatioOf(unit = {}) {
     const maximum = readResourceMax(unit, '精神力');
-    return maximum > 0 ? mentalReactionFactorAt(readResource(unit, '精神力') / maximum) : 1;
+    return maximum > 0 ? clamp(readResource(unit, '精神力') / maximum, 0, 1) : null;
+  }
+  function mentalReactionFactor(unit = {}) {
+    const ratio = mentalRatioOf(unit);
+    return ratio === null ? 1 : mentalReactionFactorAt(ratio);
+  }
+  // 攻方精神命中系数：近身 0.5 + 0.5F，远程 / 精神 / 其他 F。
+  function mentalHitFactor(unit = {}, strikeClass = 'MELEE') {
+    const ratio = mentalRatioOf(unit);
+    if (ratio === null) return 1;
+    const factor = mentalCurveAt(MENTAL_HIT_CURVE, ratio);
+    return strikeClass === 'MELEE' ? 0.5 + 0.5 * factor : factor;
+  }
+  function mentalFineFactor(unit = {}) {
+    const ratio = mentalRatioOf(unit);
+    return ratio === null ? 1 : mentalCurveAt(MENTAL_FINE_CURVE, ratio);
   }
 
   function resourceDriveScale(
@@ -70772,7 +70796,10 @@ window.mountProfessionUI = function(containerElement, snapshot, options = {}) {
     // 夹击（T30）：这回合已被对方另一人近身打过，近身来招的命中再 +PINCER_DODGE_CUT（它的闪避 −，同状态里的闪避减益）。
     const bonus = areaSingleTargetHitBonus(effect, targetCount) + (options?.initiative === true ? INITIATIVE_HIT_BONUS : 0) +
       (strikeClass === 'MELEE' ? pincerCut(target, actor) : 0);
-    return bonus > 0 ? clamp(opened + bonus, 0.05, 0.99) : opened;
+    const landed = bonus > 0 ? clamp(opened + bonus, 0.05, 0.99) : opened;
+    // 身心疲劳 M3：攻方精神命中系数乘在命中上（近身 0.5 + 0.5F、远程 / 精神 F），再走原有上下限；写死命中概率的、对己友的（strikeClass 空）不吃。
+    const mentalHit = strikeClass ? unitOnce(actor, strikeClass === 'MELEE' ? 'mentalHitMelee' : 'mentalHitFar', unit => mentalHitFactor(unit, strikeClass)) : 1;
+    return mentalHit !== 1 ? clamp(landed * mentalHit, 0.05, 0.99) : landed;
   }
 
   function estimateHitProbabilityAttribution(
@@ -89945,7 +89972,8 @@ function conditionSubject(condition = {}, actor = {}, target = {}, context = {})
     const art = deflectArt(reactor);
     const failed = ratio < DEFLECT_FAIL_RATIO - art * DEFLECT_ART_FAIL;
     // 围攻：卸开的那份 ×besiegeFactor。
-    const deflected = failed ? 0 : clamp(DEFLECT_SHARE_AT_PAR * ratio + art * DEFLECT_ART_SHARE, 0, DEFLECT_CAP) * besiegeFactor(reactor, sourceActor);
+    // 身心疲劳 M3：偏开的份额乘应对方的精细操控（满 1.1、80% 1、见底 0.4），再夹到上限；拨不拨得开（力量比门槛）不变。
+    const deflected = failed ? 0 : clamp((DEFLECT_SHARE_AT_PAR * ratio + art * DEFLECT_ART_SHARE) * unitOnce(reactor, 'mentalFine', mentalFineFactor), 0, DEFLECT_CAP) * besiegeFactor(reactor, sourceActor);
     const melee = declarationDamageClass(incomingMove(incoming)) === 'MELEE';
     return Object.freeze({ multiplier: 1 - deflected, deflected, ratio, failed, unbalance: !failed && melee ? DEFLECT_UNBALANCE : 0, art: art > 0, artLevel: art });
   }
@@ -89978,7 +90006,11 @@ function conditionSubject(condition = {}, actor = {}, target = {}, context = {})
     // 夹击（T30）：同一回合里挨过对方另一人的近身攻击，这一击闪避 −PINCER_DODGE_CUT（近身来招才算）。
     const adjustment = reactionDodgeStateAdjustment(reactor, sourceActor) - (strikeClass === 'MELEE' ? pincerCut(reactor, sourceActor) : 0);
     // 围攻：闪避 ×besiegeFactor（在下限之后乘，围得够多可以低于下限）。
-    return (adjustment ? clamp(opened + adjustment, DODGE_FLOOR, 0.95) : opened) * besiegeFactor(reactor, sourceActor);
+    const dodged = (adjustment ? clamp(opened + adjustment, DODGE_FLOOR, 0.95) : opened) * besiegeFactor(reactor, sourceActor);
+    // 身心疲劳 M3：来招者的精神命中折进「被命中的那份」——闪避 → 1 − (1 − 闪避) × K（来招近身 0.5 + 0.5F，其余 F）；应对方自己的精神已在压力里按 R 读（M1）。
+    const hitClass = strikeClass === 'MELEE' || !strikeClass ? 'MELEE' : strikeClass;
+    const mentalHit = unitOnce(sourceActor, hitClass === 'MELEE' ? 'mentalHitMelee' : 'mentalHitFar', unit => mentalHitFactor(unit, hitClass));
+    return mentalHit !== 1 ? clamp(1 - (1 - dodged) * mentalHit, 0, 0.95) : dodged;
   }
 
   function reactionDodgeStateAdjustment(reactor = {}, sourceActor = {}) {
@@ -90528,6 +90560,12 @@ function conditionSubject(condition = {}, actor = {}, target = {}, context = {})
     attentionMentalCost,
     mentalReactionFactorAt,
     mentalReactionFactor,
+    MENTAL_HIT_CURVE,
+    MENTAL_FINE_CURVE,
+    mentalCurveAt,
+    mentalRatioOf,
+    mentalHitFactor,
+    mentalFineFactor,
     declarationDamageClass,
     interceptWindupBudget,
     clashWindupBudget,
