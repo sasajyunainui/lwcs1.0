@@ -1,6 +1,6 @@
 /* 此文件由 Build_Runtime_Bundles.cjs 生成，禁止直接编辑。 */
 ;
-/* sources-sha256: LWCS_Location_Path.js:d483d4dfbbe0ae338fc379acba9fb7b6a2cdeedb16573650dd58930ab08dd205|LWCS_Message_Semantics.js:e5f1994102ba6f4952bcb26b7738625c71017973f2394702fc741fcb512c074a|LWCS_Host_Compatibility.js:79f8a996a913b1ebd6f50fdbd3e11653e67142c69ddfda4e46f8ac55b7e8a608|LWCS_TT_AutoUpdate_Debug.js:eac053d8254946452ab7dd84782ebd3ef6051da9fdd2cbcff5318e5d22f8847e|LWCS_Database_Adapter.js:bd356163d184e6a6190653498cdc4e7f869cc218300cda0b611dfd26ec3c572a|mvu_logic_bridge.js:c1da7790f045d52aefffe9edf17cd7db322bcbd3bc85ac9784a48eec6279c44a|cockpit/designer-model.js:09c05123dece0cb7693eb567a26e8f0355e684bee918995e2fc989c78e80f112|cockpit/locations.js:643eb8e5b8825c411b5467585e53e126be2f27cd4bf7ce247fe292a085a1ccf7|cockpit/cockpit.js:3918de44bc55238469a281fd0110d658159a97e0dc087f0e5f13c614b414d141|cockpit/pages-role.js:27bf5ed939a8ef0de80a10bb5a6c2114c41cd6f6ce0d8344d37fbfec3b95a0eb|cockpit/designer-sim.js:17f7d4c4048c846074f0ef7c06050b2addd43616466175bd38c370bc00c8dde4|cockpit/designer-ui.js:3186f2fe7ee869fba3ae8c23982d2557a0128152974a1f2763b82690b6be954b|cockpit/pages-ability.js:ea8009c57ae78294a2cd950b702533ac77b0f0c0c8979f0628ac07cf2dcfd710|cockpit/pages-supplies.js:4a0c021d1c0b4e4038dafb49ce66259c6d7230e0ba28cadbb23f833d01b7dfd5|cockpit/pages-map.js:af5f7b677e110ae261456d28dada635e23967a18104ea09ee189bc2961ba44d0|cockpit/pages-world.js:14f0089a4d639c1aa625e70295bd5fba84299910f5f7cfe26747547d47adac82|cockpit/pages-terminal.js:8aabecf5ea039b0619e36c13bbb6f2b7b2053e8d730c69cf90b8ff1f6adb6af1|TradeUI_Module.js:c0421946e544aa53bc6035e4787ae28e391fa0281d47dd971eb0fb8a879ede74|ProfessionUI_Module.js:ba25aa1b65bb9da7020e3730ee57b7ecb92d06cdad338293cb5cb43ccb541afa|CompetitionPrivilegeUI_Module.js:8f21922d81f3b5b5de09a7e109ed8ad2978495b3910d5a2fb57274736174eca2|BattlePreview_Module.js:b64d6149c6ced1529e0875f25f9fdadbb2136ea73d69a4a66c56d67668eec2e0|BehaviorDecisionPipeline_Module.js:c5bf45e392869a6ab1e0f7c46d9b3277f1517f3e7f090e7fdd8f58a360cb47f7|BattleDecision_Module.js:fa8c57a52f53a86e0e4a0b8ec95d4dfeecb806d026d7664b714212e3ef6d5567|BattleRuntime_Module.js:93e360e8c28a4ce7aec053f1bd3dc22e2bc0ab2efac04dc7702844f4e8c13df3|BattleReport_Module.js:f0e4e371d69b21161a85c455776df9c4cbe7224c97147ac4c7ab2db762d00c10|BattleUI_Module.js:6d0cf767e14cc08a9177510eeee186fb053a7655fff5d06eaac145b736e5b889|Database_Module.js:8d26f2b0aa9d71f29415d5e2b75dce414eeadb9918d10e36db49d54d6829f60f */
+/* sources-sha256: LWCS_Location_Path.js:d483d4dfbbe0ae338fc379acba9fb7b6a2cdeedb16573650dd58930ab08dd205|LWCS_Message_Semantics.js:e5f1994102ba6f4952bcb26b7738625c71017973f2394702fc741fcb512c074a|LWCS_Host_Compatibility.js:79f8a996a913b1ebd6f50fdbd3e11653e67142c69ddfda4e46f8ac55b7e8a608|LWCS_TT_AutoUpdate_Debug.js:eac053d8254946452ab7dd84782ebd3ef6051da9fdd2cbcff5318e5d22f8847e|LWCS_Database_Adapter.js:bd356163d184e6a6190653498cdc4e7f869cc218300cda0b611dfd26ec3c572a|mvu_logic_bridge.js:c1da7790f045d52aefffe9edf17cd7db322bcbd3bc85ac9784a48eec6279c44a|cockpit/designer-model.js:09c05123dece0cb7693eb567a26e8f0355e684bee918995e2fc989c78e80f112|cockpit/locations.js:643eb8e5b8825c411b5467585e53e126be2f27cd4bf7ce247fe292a085a1ccf7|cockpit/cockpit.js:3918de44bc55238469a281fd0110d658159a97e0dc087f0e5f13c614b414d141|cockpit/pages-role.js:27bf5ed939a8ef0de80a10bb5a6c2114c41cd6f6ce0d8344d37fbfec3b95a0eb|cockpit/designer-sim.js:17f7d4c4048c846074f0ef7c06050b2addd43616466175bd38c370bc00c8dde4|cockpit/designer-ui.js:3186f2fe7ee869fba3ae8c23982d2557a0128152974a1f2763b82690b6be954b|cockpit/pages-ability.js:ea8009c57ae78294a2cd950b702533ac77b0f0c0c8979f0628ac07cf2dcfd710|cockpit/pages-supplies.js:4a0c021d1c0b4e4038dafb49ce66259c6d7230e0ba28cadbb23f833d01b7dfd5|cockpit/pages-map.js:af5f7b677e110ae261456d28dada635e23967a18104ea09ee189bc2961ba44d0|cockpit/pages-world.js:14f0089a4d639c1aa625e70295bd5fba84299910f5f7cfe26747547d47adac82|cockpit/pages-terminal.js:8aabecf5ea039b0619e36c13bbb6f2b7b2053e8d730c69cf90b8ff1f6adb6af1|TradeUI_Module.js:c0421946e544aa53bc6035e4787ae28e391fa0281d47dd971eb0fb8a879ede74|ProfessionUI_Module.js:ba25aa1b65bb9da7020e3730ee57b7ecb92d06cdad338293cb5cb43ccb541afa|CompetitionPrivilegeUI_Module.js:8f21922d81f3b5b5de09a7e109ed8ad2978495b3910d5a2fb57274736174eca2|BattlePreview_Module.js:3205c792ae35523d87a79181e99a0ccf08c26195c3034f3b38dd7c400e10bc0a|BehaviorDecisionPipeline_Module.js:c5bf45e392869a6ab1e0f7c46d9b3277f1517f3e7f090e7fdd8f58a360cb47f7|BattleDecision_Module.js:fa8c57a52f53a86e0e4a0b8ec95d4dfeecb806d026d7664b714212e3ef6d5567|BattleRuntime_Module.js:26429bd4171a10021d2463869e29332dd94d0804cc8b61c02d38f52163a4545f|BattleReport_Module.js:4f6e0fc618ce9980c1fed526f549939f39b8336091840978bba9f23ea73efbd4|BattleUI_Module.js:6d0cf767e14cc08a9177510eeee186fb053a7655fff5d06eaac145b736e5b889|Database_Module.js:8d26f2b0aa9d71f29415d5e2b75dce414eeadb9918d10e36db49d54d6829f60f */
 ;
 /* source: LWCS_Location_Path.js */
 /* LWCS 地点路径：存档地点树的共用解析（交易模块、桥接、座舱共用） */
@@ -65781,6 +65781,9 @@ window.mountProfessionUI = function(containerElement, snapshot, options = {}) {
   const chargeMeetSkills = new WeakMap();
   function chargeMeetSkill(unit = {}) {
     const charge = unit?.蓄力技能;
+    // 武魂回收中蓄着的武魂魂技不能拿来迎击（同放出时作废，BattleRuntime CHARGE_INTERRUPTED_BY_RECALL）；迎击招改了名，候选处按名字查不到，要在这里挡
+    const heldSkill = isFeint(charge) ? charge?.__佯装?.hidden : charge?.skill;
+    if (heldSkill && soulExhausted(unit) && spiritBlocksSkill(unit, heldSkill)) return null;
     if (isFeint(charge)) {
       const kept = chargeMeetSkills.get(charge);
       if (kept) return kept.skill;
@@ -143803,9 +143806,13 @@ function conditionSubject(condition = {}, actor = {}, target = {}, context = {})
             // lost and the unit acts otherwise this turn (the candidate rules already keep every other skill from it).
             // 蓄着的是普攻时反过来：沉默不拦，缴械才拦（BattlePreview unitStateBlocksMove）。
             const chargedBasic = !!storedCharge && previewRuntime.collectEffects(storedCharge.skill || {}).some(effect => effect?.基础动作 === '普攻');
-            if (storedCharge && Object.values(actor.状态效果 || {}).some(state => chargedBasic
+            const chargeSealed = !!storedCharge && Object.values(actor.状态效果 || {}).some(state => chargedBasic
               ? state?.战斗效果?.disarm === true || /缴械|束手/.test(String(state?.状态 || state?.状态名称 || ''))
-              : state?.战斗效果?.silence === true || /沉默|封技/.test(String(state?.状态 || state?.状态名称 || '')))) {
+              : state?.战斗效果?.silence === true || /沉默|封技/.test(String(state?.状态 || state?.状态名称 || '')));
+            // 武魂回收（用户 12-09「回收中武魂魂技放不出」）：蓄着的武魂魂技同沉默一样放出前作废，这回合改出别的；普攻、魂骨、道具照常放。
+            const chargeRecalled = !!storedCharge && !chargeSealed && !chargedBasic && previewRuntime.soulExhausted(actor)
+              && previewRuntime.spiritBlocksSkill(actor, storedCharge.skill || {}) === true;
+            if (chargeSealed || chargeRecalled) {
               actor.蓄力技能 = null;
               writeLedgerEvent(combatData, {
                 eventKind: 'charge_interrupt', round: Number(combatData.回合 || 0), actorId: previewRuntime.unitId(actor), actorName: previewRuntime.unitName(actor),
@@ -143813,8 +143820,8 @@ function conditionSubject(condition = {}, actor = {}, target = {}, context = {})
                 actionName: normalizeActionDisplayName(storedCharge?.skill?.name || storedCharge?.skill?.魂技名 || storedCharge?.actionName || '蓄力行动'),
                 actionType: 'charge_interrupt', actorControl: node.actorControl, actionRole: node.actionRole,
                 sourceActionId: String(storedCharge?.sourceActionId || '').trim(),
-                result: 'interrupted', resultState: 'ABORTED', ruleCode: chargedBasic ? 'CHARGE_INTERRUPTED_BY_DISARM' : 'CHARGE_INTERRUPTED_BY_SILENCE',
-                meta: { source: 'structured_runtime', grantId: node.grantId, reason: chargedBasic ? 'DISARMED' : 'SILENCED', interruptedActionId: String(storedCharge?.sourceActionId || '').trim() },
+                result: 'interrupted', resultState: 'ABORTED', ruleCode: chargedBasic ? 'CHARGE_INTERRUPTED_BY_DISARM' : chargeRecalled ? 'CHARGE_INTERRUPTED_BY_RECALL' : 'CHARGE_INTERRUPTED_BY_SILENCE',
+                meta: { source: 'structured_runtime', grantId: node.grantId, reason: chargedBasic ? 'DISARMED' : chargeRecalled ? 'SPIRIT_RECALLED' : 'SILENCED', interruptedActionId: String(storedCharge?.sourceActionId || '').trim() },
               });
               storedCharge = null;
             }
@@ -151553,6 +151560,7 @@ function conditionSubject(condition = {}, actor = {}, target = {}, context = {})
     if (code === 'CHARGE_INTERRUPTED_BY_PARTNER') return `${actor}的融合蓄力因搭档转去应对而中断`;
     if (code === 'CHARGE_INTERRUPTED_BY_SILENCE') return `${actor}被封住魂技，${skill}的蓄力中断`;
     if (code === 'CHARGE_INTERRUPTED_BY_DISARM') return `${actor}被缴械，${skill}的蓄力中断`;
+    if (code === 'CHARGE_INTERRUPTED_BY_RECALL') return `${actor}魂力耗尽、武魂回收，${skill}的蓄力中断`;
     if (code === 'CHARGE_ACTOR_UNAVAILABLE') return `${actor}失去行动能力，${skill}的蓄力中断`;
     if (code === 'CHARGE_RELEASE_NO_LEGAL_TARGET') return `${actor}蓄满的${skill}找不到可打的目标，落空`;
     if (code === 'CHARGE_THROWN_TO_MEET') return feint ? `${actor}亮出佯装时保留的${skill}迎击来袭` : `${actor}把蓄力中的${skill}提前放出迎击`;

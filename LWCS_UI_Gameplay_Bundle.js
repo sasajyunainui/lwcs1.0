@@ -1,6 +1,6 @@
 /* 此文件由 Build_Runtime_Bundles.cjs 生成，禁止直接编辑。 */
 ;
-/* sources-sha256: LWCS_Location_Path.js:d483d4dfbbe0ae338fc379acba9fb7b6a2cdeedb16573650dd58930ab08dd205|TradeUI_Module.js:c0421946e544aa53bc6035e4787ae28e391fa0281d47dd971eb0fb8a879ede74|ProfessionUI_Module.js:ba25aa1b65bb9da7020e3730ee57b7ecb92d06cdad338293cb5cb43ccb541afa|CompetitionPrivilegeUI_Module.js:8f21922d81f3b5b5de09a7e109ed8ad2978495b3910d5a2fb57274736174eca2|BattlePreview_Module.js:b64d6149c6ced1529e0875f25f9fdadbb2136ea73d69a4a66c56d67668eec2e0|BehaviorDecisionPipeline_Module.js:c5bf45e392869a6ab1e0f7c46d9b3277f1517f3e7f090e7fdd8f58a360cb47f7|BattleDecision_Module.js:fa8c57a52f53a86e0e4a0b8ec95d4dfeecb806d026d7664b714212e3ef6d5567|BattleRuntime_Module.js:93e360e8c28a4ce7aec053f1bd3dc22e2bc0ab2efac04dc7702844f4e8c13df3|BattleReport_Module.js:f0e4e371d69b21161a85c455776df9c4cbe7224c97147ac4c7ab2db762d00c10|BattleUI_Module.js:6d0cf767e14cc08a9177510eeee186fb053a7655fff5d06eaac145b736e5b889 */
+/* sources-sha256: LWCS_Location_Path.js:d483d4dfbbe0ae338fc379acba9fb7b6a2cdeedb16573650dd58930ab08dd205|TradeUI_Module.js:c0421946e544aa53bc6035e4787ae28e391fa0281d47dd971eb0fb8a879ede74|ProfessionUI_Module.js:ba25aa1b65bb9da7020e3730ee57b7ecb92d06cdad338293cb5cb43ccb541afa|CompetitionPrivilegeUI_Module.js:8f21922d81f3b5b5de09a7e109ed8ad2978495b3910d5a2fb57274736174eca2|BattlePreview_Module.js:3205c792ae35523d87a79181e99a0ccf08c26195c3034f3b38dd7c400e10bc0a|BehaviorDecisionPipeline_Module.js:c5bf45e392869a6ab1e0f7c46d9b3277f1517f3e7f090e7fdd8f58a360cb47f7|BattleDecision_Module.js:fa8c57a52f53a86e0e4a0b8ec95d4dfeecb806d026d7664b714212e3ef6d5567|BattleRuntime_Module.js:26429bd4171a10021d2463869e29332dd94d0804cc8b61c02d38f52163a4545f|BattleReport_Module.js:4f6e0fc618ce9980c1fed526f549939f39b8336091840978bba9f23ea73efbd4|BattleUI_Module.js:6d0cf767e14cc08a9177510eeee186fb053a7655fff5d06eaac145b736e5b889 */
 ;
 /* source: LWCS_Location_Path.js */
 /* LWCS 地点路径：存档地点树的共用解析（交易模块、桥接、座舱共用） */
@@ -10856,6 +10856,9 @@ window.mountProfessionUI = function(containerElement, snapshot, options = {}) {
   const chargeMeetSkills = new WeakMap();
   function chargeMeetSkill(unit = {}) {
     const charge = unit?.蓄力技能;
+    // 武魂回收中蓄着的武魂魂技不能拿来迎击（同放出时作废，BattleRuntime CHARGE_INTERRUPTED_BY_RECALL）；迎击招改了名，候选处按名字查不到，要在这里挡
+    const heldSkill = isFeint(charge) ? charge?.__佯装?.hidden : charge?.skill;
+    if (heldSkill && soulExhausted(unit) && spiritBlocksSkill(unit, heldSkill)) return null;
     if (isFeint(charge)) {
       const kept = chargeMeetSkills.get(charge);
       if (kept) return kept.skill;
@@ -88878,9 +88881,13 @@ function conditionSubject(condition = {}, actor = {}, target = {}, context = {})
             // lost and the unit acts otherwise this turn (the candidate rules already keep every other skill from it).
             // 蓄着的是普攻时反过来：沉默不拦，缴械才拦（BattlePreview unitStateBlocksMove）。
             const chargedBasic = !!storedCharge && previewRuntime.collectEffects(storedCharge.skill || {}).some(effect => effect?.基础动作 === '普攻');
-            if (storedCharge && Object.values(actor.状态效果 || {}).some(state => chargedBasic
+            const chargeSealed = !!storedCharge && Object.values(actor.状态效果 || {}).some(state => chargedBasic
               ? state?.战斗效果?.disarm === true || /缴械|束手/.test(String(state?.状态 || state?.状态名称 || ''))
-              : state?.战斗效果?.silence === true || /沉默|封技/.test(String(state?.状态 || state?.状态名称 || '')))) {
+              : state?.战斗效果?.silence === true || /沉默|封技/.test(String(state?.状态 || state?.状态名称 || '')));
+            // 武魂回收（用户 12-09「回收中武魂魂技放不出」）：蓄着的武魂魂技同沉默一样放出前作废，这回合改出别的；普攻、魂骨、道具照常放。
+            const chargeRecalled = !!storedCharge && !chargeSealed && !chargedBasic && previewRuntime.soulExhausted(actor)
+              && previewRuntime.spiritBlocksSkill(actor, storedCharge.skill || {}) === true;
+            if (chargeSealed || chargeRecalled) {
               actor.蓄力技能 = null;
               writeLedgerEvent(combatData, {
                 eventKind: 'charge_interrupt', round: Number(combatData.回合 || 0), actorId: previewRuntime.unitId(actor), actorName: previewRuntime.unitName(actor),
@@ -88888,8 +88895,8 @@ function conditionSubject(condition = {}, actor = {}, target = {}, context = {})
                 actionName: normalizeActionDisplayName(storedCharge?.skill?.name || storedCharge?.skill?.魂技名 || storedCharge?.actionName || '蓄力行动'),
                 actionType: 'charge_interrupt', actorControl: node.actorControl, actionRole: node.actionRole,
                 sourceActionId: String(storedCharge?.sourceActionId || '').trim(),
-                result: 'interrupted', resultState: 'ABORTED', ruleCode: chargedBasic ? 'CHARGE_INTERRUPTED_BY_DISARM' : 'CHARGE_INTERRUPTED_BY_SILENCE',
-                meta: { source: 'structured_runtime', grantId: node.grantId, reason: chargedBasic ? 'DISARMED' : 'SILENCED', interruptedActionId: String(storedCharge?.sourceActionId || '').trim() },
+                result: 'interrupted', resultState: 'ABORTED', ruleCode: chargedBasic ? 'CHARGE_INTERRUPTED_BY_DISARM' : chargeRecalled ? 'CHARGE_INTERRUPTED_BY_RECALL' : 'CHARGE_INTERRUPTED_BY_SILENCE',
+                meta: { source: 'structured_runtime', grantId: node.grantId, reason: chargedBasic ? 'DISARMED' : chargeRecalled ? 'SPIRIT_RECALLED' : 'SILENCED', interruptedActionId: String(storedCharge?.sourceActionId || '').trim() },
               });
               storedCharge = null;
             }
@@ -96628,6 +96635,7 @@ function conditionSubject(condition = {}, actor = {}, target = {}, context = {})
     if (code === 'CHARGE_INTERRUPTED_BY_PARTNER') return `${actor}的融合蓄力因搭档转去应对而中断`;
     if (code === 'CHARGE_INTERRUPTED_BY_SILENCE') return `${actor}被封住魂技，${skill}的蓄力中断`;
     if (code === 'CHARGE_INTERRUPTED_BY_DISARM') return `${actor}被缴械，${skill}的蓄力中断`;
+    if (code === 'CHARGE_INTERRUPTED_BY_RECALL') return `${actor}魂力耗尽、武魂回收，${skill}的蓄力中断`;
     if (code === 'CHARGE_ACTOR_UNAVAILABLE') return `${actor}失去行动能力，${skill}的蓄力中断`;
     if (code === 'CHARGE_RELEASE_NO_LEGAL_TARGET') return `${actor}蓄满的${skill}找不到可打的目标，落空`;
     if (code === 'CHARGE_THROWN_TO_MEET') return feint ? `${actor}亮出佯装时保留的${skill}迎击来袭` : `${actor}把蓄力中的${skill}提前放出迎击`;
