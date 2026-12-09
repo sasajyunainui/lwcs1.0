@@ -1,6 +1,6 @@
 /* 此文件由 Build_Runtime_Bundles.cjs 生成，禁止直接编辑。 */
 ;
-/* sources-sha256: LWCS_Location_Path.js:d483d4dfbbe0ae338fc379acba9fb7b6a2cdeedb16573650dd58930ab08dd205|LWCS_Message_Semantics.js:e5f1994102ba6f4952bcb26b7738625c71017973f2394702fc741fcb512c074a|LWCS_Host_Compatibility.js:79f8a996a913b1ebd6f50fdbd3e11653e67142c69ddfda4e46f8ac55b7e8a608|LWCS_TT_AutoUpdate_Debug.js:eac053d8254946452ab7dd84782ebd3ef6051da9fdd2cbcff5318e5d22f8847e|LWCS_Database_Adapter.js:bd356163d184e6a6190653498cdc4e7f869cc218300cda0b611dfd26ec3c572a|mvu_logic_bridge.js:c1da7790f045d52aefffe9edf17cd7db322bcbd3bc85ac9784a48eec6279c44a|cockpit/designer-model.js:09c05123dece0cb7693eb567a26e8f0355e684bee918995e2fc989c78e80f112|cockpit/locations.js:643eb8e5b8825c411b5467585e53e126be2f27cd4bf7ce247fe292a085a1ccf7|cockpit/cockpit.js:3918de44bc55238469a281fd0110d658159a97e0dc087f0e5f13c614b414d141|cockpit/pages-role.js:27bf5ed939a8ef0de80a10bb5a6c2114c41cd6f6ce0d8344d37fbfec3b95a0eb|cockpit/designer-sim.js:17f7d4c4048c846074f0ef7c06050b2addd43616466175bd38c370bc00c8dde4|cockpit/designer-ui.js:3186f2fe7ee869fba3ae8c23982d2557a0128152974a1f2763b82690b6be954b|cockpit/pages-ability.js:ea8009c57ae78294a2cd950b702533ac77b0f0c0c8979f0628ac07cf2dcfd710|cockpit/pages-supplies.js:4a0c021d1c0b4e4038dafb49ce66259c6d7230e0ba28cadbb23f833d01b7dfd5|cockpit/pages-map.js:af5f7b677e110ae261456d28dada635e23967a18104ea09ee189bc2961ba44d0|cockpit/pages-world.js:14f0089a4d639c1aa625e70295bd5fba84299910f5f7cfe26747547d47adac82|cockpit/pages-terminal.js:8aabecf5ea039b0619e36c13bbb6f2b7b2053e8d730c69cf90b8ff1f6adb6af1|TradeUI_Module.js:c0421946e544aa53bc6035e4787ae28e391fa0281d47dd971eb0fb8a879ede74|ProfessionUI_Module.js:ba25aa1b65bb9da7020e3730ee57b7ecb92d06cdad338293cb5cb43ccb541afa|CompetitionPrivilegeUI_Module.js:8f21922d81f3b5b5de09a7e109ed8ad2978495b3910d5a2fb57274736174eca2|BattlePreview_Module.js:3205c792ae35523d87a79181e99a0ccf08c26195c3034f3b38dd7c400e10bc0a|BehaviorDecisionPipeline_Module.js:c5bf45e392869a6ab1e0f7c46d9b3277f1517f3e7f090e7fdd8f58a360cb47f7|BattleDecision_Module.js:fa8c57a52f53a86e0e4a0b8ec95d4dfeecb806d026d7664b714212e3ef6d5567|BattleRuntime_Module.js:26429bd4171a10021d2463869e29332dd94d0804cc8b61c02d38f52163a4545f|BattleReport_Module.js:4f6e0fc618ce9980c1fed526f549939f39b8336091840978bba9f23ea73efbd4|BattleUI_Module.js:6d0cf767e14cc08a9177510eeee186fb053a7655fff5d06eaac145b736e5b889|Database_Module.js:8d26f2b0aa9d71f29415d5e2b75dce414eeadb9918d10e36db49d54d6829f60f */
+/* sources-sha256: LWCS_Location_Path.js:d483d4dfbbe0ae338fc379acba9fb7b6a2cdeedb16573650dd58930ab08dd205|LWCS_Message_Semantics.js:e5f1994102ba6f4952bcb26b7738625c71017973f2394702fc741fcb512c074a|LWCS_Host_Compatibility.js:79f8a996a913b1ebd6f50fdbd3e11653e67142c69ddfda4e46f8ac55b7e8a608|LWCS_TT_AutoUpdate_Debug.js:eac053d8254946452ab7dd84782ebd3ef6051da9fdd2cbcff5318e5d22f8847e|LWCS_Database_Adapter.js:bd356163d184e6a6190653498cdc4e7f869cc218300cda0b611dfd26ec3c572a|mvu_logic_bridge.js:c1da7790f045d52aefffe9edf17cd7db322bcbd3bc85ac9784a48eec6279c44a|cockpit/designer-model.js:09c05123dece0cb7693eb567a26e8f0355e684bee918995e2fc989c78e80f112|cockpit/locations.js:643eb8e5b8825c411b5467585e53e126be2f27cd4bf7ce247fe292a085a1ccf7|cockpit/cockpit.js:3918de44bc55238469a281fd0110d658159a97e0dc087f0e5f13c614b414d141|cockpit/pages-role.js:27bf5ed939a8ef0de80a10bb5a6c2114c41cd6f6ce0d8344d37fbfec3b95a0eb|cockpit/designer-sim.js:17f7d4c4048c846074f0ef7c06050b2addd43616466175bd38c370bc00c8dde4|cockpit/designer-ui.js:3186f2fe7ee869fba3ae8c23982d2557a0128152974a1f2763b82690b6be954b|cockpit/pages-ability.js:ea8009c57ae78294a2cd950b702533ac77b0f0c0c8979f0628ac07cf2dcfd710|cockpit/pages-supplies.js:4a0c021d1c0b4e4038dafb49ce66259c6d7230e0ba28cadbb23f833d01b7dfd5|cockpit/pages-map.js:af5f7b677e110ae261456d28dada635e23967a18104ea09ee189bc2961ba44d0|cockpit/pages-world.js:14f0089a4d639c1aa625e70295bd5fba84299910f5f7cfe26747547d47adac82|cockpit/pages-terminal.js:8aabecf5ea039b0619e36c13bbb6f2b7b2053e8d730c69cf90b8ff1f6adb6af1|TradeUI_Module.js:c0421946e544aa53bc6035e4787ae28e391fa0281d47dd971eb0fb8a879ede74|ProfessionUI_Module.js:ba25aa1b65bb9da7020e3730ee57b7ecb92d06cdad338293cb5cb43ccb541afa|CompetitionPrivilegeUI_Module.js:8f21922d81f3b5b5de09a7e109ed8ad2978495b3910d5a2fb57274736174eca2|BattlePreview_Module.js:46253f3c1b12ff579e7e89ca4f98a475d98759fbac715619ba0e497d1f21d89a|BehaviorDecisionPipeline_Module.js:c5bf45e392869a6ab1e0f7c46d9b3277f1517f3e7f090e7fdd8f58a360cb47f7|BattleDecision_Module.js:8bad20b33976a36e3946c434f9673b75ce9a46ebad930e08ef333400e6f73be4|BattleRuntime_Module.js:5afe13dc948dbd502586e09086ad7dac3b373e0190783cf5704ec15fefa5c24b|BattleReport_Module.js:4f6e0fc618ce9980c1fed526f549939f39b8336091840978bba9f23ea73efbd4|BattleUI_Module.js:6d0cf767e14cc08a9177510eeee186fb053a7655fff5d06eaac145b736e5b889|Database_Module.js:8d26f2b0aa9d71f29415d5e2b75dce414eeadb9918d10e36db49d54d6829f60f */
 ;
 /* source: LWCS_Location_Path.js */
 /* LWCS 地点路径：存档地点树的共用解析（交易模块、桥接、座舱共用） */
@@ -64823,15 +64823,23 @@ window.mountProfessionUI = function(containerElement, snapshot, options = {}) {
   function projectedActionStamina(worldSnapshot = {}, actor = {}, declaration = {}, readUnit = id => findUnit(worldSnapshot, id)) {
     if (!actionStaminaEnabled(worldSnapshot)) return null;
     const nature = actionStaminaNature(declaration);
-    if (!nature) return null;
+    const mental = projectedActionMental(worldSnapshot, actor, declaration);
+    if (!nature) return mental > 0 ? { nature: '', amount: 0, mental } : null;
     const actorSide = sideOf(worldSnapshot, actor);
     const opponent = (Array.isArray(declaration?.targetIds) ? declaration.targetIds : [])
       .map(id => readUnit(String(id || '').trim()))
       .find(unit => unit && sideOf(worldSnapshot, unit) && sideOf(worldSnapshot, unit) !== actorSide) || null;
     const amount = actionStaminaCost(actor, nature, opponent) * declarationStaminaFactor(declaration) + advanceStaminaCost(actor, declaration);
-    // 近身与远程（11-15）：远程另付精神力（BattleRuntime payActionStamina 同价），推演与估值一并扣。
-    const mental = nature === 'ATTACK_RANGED' || nature === 'BASIC_RANGED' ? rangedActionMentalCost(actor) * declarationStaminaFactor(declaration) : 0;
     return amount > 0 || mental > 0 ? { nature, amount, mental } : null;
+  }
+  // 身心疲劳 M1：一次正式行动的认知费（BattleRuntime payMentalCognition 同价），推演与估值一并扣——反击（带 staminaFactor 的普攻 / 魂技，
+  // withCounterStaminaFactor）按反击档、本回合第几次应对；其余按主动档；突进那段路每段另付、改召唤物指令另付。
+  function projectedActionMental(worldSnapshot = {}, actor = {}, declaration = {}) {
+    const kind = String(declaration?.actionKind || '').trim().toUpperCase();
+    const counter = Number(declaration?.staminaFactor) > 0 && (kind === 'BASIC_ATTACK' || kind === 'RELEASE_SKILL');
+    return actionMentalCost(actor, declaration, counter ? { role: 'COUNTER', nth: answerNthOf(actor, worldSnapshot) } : {}) +
+      advanceStaminaShares(declaration) * actionMentalCost(actor, declaration, { kind: 'ADVANCE' }) +
+      (declaration?.summonCommand ? actionMentalCost(actor, declaration, { kind: 'SUMMON_COMMAND' }) : 0);
   }
 
   // 两档距离（T25）：突进的那一段路另付一份闪避同价的体力（出手本身的体力照付）。
@@ -69102,7 +69110,7 @@ window.mountProfessionUI = function(containerElement, snapshot, options = {}) {
   //   伤害  远程的攻 = RANGED_STRENGTH_SHARE × 力量 + (1 − it) × 魂力折算（11-29 起占比 0，折算另乘 SOUL_ATTACK_LEVEL_RATIO）（魂力上限 × 本级标准力量 ÷ 本级标准魂力上限）; 近身照旧力量;
   //         两者都乘魂力驱动、都对防御。
   //   应对  远程来招：闪避 × RANGED_DODGE_MULT（被动闪避与主动闪避）、反应窗口 × RANGED_REACTION_WINDOW_MULT、反击空当 × RANGED_COUNTER_MULT.
-  //   消耗  每次攻击的体力：近身 ×1.5，远程 ×0.5（ACTION_STAMINA_RATES 的 ATTACK / ATTACK_RANGED），远程另付 RANGED_MENTAL_RATE × 本级标准精神力上限.
+  //   消耗  每次攻击的体力：近身 ×1.5，远程 ×0.5（ACTION_STAMINA_RATES 的 ATTACK / ATTACK_RANGED），远程另付本级标准精神力上限 × 1%（身心疲劳 M1 起并进 actionMentalCost 的费率表：远程普攻 1.5%、远程魂技 1.8%，近身也付）.
   // Until 11-15 the two were one formula, one dodge, one window, one price.
   // 近身攻击的攻（用户 11-29「伤害公式应该要保持通用」「将敏捷也引入伤害公式」）：力量 × (1 − MELEE_AGILITY_SHARE) ＋ 敏捷折算（敏捷 × 本级标准力量 ÷ 本级标准敏捷）
   // × MELEE_AGILITY_SHARE，各系同一公式；破防、硬接、卸力仍看力量。真实伤害的攻（同日「真实伤害改成按魂力」）：魂力折算（同远程的魂力那一份，不含力量）。
@@ -69134,7 +69142,6 @@ window.mountProfessionUI = function(containerElement, snapshot, options = {}) {
     return low + (high - low) * (level - lowLevel) / (highLevel - lowLevel);
   }
   const RANGED_STRENGTH_SHARE = clamp(Number(root.__LWCS_TUNE__?.RANGED_STRENGTH_SHARE ?? 0), 0, 1), RANGED_DODGE_MULT = 1.15, RANGED_REACTION_WINDOW_MULT = 1.2, RANGED_COUNTER_MULT = 0.5;
-  const RANGED_MENTAL_RATE = 0.01;
   // 精神攻击（用户 2026-11-15「精神伤害也很难被反击，同时命中很高，但是对方也用精神对轰的话，输方受到的伤害会加倍」）, starting
   // values: its miss chance — passive and active dodge — × MENTAL_DODGE_MULT; the opening to strike back after it × MENTAL_COUNTER_MULT;
   // a clash of two mental moves deals the loser its share × MENTAL_CLASH_LOSS_MULT.
@@ -69299,12 +69306,131 @@ window.mountProfessionUI = function(containerElement, snapshot, options = {}) {
     return MENTAL_ATTACK_SCALE * reference.str * (grown && !isSummonUnit(attacker) ? soulAttackLevelRatio(reference.growthLevel) : 1) /
       (Number(base.men_max) * typicalMentalRatio(level) + reference.men);
   }
-  // The 精神力 a ranged strike costs besides its stamina (the level table's 精神力上限 × RANGED_MENTAL_RATE).
-  function rangedActionMentalCost(actor = {}) {
-    const level = unitLevelOf(actor);
-    const base = typeof root.__LWCS_GET_BASE_STATS__ === 'function' ? Number(levelBaseStats(level)?.men_max) : NaN;
-    const benchmark = Number.isFinite(base) && base > 0 ? base : readResourceMax(actor, '精神力');
-    return Math.max(0, benchmark * RANGED_MENTAL_RATE);
+  // 兼容入口（新核心 core-read / core-apply 读它，新核心同步版换成 actionMentalCost）：远程那一下的精神力——给了声明按 actionMentalCost 的主动档，
+  // 没给按远程普攻档。身心疲劳 M1 前是本级标准精神力上限 × RANGED_MENTAL_RATE，只有远程付。
+  function rangedActionMentalCost(actor = {}, declaration = null) {
+    if (declaration) return actionMentalCost(actor, declaration);
+    if (!(readResourceMax(actor, '精神力') > 0)) return 0;
+    return Math.max(0, standardBattleResources(actor).men * MENTAL_COGNITION_RATES.RANGED_BASIC);
+  }
+
+  // 身心疲劳 V1.0 M1（用户 12-09 夜「和外部讨论完了」定稿；对照 身心疲劳V1-对照-20261209.md 第三节 M1）：精神行为费（认知费）+ 警戒费 + 连续应对。
+  // 费用 = 本级标准精神力上限（standardBattleResources：等级表的 men_max，不含装备；召唤物没有等级表，按自己的上限）× 费率；没有精神力上限的不付。
+  // 认知费付不起就扣到 0、动作照常成立（不进合法性）；专项费（技能写的消耗）仍是硬条件。
+  // 主动按招的性质取档、同时满足取高（activeMentalKinds）；应对按应对方式取一档，复合应对只收这一份、不叠出手那招的主动费（answerMentalKind）；
+  // 应对与反击都计本回合第几次，第 n 次 × min(2, 1 + 0.25(n − 1))（BattleRuntime 回合簿记 roundActs.answers，按回合号自清）。
+  // 警戒费回合末按本回合事实互斥取一档（attentionMentalCost；攥着蓄力另付维持 0.5%）。物品、换装、让过、冥想、认输、撤离、休战不收（原文没列物品，按 0）。
+  const MENTAL_COGNITION_RATES = Object.freeze({
+    MELEE_BASIC: 0.010, RANGED_BASIC: 0.015, MELEE_SKILL: 0.012, RANGED_SKILL: 0.018, GROUP: 0.020, CONTROL: 0.018, SUPPORT: 0.010, SKILL: 0.010,
+    STANCE_DEFEND: 0.008, STANCE_DEFLECT: 0.012, STANCE_EVADE: 0.012, STANCE_GUARD: 0.010,
+    ADVANCE: 0.003, RETREAT: 0.005, SUMMON_COMMAND: 0.005, CHARGE_START: 0.010, CHARGE_HOLD: 0.005,
+    DEFEND: 0.008, DEFLECT: 0.012, EVADE: 0.012, TRADE: 0.015, CLASH: 0.018, PREEMPT: 0.020, COUNTER: 0.015, INTERCEPT: 0.012, JOINT_CLASH: 0.020, ANSWER_SKILL: 0.012,
+  });
+  const MENTAL_ANSWER_KINDS = new Set(['DEFEND', 'DEFLECT', 'EVADE', 'TRADE', 'CLASH', 'PREEMPT', 'COUNTER', 'INTERCEPT', 'JOINT_CLASH', 'ANSWER_SKILL']);
+  const MENTAL_ANSWER_STEP = 0.25, MENTAL_ANSWER_CAP = 2;
+  const MENTAL_ATTENTION_RATES = Object.freeze({ OUT: 0, MEDITATING: 0, CONTROLLED: 0.005, BESIEGED: 0.020, ENGAGED: 0.015, IDLE: 0.005 });
+  // 本级标准的体力 / 精神力上限（消耗按它算，疲劳按当前 ÷ 实际上限算）；读不到等级表退回单位自己的上限。
+  function standardBattleResources(unit = {}) {
+    const own = { vit: readResourceMax(unit, '体力'), men: readResourceMax(unit, '精神力') };
+    if (isSummonUnit(unit) || typeof root.__LWCS_GET_BASE_STATS__ !== 'function') return own;
+    const base = levelBaseStats(unitLevelOf(unit));
+    const vit = Number(base?.vit_max), men = Number(base?.men_max);
+    return { vit: vit > 0 ? vit : own.vit, men: men > 0 ? men : own.men };
+  }
+  // 主动出手的档（可能几档同时满足，按费率取高）；空 = 不收。
+  function activeMentalKinds(declaration = {}) {
+    const kind = String(declaration?.actionKind || '').trim().toUpperCase();
+    if (kind === 'BASIC_ATTACK') return [declarationIsRanged(declaration) ? 'RANGED_BASIC' : 'MELEE_BASIC'];
+    if (kind === 'DEFEND') return [declaration?.deflect === true ? 'STANCE_DEFLECT' : 'STANCE_DEFEND'];
+    if (kind === 'EVADE') return ['STANCE_EVADE'];
+    if (kind === 'GUARD') return ['STANCE_GUARD'];
+    if (kind === 'EQUIP') {
+      // 前压 / 后撤是移动；砸控制物按近身普攻（体力也按普攻付，actionStaminaNature）；开武魂、冥想、换装这些不收。
+      const slot = String(declaration?.releaseSlot || '');
+      return slot === '前压' ? ['ADVANCE'] : slot === '后撤' ? ['RETREAT'] : /^砸(?:装备)?·/.test(slot) ? ['MELEE_BASIC'] : [];
+    }
+    if (kind !== 'RELEASE_SKILL') return [];
+    const effects = collectEffects(declaration?.skill || {});
+    const kinds = ['SKILL'];
+    if (effects.some(effect => String(effect?.原型 || '').trim() === '伤害结算')) kinds.push(declarationDamageClass(declaration) === 'MELEE' ? 'MELEE_SKILL' : 'RANGED_SKILL');
+    const hostile = effects.filter(effect => !effectTargetsAllies(effect));
+    // 控制：对敌的状态施加（持续伤害那类除外，它按伤害算）。
+    if (hostile.some(effect => String(effect?.原型 || '').trim() === '状态施加' && !periodicDamageEffect(effect))) kinds.push('CONTROL');
+    // 群攻：对敌的效果打多人（范围写法，或声明里不止一个目标）。
+    if (hostile.length && (hostile.some(effect => damageScopeOf(effect).multiTarget) || (Array.isArray(declaration?.targetIds) ? declaration.targetIds.length : 0) >= 2)) kinds.push('GROUP');
+    if (effects.length && effects.length > hostile.length) kinds.push('SUPPORT');
+    return kinds;
+  }
+  // 主动取中的那一档（费率最高的；记账用）。
+  function activeMentalKind(declaration = {}) {
+    return activeMentalKinds(declaration).reduce((best, kind) => (Number(MENTAL_COGNITION_RATES[kind]) || 0) > (Number(MENTAL_COGNITION_RATES[best]) || 0) ? kind : best, '');
+  }
+  // 应对的档：ctx.answer 直接给；反击；对轰 / 抢先 / 合力对轰看 engagement（结算时由 actionEvent.meta.engagementMode 给到 ctx.engagementMode）；
+  // 防御带卸力、护卫按援护；普攻接招 = 换血；魂技接招打向敌人 = 换血，只作用于自己或队友 = 应对时放辅助魂技。空 = 不收（让过、硬吃、物品）。
+  function answerMentalKind(declaration = {}, ctx = {}) {
+    if (ctx?.answer && MENTAL_ANSWER_KINDS.has(ctx.answer)) return ctx.answer;
+    if (String(ctx?.role || '').trim().toUpperCase() === 'COUNTER') return 'COUNTER';
+    const mode = String(ctx?.engagementMode || declaration?.engagement?.mode || '').trim().toUpperCase();
+    if (mode === 'JOINT_CLASH' || mode === 'CLASH' || mode === 'PREEMPT') return mode;
+    const kind = String(declaration?.actionKind || '').trim().toUpperCase();
+    if (kind === 'DEFEND') return declaration?.deflect === true ? 'DEFLECT' : 'DEFEND';
+    if (kind === 'GUARD') return 'INTERCEPT';
+    if (kind === 'EVADE') return 'EVADE';
+    if (kind === 'BASIC_ATTACK') return 'TRADE';
+    if (kind === 'RELEASE_SKILL') return collectEffects(declaration?.skill || {}).some(effect => !effectTargetsAllies(effect)) ? 'TRADE' : 'ANSWER_SKILL';
+    return '';
+  }
+  // 连续应对的倍率（第 nth 次，1 起）。
+  function answerMentalStep(nth = 1) {
+    return Math.min(MENTAL_ANSWER_CAP, 1 + MENTAL_ANSWER_STEP * (Math.max(1, Math.floor(Number(nth) || 1)) - 1));
+  }
+  // 这个单位本回合下一次应对是第几次（BattleRuntime roundActs；回合号对不上 = 本回合还没应对过）。
+  function answerNthOf(unit = {}, world = {}) {
+    const acts = unit?.__battleRuntime?.roundActs;
+    return acts && Number(acts.round) === Number(world?.回合 || 0) ? Math.max(0, Math.floor(Number(acts.answers) || 0)) + 1 : 1;
+  }
+  // 认知费。ctx.kind：直接给档（突进那段路 ADVANCE、后撤 RETREAT、改召唤物指令、起蓄……）；ctx.role REACTION / COUNTER（或 ctx.answer）按应对取档，
+  // ctx.nth 第几次应对、ctx.intercept 援护（挡到队友前面，按援护档与应对档取高）；其余按主动档。
+  function actionMentalCost(unit = {}, declaration = {}, ctx = {}) {
+    if (!(readResourceMax(unit, '精神力') > 0)) return 0;
+    const role = String(ctx?.role || 'ACTIVE').trim().toUpperCase();
+    let rate = 0;
+    if (ctx?.kind) rate = Number(MENTAL_COGNITION_RATES[ctx.kind]) || 0;
+    else if (role === 'REACTION' || role === 'COUNTER' || ctx?.answer) {
+      const answer = answerMentalKind(declaration, { ...ctx, role });
+      if (answer) rate = Math.max(Number(MENTAL_COGNITION_RATES[answer]) || 0, ctx?.intercept === true ? MENTAL_COGNITION_RATES.INTERCEPT : 0) * answerMentalStep(ctx?.nth);
+    } else rate = activeMentalKinds(declaration).reduce((best, kind) => Math.max(best, Number(MENTAL_COGNITION_RATES[kind]) || 0), 0);
+    return rate > 0 ? Math.max(0, standardBattleResources(unit).men * rate) : 0;
+  }
+  // 警戒费的档（回合末，互斥取一档，按下面的次序先中先得）：facts = { out 出局 / 昏迷, meditating 冥想中, controlled 整回合被硬控（没出手）,
+  // attackers 本回合出手指向它的不同敌方单位数, acted 本回合出过手, charging 攥着蓄力 }。
+  function attentionMentalKind(facts = {}) {
+    if (facts?.out) return 'OUT';
+    if (facts?.meditating) return 'MEDITATING';
+    if (facts?.controlled) return 'CONTROLLED';
+    const attackers = Math.max(0, Number(facts?.attackers) || 0);
+    if (attackers >= 2) return 'BESIEGED';
+    return facts?.acted || attackers >= 1 ? 'ENGAGED' : 'IDLE';
+  }
+  function attentionMentalCost(unit = {}, facts = {}) {
+    if (!(readResourceMax(unit, '精神力') > 0)) return 0;
+    const kind = attentionMentalKind(facts);
+    const rate = (Number(MENTAL_ATTENTION_RATES[kind]) || 0) + (facts?.charging && kind !== 'OUT' ? MENTAL_COGNITION_RATES.CHARGE_HOLD : 0);
+    return rate > 0 ? Math.max(0, standardBattleResources(unit).men * rate) : 0;
+  }
+  // 精神反应系数（第二份表「精神反应」列，按当前 ÷ 实际上限分段线性）：80% = 1，满 1.1，见底 0.5。M1 用在闪避较量与精神锁定的「量」
+  // （用户 12-09 夜「量按新曲线读」）；M3 起命中、反应窗口、精细操控也读它。
+  const MENTAL_REACTION_CURVE = Object.freeze([[0, 0.5], [0.1, 0.65], [0.2, 0.78], [0.3, 0.88], [0.4, 0.94], [0.5, 0.96], [0.6, 0.98], [0.7, 0.99], [0.8, 1], [0.85, 1.025], [0.9, 1.05], [0.95, 1.075], [1, 1.1]]);
+  function mentalReactionFactorAt(ratio = 1) {
+    const rows = MENTAL_REACTION_CURVE, at = clamp(Number(ratio) || 0, 0, 1);
+    const index = rows.findIndex(([share]) => share >= at);
+    if (index <= 0) return rows[Math.max(0, index)][1];
+    const [lowShare, low] = rows[index - 1], [highShare, high] = rows[index];
+    return low + (high - low) * (at - lowShare) / (highShare - lowShare);
+  }
+  function mentalReactionFactor(unit = {}) {
+    const maximum = readResourceMax(unit, '精神力');
+    return maximum > 0 ? mentalReactionFactorAt(readResource(unit, '精神力') / maximum) : 1;
   }
 
   function resourceDriveScale(
@@ -81539,7 +81665,7 @@ function conditionSubject(condition = {}, actor = {}, target = {}, context = {})
           writeProjectedResource(actor, '精神力', mentalNext);
           changedUnitIds.add(unitId(actor));
           addContribution(`${rootActionId}:ranged-mental`, { targetId: unitId(actor), outcomeKind: 'RESOURCE_OPTION_CHANGED', windowId: 'ACTION_COST', expectedDelta: mentalNext - mentalBefore,
-            evidence: Object.freeze({ resource: '精神力', before: mentalBefore, next: mentalNext, delta: mentalNext - mentalBefore, source: 'ACTION_RANGED_MENTAL', staminaNature: stamina.nature }) });
+            evidence: Object.freeze({ resource: '精神力', before: mentalBefore, next: mentalNext, delta: mentalNext - mentalBefore, source: 'MENTAL_COGNITION', staminaNature: stamina.nature }) });
         }
       }
       if (stamina) {
@@ -82283,7 +82409,7 @@ function conditionSubject(condition = {}, actor = {}, target = {}, context = {})
           changedUnitIds.add(actorId);
           ledger.addOutcome({ rootActionId, sourceActionId: rootActionId, actor: staminaPayer, declaration: basis.declaration, effectInstanceId: `${rootActionId}:ranged-mental`,
             targetId: actorId, outcomeKind: 'RESOURCE_OPTION_CHANGED', windowId: 'ACTION_COST', threatValue: 0,
-            evidence: { resource: '精神力', before: mentalBefore, next: mentalNext, delta: mentalNext - mentalBefore, source: 'ACTION_RANGED_MENTAL', staminaNature: stamina.nature } });
+            evidence: { resource: '精神力', before: mentalBefore, next: mentalNext, delta: mentalNext - mentalBefore, source: 'MENTAL_COGNITION', staminaNature: stamina.nature } });
         }
       }
       if (stamina) {
@@ -89078,10 +89204,13 @@ function conditionSubject(condition = {}, actor = {}, target = {}, context = {})
   // ln(出手者有效精神力 ÷ 目标有效精神力)，夹 ±MENTAL_LOCK_HIT_CAP；有效精神力 = 上限^(1 − MENTAL_LOCK_QTY) × 当前^MENTAL_LOCK_QTY（质 × 量）。
   // 任一方没有精神力上限（召唤物、造物）不算。11-24 定 0.15（tune-002）。
   const MENTAL_LOCK_HIT = Number(root.__LWCS_TUNE__?.MENTAL_LOCK_HIT ?? 0.15), MENTAL_LOCK_HIT_CAP = Number(root.__LWCS_TUNE__?.MENTAL_LOCK_HIT_CAP ?? 0.15);
+  // 身心疲劳 M1（用户 12-09 夜「量按新曲线读」）：「量」= 上限 × 精神反应系数（mentalReactionFactorAt），不再是当前精神力本身——
+  // 80% = 原来满精神的量、满 1.1 倍、见底 0.5 倍。闪避较量的锁定（pressurePartsOf effectiveSpirit）同读。
   function mentalLockSpirit(unit) {
     const maximum = readResourceMax(unit, '精神力');
     if (!(maximum > 0)) return 0;
-    return Math.pow(maximum, 1 - MENTAL_LOCK_QTY) * Math.pow(Math.max(1, Math.min(readResource(unit, '精神力'), maximum)), MENTAL_LOCK_QTY);
+    const amount = maximum * mentalReactionFactorAt(readResource(unit, '精神力') / maximum);
+    return Math.pow(maximum, 1 - MENTAL_LOCK_QTY) * Math.pow(Math.max(1, amount), MENTAL_LOCK_QTY);
   }
   function mentalLockHitShift(actor, target) {
     if (!(MENTAL_LOCK_HIT > 0)) return 0;
@@ -89126,15 +89255,19 @@ function conditionSubject(condition = {}, actor = {}, target = {}, context = {})
     const hardControlSource = stateEffects.find(entry => controlStops(entry.effect, CONTROL_HOLD, entry.state));
     const hardControlPenalty = hardControlSource ? 999999 : 0;
     if (hardControlSource) effectContributions.push({ kind: 'subtract', value: hardControlPenalty, source: `${hardControlSource.source}·无法反应` });
-    const base = agility * 0.72 + spirit * 0.012 + spiritMax * 0.025;
-    const conditionFactor = 0.35 + spiritRatio * 0.4 + staminaRatio * 0.25;
+    // 身心疲劳 M1（用户 12-09 夜「量按新曲线读」）：精神那几项按精神反应系数 R（mentalReactionFactorAt，80% = 1、满 1.1、见底 0.5）读，
+    // 闪避不另乘 R——conditionFactor 的精神比换成 R，base 里的当前精神力换成 上限 × R，锁定的「量」换成 上限 × R。没有精神力上限的（召唤物、造物）照旧按 0。
+    // 体力比那项（0.25 × 体力比）留到 M4 和身体曲线同版去掉（对照表第五节第 2 条）。
+    const reaction = spiritMax > 0 ? mentalReactionFactorAt(spiritRatio) : 0;
+    const base = agility * 0.72 + spiritMax * reaction * 0.012 + spiritMax * 0.025;
+    const conditionFactor = 0.35 + reaction * 0.4 + staminaRatio * 0.25;
     // 位移重做: 击退 / 换位 leave the unit's next reaction cut by a share (reaction_mult_penalty, one-shot), multiplicative on the base.
     const reactionScale = clamp(stateEffects.reduce((scale, entry) => scale * (1 - clamp(Number(entry.effect?.reaction_mult_penalty || 0), 0, 0.9)), 1), 0.1, 1);
     // 联合锁定（MENTAL_LOCK_JOINT，用户 2026-11-24「锁定应该靠精神力强度（上限）+ 精神力当前 联合体现」「上限体现的是质，当前体现的是量」）：
     // 每人的有效精神力 = 上限^(1 − MENTAL_LOCK_QTY) × 当前^MENTAL_LOCK_QTY（质与量按权重相乘），按双方有效精神力之比的次方。
     // 11-24 定默认开（关回旧式：只按双方当前之比再乘自身当前份额）。
-    const effectiveSpirit = Math.pow(Math.max(1, spiritMax), 1 - MENTAL_LOCK_QTY) * Math.pow(Math.max(1, Math.min(spirit, spiritMax)), MENTAL_LOCK_QTY);
-    return { agilityBreakdown, spirit, spiritMax, stamina, staminaMax, spiritRatio, staminaRatio, effectContributions, dodgeModifier, reactionModifier, hardControlPenalty, base, conditionFactor, reactionScale, effectiveSpirit };
+    const effectiveSpirit = Math.pow(Math.max(1, spiritMax), 1 - MENTAL_LOCK_QTY) * Math.pow(Math.max(1, spiritMax * reaction), MENTAL_LOCK_QTY);
+    return { agilityBreakdown, spirit, spiritMax, stamina, staminaMax, spiritRatio, staminaRatio, mentalReaction: reaction, effectContributions, dodgeModifier, reactionModifier, hardControlPenalty, base, conditionFactor, reactionScale, effectiveSpirit };
   }
   // 精神力锁定（用户 2026-11-24「加强一点精神力锁定的作用」）：双方精神力之比的次方 MENTAL_LOCK_EXP（提议 0.6）、夹 MENTAL_LOCK_FLOOR～CAP（提议 0.25～2）。
   const pressureLock = (own, theirs) => clamp(Math.pow(own.effectiveSpirit / theirs.effectiveSpirit, MENTAL_LOCK_EXP), MENTAL_LOCK_FLOOR, MENTAL_LOCK_CAP);
@@ -90345,6 +90478,21 @@ function conditionSubject(condition = {}, actor = {}, target = {}, context = {})
     actionWindup,
     reactionWindupBudget,
     rangedActionMentalCost,
+    MENTAL_COGNITION_RATES,
+    MENTAL_ATTENTION_RATES,
+    MENTAL_REACTION_CURVE,
+    standardBattleResources,
+    activeMentalKinds,
+    activeMentalKind,
+    answerMentalKind,
+    answerMentalStep,
+    answerNthOf,
+    actionMentalCost,
+    projectedActionMental,
+    attentionMentalKind,
+    attentionMentalCost,
+    mentalReactionFactorAt,
+    mentalReactionFactor,
     declarationDamageClass,
     interceptWindupBudget,
     clashWindupBudget,
@@ -114750,6 +114898,11 @@ function conditionSubject(condition = {}, actor = {}, target = {}, context = {})
     if (nature && staminaMaximum > 0 && (!r20World || preview.actionStaminaEnabled(r20World))) {
       shares.vit += Math.max(0, Number(preview.actionStaminaCost(unit, nature, attacker)) || 0) / staminaMaximum;
     }
+    // 身心疲劳 M1：应对的认知费（BattlePreview actionMentalCost 的应对档，按这人本回合第几次应对加价；BattleRuntime payMentalCognition 同价）。
+    const mentalMaximum = preview.readResourceMax(unit, '精神力');
+    if (mentalMaximum > 0 && typeof preview.actionMentalCost === 'function' && (!r20World || preview.actionStaminaEnabled(r20World))) {
+      shares.men += Math.max(0, Number(preview.actionMentalCost(unit, declaration, { role: 'REACTION', nth: preview.answerNthOf(unit, r20World || {}) })) || 0) / mentalMaximum;
+    }
     // 资源低位砍体力 (BattlePreview applyLowResourceStaminaCut): paying it down past the line halves what 体力 is left, once a
     // battle for each — taken as the race takes 体力, off what the unit has left (the lesser of HP and 体力), in full. A
     // shadowed move pays it in its race; an answer is only priced, and at the resource price a 强攻系 at 14% 魂力 was taken
@@ -124340,6 +124493,9 @@ function conditionSubject(condition = {}, actor = {}, target = {}, context = {})
       });
       if (sideEffectLog) logs.push(sideEffectLog);
     });
+    // 身心疲劳 M1：警戒费在自然恢复之前结。
+    const attentionLog = settleMentalAttentionAtRoundEnd(unit, label, combatData);
+    if (attentionLog) logs.push(attentionLog);
     const recoveryLog = settleNaturalRecoveryAtRoundEnd(unit, label, combatData);
     if (recoveryLog) logs.push(recoveryLog);
     Object.values(unit.状态效果 || {}).forEach(condition => {
@@ -129267,6 +129423,35 @@ function conditionSubject(condition = {}, actor = {}, target = {}, context = {})
     });
   }
 
+  // 身心疲劳 M1：回合末警戒费（BattlePreview attentionMentalCost：出局 / 昏迷 0、冥想 0、整回合被硬控 0.5%、被 ≥ 2 个不同敌方单位出手指向 2%、
+  // 出过手或被指向 1.5%、其余 0.5%，先中先得；攥着蓄力另付维持 0.5%），按本回合簿记 roundActs。付不起扣到 0。记账来源 MENTAL_ATTENTION。
+  function settleMentalAttentionAtRoundEnd(unit = {}, label = '', combatData = {}) {
+    if (!unit || !previewRuntime.actionStaminaEnabled(combatData) || typeof previewRuntime.attentionMentalCost !== 'function') return '';
+    const acts = roundActsOf(combatData, unit);
+    const meditation = unit?.状态效果?.[previewRuntime.MEDITATION_KEY];
+    const facts = {
+      out: !previewRuntime.isBattleCapable(unit),
+      meditating: meditation?.__冥想 === true && meditation.__冥想中断 !== true,
+      controlled: acts.controlled === true && acts.acted !== true,
+      attackers: acts.by.length,
+      acted: acts.acted === true,
+      charging: !!(unit?.蓄力技能 && typeof unit.蓄力技能 === 'object'),
+    };
+    const requested = previewRuntime.attentionMentalCost(unit, facts);
+    if (!(requested > 0)) return '';
+    const before = persistentResourceValue(unit, 'men');
+    const after = writeCombatResource(unit, 'men', before - requested);
+    const applied = Math.max(0, before - after);
+    if (!(applied > 0)) return '';
+    const kind = previewRuntime.attentionMentalKind(facts);
+    writeRoundEndResourceEvent(combatData, unit, label, 'men', -applied, {
+      source: 'MENTAL_ATTENTION', stateName: '警戒', reasonCode: 'ROUND_END_MENTAL_ATTENTION', operation: 'PAY',
+      attentionKind: kind, attackers: facts.attackers, charging: facts.charging, requestedAmount: requested,
+      reasonText: `回合末警戒消耗精神力${facts.charging ? '（含攥着蓄力的维持）' : ''}`,
+    });
+    return `[警戒] ${label}回合末消耗 ${applied} 点精神力`;
+  }
+
   function settleNaturalRecoveryAtRoundEnd(unit = {}, label = '', combatData = {}, recordEvents = true) {
     const disabled = unit.__禁用本回合自然恢复 === true;
     if (unit.__禁用本回合自然恢复 !== undefined) delete unit.__禁用本回合自然恢复;
@@ -131986,19 +132171,38 @@ function conditionSubject(condition = {}, actor = {}, target = {}, context = {})
     return applied > 0 ? [writeStructuredResourceFact(combatData, actor, actor, action, actionEvent, 'sp', -applied, actionRole, 'PAY',
       { before, after, meta: { requestedAmount: requested, source: 'BASIC_SOUL_COST', basicKind: String(kind || '') } })] : [];
   }
+  // 身心疲劳 M1（BattlePreview actionMentalCost）：本回合簿记，按回合号自清——acted 出过手、by 出手指向它的不同敌方单位、controlled 主动机会被
+  // 控制吃掉、answers 本回合已执行的应对 / 反击次数。警戒费（settleMentalAttentionAtRoundEnd）与连续应对加价读它。
+  function roundActsOf(combatData = {}, unit = {}) {
+    const round = Number(combatData?.回合 || 0);
+    if (!unit.__battleRuntime || typeof unit.__battleRuntime !== 'object') unit.__battleRuntime = {};
+    let acts = unit.__battleRuntime.roundActs;
+    if (!acts || typeof acts !== 'object' || Number(acts.round) !== round) unit.__battleRuntime.roundActs = acts = { round, acted: false, controlled: false, answers: 0, by: [] };
+    return acts;
+  }
+  // 认知费（精神行为费）：付不起扣到 0、动作照常成立。ctx 同 actionMentalCost（kind 直接给档；role REACTION / COUNTER 按应对取档，
+  // 这里补上本回合第几次、执行了就记一次）。记账来源 MENTAL_COGNITION。
+  function payMentalCognition({ combatData, actor, declaration = {}, ctx = {}, action, actionEvent, actionRole }) {
+    if (!actor || !previewRuntime.actionStaminaEnabled(combatData) || typeof previewRuntime.actionMentalCost !== 'function') return [];
+    const role = String(ctx?.role || '').trim().toUpperCase();
+    const answer = !ctx?.kind && (role === 'REACTION' || role === 'COUNTER') ? previewRuntime.answerMentalKind(declaration, ctx) : '';
+    const acts = answer ? roundActsOf(combatData, actor) : null;
+    const nth = acts ? acts.answers + 1 : 1;
+    if (acts) acts.answers = nth;
+    const requested = previewRuntime.actionMentalCost(actor, declaration, { ...ctx, ...(acts ? { nth } : {}) });
+    if (!(requested > 0)) return [];
+    const before = persistentResourceValue(actor, 'men');
+    const after = writeCombatResource(actor, 'men', before - requested);
+    const applied = Math.max(0, before - after);
+    if (!(applied > 0)) return [];
+    return [writeStructuredResourceFact(combatData, actor, actor, action, actionEvent, 'men', -applied, actionRole, 'PAY',
+      { before, after, meta: { requestedAmount: requested, source: 'MENTAL_COGNITION', mentalKind: ctx?.kind || answer || previewRuntime.activeMentalKind?.(declaration) || 'ACTIVE', ...(acts ? { answerNth: nth } : {}) } })].filter(Boolean);
+  }
   function payActionStamina({ combatData, actor, nature, opponent = null, action, actionEvent, actionRole, actorControl = 'AI', factor = 1 }) {
     if (!previewRuntime.actionStaminaEnabled(combatData)) return [];
     const requested = previewRuntime.actionStaminaCost(actor, nature, opponent) * Math.max(0, Number(factor) || 1);
-    // 近身与远程: a ranged strike also pays 精神力 (BattlePreview rangedActionMentalCost), as far as the unit has it.
+    // 身心疲劳 M1 起远程的精神力并进认知费（payMentalCognition，各调用处按动作给档），这里只付体力。
     const mentalFacts = [];
-    if ((nature === 'ATTACK_RANGED' || nature === 'BASIC_RANGED') && typeof previewRuntime.rangedActionMentalCost === 'function') {
-      const mentalRequested = previewRuntime.rangedActionMentalCost(actor) * Math.max(0, Number(factor) || 1);
-      const mentalBefore = persistentResourceValue(actor, 'men');
-      const mentalAfter = mentalRequested > 0 ? writeCombatResource(actor, 'men', mentalBefore - mentalRequested) : mentalBefore;
-      const mentalApplied = Math.max(0, mentalBefore - mentalAfter);
-      if (mentalApplied > 0) mentalFacts.push(writeStructuredResourceFact(combatData, actor, actor, action, actionEvent, 'men', -mentalApplied, actionRole, 'PAY',
-        { before: mentalBefore, after: mentalAfter, meta: { requestedAmount: mentalRequested, source: 'ACTION_RANGED_MENTAL', staminaNature: nature } }));
-    }
     if (!(requested > 0)) return mentalFacts;
     const before = persistentResourceValue(actor, 'vit');
     const after = writeCombatResource(actor, 'vit', before - requested);
@@ -134694,10 +134898,27 @@ function conditionSubject(condition = {}, actor = {}, target = {}, context = {})
       const staminaFactor = actionRole === 'COUNTER' && ['BASIC_ATTACK', 'RELEASE_SKILL'].includes(String(actionKind || '').trim().toUpperCase())
         ? previewRuntime.declarationStaminaFactor(declaration) : 1;
       if (staminaNature) facts.push(...payActionStamina({ combatData, actor, nature: staminaNature, opponent, action, actionEvent, actionRole, actorControl, factor: staminaFactor }));
+      // 身心疲劳 M1：认知费——主动 / 协助按招的性质；应对出招按应对方式（对轰、抢先、合力对轰读 actionEvent.meta.engagementMode，援护读
+      // context.mentalIntercept；复合应对只收这一份）；反击按反击档。应对与反击按本回合第几次加价。
+      const roleKey = String(actionRole || '').trim().toUpperCase();
+      const mentalCtx = roleKey === 'REACTION' ? { role: 'REACTION', engagementMode: String(actionEvent?.meta?.engagementMode || ''), intercept: context.mentalIntercept === true }
+        : roleKey === 'COUNTER' ? { role: 'COUNTER' } : {};
+      facts.push(...payMentalCognition({ combatData, actor, declaration: { ...declaration, actionKind }, ctx: mentalCtx, action, actionEvent, actionRole }));
+      // 警戒费的本回合事实：出过手（主动里只算收认知费的那些——让过、冥想、换装、物品不算），以及被哪些敌方单位出手指向。
+      if (roleKey !== 'ACTIVE' || previewRuntime.activeMentalKinds?.({ ...declaration, actionKind })?.length > 0) roundActsOf(combatData, actor).acted = true;
+      const actorSideKey = inferUnitSide(combatData, actor), actorKey = String(previewRuntime.unitId(actor) || '');
+      for (const targetId of Array.isArray(declaration?.targetIds) ? declaration.targetIds : []) {
+        const target = listCombatUnits(combatData).find(unit => isUnitIdentityMatch(unit, targetId));
+        if (!target || target === actor || !actorSideKey || inferUnitSide(combatData, target) === actorSideKey) continue;
+        const acts = roundActsOf(combatData, target);
+        if (actorKey && !acts.by.includes(actorKey)) acts.by.push(actorKey);
+      }
       if (context.__basicSoul === true) facts.push(...payBasicSoul({ combatData, actor, kind: String(actionKind).toUpperCase(), action, actionEvent, actionRole }));
       // 两档距离（T25）：突进那一段路另付体力（BattlePreview advanceStaminaCost，闪避同价）；绕后（T30）的绕路再付一份。
       const moveShares = staminaNature ? previewRuntime.advanceStaminaShares(declaration) : 0;
       for (let share = 0; share < moveShares; share += 1) facts.push(...payActionStamina({ combatData, actor, nature: 'EVADE', opponent: null, action, actionEvent, actionRole, actorControl, factor: 1 }));
+      // 身心疲劳 M1：突进那段路每段另付认知费（ADVANCE）。
+      for (let share = 0; share < moveShares; share += 1) facts.push(...payMentalCognition({ combatData, actor, declaration, ctx: { kind: 'ADVANCE' }, action, actionEvent, actionRole }));
       // 虚招（T32）：作势那一下的体力（BattlePreview advanceStaminaCost 同价）。
       if (staminaNature && declaration?.feintStrike) facts.push(...payActionStamina({ combatData, actor, nature: previewRuntime.declarationDamageClass?.(declaration) === 'RANGED' ? 'ATTACK_RANGED' : 'ATTACK',
         opponent: null, action, actionEvent, actionRole, actorControl, factor: Number(previewRuntime.FEINT_STRIKE_STAMINA) || 0.5 }));
@@ -134718,6 +134939,8 @@ function conditionSubject(condition = {}, actor = {}, target = {}, context = {})
       if (actionRole === 'ACTIVE' && declaration?.summonCommand) {
         const commandFact = applySummonCommand(combatData, actor, declaration.summonCommand, { actorControl, actionId: actionEvent.actionId, chainNodeId: actionEvent.chainNodeId });
         if (commandFact) facts.push(commandFact);
+        // 身心疲劳 M1：改召唤物指令，主人付 0.5%（指令真改了才付）。
+        if (commandFact) facts.push(...payMentalCognition({ combatData, actor, declaration, ctx: { kind: 'SUMMON_COMMAND' }, action, actionEvent, actionRole }));
       }
       if (actionRole === 'ACTIVE') {
         sweepFallenGuards(combatData);
@@ -137571,6 +137794,9 @@ function conditionSubject(condition = {}, actor = {}, target = {}, context = {})
       facts.push(feintEvent);
       if (fooled && target && previewRuntime.isBattleCapable(target)) facts.push(...payActionStamina({ combatData, actor: target, nature: 'DEFEND', opponent: actor,
         action: { actionName: '被虚招晃出的应对', actionKind: 'DEFEND' }, actionEvent: feintEvent, actionRole: 'REACTION' }));
+      // 身心疲劳 M1：晃出来的那一下按防御档付认知费，算一次应对。
+      if (fooled && target && previewRuntime.isBattleCapable(target)) facts.push(...payMentalCognition({ combatData, actor: target, declaration: { actionKind: 'DEFEND' },
+        ctx: { role: 'REACTION' }, action: { actionName: '被虚招晃出的应对', actionKind: 'DEFEND' }, actionEvent: feintEvent, actionRole: 'REACTION' }));
     }
     // 交战关系（缠斗，用户 11-21）：主动出手打别人、打的目标里没有自己的缠斗对手，每个不安全的对手追击一下——撤离对追击判定
     // （BattlePreview estimateWithdrawal），追上了白挨对手一下普攻，部分追上挨半下；对手被硬控或正在蓄力不追（disengageIsSafe）。
@@ -138077,6 +138303,8 @@ function conditionSubject(condition = {}, actor = {}, target = {}, context = {})
 
   function consumeStructuredControlActiveBudget(combatData = {}, unit = {}, node = {}) {
     if (normalizeActionRole(node?.actionRole) !== 'ACTIVE') return;
+    // 身心疲劳 M1：主动机会被控制吃掉，警戒费按「整回合被硬控」那档（本回合没出过手时，settleMentalAttentionAtRoundEnd）。
+    if (unit && typeof unit === 'object') roundActsOf(combatData, unit).controlled = true;
     const states = unit?.状态效果 && typeof unit.状态效果 === 'object'
       ? unit.状态效果
       : {};
@@ -139073,6 +139301,8 @@ function conditionSubject(condition = {}, actor = {}, target = {}, context = {})
       reactionNodeId: parentActionEvent.chainNodeId || '',
     });
     actionContext.actionEvent.meta.engagementMode = mode;
+    // 身心疲劳 M1：援护者迎上去对轰，认知费按援护与对轰取高（executeStructuredDeclaration 读）。
+    actionContext.mentalIntercept = input?.intercept === true;
     const settlement = executeStructuredDeclaration({
       combatData, declaration, actionContext,
       // 接战链 阶段二补充: an even clash's shock is the answer's damage on the attacker only (shockOnlyTargetId).
@@ -139343,6 +139573,11 @@ function conditionSubject(condition = {}, actor = {}, target = {}, context = {})
       const retreat = declaration?.retreat === true && !preparedDefense;
       // A prepared stance was paid for when it was taken; a reaction pays for itself (R07).
       if (!preparedDefense) payActionStamina({ combatData, actor: reactor, nature: 'EVADE', opponent: sourceActor, action: { actionName: retreat ? '后撤闪避' : '闪避', actionKind }, actionEvent: event, actionRole: 'REACTION', factor: retreat ? 2 : 1 });
+      // 身心疲劳 M1：闪避档认知费（援护按援护档取高），后撤闪避另付后撤那段路。主动摆好的架势在摆的时候付过，这里不付、不计次数。
+      if (!preparedDefense) {
+        payMentalCognition({ combatData, actor: reactor, declaration, ctx: { role: 'REACTION', intercept: input?.intercept === true }, action: { actionName: retreat ? '后撤闪避' : '闪避', actionKind }, actionEvent: event, actionRole: 'REACTION' });
+        if (retreat) payMentalCognition({ combatData, actor: reactor, declaration, ctx: { kind: 'RETREAT' }, action: { actionName: '后撤闪避', actionKind }, actionEvent: event, actionRole: 'REACTION' });
+      }
       if (!preparedDefense && previewRuntime.basicSoulReady?.(reactor, 'EVADE') === true) payBasicSoul({ combatData, actor: reactor, kind: 'EVADE', action: { actionName: retreat ? '后撤闪避' : '闪避', actionKind }, actionEvent: event, actionRole: 'REACTION' });
       if (retreat && evaded) {
         // 在前排：退到后排；在后排：闪开后不被突进的一击带到前排（下面突进结算跳过带 retreatEvaded 的目标）。
@@ -139375,6 +139610,7 @@ function conditionSubject(condition = {}, actor = {}, target = {}, context = {})
         meta: { ...reactionMeta, humanShield: true, shieldId, shieldName: previewRuntime.unitName(shieldUnit), damageMultiplier: 0 },
       });
       payActionStamina({ combatData, actor: reactor, nature: 'DEFEND', opponent: sourceActor, action: { actionName: '人盾', actionKind }, actionEvent: event, actionRole: 'REACTION' });
+      payMentalCognition({ combatData, actor: reactor, declaration: { actionKind: 'DEFEND' }, ctx: { role: 'REACTION', intercept: input?.intercept === true }, action: { actionName: '人盾', actionKind }, actionEvent: event, actionRole: 'REACTION' });
       return { actionKind, event, evaded: false, damageMultiplier: 1, opensCounterCheck: false, humanShield: { unitId: shieldId } };
     }
     if (actionKind === 'DEFEND' || actionKind === 'GUARD') {
@@ -139405,6 +139641,9 @@ function conditionSubject(condition = {}, actor = {}, target = {}, context = {})
           ...(deflect ? { deflect: true, deflected: deflect.deflected, strengthRatio: deflect.ratio, deflectFailed: deflect.failed, unbalance: deflect.unbalance, ...(deflect.art ? { deflectArt: '控鹤擒龙' } : {}) } : {}) },
       });
       if (!preparedDefense) payActionStamina({ combatData, actor: reactor, nature: 'DEFEND', opponent: sourceActor, action: { actionName: deflect ? '卸力' : actionKind === 'GUARD' ? '护卫' : '防御', actionKind }, actionEvent: event, actionRole: 'REACTION' });
+      // 身心疲劳 M1：防御 0.8 / 卸力 1.2 / 护卫按援护 1.2（援护挡到队友前面的同取高）。
+      if (!preparedDefense) payMentalCognition({ combatData, actor: reactor, declaration: { ...declaration, actionKind, ...(deflect ? { deflect: true } : {}) }, ctx: { role: 'REACTION', intercept: input?.intercept === true },
+        action: { actionName: deflect ? '卸力' : actionKind === 'GUARD' ? '护卫' : '防御', actionKind }, actionEvent: event, actionRole: 'REACTION' });
       if (!preparedDefense && previewRuntime.basicSoulReady?.(reactor, 'DEFEND') === true) payBasicSoul({ combatData, actor: reactor, kind: 'DEFEND', action: { actionName: deflect ? '卸力' : actionKind === 'GUARD' ? '护卫' : '防御', actionKind }, actionEvent: event, actionRole: 'REACTION' });
       return {
         actionKind,
@@ -139434,6 +139673,7 @@ function conditionSubject(condition = {}, actor = {}, target = {}, context = {})
       parentNodeId: parentActionEvent.chainNodeId || '',
       reactionNodeId: parentActionEvent.chainNodeId || '',
     });
+    actionContext.mentalIntercept = input?.intercept === true;
     // input.chaseScale（追上去打）：0 = 没追上、打空（体力和消耗照付），0.5 = 只追到一半。
     const settlement = executeStructuredDeclaration({ combatData, declaration, actionContext,
       ...(Number.isFinite(input?.chaseScale) ? (input.chaseScale > 0 ? { damageScale: input.chaseScale } : { voidEffects: true }) : {}) });
@@ -143193,6 +143433,7 @@ function conditionSubject(condition = {}, actor = {}, target = {}, context = {})
                   });
                   answerContext.actionEvent.meta.engagementMode = 'CLASH';
                   answerContext.actionEvent.meta.pulledBack = true;
+                  answerContext.mentalIntercept = node?.state?.intercept === true;
                   executeStructuredDeclaration({ combatData, declaration: reactionDeclaration, actionContext: answerContext, voidEffects: true });
                   // 改向（方案 §4）：场上还有别的敌人可打，就把这一招转过去，前摇照走、消耗照付（结算时）；新目标只剩余下的前摇来应对，
                   // 再迎上来也只收不再改（retargeted）。
@@ -144362,6 +144603,10 @@ function conditionSubject(condition = {}, actor = {}, target = {}, context = {})
                 sourceActionId: chargeStart.actionId || chargeStart.eventId || '',
                 sourceNodeId: chargeStart.chainNodeId || '',
               };
+              // 身心疲劳 M1：起蓄付 1% 认知费（技能消耗仍是放出时才扣）；攥着的每回合末另付维持（settleMentalAttentionAtRoundEnd）。
+              payMentalCognition({ combatData, actor, declaration, ctx: { kind: 'CHARGE_START' }, action: { actionName, actionKind: 'RELEASE_SKILL', actorControl: node?.actorControl || 'AI' },
+                actionEvent: chargeStart, actionRole: String(node?.actionRole || 'ACTIVE') });
+              roundActsOf(combatData, actor).acted = true;
               if (chargeFusion?.required) {
                 actor.蓄力技能.fusionKey = chargeFusion.fusionKey;
                 actor.蓄力技能.fusionPartnerIds = [...chargeFusion.partnerIds];
