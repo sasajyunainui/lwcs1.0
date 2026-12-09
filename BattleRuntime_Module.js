@@ -13859,8 +13859,7 @@
             const whole = totalDamage * reactionDamageMultiplier;
             const why = previewRuntime.damageNegligible(whole, previewRuntime.readHpMax(target)) ? 'NEGLIGIBLE'
               : shieldPassedHere > 0 ? '' : shieldTookHere > 0 ? 'SHIELD' : previewRuntime.damageStopped(whole, actor, target, effect);
-            if (why) unpenetratedTargetIds.set(previewRuntime.unitId(target), why);
-            else unpenetratedTargetIds.delete(previewRuntime.unitId(target));
+            previewRuntime.notePierce(unpenetratedTargetIds, previewRuntime.unitId(target), why);
           }
           if (isPrimaryEffect) {
             const targetId = previewRuntime.unitId(target);

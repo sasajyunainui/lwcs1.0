@@ -8418,11 +8418,19 @@
     return lead ? damageStopped(calculateBaseDamage(lead, actor, target, null, { resourceDriveEnabled: lead.基础动作 !== '普攻', ...options }), actor, target, lead) : '';
   }
   // 预演投影里记「这一招没破他防的目标」（unpenetrated：这一招的 目标→原因，不以伤害为主的招传 null）。
+  // 整招口径（用户 12-08「没破防时不挂」）：有一段伤害打穿过，后面哪段抹零 / 被盾挡下都不改回没破防（原先后一段盖掉前一段）
+  function notePierce(unpenetrated, id, why) {
+    const pierced = (unpenetrated.pierced ||= new Set());
+    if (!why) {
+      pierced.add(id);
+      unpenetrated.delete(id);
+    } else if (!pierced.has(id)) unpenetrated.set(id, why);
+  }
+
   function noteUnpenetrated(unpenetrated, actor, target, effect, amount) {
     if (!unpenetrated || unitId(target) === unitId(actor) || effectTargetsAllies(effect)) return;
     const why = damageStopped(amount, actor, target, effect);
-    if (why) unpenetrated.set(unitId(target), why);
-    else unpenetrated.delete(unitId(target));
+    notePierce(unpenetrated, unitId(target), why);
   }
 
   function hasDamageRevival(unit = {}, newAction = false) {
@@ -28730,6 +28738,7 @@ function conditionSubject(condition = {}, actor = {}, target = {}, context = {})
     attackUnpenetrated,
     damageStopped,
     effectStoppedUnpenetrated,
+    notePierce,
     normalizeEffectProbability,
     estimateHitProbabilityAttribution,
     effectTargetsAllies,
