@@ -9395,9 +9395,10 @@
     return [writeStructuredResourceFact(combatData, actor, actor, action, actionEvent, 'men', -applied, actionRole, 'PAY',
       { before, after, meta: { requestedAmount: requested, source: 'MENTAL_COGNITION', mentalKind: ctx?.kind || answer || previewRuntime.activeMentalKind?.(declaration) || 'ACTIVE', ...(acts ? { answerNth: nth } : {}) } })].filter(Boolean);
   }
-  function payActionStamina({ combatData, actor, nature, opponent = null, action, actionEvent, actionRole, actorControl = 'AI', factor = 1 }) {
+  // kind：身心疲劳 M2 的特殊档（BattlePreview staminaKindOf：卸力 DEFLECT、赶路 MOVE、换血 TRADE、抢先 PREEMPT、对轰 CLASH / JOINT_CLASH），空 = 按性质乘。
+  function payActionStamina({ combatData, actor, nature, opponent = null, action, actionEvent, actionRole, actorControl = 'AI', factor = 1, kind = '' }) {
     if (!previewRuntime.actionStaminaEnabled(combatData)) return [];
-    const requested = previewRuntime.actionStaminaCost(actor, nature, opponent) * Math.max(0, Number(factor) || 1);
+    const requested = previewRuntime.actionStaminaCost(actor, nature, opponent, { kind }) * Math.max(0, Number(factor) || 1);
     // 身心疲劳 M1 起远程的精神力并进认知费（payMentalCognition，各调用处按动作给档），这里只付体力。
     const mentalFacts = [];
     if (!(requested > 0)) return mentalFacts;
@@ -9408,7 +9409,7 @@
     return [
       ...mentalFacts,
       writeStructuredResourceFact(combatData, actor, actor, action, actionEvent, 'vit', -applied, actionRole, 'PAY',
-        { before, after, meta: { requestedAmount: requested, source: 'ACTION_STAMINA', staminaNature: nature, ...(factor !== 1 ? { staminaFactor: factor } : {}) } }),
+        { before, after, meta: { requestedAmount: requested, source: 'ACTION_STAMINA', staminaNature: nature, ...(kind ? { staminaKind: kind } : {}), ...(factor !== 1 ? { staminaFactor: factor } : {}) } }),
       writeLedgerEvent(combatData, {
         eventKind: 'action_cost',
         round: Number(combatData?.回合 || 0),
@@ -12094,7 +12095,9 @@
       // A strike back pays its exchange's price factor (stamped on the declaration when it was declared).
       const staminaFactor = actionRole === 'COUNTER' && ['BASIC_ATTACK', 'RELEASE_SKILL'].includes(String(actionKind || '').trim().toUpperCase())
         ? previewRuntime.declarationStaminaFactor(declaration) : 1;
-      if (staminaNature) facts.push(...payActionStamina({ combatData, actor, nature: staminaNature, opponent, action, actionEvent, actionRole, actorControl, factor: staminaFactor }));
+      // 身心疲劳 M2：特殊档——前压 / 后撤赶路、卸力、应对出招的换血 / 抢先 / 对轰 / 合力对轰（BattlePreview staminaKindOf）。
+      const staminaKind = previewRuntime.staminaKindOf?.({ ...declaration, actionKind }, { role: String(actionRole || '').trim().toUpperCase(), engagementMode: String(actionEvent?.meta?.engagementMode || '') }) || '';
+      if (staminaNature) facts.push(...payActionStamina({ combatData, actor, nature: staminaNature, opponent, action, actionEvent, actionRole, actorControl, factor: staminaFactor, kind: staminaKind }));
       // 身心疲劳 M1：认知费——主动 / 协助按招的性质；应对出招按应对方式（对轰、抢先、合力对轰读 actionEvent.meta.engagementMode，援护读
       // context.mentalIntercept；复合应对只收这一份）；反击按反击档。应对与反击按本回合第几次加价。
       const roleKey = String(actionRole || '').trim().toUpperCase();
@@ -12113,7 +12116,7 @@
       if (context.__basicSoul === true) facts.push(...payBasicSoul({ combatData, actor, kind: String(actionKind).toUpperCase(), action, actionEvent, actionRole }));
       // 两档距离（T25）：突进那一段路另付体力（BattlePreview advanceStaminaCost，闪避同价）；绕后（T30）的绕路再付一份。
       const moveShares = staminaNature ? previewRuntime.advanceStaminaShares(declaration) : 0;
-      for (let share = 0; share < moveShares; share += 1) facts.push(...payActionStamina({ combatData, actor, nature: 'EVADE', opponent: null, action, actionEvent, actionRole, actorControl, factor: 1 }));
+      for (let share = 0; share < moveShares; share += 1) facts.push(...payActionStamina({ combatData, actor, nature: 'EVADE', opponent: null, action, actionEvent, actionRole, actorControl, factor: 1, kind: 'MOVE' }));
       // 身心疲劳 M1：突进那段路每段另付认知费（ADVANCE）。
       for (let share = 0; share < moveShares; share += 1) facts.push(...payMentalCognition({ combatData, actor, declaration, ctx: { kind: 'ADVANCE' }, action, actionEvent, actionRole }));
       // 虚招（T32）：作势那一下的体力（BattlePreview advanceStaminaCost 同价）。
@@ -16769,7 +16772,9 @@
       // 多付一份移动体力（同主动后撤，闪避同价），这一下不接反击。闪不开照常挨打、不退。
       const retreat = declaration?.retreat === true && !preparedDefense;
       // A prepared stance was paid for when it was taken; a reaction pays for itself (R07).
-      if (!preparedDefense) payActionStamina({ combatData, actor: reactor, nature: 'EVADE', opponent: sourceActor, action: { actionName: retreat ? '后撤闪避' : '闪避', actionKind }, actionEvent: event, actionRole: 'REACTION', factor: retreat ? 2 : 1 });
+      // 身心疲劳 M2：后撤闪避 = 一份闪避（乘对手比值）+ 一段后撤（MOVE，不乘比值）；原先整份 ×2。
+      if (!preparedDefense) payActionStamina({ combatData, actor: reactor, nature: 'EVADE', opponent: sourceActor, action: { actionName: retreat ? '后撤闪避' : '闪避', actionKind }, actionEvent: event, actionRole: 'REACTION' });
+      if (!preparedDefense && retreat) payActionStamina({ combatData, actor: reactor, nature: 'EVADE', opponent: null, action: { actionName: '后撤闪避', actionKind }, actionEvent: event, actionRole: 'REACTION', kind: 'MOVE' });
       // 身心疲劳 M1：闪避档认知费（援护按援护档取高），后撤闪避另付后撤那段路。主动摆好的架势在摆的时候付过，这里不付、不计次数。
       if (!preparedDefense) {
         payMentalCognition({ combatData, actor: reactor, declaration, ctx: { role: 'REACTION', intercept: input?.intercept === true }, action: { actionName: retreat ? '后撤闪避' : '闪避', actionKind }, actionEvent: event, actionRole: 'REACTION' });
@@ -16837,7 +16842,7 @@
           ...(baitTaken ? { baitConsumed: true, baitTaken: true } : {}),
           ...(deflect ? { deflect: true, deflected: deflect.deflected, strengthRatio: deflect.ratio, deflectFailed: deflect.failed, unbalance: deflect.unbalance, ...(deflect.art ? { deflectArt: '控鹤擒龙' } : {}) } : {}) },
       });
-      if (!preparedDefense) payActionStamina({ combatData, actor: reactor, nature: 'DEFEND', opponent: sourceActor, action: { actionName: deflect ? '卸力' : actionKind === 'GUARD' ? '护卫' : '防御', actionKind }, actionEvent: event, actionRole: 'REACTION' });
+      if (!preparedDefense) payActionStamina({ combatData, actor: reactor, nature: 'DEFEND', opponent: sourceActor, action: { actionName: deflect ? '卸力' : actionKind === 'GUARD' ? '护卫' : '防御', actionKind }, actionEvent: event, actionRole: 'REACTION', kind: deflect ? 'DEFLECT' : '' });
       // 身心疲劳 M1：防御 0.8 / 卸力 1.2 / 护卫按援护 1.2（援护挡到队友前面的同取高）。
       if (!preparedDefense) payMentalCognition({ combatData, actor: reactor, declaration: { ...declaration, actionKind, ...(deflect ? { deflect: true } : {}) }, ctx: { role: 'REACTION', intercept: input?.intercept === true },
         action: { actionName: deflect ? '卸力' : actionKind === 'GUARD' ? '护卫' : '防御', actionKind }, actionEvent: event, actionRole: 'REACTION' });

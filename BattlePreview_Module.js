@@ -2051,6 +2051,25 @@
     ['EVADE', ACTION_STAMINA_BASE_RATES.DEFEND * ACTION_STAMINA_SCALE * 2],
   ]));
   const ACTION_STAMINA_RATIO_CAP = 4;
+  // 身心疲劳 V1.0 M2（用户 12-09 夜定稿，第二份系数表）：在上面的现行费率上再乘——近身（ATTACK、BASIC）×1.8、远程（ATTACK_RANGED、BASIC_RANGED）×1.5、
+  // 防御 ×1.5、闪避 ×1.7、辅助类（SKILL_DEFEND / SKILL_EVADE / OTHER）×1.3；拆出来另乘的（ACTION_STAMINA_KIND_MULT，按 staminaKindOf）：卸力 ×1.4
+  // （原先和防御同价）、前压 / 后撤 / 突进那段路 / 后撤闪避多出的那段 ×1.8（原先和闪避同价，MOVE 按闪避的费率、不乘对手比值）、换血与抢先按出手那招的价
+  // ×1.8、对轰与合力对轰 ×1.7（不再叠近身 / 远程那一份）。对手属性比、受伤扣体力、反击递增不动。
+  const ACTION_STAMINA_FATIGUE_MULT = Object.freeze({ ATTACK: 1.8, BASIC: 1.8, ATTACK_RANGED: 1.5, BASIC_RANGED: 1.5, DEFEND: 1.5, EVADE: 1.7, SKILL_DEFEND: 1.3, SKILL_EVADE: 1.3, OTHER: 1.3 });
+  const ACTION_STAMINA_KIND_MULT = Object.freeze({ DEFLECT: 1.4, MOVE: 1.8, TRADE: 1.8, PREEMPT: 1.8, CLASH: 1.7, JOINT_CLASH: 1.7 });
+  function actionStaminaMult(nature = '', kind = '') {
+    return Number(ACTION_STAMINA_KIND_MULT[kind]) || Number(ACTION_STAMINA_FATIGUE_MULT[nature]) || 1;
+  }
+  // 一次动作体力另乘的那一档：前压 / 后撤（换装动作卡）= MOVE；防御带卸力 = DEFLECT；应对出招（ctx.role REACTION）按应对方式——换血 TRADE、
+  // 抢先 PREEMPT、对轰 CLASH、合力对轰 JOINT_CLASH（BattleRuntime 从 actionEvent.meta.engagementMode 给 ctx.engagementMode）；其余空 = 按性质乘。
+  function staminaKindOf(declaration = {}, ctx = {}) {
+    const kind = String(declaration?.actionKind || '').trim().toUpperCase();
+    if (kind === 'EQUIP' && /^(前压|后撤)$/.test(String(declaration?.releaseSlot || ''))) return 'MOVE';
+    if (kind === 'DEFEND' && declaration?.deflect === true) return 'DEFLECT';
+    if (String(ctx?.role || '').trim().toUpperCase() !== 'REACTION' || !['BASIC_ATTACK', 'RELEASE_SKILL'].includes(kind)) return '';
+    const answer = answerMentalKind(declaration, ctx);
+    return Object.hasOwn(ACTION_STAMINA_KIND_MULT, answer) ? answer : '';
+  }
   // 基础动作带魂力（用户 11-25「都要加一个基础魂力消耗……有魂力时用的普攻，防御，会比没魂力时强很多」「普攻和闪避加强吧，普攻就按之前说的，
   // 第一魂技的一半。防御就和现在一样，没魂力时降低」「闪避消耗的魂力定为普攻和防御的一半」；魂力够就自动带，省不省着用由推演层决定）：
   // 普攻、防御每次扣 BASIC_SOUL_COST_SHARE × 第一魂技标准消耗（11 级基础魂力上限的 50%）＋ BASIC_SOUL_MAX_SHARE × 魂力上限，闪避减半；
@@ -3147,15 +3166,26 @@
       : { attacker: Object.freeze({ lo: attackerLimit }), reactor: Object.freeze({ hi: reactorLimit }) });
   }
 
-  function actionStaminaCost(actor = {}, nature = '', opponent = null) {
+  // ctx.kind：staminaKindOf 的特殊档（身心疲劳 M2 倍率）；MOVE 是赶路，不乘对手比值。
+  function actionStaminaCost(actor = {}, nature = '', opponent = null, ctx = null) {
     const rate = ACTION_STAMINA_RATES[nature];
     if (!rate) return 0;
     const maximum = staminaBenchmark(actor);
     if (!(maximum > 0)) return 0;
-    const ratioKey = { DEFEND: ['str', 'def'], EVADE: ['agi', 'agi'] }[nature];
+    const kind = String(ctx?.kind || '');
+    const ratioKey = kind === 'MOVE' ? null : { DEFEND: ['str', 'def'], EVADE: ['agi', 'agi'] }[nature];
     const ratio = opponent && ratioKey
       ? Math.min(ACTION_STAMINA_RATIO_CAP, battlePanelStat(opponent, ratioKey[0]) / battlePanelStat(actor, ratioKey[1])) : 1;
-    return Math.max(0, maximum * rate * ratio);
+    return Math.max(0, maximum * rate * ratio * actionStaminaMult(nature, kind));
+  }
+  // 一次正式动作的体力（BattleRuntime 分几笔付的合计）：按性质 × 特殊档；反击带递增系数（staminaFactor）；后撤闪避 = 一份闪避 + 一段后撤（MOVE，
+  // 原先整份 ×2）；突进那段路、绕后、虚招作势另加（advanceStaminaCost）。ctx.role 给应对出招的档。
+  function declarationStaminaCost(actor = {}, declaration = {}, opponent = null, ctx = {}) {
+    const nature = actionStaminaNature(declaration);
+    if (!nature) return 0;
+    const retreat = nature === 'EVADE' && declaration?.retreat === true;
+    return actionStaminaCost(actor, nature, opponent, { kind: staminaKindOf(declaration, ctx) }) * (retreat ? 1 : declarationStaminaFactor(declaration)) +
+      (retreat ? actionStaminaCost(actor, 'EVADE', null, { kind: 'MOVE' }) : 0) + advanceStaminaCost(actor, declaration);
   }
 
   // The stamina a formal action would pay in preview (same price as the runtime's payActionStamina), with the first
@@ -3170,7 +3200,7 @@
     const opponent = (Array.isArray(declaration?.targetIds) ? declaration.targetIds : [])
       .map(id => readUnit(String(id || '').trim()))
       .find(unit => unit && sideOf(worldSnapshot, unit) && sideOf(worldSnapshot, unit) !== actorSide) || null;
-    const amount = actionStaminaCost(actor, nature, opponent) * declarationStaminaFactor(declaration) + advanceStaminaCost(actor, declaration);
+    const amount = declarationStaminaCost(actor, declaration, opponent);
     return amount > 0 || mental > 0 ? { nature, amount, mental } : null;
   }
   // 身心疲劳 M1：一次正式行动的认知费（BattleRuntime payMentalCognition 同价），推演与估值一并扣——反击（带 staminaFactor 的普攻 / 魂技，
@@ -3183,9 +3213,9 @@
       (declaration?.summonCommand ? actionMentalCost(actor, declaration, { kind: 'SUMMON_COMMAND' }) : 0);
   }
 
-  // 两档距离（T25）：突进的那一段路另付一份闪避同价的体力（出手本身的体力照付）。
+  // 两档距离（T25）：突进的那一段路另付一份闪避同价的体力（出手本身的体力照付）。身心疲劳 M2：赶路按 MOVE 档（闪避的费率 ×1.8）。
   function advanceStaminaCost(actor = {}, declaration = {}) {
-    return advanceStaminaShares(declaration) * actionStaminaCost(actor, 'EVADE', null) +
+    return advanceStaminaShares(declaration) * actionStaminaCost(actor, 'EVADE', null, { kind: 'MOVE' }) +
       // 虚招（T32）：作势那一下的体力。
       (declaration?.feintStrike ? FEINT_STRIKE_STAMINA * actionStaminaCost(actor, declarationIsRanged(declaration) ? 'ATTACK_RANGED' : 'ATTACK', null) : 0);
   }
@@ -28802,6 +28832,11 @@ function conditionSubject(condition = {}, actor = {}, target = {}, context = {})
     battlePanelStat,
     actionStaminaEnabled,
     actionStaminaNature,
+    ACTION_STAMINA_FATIGUE_MULT,
+    ACTION_STAMINA_KIND_MULT,
+    actionStaminaMult,
+    staminaKindOf,
+    declarationStaminaCost,
     attackOpeningOf,
     attackOpeningStrength,
     setAttackOpening,

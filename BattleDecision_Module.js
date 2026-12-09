@@ -6407,7 +6407,9 @@
         (Array.isArray(declaration.targetIds) ? declaration.targetIds : [])
           .map(id => findUnitInWorld(worldSnapshot, id))
           .find(unit => unit && preview.sideOf(worldSnapshot, unit) && preview.sideOf(worldSnapshot, unit) !== actorSide) || null;
-      const price = preview.actionStaminaCost(actor, nature, opponent) * preview.declarationStaminaFactor(declaration) + (preview.advanceStaminaCost?.(actor, declaration) || 0);
+      // 身心疲劳 M2：同 BattlePreview declarationStaminaCost（卸力、赶路、后撤闪避、应对出招的换血 / 抢先 / 对轰各按自己的档）。
+      const price = preview.declarationStaminaCost ? preview.declarationStaminaCost(actor, declaration, opponent, { role })
+        : preview.actionStaminaCost(actor, nature, opponent) * preview.declarationStaminaFactor(declaration) + (preview.advanceStaminaCost?.(actor, declaration) || 0);
       // A skill's own declared 体力 fee is paid first; the action's stamina comes on top of it.
       const declaredRaw = declaration?.resourceCosts?.体力;
       const declaredPlan = declaredRaw === undefined ? null : preview.assessResourcePayment([actor], { 体力: declaredRaw });
@@ -16031,7 +16033,7 @@
     }
     const nature = preview.actionStaminaNature(declaration), staminaMaximum = preview.readResourceMax(unit, '体力');
     if (nature && staminaMaximum > 0 && (!r20World || preview.actionStaminaEnabled(r20World))) {
-      shares.vit += Math.max(0, Number(preview.actionStaminaCost(unit, nature, attacker)) || 0) / staminaMaximum;
+      shares.vit += Math.max(0, Number(preview.declarationStaminaCost ? preview.declarationStaminaCost(unit, declaration, attacker, { role: 'REACTION' }) : preview.actionStaminaCost(unit, nature, attacker)) || 0) / staminaMaximum;
     }
     // 身心疲劳 M1：应对的认知费（BattlePreview actionMentalCost 的应对档，按这人本回合第几次应对加价；BattleRuntime payMentalCognition 同价）。
     const mentalMaximum = preview.readResourceMax(unit, '精神力');
@@ -16748,7 +16750,8 @@
   // (Until 2026-11-12 the odds were constants measured on the old valuation's play — a chain started 0.2 of the time
   // and went on 0.5 of the time, each strike worth half the best action; under this valuation about 85% of defences
   // were followed by a strike back, and weak units traded blows with strong ones until they were exhausted.)
-  const r20StrikeCost = Number(preview.ACTION_STAMINA_RATES?.ATTACK) || 0.025;
+  // 身心疲劳 M2：一下的体力价跟着乘近身倍率（BattlePreview ACTION_STAMINA_FATIGUE_MULT）。
+  const r20StrikeCost = (Number(preview.ACTION_STAMINA_RATES?.ATTACK) || 0.025) * (Number(preview.ACTION_STAMINA_FATIGUE_MULT?.ATTACK) || 1);
   const r20CounterFade = Number(preview.ENGAGEMENT_RULES?.COUNTER_FADE) || 0.7;
   const r20ChainStrikes = new Array(R20_CHAIN_LIMIT + 1).fill(false), r20ChainFade = [], r20ChainPrice = [];
   function r20Exchange(answerTarget, answerAttacker, hitAttacker, hitTarget, openTarget = answerTarget, priorTarget = 0, priorAttacker = 0) {
@@ -20440,7 +20443,8 @@
       // 接战链 阶段 2c: what the answer costs, priced by the same function the table's expectation of an answer uses.
       if (actionKind !== 'PASS_OPPORTUNITY') { const paid = r20AnswerPrice(table.units[actorRow], source, declaration || {}); spent += paid.sp + paid.men + paid.vit; answerPaid = paid; }
       const answerCost = ['DEFEND', 'EVADE'].includes(actionKind) && staminaMaximum > 0 && preview.actionStaminaEnabled(table.world)
-        ? preview.actionStaminaCost(actorNext, actionKind, source) * (declaration?.retreat === true ? 2 : 1) / staminaMaximum : 0;
+        ? (preview.declarationStaminaCost ? preview.declarationStaminaCost(actorNext, { ...(declaration || {}), actionKind }, source, { role: 'REACTION' })
+          : preview.actionStaminaCost(actorNext, actionKind, source) * (declaration?.retreat === true ? 2 : 1)) / staminaMaximum : 0;
       // What of the move lands on the actor, a share of its HP maximum.
       // A clash: won, nothing; even, CLASH_SHOCK of the move; lost, the difference (clashOutcome inScale).
       // 应对时认输：近身一击收得住就什么也落不下（BattlePreview concedeHoldsBack）；有裁判的比赛里裁判赶得到也落不下（refereeCatchesConcede）。
