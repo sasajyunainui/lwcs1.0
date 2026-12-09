@@ -1,6 +1,6 @@
 /* 此文件由 Build_Runtime_Bundles.cjs 生成，禁止直接编辑。 */
 ;
-/* sources-sha256: MVU_Skill_Runtime.js:f00c99fb0ddfe2e50d7e99a3a767c66ae2ecdabab7d70f3c5ad976a699c861f9|MVU_Schema_Runtime.js:b8a73e012e9f812c014ff5217f2f7046316fb6c0bc777ff0ea13d128f599eece|BattlePreview_Module.js:7588d310316df80b975f2c34e344dbe28032aaddd2e658b9dcbcff3e0ed076e8|BehaviorDecisionPipeline_Module.js:c5bf45e392869a6ab1e0f7c46d9b3277f1517f3e7f090e7fdd8f58a360cb47f7|BattleDecision_Module.js:d27820cbd4302d41d50d222d76350d750de0838032df2beff0101c37ac418d84|BattleRuntime_Module.js:8105183cd0313d12fe7afb94a34088df6e40b865eaa3800f8e91c19214ae8b38 */
+/* sources-sha256: MVU_Skill_Runtime.js:f00c99fb0ddfe2e50d7e99a3a767c66ae2ecdabab7d70f3c5ad976a699c861f9|MVU_Schema_Runtime.js:b8a73e012e9f812c014ff5217f2f7046316fb6c0bc777ff0ea13d128f599eece|BattlePreview_Module.js:21ddcbe513f978ae2bac3cb64b29769731126b0bbf7e738228808bcfb8527ce0|BehaviorDecisionPipeline_Module.js:c5bf45e392869a6ab1e0f7c46d9b3277f1517f3e7f090e7fdd8f58a360cb47f7|BattleDecision_Module.js:fa8c57a52f53a86e0e4a0b8ec95d4dfeecb806d026d7664b714212e3ef6d5567|BattleRuntime_Module.js:1104def5bc192b964f4fffee5fb3c55bb518c3e29f4dfca0334b733fee015209 */
 ;
 /* source: MVU_Skill_Runtime.js */
 // 从 MVU.js 机械拆分：技能机制注册表、技能生成、COST、预算、技能编译、基础属性与派生结算。
@@ -46916,7 +46916,8 @@ try {
     const resourceRatio = Math.max(0.01, actorResourceMax / Math.max(1, targetResourceMax));
     // 基础攻击的等级差已经由力量/防御面板承载；再按魂力上限比放大会对同一等级差重复计权。
     // 魂技仍保留资源驱动，只让无消耗的基础攻击回到纯攻防公式。
-    const resourceDriveApplied = resourceDriveEnabled !== false;
+    // 按效果认普攻（basicStrike）：蓄力放出、估对手手里蓄着的普攻时调用方不知道它是普攻，也不能带驱动。
+    const resourceDriveApplied = !basicStrike;
     const resourceDrive = resourceDriveApplied
       ? clamp(Math.pow(resourceRatio, 0.45), 0.35, RESOURCE_DRIVE_CAP)
       : 1;
@@ -83093,7 +83094,15 @@ function conditionSubject(condition = {}, actor = {}, target = {}, context = {})
       declaration: defensiveDeclaration(actorId, 'PASS_OPPORTUNITY'),
       voluntaryOpportunityPass: true,
     });
-    if (forcedSkill) return candidates;
+    if (forcedSkill) {
+      // 蓄力放出的普攻还是普攻：声明按 BASIC_ATTACK，扣基础魂力、出手记录、缴械都照普攻走（不记成放了魂技）。
+      if (preview.collectEffects(forcedSkill).some(effect => effect?.基础动作 === '普攻')) {
+        for (const candidate of candidates) {
+          if (candidate?.declaration?.actionKind === 'RELEASE_SKILL') candidate.declaration.actionKind = 'BASIC_ATTACK';
+        }
+      }
+      return candidates;
+    }
     // 被控时的解控出手（BattleRuntime breakout）: only the skills that clear the control, or passing — or 砸 the thing that holds it
     // (破坏控制物 T29, BattlePreview controlStrikeOptions).
     if (input.actionOpportunity?.breakoutOnly === true) return [...candidates.filter(candidate => candidate.voluntaryOpportunityPass === true ||
@@ -95730,8 +95739,13 @@ function conditionSubject(condition = {}, actor = {}, target = {}, context = {})
           if (risk?.副作用类型 === '致死献祭') { alive[row] *= 1 - clamp(Number(risk.触发概率 ?? 1), 0, 1) * clamp(Number(state.__previewApplicationProbability ?? 1), 0, 1); seen += 1; }
         }
         const effect = state?.战斗效果 || {};
-        // 沉默/封技 loses a charge under way (BattleRuntime CHARGE_INTERRUPTED_BY_SILENCE).
-        if (!Object.hasOwn(priorStates, key) && busy && busy[row] > 0 && (effect.silence === true || /沉默|封技/.test(String(state?.状态 || state?.状态名称 || '')))) {
+        // 沉默/封技 loses a charge under way (BattleRuntime CHARGE_INTERRUPTED_BY_SILENCE); a charged basic attack is lost to 缴械
+        // instead (CHARGE_INTERRUPTED_BY_DISARM).
+        const stateName = String(state?.状态 || state?.状态名称 || '');
+        const stopsCharge = preview.collectEffects(table.units[row]?.蓄力技能?.skill || {}).some(item => item?.基础动作 === '普攻')
+          ? effect.disarm === true || /缴械|束手/.test(stateName)
+          : effect.silence === true || /沉默|封技/.test(stateName);
+        if (!Object.hasOwn(priorStates, key) && busy && busy[row] > 0 && stopsCharge) {
           hushed[row] = Math.max(hushed[row] || 0, clamp(Number(state.__previewApplicationProbability ?? 1), 0, 1));
         }
         if (!Object.hasOwn(priorStates, key) && (effect.cannot_act === true || effect.skip_turn === true)) {
@@ -121016,7 +121030,11 @@ function conditionSubject(condition = {}, actor = {}, target = {}, context = {})
               : null;
             // 沉默/封技 (用户 2026-11-12 "该接的接完"): a silenced unit releases no skill, a charged one included — the charge is
             // lost and the unit acts otherwise this turn (the candidate rules already keep every other skill from it).
-            if (storedCharge && Object.values(actor.状态效果 || {}).some(state => state?.战斗效果?.silence === true || /沉默|封技/.test(String(state?.状态 || state?.状态名称 || '')))) {
+            // 蓄着的是普攻时反过来：沉默不拦，缴械才拦（BattlePreview unitStateBlocksMove）。
+            const chargedBasic = !!storedCharge && previewRuntime.collectEffects(storedCharge.skill || {}).some(effect => effect?.基础动作 === '普攻');
+            if (storedCharge && Object.values(actor.状态效果 || {}).some(state => chargedBasic
+              ? state?.战斗效果?.disarm === true || /缴械|束手/.test(String(state?.状态 || state?.状态名称 || ''))
+              : state?.战斗效果?.silence === true || /沉默|封技/.test(String(state?.状态 || state?.状态名称 || '')))) {
               actor.蓄力技能 = null;
               writeLedgerEvent(combatData, {
                 eventKind: 'charge_interrupt', round: Number(combatData.回合 || 0), actorId: previewRuntime.unitId(actor), actorName: previewRuntime.unitName(actor),
@@ -121024,8 +121042,8 @@ function conditionSubject(condition = {}, actor = {}, target = {}, context = {})
                 actionName: normalizeActionDisplayName(storedCharge?.skill?.name || storedCharge?.skill?.魂技名 || storedCharge?.actionName || '蓄力行动'),
                 actionType: 'charge_interrupt', actorControl: node.actorControl, actionRole: node.actionRole,
                 sourceActionId: String(storedCharge?.sourceActionId || '').trim(),
-                result: 'interrupted', resultState: 'ABORTED', ruleCode: 'CHARGE_INTERRUPTED_BY_SILENCE',
-                meta: { source: 'structured_runtime', grantId: node.grantId, reason: 'SILENCED', interruptedActionId: String(storedCharge?.sourceActionId || '').trim() },
+                result: 'interrupted', resultState: 'ABORTED', ruleCode: chargedBasic ? 'CHARGE_INTERRUPTED_BY_DISARM' : 'CHARGE_INTERRUPTED_BY_SILENCE',
+                meta: { source: 'structured_runtime', grantId: node.grantId, reason: chargedBasic ? 'DISARMED' : 'SILENCED', interruptedActionId: String(storedCharge?.sourceActionId || '').trim() },
               });
               storedCharge = null;
             }
