@@ -1,6 +1,6 @@
 /* 此文件由 Build_Runtime_Bundles.cjs 生成，禁止直接编辑。 */
 ;
-/* sources-sha256: LWCS_Location_Path.js:d483d4dfbbe0ae338fc379acba9fb7b6a2cdeedb16573650dd58930ab08dd205|LWCS_Message_Semantics.js:e5f1994102ba6f4952bcb26b7738625c71017973f2394702fc741fcb512c074a|LWCS_Host_Compatibility.js:79f8a996a913b1ebd6f50fdbd3e11653e67142c69ddfda4e46f8ac55b7e8a608|LWCS_TT_AutoUpdate_Debug.js:eac053d8254946452ab7dd84782ebd3ef6051da9fdd2cbcff5318e5d22f8847e|LWCS_Database_Adapter.js:bd356163d184e6a6190653498cdc4e7f869cc218300cda0b611dfd26ec3c572a|mvu_logic_bridge.js:c1da7790f045d52aefffe9edf17cd7db322bcbd3bc85ac9784a48eec6279c44a|cockpit/designer-model.js:09c05123dece0cb7693eb567a26e8f0355e684bee918995e2fc989c78e80f112|cockpit/locations.js:643eb8e5b8825c411b5467585e53e126be2f27cd4bf7ce247fe292a085a1ccf7|cockpit/cockpit.js:3918de44bc55238469a281fd0110d658159a97e0dc087f0e5f13c614b414d141|cockpit/pages-role.js:27bf5ed939a8ef0de80a10bb5a6c2114c41cd6f6ce0d8344d37fbfec3b95a0eb|cockpit/designer-sim.js:17f7d4c4048c846074f0ef7c06050b2addd43616466175bd38c370bc00c8dde4|cockpit/designer-ui.js:3186f2fe7ee869fba3ae8c23982d2557a0128152974a1f2763b82690b6be954b|cockpit/pages-ability.js:ea8009c57ae78294a2cd950b702533ac77b0f0c0c8979f0628ac07cf2dcfd710|cockpit/pages-supplies.js:4a0c021d1c0b4e4038dafb49ce66259c6d7230e0ba28cadbb23f833d01b7dfd5|cockpit/pages-map.js:af5f7b677e110ae261456d28dada635e23967a18104ea09ee189bc2961ba44d0|cockpit/pages-world.js:14f0089a4d639c1aa625e70295bd5fba84299910f5f7cfe26747547d47adac82|cockpit/pages-terminal.js:8aabecf5ea039b0619e36c13bbb6f2b7b2053e8d730c69cf90b8ff1f6adb6af1|TradeUI_Module.js:c0421946e544aa53bc6035e4787ae28e391fa0281d47dd971eb0fb8a879ede74|ProfessionUI_Module.js:ba25aa1b65bb9da7020e3730ee57b7ecb92d06cdad338293cb5cb43ccb541afa|CompetitionPrivilegeUI_Module.js:8f21922d81f3b5b5de09a7e109ed8ad2978495b3910d5a2fb57274736174eca2|BattlePreview_Module.js:e3d5bf24f84fbafe1aa02ddf004504013a36b9d9458e860efa28399ec698b723|BehaviorDecisionPipeline_Module.js:c5bf45e392869a6ab1e0f7c46d9b3277f1517f3e7f090e7fdd8f58a360cb47f7|BattleDecision_Module.js:1b83701fd8e1d008bc096ca63acf0783535ade0be48f18342e5a720541cbeb89|BattleRuntime_Module.js:c3717572656fc67553b85a6eccf33437edd69d3cebd80851efb02aa6f0f2572a|BattleReport_Module.js:4f6e0fc618ce9980c1fed526f549939f39b8336091840978bba9f23ea73efbd4|BattleUI_Module.js:6d0cf767e14cc08a9177510eeee186fb053a7655fff5d06eaac145b736e5b889|Database_Module.js:8d26f2b0aa9d71f29415d5e2b75dce414eeadb9918d10e36db49d54d6829f60f */
+/* sources-sha256: LWCS_Location_Path.js:d483d4dfbbe0ae338fc379acba9fb7b6a2cdeedb16573650dd58930ab08dd205|LWCS_Message_Semantics.js:e5f1994102ba6f4952bcb26b7738625c71017973f2394702fc741fcb512c074a|LWCS_Host_Compatibility.js:79f8a996a913b1ebd6f50fdbd3e11653e67142c69ddfda4e46f8ac55b7e8a608|LWCS_TT_AutoUpdate_Debug.js:eac053d8254946452ab7dd84782ebd3ef6051da9fdd2cbcff5318e5d22f8847e|LWCS_Database_Adapter.js:bd356163d184e6a6190653498cdc4e7f869cc218300cda0b611dfd26ec3c572a|mvu_logic_bridge.js:c1da7790f045d52aefffe9edf17cd7db322bcbd3bc85ac9784a48eec6279c44a|cockpit/designer-model.js:09c05123dece0cb7693eb567a26e8f0355e684bee918995e2fc989c78e80f112|cockpit/locations.js:643eb8e5b8825c411b5467585e53e126be2f27cd4bf7ce247fe292a085a1ccf7|cockpit/cockpit.js:3918de44bc55238469a281fd0110d658159a97e0dc087f0e5f13c614b414d141|cockpit/pages-role.js:27bf5ed939a8ef0de80a10bb5a6c2114c41cd6f6ce0d8344d37fbfec3b95a0eb|cockpit/designer-sim.js:17f7d4c4048c846074f0ef7c06050b2addd43616466175bd38c370bc00c8dde4|cockpit/designer-ui.js:3186f2fe7ee869fba3ae8c23982d2557a0128152974a1f2763b82690b6be954b|cockpit/pages-ability.js:ea8009c57ae78294a2cd950b702533ac77b0f0c0c8979f0628ac07cf2dcfd710|cockpit/pages-supplies.js:4a0c021d1c0b4e4038dafb49ce66259c6d7230e0ba28cadbb23f833d01b7dfd5|cockpit/pages-map.js:af5f7b677e110ae261456d28dada635e23967a18104ea09ee189bc2961ba44d0|cockpit/pages-world.js:14f0089a4d639c1aa625e70295bd5fba84299910f5f7cfe26747547d47adac82|cockpit/pages-terminal.js:8aabecf5ea039b0619e36c13bbb6f2b7b2053e8d730c69cf90b8ff1f6adb6af1|TradeUI_Module.js:c0421946e544aa53bc6035e4787ae28e391fa0281d47dd971eb0fb8a879ede74|ProfessionUI_Module.js:ba25aa1b65bb9da7020e3730ee57b7ecb92d06cdad338293cb5cb43ccb541afa|CompetitionPrivilegeUI_Module.js:8f21922d81f3b5b5de09a7e109ed8ad2978495b3910d5a2fb57274736174eca2|BattlePreview_Module.js:e3d5bf24f84fbafe1aa02ddf004504013a36b9d9458e860efa28399ec698b723|BehaviorDecisionPipeline_Module.js:c5bf45e392869a6ab1e0f7c46d9b3277f1517f3e7f090e7fdd8f58a360cb47f7|BattleDecision_Module.js:4264b4aa160b70da26480fc4abe274982d843b22805ec036f6f76dc8b7cbf553|BattleRuntime_Module.js:c3717572656fc67553b85a6eccf33437edd69d3cebd80851efb02aa6f0f2572a|BattleReport_Module.js:4f6e0fc618ce9980c1fed526f549939f39b8336091840978bba9f23ea73efbd4|BattleUI_Module.js:6d0cf767e14cc08a9177510eeee186fb053a7655fff5d06eaac145b736e5b889|Database_Module.js:8d26f2b0aa9d71f29415d5e2b75dce414eeadb9918d10e36db49d54d6829f60f */
 ;
 /* source: LWCS_Location_Path.js */
 /* LWCS 地点路径：存档地点树的共用解析（交易模块、桥接、座舱共用） */
@@ -103403,48 +103403,54 @@ function conditionSubject(condition = {}, actor = {}, target = {}, context = {})
           return view;
         }),
     ];
+    // N-SKILLROOT-CACHE（12-10，外部第四轮 §3.4）：skillRootCache 跨决策、按根对象记，原先把「施放者够不够装备要求」「这环炸没炸 / 战斗禁用」
+    //   也算进了缓存值——两个单位共用一个根对象、或同一根对象在炸环前后都被读时会拿到旧列表（12-10 探针 roots/probe-skillroot-001：实战
+    //   1v1 / 3v3 各 20 局、7v7 2 局、一局 3v3 命中约 1.6 万次，0 次拿错；结构缺陷）。现在缓存只存结构遍历（每条技能连同从根到它经过的对象），
+    //   装备要求 / 炸环 / 战斗禁用每次按当前施放者与当前字段现判。
+    const gateOpen = node => {
+      if (Number(node?.炸环恢复tick || 0) > 0 || node?.__战斗禁用 === true) return false;
+      if (node?.装备要求 === undefined) return true;
+      const requirementChecker = root.__LWCS_ITEM_PASSIVE_CONSUMER_V1__?.装备要求满足_V1;
+      return typeof requirementChecker === 'function' && !!requirementChecker(unit, node.装备要求);
+    };
     const collectRoot = skillRoot => {
-      const cached = skillRootCache.get(skillRoot);
-      if (cached) return cached;
-      const entries = [];
-      const seenObjects = new Set();
-      const rootLabel = rootLabels.get(skillRoot) || '技能列表';
-      // R8 (被动技能修复方案 2026-11-12): what a 被动 table holds is a passive whatever its 承载方式 says — never an action.
-      const visit = (value, inPassiveTable = false, path = rootLabel) => {
-        if (!value || typeof value !== 'object' || seenObjects.has(value)) return;
-        seenObjects.add(value);
-        if (Array.isArray(value)) {
-          value.forEach((item, position) => visit(item, inPassiveTable, `${path}[${position}]`));
-          return;
-        }
-        if (inPassiveTable && Array.isArray(value._效果数组) && value._效果数组.length) return;
-        if (Number(value?.炸环恢复tick || 0) > 0 || value?.__战斗禁用 === true) return;
-        const requirementChecker = root.__LWCS_ITEM_PASSIVE_CONSUMER_V1__?.装备要求满足_V1;
-        if (
-          value?.装备要求 !== undefined &&
-          (typeof requirementChecker !== 'function' || !requirementChecker(unit, value.装备要求))
-        ) return;
-        if (Array.isArray(value._效果数组) && value._效果数组.length && !isPassiveSkill(value)) {
-          let effectFingerprint = effectFingerprintCache.get(value._效果数组);
-          if (!effectFingerprint) {
-            effectFingerprint = typeof preview.effectArrayHash === 'function'
-              ? preview.effectArrayHash(value._效果数组)
-              : preview.stableHash(value._效果数组);
-            effectFingerprintCache.set(value._效果数组, effectFingerprint);
+      let cached = skillRootCache.get(skillRoot);
+      if (!cached) {
+        const entries = [];
+        const seenObjects = new Set();
+        const rootLabel = rootLabels.get(skillRoot) || '技能列表';
+        // R8 (被动技能修复方案 2026-11-12): what a 被动 table holds is a passive whatever its 承载方式 says — never an action.
+        const visit = (value, inPassiveTable = false, path = rootLabel, gates = []) => {
+          if (!value || typeof value !== 'object' || seenObjects.has(value)) return;
+          seenObjects.add(value);
+          if (Array.isArray(value)) {
+            value.forEach((item, position) => visit(item, inPassiveTable, `${path}[${position}]`, gates));
+            return;
           }
-          if (!skillSlotPaths.has(value)) skillSlotPaths.set(value, path);
-          entries.push({ skill: value, effectFingerprint });
-          return;
-        }
-        Object.entries(value).forEach(([key, child]) => {
-          if (/状态效果|战斗历史|历史快照|参战者|复制效果/.test(key)) return;
-          visit(child, inPassiveTable || preview.isPassiveSkillTableKey(key), `${path}.${key}`);
-        });
-      };
-      visit(skillRoot);
-      const result = Object.freeze(entries);
-      skillRootCache.set(skillRoot, result);
-      return result;
+          if (inPassiveTable && Array.isArray(value._效果数组) && value._效果数组.length) return;
+          const here = [...gates, value];
+          if (Array.isArray(value._效果数组) && value._效果数组.length && !isPassiveSkill(value)) {
+            let effectFingerprint = effectFingerprintCache.get(value._效果数组);
+            if (!effectFingerprint) {
+              effectFingerprint = typeof preview.effectArrayHash === 'function'
+                ? preview.effectArrayHash(value._效果数组)
+                : preview.stableHash(value._效果数组);
+              effectFingerprintCache.set(value._效果数组, effectFingerprint);
+            }
+            if (!skillSlotPaths.has(value)) skillSlotPaths.set(value, path);
+            entries.push({ skill: value, effectFingerprint, gates: Object.freeze(here) });
+            return;
+          }
+          Object.entries(value).forEach(([key, child]) => {
+            if (/状态效果|战斗历史|历史快照|参战者|复制效果/.test(key)) return;
+            visit(child, inPassiveTable || preview.isPassiveSkillTableKey(key), `${path}.${key}`, here);
+          });
+        };
+        visit(skillRoot);
+        cached = Object.freeze(entries);
+        skillRootCache.set(skillRoot, cached);
+      }
+      return cached.filter(entry => entry.gates.every(gateOpen));
     };
     const output = [];
     const seenSkills = new Set();

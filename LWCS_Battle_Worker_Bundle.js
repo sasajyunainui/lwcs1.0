@@ -1,6 +1,6 @@
 /* 此文件由 Build_Runtime_Bundles.cjs 生成，禁止直接编辑。 */
 ;
-/* sources-sha256: MVU_Skill_Runtime.js:f00c99fb0ddfe2e50d7e99a3a767c66ae2ecdabab7d70f3c5ad976a699c861f9|MVU_Schema_Runtime.js:b8a73e012e9f812c014ff5217f2f7046316fb6c0bc777ff0ea13d128f599eece|BattlePreview_Module.js:e3d5bf24f84fbafe1aa02ddf004504013a36b9d9458e860efa28399ec698b723|BehaviorDecisionPipeline_Module.js:c5bf45e392869a6ab1e0f7c46d9b3277f1517f3e7f090e7fdd8f58a360cb47f7|BattleDecision_Module.js:1b83701fd8e1d008bc096ca63acf0783535ade0be48f18342e5a720541cbeb89|BattleRuntime_Module.js:c3717572656fc67553b85a6eccf33437edd69d3cebd80851efb02aa6f0f2572a */
+/* sources-sha256: MVU_Skill_Runtime.js:f00c99fb0ddfe2e50d7e99a3a767c66ae2ecdabab7d70f3c5ad976a699c861f9|MVU_Schema_Runtime.js:b8a73e012e9f812c014ff5217f2f7046316fb6c0bc777ff0ea13d128f599eece|BattlePreview_Module.js:e3d5bf24f84fbafe1aa02ddf004504013a36b9d9458e860efa28399ec698b723|BehaviorDecisionPipeline_Module.js:c5bf45e392869a6ab1e0f7c46d9b3277f1517f3e7f090e7fdd8f58a360cb47f7|BattleDecision_Module.js:4264b4aa160b70da26480fc4abe274982d843b22805ec036f6f76dc8b7cbf553|BattleRuntime_Module.js:c3717572656fc67553b85a6eccf33437edd69d3cebd80851efb02aa6f0f2572a */
 ;
 /* source: MVU_Skill_Runtime.js */
 // 从 MVU.js 机械拆分：技能机制注册表、技能生成、COST、预算、技能编译、基础属性与派生结算。
@@ -80638,48 +80638,54 @@ function conditionSubject(condition = {}, actor = {}, target = {}, context = {})
           return view;
         }),
     ];
+    // N-SKILLROOT-CACHE（12-10，外部第四轮 §3.4）：skillRootCache 跨决策、按根对象记，原先把「施放者够不够装备要求」「这环炸没炸 / 战斗禁用」
+    //   也算进了缓存值——两个单位共用一个根对象、或同一根对象在炸环前后都被读时会拿到旧列表（12-10 探针 roots/probe-skillroot-001：实战
+    //   1v1 / 3v3 各 20 局、7v7 2 局、一局 3v3 命中约 1.6 万次，0 次拿错；结构缺陷）。现在缓存只存结构遍历（每条技能连同从根到它经过的对象），
+    //   装备要求 / 炸环 / 战斗禁用每次按当前施放者与当前字段现判。
+    const gateOpen = node => {
+      if (Number(node?.炸环恢复tick || 0) > 0 || node?.__战斗禁用 === true) return false;
+      if (node?.装备要求 === undefined) return true;
+      const requirementChecker = root.__LWCS_ITEM_PASSIVE_CONSUMER_V1__?.装备要求满足_V1;
+      return typeof requirementChecker === 'function' && !!requirementChecker(unit, node.装备要求);
+    };
     const collectRoot = skillRoot => {
-      const cached = skillRootCache.get(skillRoot);
-      if (cached) return cached;
-      const entries = [];
-      const seenObjects = new Set();
-      const rootLabel = rootLabels.get(skillRoot) || '技能列表';
-      // R8 (被动技能修复方案 2026-11-12): what a 被动 table holds is a passive whatever its 承载方式 says — never an action.
-      const visit = (value, inPassiveTable = false, path = rootLabel) => {
-        if (!value || typeof value !== 'object' || seenObjects.has(value)) return;
-        seenObjects.add(value);
-        if (Array.isArray(value)) {
-          value.forEach((item, position) => visit(item, inPassiveTable, `${path}[${position}]`));
-          return;
-        }
-        if (inPassiveTable && Array.isArray(value._效果数组) && value._效果数组.length) return;
-        if (Number(value?.炸环恢复tick || 0) > 0 || value?.__战斗禁用 === true) return;
-        const requirementChecker = root.__LWCS_ITEM_PASSIVE_CONSUMER_V1__?.装备要求满足_V1;
-        if (
-          value?.装备要求 !== undefined &&
-          (typeof requirementChecker !== 'function' || !requirementChecker(unit, value.装备要求))
-        ) return;
-        if (Array.isArray(value._效果数组) && value._效果数组.length && !isPassiveSkill(value)) {
-          let effectFingerprint = effectFingerprintCache.get(value._效果数组);
-          if (!effectFingerprint) {
-            effectFingerprint = typeof preview.effectArrayHash === 'function'
-              ? preview.effectArrayHash(value._效果数组)
-              : preview.stableHash(value._效果数组);
-            effectFingerprintCache.set(value._效果数组, effectFingerprint);
+      let cached = skillRootCache.get(skillRoot);
+      if (!cached) {
+        const entries = [];
+        const seenObjects = new Set();
+        const rootLabel = rootLabels.get(skillRoot) || '技能列表';
+        // R8 (被动技能修复方案 2026-11-12): what a 被动 table holds is a passive whatever its 承载方式 says — never an action.
+        const visit = (value, inPassiveTable = false, path = rootLabel, gates = []) => {
+          if (!value || typeof value !== 'object' || seenObjects.has(value)) return;
+          seenObjects.add(value);
+          if (Array.isArray(value)) {
+            value.forEach((item, position) => visit(item, inPassiveTable, `${path}[${position}]`, gates));
+            return;
           }
-          if (!skillSlotPaths.has(value)) skillSlotPaths.set(value, path);
-          entries.push({ skill: value, effectFingerprint });
-          return;
-        }
-        Object.entries(value).forEach(([key, child]) => {
-          if (/状态效果|战斗历史|历史快照|参战者|复制效果/.test(key)) return;
-          visit(child, inPassiveTable || preview.isPassiveSkillTableKey(key), `${path}.${key}`);
-        });
-      };
-      visit(skillRoot);
-      const result = Object.freeze(entries);
-      skillRootCache.set(skillRoot, result);
-      return result;
+          if (inPassiveTable && Array.isArray(value._效果数组) && value._效果数组.length) return;
+          const here = [...gates, value];
+          if (Array.isArray(value._效果数组) && value._效果数组.length && !isPassiveSkill(value)) {
+            let effectFingerprint = effectFingerprintCache.get(value._效果数组);
+            if (!effectFingerprint) {
+              effectFingerprint = typeof preview.effectArrayHash === 'function'
+                ? preview.effectArrayHash(value._效果数组)
+                : preview.stableHash(value._效果数组);
+              effectFingerprintCache.set(value._效果数组, effectFingerprint);
+            }
+            if (!skillSlotPaths.has(value)) skillSlotPaths.set(value, path);
+            entries.push({ skill: value, effectFingerprint, gates: Object.freeze(here) });
+            return;
+          }
+          Object.entries(value).forEach(([key, child]) => {
+            if (/状态效果|战斗历史|历史快照|参战者|复制效果/.test(key)) return;
+            visit(child, inPassiveTable || preview.isPassiveSkillTableKey(key), `${path}.${key}`, here);
+          });
+        };
+        visit(skillRoot);
+        cached = Object.freeze(entries);
+        skillRootCache.set(skillRoot, cached);
+      }
+      return cached.filter(entry => entry.gates.every(gateOpen));
     };
     const output = [];
     const seenSkills = new Set();
