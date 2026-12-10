@@ -3199,7 +3199,7 @@
     const opponent = (Array.isArray(declaration?.targetIds) ? declaration.targetIds : [])
       .map(id => readUnit(String(id || '').trim()))
       .find(unit => unit && sideOf(worldSnapshot, unit) && sideOf(worldSnapshot, unit) !== actorSide) || null;
-    const amount = declarationStaminaCost(actor, declaration, opponent);
+    const amount = declarationStaminaCost(actor, declaration, opponent) + (declarationDisengages(worldSnapshot, actor, declaration) ? chaseStaminaCost(actor) : 0);
     return amount > 0 || mental > 0 ? { nature, amount, mental } : null;
   }
   // 身心疲劳 M1：一次正式行动的认知费（BattleRuntime payMentalCognition 同价），推演与估值一并扣——反击（带 staminaFactor 的普攻 / 魂技，
@@ -3209,12 +3209,13 @@
     const counter = Number(declaration?.staminaFactor) > 0 && (kind === 'BASIC_ATTACK' || kind === 'RELEASE_SKILL');
     return actionMentalCost(actor, declaration, counter ? { role: 'COUNTER', nth: answerNthOf(actor, worldSnapshot) } : {}) +
       advanceStaminaShares(declaration) * actionMentalCost(actor, declaration, { kind: 'ADVANCE' }) +
-      (declaration?.summonCommand ? actionMentalCost(actor, declaration, { kind: 'SUMMON_COMMAND' }) : 0);
+      (declaration?.summonCommand ? actionMentalCost(actor, declaration, { kind: 'SUMMON_COMMAND' }) : 0) +
+      (retreatShares(declaration) + (!counter && declarationDisengages(worldSnapshot, actor, declaration) ? 1 : 0)) * actionMentalCost(actor, declaration, { kind: 'RETREAT' });
   }
 
   // 两档距离（T25）：突进的那一段路另付一份闪避同价的体力（出手本身的体力照付）。身心疲劳 M2：赶路按 MOVE 档（闪避的费率 ×1.8）。
   function advanceStaminaCost(actor = {}, declaration = {}) {
-    return advanceStaminaShares(declaration) * actionStaminaCost(actor, 'EVADE', null, { kind: 'MOVE' }) +
+    return (advanceStaminaShares(declaration) + retreatShares(declaration)) * actionStaminaCost(actor, 'EVADE', null, { kind: 'MOVE' }) +
       // 虚招（T32）：作势那一下的体力。
       (declaration?.feintStrike ? FEINT_STRIKE_STAMINA * actionStaminaCost(actor, declarationIsRanged(declaration) ? 'ATTACK_RANGED' : 'ATTACK', null) : 0);
   }
@@ -3222,6 +3223,28 @@
   function advanceStaminaShares(declaration = {}) {
     const run = Number(declaration?.advanceWindup || 0) - Number(declaration?.flankDetour || 0);
     return (run > 1e-9 ? 1 : 0) + (declaration?.flank === true && Number(declaration?.flankDetour || 0) > 0 ? 1 : 0);
+  }
+  // 身心疲劳收尾（用户 12-10「追逐这个动作本身会消耗体力吧」「可以补做」）：追逐、逃跑、脱身的一段跑路——同前压 / 后撤 / 突进那段路
+  //   （闪避的费率 × MOVE 档、不乘对手比值）。付的地方：撤离（撤离方、追方各一段；认输不付）、脱身（脱身方一段 + 认知费 RETREAT；每个不安全的
+  //   追方一段，追上 / 半追上再付一次普攻体力）、打完就走（出手方退回那段路随声明付 + 认知费 RETREAT；应对时追上去打的人另付一段）。
+  function chaseStaminaCost(unit = {}) {
+    return actionStaminaCost(unit, 'EVADE', null, { kind: 'MOVE' });
+  }
+  // 出手方自己退回去的那段路几份（方案「主动脱离」）：打完就走 1。
+  function retreatShares(declaration = {}) {
+    return declaration?.hitAndRun === true ? 1 : 0;
+  }
+  // 这次主动出手是不是脱身（丢下缠斗对手去打别人）：普攻 / 魂技打敌人、目标里没有自己的缠斗对手、还缠着人——同 BattleRuntime 脱身追击的门；
+  // 反击（带 staminaFactor）不算。
+  function declarationDisengages(world = {}, actor = {}, declaration = {}) {
+    const kind = String(declaration?.actionKind || '').trim().toUpperCase();
+    if (!['BASIC_ATTACK', 'RELEASE_SKILL'].includes(kind) || Number(declaration?.staminaFactor) > 0 || !isBattleCapable(actor)) return false;
+    const targetIds = new Set((Array.isArray(declaration?.targetIds) ? declaration.targetIds : []).map(String));
+    const side = sideOf(world, actor);
+    const hostile = listUnits(world).some(entry => entry?.unit && targetIds.has(String(unitId(entry.unit))) && entry.side !== side);
+    if (!hostile) return false;
+    const locked = lockedOpponentsOf(world, actor);
+    return locked.length > 0 && !locked.some(unit => targetIds.has(String(unitId(unit))));
   }
 
   function refreshStaminaAdjustedFinal(unit = {}) {
@@ -29238,7 +29261,7 @@ function conditionSubject(condition = {}, actor = {}, target = {}, context = {})
     suppressionBlocksSkill,
     meditationOptions, meditationSafe, MEDITATION_KEY, guardHoldFor,
     // 两档距离（T25）
-    POSITION_FRONT, POSITION_BACK, ADVANCE_WINDUP_BASE, bodyCondensation, elementDamageProfile, attackElementsOf, bodyElementOf, elementPair, humanShieldOptions, BAIT_OPENING, BAIT_COUNTER_BONUS, FEINT_STRIKE_STAMINA, FEINT_STRIKE_WINDOW, feintStrikeFooled, answerWindup, canFeintStrike, canDeflect, deflectForce, deflectOutcome, deflectedShare, applyDeflectUnbalance, DEFLECT_UNBALANCE, DEFLECT_CATCH_BONUS, isEntityControl, entityControls, controlDurability, controlHpLeft, controlStrikeDamage, controlStrikeOptions, controlStrikeOf, applyControlStrike, CONTROL_STRIKE_STATE, advanceStaminaCost, advanceStaminaShares, classifyDamageType, canFlank, flankDetourFor, pincerCut, besiegeFactor, pressTime, pressThreat, basicAttackEffect, PRESS_THREAT_BASE, PRESS_TAKE_SHARE, HIT_RUN_WINDUP, HIT_RUN_COUNTER_MULT, PRESS_SPEED_MIN, PRESS_SPEED_MAX, pressedBudget, isPressedOut, pressedOpportunityOutcome, BESIEGE_KEEP, PRESS_SHARE, FLANK_SURPRISE, unitPosition, setUnitPosition, unitsEngaged, unitsLocked, lockedOpponentsOf, disengageIsSafe, disengageCost, advanceWindupFor, withAdvanceWindup, positionOptions,
+    POSITION_FRONT, POSITION_BACK, ADVANCE_WINDUP_BASE, bodyCondensation, elementDamageProfile, attackElementsOf, bodyElementOf, elementPair, humanShieldOptions, BAIT_OPENING, BAIT_COUNTER_BONUS, FEINT_STRIKE_STAMINA, FEINT_STRIKE_WINDOW, feintStrikeFooled, answerWindup, canFeintStrike, canDeflect, deflectForce, deflectOutcome, deflectedShare, applyDeflectUnbalance, DEFLECT_UNBALANCE, DEFLECT_CATCH_BONUS, isEntityControl, entityControls, controlDurability, controlHpLeft, controlStrikeDamage, controlStrikeOptions, controlStrikeOf, applyControlStrike, CONTROL_STRIKE_STATE, advanceStaminaCost, advanceStaminaShares, chaseStaminaCost, retreatShares, declarationDisengages, classifyDamageType, canFlank, flankDetourFor, pincerCut, besiegeFactor, pressTime, pressThreat, basicAttackEffect, PRESS_THREAT_BASE, PRESS_TAKE_SHARE, HIT_RUN_WINDUP, HIT_RUN_COUNTER_MULT, PRESS_SPEED_MIN, PRESS_SPEED_MAX, pressedBudget, isPressedOut, pressedOpportunityOutcome, BESIEGE_KEEP, PRESS_SHARE, FLANK_SURPRISE, unitPosition, setUnitPosition, unitsEngaged, unitsLocked, lockedOpponentsOf, disengageIsSafe, disengageCost, advanceWindupFor, withAdvanceWindup, positionOptions,
     positionMoveOf, positionShiftOf,
     isFeint,
     feintRecord,
