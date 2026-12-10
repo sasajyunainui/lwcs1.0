@@ -4398,48 +4398,54 @@
           return view;
         }),
     ];
+    // N-SKILLROOT-CACHE（12-10，外部第四轮 §3.4）：skillRootCache 跨决策、按根对象记，原先把「施放者够不够装备要求」「这环炸没炸 / 战斗禁用」
+    //   也算进了缓存值——两个单位共用一个根对象、或同一根对象在炸环前后都被读时会拿到旧列表（12-10 探针 roots/probe-skillroot-001：实战
+    //   1v1 / 3v3 各 20 局、7v7 2 局、一局 3v3 命中约 1.6 万次，0 次拿错；结构缺陷）。现在缓存只存结构遍历（每条技能连同从根到它经过的对象），
+    //   装备要求 / 炸环 / 战斗禁用每次按当前施放者与当前字段现判。
+    const gateOpen = node => {
+      if (Number(node?.炸环恢复tick || 0) > 0 || node?.__战斗禁用 === true) return false;
+      if (node?.装备要求 === undefined) return true;
+      const requirementChecker = root.__LWCS_ITEM_PASSIVE_CONSUMER_V1__?.装备要求满足_V1;
+      return typeof requirementChecker === 'function' && !!requirementChecker(unit, node.装备要求);
+    };
     const collectRoot = skillRoot => {
-      const cached = skillRootCache.get(skillRoot);
-      if (cached) return cached;
-      const entries = [];
-      const seenObjects = new Set();
-      const rootLabel = rootLabels.get(skillRoot) || '技能列表';
-      // R8 (被动技能修复方案 2026-11-12): what a 被动 table holds is a passive whatever its 承载方式 says — never an action.
-      const visit = (value, inPassiveTable = false, path = rootLabel) => {
-        if (!value || typeof value !== 'object' || seenObjects.has(value)) return;
-        seenObjects.add(value);
-        if (Array.isArray(value)) {
-          value.forEach((item, position) => visit(item, inPassiveTable, `${path}[${position}]`));
-          return;
-        }
-        if (inPassiveTable && Array.isArray(value._效果数组) && value._效果数组.length) return;
-        if (Number(value?.炸环恢复tick || 0) > 0 || value?.__战斗禁用 === true) return;
-        const requirementChecker = root.__LWCS_ITEM_PASSIVE_CONSUMER_V1__?.装备要求满足_V1;
-        if (
-          value?.装备要求 !== undefined &&
-          (typeof requirementChecker !== 'function' || !requirementChecker(unit, value.装备要求))
-        ) return;
-        if (Array.isArray(value._效果数组) && value._效果数组.length && !isPassiveSkill(value)) {
-          let effectFingerprint = effectFingerprintCache.get(value._效果数组);
-          if (!effectFingerprint) {
-            effectFingerprint = typeof preview.effectArrayHash === 'function'
-              ? preview.effectArrayHash(value._效果数组)
-              : preview.stableHash(value._效果数组);
-            effectFingerprintCache.set(value._效果数组, effectFingerprint);
+      let cached = skillRootCache.get(skillRoot);
+      if (!cached) {
+        const entries = [];
+        const seenObjects = new Set();
+        const rootLabel = rootLabels.get(skillRoot) || '技能列表';
+        // R8 (被动技能修复方案 2026-11-12): what a 被动 table holds is a passive whatever its 承载方式 says — never an action.
+        const visit = (value, inPassiveTable = false, path = rootLabel, gates = []) => {
+          if (!value || typeof value !== 'object' || seenObjects.has(value)) return;
+          seenObjects.add(value);
+          if (Array.isArray(value)) {
+            value.forEach((item, position) => visit(item, inPassiveTable, `${path}[${position}]`, gates));
+            return;
           }
-          if (!skillSlotPaths.has(value)) skillSlotPaths.set(value, path);
-          entries.push({ skill: value, effectFingerprint });
-          return;
-        }
-        Object.entries(value).forEach(([key, child]) => {
-          if (/状态效果|战斗历史|历史快照|参战者|复制效果/.test(key)) return;
-          visit(child, inPassiveTable || preview.isPassiveSkillTableKey(key), `${path}.${key}`);
-        });
-      };
-      visit(skillRoot);
-      const result = Object.freeze(entries);
-      skillRootCache.set(skillRoot, result);
-      return result;
+          if (inPassiveTable && Array.isArray(value._效果数组) && value._效果数组.length) return;
+          const here = [...gates, value];
+          if (Array.isArray(value._效果数组) && value._效果数组.length && !isPassiveSkill(value)) {
+            let effectFingerprint = effectFingerprintCache.get(value._效果数组);
+            if (!effectFingerprint) {
+              effectFingerprint = typeof preview.effectArrayHash === 'function'
+                ? preview.effectArrayHash(value._效果数组)
+                : preview.stableHash(value._效果数组);
+              effectFingerprintCache.set(value._效果数组, effectFingerprint);
+            }
+            if (!skillSlotPaths.has(value)) skillSlotPaths.set(value, path);
+            entries.push({ skill: value, effectFingerprint, gates: Object.freeze(here) });
+            return;
+          }
+          Object.entries(value).forEach(([key, child]) => {
+            if (/状态效果|战斗历史|历史快照|参战者|复制效果/.test(key)) return;
+            visit(child, inPassiveTable || preview.isPassiveSkillTableKey(key), `${path}.${key}`, here);
+          });
+        };
+        visit(skillRoot);
+        cached = Object.freeze(entries);
+        skillRootCache.set(skillRoot, cached);
+      }
+      return cached.filter(entry => entry.gates.every(gateOpen));
     };
     const output = [];
     const seenSkills = new Set();
