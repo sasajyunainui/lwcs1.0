@@ -1,6 +1,6 @@
 /* 此文件由 Build_Runtime_Bundles.cjs 生成，禁止直接编辑。 */
 ;
-/* sources-sha256: MVU_Skill_Runtime.js:f00c99fb0ddfe2e50d7e99a3a767c66ae2ecdabab7d70f3c5ad976a699c861f9|MVU_Schema_Runtime.js:b8a73e012e9f812c014ff5217f2f7046316fb6c0bc777ff0ea13d128f599eece|BattlePreview_Module.js:e3d5bf24f84fbafe1aa02ddf004504013a36b9d9458e860efa28399ec698b723|BehaviorDecisionPipeline_Module.js:c5bf45e392869a6ab1e0f7c46d9b3277f1517f3e7f090e7fdd8f58a360cb47f7|BattleDecision_Module.js:4264b4aa160b70da26480fc4abe274982d843b22805ec036f6f76dc8b7cbf553|BattleRuntime_Module.js:c3717572656fc67553b85a6eccf33437edd69d3cebd80851efb02aa6f0f2572a */
+/* sources-sha256: MVU_Skill_Runtime.js:f00c99fb0ddfe2e50d7e99a3a767c66ae2ecdabab7d70f3c5ad976a699c861f9|MVU_Schema_Runtime.js:b8a73e012e9f812c014ff5217f2f7046316fb6c0bc777ff0ea13d128f599eece|BattlePreview_Module.js:6a72eb0b390ddf419da0b034a3f71ff5cba35ad226d4f2b45634a12aa3950936|BehaviorDecisionPipeline_Module.js:c5bf45e392869a6ab1e0f7c46d9b3277f1517f3e7f090e7fdd8f58a360cb47f7|BattleDecision_Module.js:0ccac6b4da6d3382511178ef2228b235aa47382f52dacf5e8f564fae4e3bc572|BattleRuntime_Module.js:06d8de1cf16ee8f445620fa4fbe2850fb85fd1bb51a16978d05af36af3b897ee */
 ;
 /* source: MVU_Skill_Runtime.js */
 // 从 MVU.js 机械拆分：技能机制注册表、技能生成、COST、预算、技能编译、基础属性与派生结算。
@@ -52255,11 +52255,13 @@ function conditionSubject(condition = {}, actor = {}, target = {}, context = {})
       declaration?.actionKind === 'MAINTAIN_SKILL';
   }
 
-  function hasPositiveEnvironmentCost(costs = {}, resource = '') {
+  // 花费可以是数字、百分比字符串，或「百分比 + 绝对修正」对象（固定 + 百分比的复合写法，生成角色的魂技就是这样）：按支付者折出实数再看有没有。
+  // 原先只认前两种，对象写法读成非数、禁调魂力对这些招不生效（12-10 实测）。折不出来的按有花费算。
+  function hasPositiveEnvironmentCost(costs = {}, resource = '', payer = {}) {
     const value = costs?.[resource];
     if (value === undefined || value === null || value === '') return false;
-    const numeric = Number(String(value).replace(/%$/, ''));
-    return Number.isFinite(numeric) && numeric > 1e-9;
+    const amount = resolveSkillResourceCost(payer, resource, value);
+    return !Number.isFinite(amount) || amount > 1e-9;
   }
 
   function normalizeEnvironmentHazard(entry = {}, index = 0) {
@@ -52441,6 +52443,18 @@ function conditionSubject(condition = {}, actor = {}, target = {}, context = {})
     return error;
   }
 
+  // 本地点有没有环境动作限制：没有就不必逐个动作判。
+  function worldActionRestricted(worldSnapshot = {}) {
+    const context = resolveEnvironmentContext({ worldSnapshot });
+    return !!context && (Object.keys(context.modifiers?.战斗?.环境规则 || {}).length > 0 || (context.blockers || []).length > 0);
+  }
+
+  // 这个声明在本地点违反了哪些环境限制（没有限制或不违反 = 空数组）。列候选、挑合力招、结算前最后核验共用这一处。
+  function worldActionBlockReasons(worldSnapshot = {}, actorId = '', declaration = {}) {
+    if (!worldActionRestricted(worldSnapshot)) return [];
+    return assessWorldAction({ worldSnapshot, actorId, declaration }).blockReasons || [];
+  }
+
   function assessWorldAction(input = {}) {
     const declaration = input?.declaration && typeof input.declaration === 'object' ? input.declaration : {};
     const actor = input?.actor || findUnit(input?.worldSnapshot || {}, input?.actorId || declaration?.actorId) || {};
@@ -52528,7 +52542,7 @@ function conditionSubject(condition = {}, actor = {}, target = {}, context = {})
       resolved,
       environmentRules.防护来源标签,
     ).sourceMatched;
-    if (soulPowerDisabled && hasPositiveEnvironmentCost(activeCosts, '魂力')) {
+    if (soulPowerDisabled && hasPositiveEnvironmentCost(activeCosts, '魂力', actor)) {
       addUnique(blockReasons, maintenance
         ? '环境限制：当前环境无法维持含魂力消耗的技能'
         : '环境限制：当前环境无法使用含魂力消耗的技能');
@@ -52537,7 +52551,7 @@ function conditionSubject(condition = {}, actor = {}, target = {}, context = {})
       const text = String(reason || '').trim();
       if (!text) return;
       if (text === '当前环境禁止调用魂力') {
-        if (soulPowerDisabled && hasPositiveEnvironmentCost(activeCosts, '魂力')) {
+        if (soulPowerDisabled && hasPositiveEnvironmentCost(activeCosts, '魂力', actor)) {
           addUnique(blockReasons, maintenance
             ? '环境限制：当前环境无法维持含魂力消耗的技能'
             : '环境限制：当前环境无法使用含魂力消耗的技能');
@@ -68224,6 +68238,8 @@ function conditionSubject(condition = {}, actor = {}, target = {}, context = {})
     sampleSignedValue,
     sampleSignedValueExpression,
     assessWorldAction,
+    worldActionRestricted,
+    worldActionBlockReasons,
     bindWorldActionContext,
     clearWorldActionContext,
     previewAction,
@@ -78130,7 +78146,10 @@ function conditionSubject(condition = {}, actor = {}, target = {}, context = {})
     cached.byActor.set(id, spent);
     return spent;
   }
-  function buildDecisionWorldOutcomes(worldSnapshot = {}, actorId = '', beliefState = {}, alreadyPublic = false) {
+  // 投影分层（性能重构 1A-F F3）：projection.levelOf(单位 id, 真实单位) 说这个单位在看到的局面里画到哪一层——'FULL' 现行完整投影（缺省；
+  // 不给 projection 就全走这层）｜'LITE'｜'ALERT'（内容还没做：要这两层直接抛错，不拿 FULL 顶、更不许把单位漏掉）。分层只改单个单位画得
+  // 多细：参战者、召唤单位表里的单位一个不少，被动投影照旧在整份局面上跑（它逐个单位读被动，F4 做简略层时被动来源要留着）。
+  function buildDecisionWorldOutcomes(worldSnapshot = {}, actorId = '', beliefState = {}, alreadyPublic = false, projection = null) {
     const sourceActor = findUnitInWorld(worldSnapshot, actorId);
     if (!sourceActor) throw new Error('battle_decision_projection_actor_missing');
     const actorSide = sideOf(worldSnapshot, sourceActor);
@@ -78547,12 +78566,18 @@ function conditionSubject(condition = {}, actor = {}, target = {}, context = {})
         calib: !!systemCalib, panel: Object.fromEntries(['str', 'def', 'agi'].map(key => [key, { belief: r20LedgerNum(projected[key]), true: r20LedgerNum(truePanel(key)) }])) });
       return projected;
     };
+    const levelOf = alreadyPublic !== true && typeof projection?.levelOf === 'function' ? projection.levelOf : null;
+    const projectAt = (sourceUnit, publicSide = '') => {
+      const level = levelOf ? levelOf(preview.unitId(sourceUnit), sourceUnit) || 'FULL' : 'FULL';
+      if (level === 'FULL') return projectUnit(sourceUnit, publicSide);
+      throw new Error(`battle_decision_projection_level_unavailable:${level}:${preview.unitId(sourceUnit)}`);
+    };
     const participants = worldSnapshot?.参战者 || {};
     const projectedParticipants = Object.fromEntries(Object.entries(participants).map(([side, value]) => {
       const publicSide = side === 'team_enemy' ? 'team_enemy' : side === 'team_player' ? 'team_player' : '';
-      if (Array.isArray(value)) return [side, value.map(unit => projectUnit(unit, publicSide))];
+      if (Array.isArray(value)) return [side, value.map(unit => projectAt(unit, publicSide))];
       if (value && typeof value === 'object') {
-        return [side, Object.fromEntries(Object.entries(value).map(([key, unit]) => [key, projectUnit(unit, publicSide)]))];
+        return [side, Object.fromEntries(Object.entries(value).map(([key, unit]) => [key, projectAt(unit, publicSide)]))];
       }
       return [side, value];
     }));
@@ -78576,7 +78601,7 @@ function conditionSubject(condition = {}, actor = {}, target = {}, context = {})
         writable: true,
         // A summon gone (已消散) is no unit of the battle (BattlePreview visitWorldUnits skips it): no side, no belief —
         // it is kept as it is. (任务卡⑧: projected as an enemy for want of a side, it threw belief_strength_range_missing.)
-        value: Object.fromEntries(Object.entries(summons).map(([key, unit]) => [key, alreadyPublic !== true && unit?.已消散 === true ? cloneValue(unit) : projectUnit(unit, r9v2PublicSideOf(unit))])),
+        value: Object.fromEntries(Object.entries(summons).map(([key, unit]) => [key, alreadyPublic !== true && unit?.已消散 === true ? cloneValue(unit) : projectAt(unit, r9v2PublicSideOf(unit))])),
       });
     }
     const passiveProjection = alreadyPublic !== true && typeof preview.materializePassiveEffects === 'function'
@@ -81572,9 +81597,10 @@ function conditionSubject(condition = {}, actor = {}, target = {}, context = {})
   const INTERCEPT_RACE_MARGIN = 0.01;
 
   // 合力对轰里一个队友来得及出的伤害招（普攻、对敌伤害魂技），按拦截的时限（clashTiming intercept）。
-  function jointClashOptions(unit, attacker, move) {
+  function jointClashOptions(unit, attacker, move, world) {
     const list = [], attackerId = preview.unitId(attacker);
     const tryMove = (declaration, skill) => {
+      if (preview.worldActionBlockReasons(world, declaration.actorId, declaration).length) return;
       if (skill && !directImmediateSkillEffects(skill).some(effect => effect?.原型 === '伤害结算')) return;
       if (!preview.clashTiming(attacker, move, unit, declaration, { intercept: true }).inTime) return;
       list.push(declaration);
@@ -81603,7 +81629,7 @@ function conditionSubject(condition = {}, actor = {}, target = {}, context = {})
       if (!unit || unitId === targetId || unitId === attackerId || preview.isSummonUnit(unit) || sideOf(world, unit) !== side || !preview.isBattleCapable(unit) ||
         hasActionCancellation(unit) || hasStateFlag(unit, 'cannot_react') || preview.isPressedOut?.(unit) || unit.蓄力技能 || preview.fusionChargeHost?.(world, unit) ||
         preview.guardBrokenOf(unit, round) || !free(unit) || !(Number(preview.interceptWindupBudget?.(attacker, move, unit, target)) >= 0)) continue;
-      if (jointClashOptions(unit, attacker, move).length) ids.push(unitId);
+      if (jointClashOptions(unit, attacker, move, world).length) ids.push(unitId);
     }
     if (!ids.length) return null;
     const picked = chooseClashJoiners({ worldSnapshot: world, sourceActorId: attackerId, targetId, declaration: move,
@@ -81629,7 +81655,7 @@ function conditionSubject(condition = {}, actor = {}, target = {}, context = {})
     const table = input.table || r20Facts({ visibleWorld: world, actorId: preview.unitId(target), actorSide: side,
       battleIntent: { mode: world.战斗意图, objectives: world.胜负条件 || {} }, actionOpportunity: { role: 'REACTION' } });
     const count = table.units.length, hpMax = unit => Math.max(1, preview.readHpMax(unit));
-    const optionsOf = unit => jointClashOptions(unit, attacker, move);
+    const optionsOf = unit => jointClashOptions(unit, attacker, move, world);
     const value = picked => {
       const joint = preview.jointClashOutcome(target, answer, picked, attacker, move, world);
       if (!joint) return null;
@@ -82456,6 +82482,26 @@ function conditionSubject(condition = {}, actor = {}, target = {}, context = {})
     const worldSnapshot = input?.worldSnapshot || {};
     let candidates = withCounterStaminaFactor(withoutTargetlessCandidates(enumerateCandidatesUnchecked(input),
       typeof input?.rejectionCollector === 'function' ? input.rejectionCollector : null), input?.actionOpportunity);
+    // 环境限制（本地点规则：禁调魂力、不可动用武魂、展不开载具 / 召唤物……）：违反的不列。原先列候选不判，旧 AI 预演撞上就抛错整场中止，
+    // 新链路不走预演会照选照出（12-10 实测）。没有本地点规则时这段不走；全部违反时（行动可行性 0 之类）保留原单子，总得有一手。
+    if (Array.isArray(candidates) && preview.worldActionRestricted(worldSnapshot)) {
+      const barred = [];
+      const legal = candidates.filter(candidate => {
+        const declaration = candidate?.declaration;
+        if (!declaration || !preview.worldActionBlockReasons(worldSnapshot, input?.actorId, declaration).length) return true;
+        barred.push({
+          actionKind: String(declaration.actionKind || '').trim(),
+          sourceActionId: String(declaration.actionId || candidate.candidateId || '').trim(),
+          targetIds: Array.isArray(declaration.targetIds) ? declaration.targetIds.map(String) : [],
+          rejectionCode: 'ENVIRONMENT_BLOCKED', rejectionStage: 'OPPORTUNITY',
+        });
+        return false;
+      });
+      if (legal.length) {
+        if (typeof input?.rejectionCollector === 'function') barred.forEach(entry => input.rejectionCollector(entry));
+        candidates = legal;
+      }
+    }
     // 召唤系别（用户 11-26「同一个魂技只召唤一只，但使用时既能选强攻也能选敏攻」）：模板召唤写了几个系别，就按每个系别各出一个候选
     //（declaration.summonClass，BattlePreview templateSummonPanel 按它生成），选哪个交给估值。
     if (Array.isArray(candidates) && preview.summonClassList) candidates = candidates.flatMap(candidate => {
@@ -92413,7 +92459,7 @@ function conditionSubject(condition = {}, actor = {}, target = {}, context = {})
       memo.byWindow.set(window, best);
       return best;
     }
-    for (const declaration of jointClashOptions(ally, attacker, move)) {
+    for (const declaration of jointClashOptions(ally, attacker, move, world)) {
       const whole = Number(preview.incomingMoveDamage(ally, declaration, attacker, world)) || 0;
       if (!(whole > best)) continue;
       // 晚到打折同 BattlePreview jointClashOutcome（上限 CLASH_LATE_LIMIT，默认 0.2）。
@@ -121106,6 +121152,24 @@ function conditionSubject(condition = {}, actor = {}, target = {}, context = {})
               const actionSettlementStartedAt = collectPerformanceBreakdown
                 ? performanceNow()
                 : 0;
+              // 结算前最后核验本地点环境限制：违反的声明不结算，这一手作废（同结算时资源已不足的处理）。
+              const placeBarred = previewRuntime.worldActionBlockReasons(combatData, previewRuntime.unitId(actor), shared.declaration);
+              if (placeBarred.length) {
+                writeLedgerEvent(combatData, {
+                  eventKind: 'blocked_settlement', round: Number(combatData.回合 || 0),
+                  actorId: previewRuntime.unitId(actor), actorName: previewRuntime.unitName(actor),
+                  actionName: shared.actionContext.actionName, actionType: shared.actionContext.actionKind,
+                  actorControl: node.actorControl, actionRole: node.actionRole,
+                  actionId: shared.actionContext.actionEvent.actionId, sourceActionId: shared.actionContext.actionEvent.actionId,
+                  parentNodeId: shared.actionContext.actionEvent.chainNodeId || '',
+                  result: 'environment_blocked', resultState: 'ABORTED', ruleCode: 'ENVIRONMENT_BLOCKED_AT_SETTLEMENT',
+                  meta: { source: 'structured_runtime', grantId: node.grantId, reasonCode: 'ENVIRONMENT_BLOCKED_AT_SETTLEMENT',
+                    reasonText: placeBarred.join('；') },
+                });
+                queue.recordTrace('CANCELLED', node, { reason: 'ENVIRONMENT_BLOCKED_AT_SETTLEMENT', actionId: shared.actionContext.actionEvent.actionId });
+                consumeAutonomousSummonWindow(actor, node);
+                continue;
+              }
               let settlement;
               try {
                 settlement = executeStructuredDeclaration({
