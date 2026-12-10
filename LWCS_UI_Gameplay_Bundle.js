@@ -1,6 +1,6 @@
 /* 此文件由 Build_Runtime_Bundles.cjs 生成，禁止直接编辑。 */
 ;
-/* sources-sha256: LWCS_Location_Path.js:d483d4dfbbe0ae338fc379acba9fb7b6a2cdeedb16573650dd58930ab08dd205|TradeUI_Module.js:c0421946e544aa53bc6035e4787ae28e391fa0281d47dd971eb0fb8a879ede74|ProfessionUI_Module.js:ba25aa1b65bb9da7020e3730ee57b7ecb92d06cdad338293cb5cb43ccb541afa|CompetitionPrivilegeUI_Module.js:8f21922d81f3b5b5de09a7e109ed8ad2978495b3910d5a2fb57274736174eca2|BattlePreview_Module.js:5127893788b39aac7edcad0e6234ec77e378e53436197664243fb287ab816283|BehaviorDecisionPipeline_Module.js:c5bf45e392869a6ab1e0f7c46d9b3277f1517f3e7f090e7fdd8f58a360cb47f7|BattleDecision_Module.js:1b83701fd8e1d008bc096ca63acf0783535ade0be48f18342e5a720541cbeb89|BattleRuntime_Module.js:28dfebf0ccb60721ab3d63585929a50fd2d4fd9c44f093876951292d07a74536|BattleReport_Module.js:4f6e0fc618ce9980c1fed526f549939f39b8336091840978bba9f23ea73efbd4|BattleUI_Module.js:6d0cf767e14cc08a9177510eeee186fb053a7655fff5d06eaac145b736e5b889 */
+/* sources-sha256: LWCS_Location_Path.js:d483d4dfbbe0ae338fc379acba9fb7b6a2cdeedb16573650dd58930ab08dd205|TradeUI_Module.js:c0421946e544aa53bc6035e4787ae28e391fa0281d47dd971eb0fb8a879ede74|ProfessionUI_Module.js:ba25aa1b65bb9da7020e3730ee57b7ecb92d06cdad338293cb5cb43ccb541afa|CompetitionPrivilegeUI_Module.js:8f21922d81f3b5b5de09a7e109ed8ad2978495b3910d5a2fb57274736174eca2|BattlePreview_Module.js:f6df2a103a028f59dc02f25f12f79604203a4b7192683d2518e72a6ec410f1fb|BehaviorDecisionPipeline_Module.js:c5bf45e392869a6ab1e0f7c46d9b3277f1517f3e7f090e7fdd8f58a360cb47f7|BattleDecision_Module.js:1b83701fd8e1d008bc096ca63acf0783535ade0be48f18342e5a720541cbeb89|BattleRuntime_Module.js:28dfebf0ccb60721ab3d63585929a50fd2d4fd9c44f093876951292d07a74536|BattleReport_Module.js:4f6e0fc618ce9980c1fed526f549939f39b8336091840978bba9f23ea73efbd4|BattleUI_Module.js:6d0cf767e14cc08a9177510eeee186fb053a7655fff5d06eaac145b736e5b889 */
 ;
 /* source: LWCS_Location_Path.js */
 /* LWCS 地点路径：存档地点树的共用解析（交易模块、桥接、座舱共用） */
@@ -34482,9 +34482,11 @@ function conditionSubject(condition = {}, actor = {}, target = {}, context = {})
   const WITHDRAWAL_MIN_SUCCESS = 0.03;
   // 追得上追不上只比身体（用户 2026-12-08「就算精神力跟上了，速度跟不上的话怎么反击」）：敏捷与体力，减速 / 控制等状态照算；
   // 精神力锁定与精神力余量只管闪避的较量（calculateReactionContest），不进追击、脱身追击与撤离。
+  // 身心疲劳 M4 后体力只算一次（用户 12-10「去掉吧，只算一次」）：敏捷已按身体曲线随体力降，原先另乘的 (0.75 + 0.25 × 体力比) 去掉；
+  // 满体力时那项是 1，满体力数值不变。
   function chasePressure(unit, stance) {
     const own = unitOnce(unit, 'pressParts', pressurePartsOf);
-    return Math.max(0, own.agilityBreakdown.value * 0.72 * (0.75 + own.staminaRatio * 0.25) * pressureStance(stance) * own.reactionScale +
+    return Math.max(0, own.agilityBreakdown.value * 0.72 * pressureStance(stance) * own.reactionScale +
       own.dodgeModifier + own.reactionModifier - own.hardControlPenalty);
   }
   function estimateWithdrawal(actor = {}, pursuer = {}) {

@@ -1,6 +1,6 @@
 /* 此文件由 Build_Runtime_Bundles.cjs 生成，禁止直接编辑。 */
 ;
-/* sources-sha256: MVU_Skill_Runtime.js:f00c99fb0ddfe2e50d7e99a3a767c66ae2ecdabab7d70f3c5ad976a699c861f9|MVU_Schema_Runtime.js:b8a73e012e9f812c014ff5217f2f7046316fb6c0bc777ff0ea13d128f599eece|BattlePreview_Module.js:5127893788b39aac7edcad0e6234ec77e378e53436197664243fb287ab816283|BehaviorDecisionPipeline_Module.js:c5bf45e392869a6ab1e0f7c46d9b3277f1517f3e7f090e7fdd8f58a360cb47f7|BattleDecision_Module.js:1b83701fd8e1d008bc096ca63acf0783535ade0be48f18342e5a720541cbeb89|BattleRuntime_Module.js:28dfebf0ccb60721ab3d63585929a50fd2d4fd9c44f093876951292d07a74536 */
+/* sources-sha256: MVU_Skill_Runtime.js:f00c99fb0ddfe2e50d7e99a3a767c66ae2ecdabab7d70f3c5ad976a699c861f9|MVU_Schema_Runtime.js:b8a73e012e9f812c014ff5217f2f7046316fb6c0bc777ff0ea13d128f599eece|BattlePreview_Module.js:f6df2a103a028f59dc02f25f12f79604203a4b7192683d2518e72a6ec410f1fb|BehaviorDecisionPipeline_Module.js:c5bf45e392869a6ab1e0f7c46d9b3277f1517f3e7f090e7fdd8f58a360cb47f7|BattleDecision_Module.js:1b83701fd8e1d008bc096ca63acf0783535ade0be48f18342e5a720541cbeb89|BattleRuntime_Module.js:28dfebf0ccb60721ab3d63585929a50fd2d4fd9c44f093876951292d07a74536 */
 ;
 /* source: MVU_Skill_Runtime.js */
 // 从 MVU.js 机械拆分：技能机制注册表、技能生成、COST、预算、技能编译、基础属性与派生结算。
@@ -66642,9 +66642,11 @@ function conditionSubject(condition = {}, actor = {}, target = {}, context = {})
   const WITHDRAWAL_MIN_SUCCESS = 0.03;
   // 追得上追不上只比身体（用户 2026-12-08「就算精神力跟上了，速度跟不上的话怎么反击」）：敏捷与体力，减速 / 控制等状态照算；
   // 精神力锁定与精神力余量只管闪避的较量（calculateReactionContest），不进追击、脱身追击与撤离。
+  // 身心疲劳 M4 后体力只算一次（用户 12-10「去掉吧，只算一次」）：敏捷已按身体曲线随体力降，原先另乘的 (0.75 + 0.25 × 体力比) 去掉；
+  // 满体力时那项是 1，满体力数值不变。
   function chasePressure(unit, stance) {
     const own = unitOnce(unit, 'pressParts', pressurePartsOf);
-    return Math.max(0, own.agilityBreakdown.value * 0.72 * (0.75 + own.staminaRatio * 0.25) * pressureStance(stance) * own.reactionScale +
+    return Math.max(0, own.agilityBreakdown.value * 0.72 * pressureStance(stance) * own.reactionScale +
       own.dodgeModifier + own.reactionModifier - own.hardControlPenalty);
   }
   function estimateWithdrawal(actor = {}, pursuer = {}) {
