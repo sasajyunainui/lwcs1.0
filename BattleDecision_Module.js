@@ -5341,9 +5341,10 @@
   const INTERCEPT_RACE_MARGIN = 0.01;
 
   // 合力对轰里一个队友来得及出的伤害招（普攻、对敌伤害魂技），按拦截的时限（clashTiming intercept）。
-  function jointClashOptions(unit, attacker, move) {
+  function jointClashOptions(unit, attacker, move, world) {
     const list = [], attackerId = preview.unitId(attacker);
     const tryMove = (declaration, skill) => {
+      if (preview.worldActionBlockReasons(world, declaration.actorId, declaration).length) return;
       if (skill && !directImmediateSkillEffects(skill).some(effect => effect?.原型 === '伤害结算')) return;
       if (!preview.clashTiming(attacker, move, unit, declaration, { intercept: true }).inTime) return;
       list.push(declaration);
@@ -5372,7 +5373,7 @@
       if (!unit || unitId === targetId || unitId === attackerId || preview.isSummonUnit(unit) || sideOf(world, unit) !== side || !preview.isBattleCapable(unit) ||
         hasActionCancellation(unit) || hasStateFlag(unit, 'cannot_react') || preview.isPressedOut?.(unit) || unit.蓄力技能 || preview.fusionChargeHost?.(world, unit) ||
         preview.guardBrokenOf(unit, round) || !free(unit) || !(Number(preview.interceptWindupBudget?.(attacker, move, unit, target)) >= 0)) continue;
-      if (jointClashOptions(unit, attacker, move).length) ids.push(unitId);
+      if (jointClashOptions(unit, attacker, move, world).length) ids.push(unitId);
     }
     if (!ids.length) return null;
     const picked = chooseClashJoiners({ worldSnapshot: world, sourceActorId: attackerId, targetId, declaration: move,
@@ -5398,7 +5399,7 @@
     const table = input.table || r20Facts({ visibleWorld: world, actorId: preview.unitId(target), actorSide: side,
       battleIntent: { mode: world.战斗意图, objectives: world.胜负条件 || {} }, actionOpportunity: { role: 'REACTION' } });
     const count = table.units.length, hpMax = unit => Math.max(1, preview.readHpMax(unit));
-    const optionsOf = unit => jointClashOptions(unit, attacker, move);
+    const optionsOf = unit => jointClashOptions(unit, attacker, move, world);
     const value = picked => {
       const joint = preview.jointClashOutcome(target, answer, picked, attacker, move, world);
       if (!joint) return null;
@@ -6225,6 +6226,26 @@
     const worldSnapshot = input?.worldSnapshot || {};
     let candidates = withCounterStaminaFactor(withoutTargetlessCandidates(enumerateCandidatesUnchecked(input),
       typeof input?.rejectionCollector === 'function' ? input.rejectionCollector : null), input?.actionOpportunity);
+    // 环境限制（本地点规则：禁调魂力、不可动用武魂、展不开载具 / 召唤物……）：违反的不列。原先列候选不判，旧 AI 预演撞上就抛错整场中止，
+    // 新链路不走预演会照选照出（12-10 实测）。没有本地点规则时这段不走；全部违反时（行动可行性 0 之类）保留原单子，总得有一手。
+    if (Array.isArray(candidates) && preview.worldActionRestricted(worldSnapshot)) {
+      const barred = [];
+      const legal = candidates.filter(candidate => {
+        const declaration = candidate?.declaration;
+        if (!declaration || !preview.worldActionBlockReasons(worldSnapshot, input?.actorId, declaration).length) return true;
+        barred.push({
+          actionKind: String(declaration.actionKind || '').trim(),
+          sourceActionId: String(declaration.actionId || candidate.candidateId || '').trim(),
+          targetIds: Array.isArray(declaration.targetIds) ? declaration.targetIds.map(String) : [],
+          rejectionCode: 'ENVIRONMENT_BLOCKED', rejectionStage: 'OPPORTUNITY',
+        });
+        return false;
+      });
+      if (legal.length) {
+        if (typeof input?.rejectionCollector === 'function') barred.forEach(entry => input.rejectionCollector(entry));
+        candidates = legal;
+      }
+    }
     // 召唤系别（用户 11-26「同一个魂技只召唤一只，但使用时既能选强攻也能选敏攻」）：模板召唤写了几个系别，就按每个系别各出一个候选
     //（declaration.summonClass，BattlePreview templateSummonPanel 按它生成），选哪个交给估值。
     if (Array.isArray(candidates) && preview.summonClassList) candidates = candidates.flatMap(candidate => {
@@ -16182,7 +16203,7 @@
       memo.byWindow.set(window, best);
       return best;
     }
-    for (const declaration of jointClashOptions(ally, attacker, move)) {
+    for (const declaration of jointClashOptions(ally, attacker, move, world)) {
       const whole = Number(preview.incomingMoveDamage(ally, declaration, attacker, world)) || 0;
       if (!(whole > best)) continue;
       // 晚到打折同 BattlePreview jointClashOutcome（上限 CLASH_LATE_LIMIT，默认 0.2）。

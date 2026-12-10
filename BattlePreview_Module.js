@@ -13361,11 +13361,13 @@ function conditionSubject(condition = {}, actor = {}, target = {}, context = {})
       declaration?.actionKind === 'MAINTAIN_SKILL';
   }
 
-  function hasPositiveEnvironmentCost(costs = {}, resource = '') {
+  // 花费可以是数字、百分比字符串，或「百分比 + 绝对修正」对象（固定 + 百分比的复合写法，生成角色的魂技就是这样）：按支付者折出实数再看有没有。
+  // 原先只认前两种，对象写法读成非数、禁调魂力对这些招不生效（12-10 实测）。折不出来的按有花费算。
+  function hasPositiveEnvironmentCost(costs = {}, resource = '', payer = {}) {
     const value = costs?.[resource];
     if (value === undefined || value === null || value === '') return false;
-    const numeric = Number(String(value).replace(/%$/, ''));
-    return Number.isFinite(numeric) && numeric > 1e-9;
+    const amount = resolveSkillResourceCost(payer, resource, value);
+    return !Number.isFinite(amount) || amount > 1e-9;
   }
 
   function normalizeEnvironmentHazard(entry = {}, index = 0) {
@@ -13547,6 +13549,18 @@ function conditionSubject(condition = {}, actor = {}, target = {}, context = {})
     return error;
   }
 
+  // 本地点有没有环境动作限制：没有就不必逐个动作判。
+  function worldActionRestricted(worldSnapshot = {}) {
+    const context = resolveEnvironmentContext({ worldSnapshot });
+    return !!context && (Object.keys(context.modifiers?.战斗?.环境规则 || {}).length > 0 || (context.blockers || []).length > 0);
+  }
+
+  // 这个声明在本地点违反了哪些环境限制（没有限制或不违反 = 空数组）。列候选、挑合力招、结算前最后核验共用这一处。
+  function worldActionBlockReasons(worldSnapshot = {}, actorId = '', declaration = {}) {
+    if (!worldActionRestricted(worldSnapshot)) return [];
+    return assessWorldAction({ worldSnapshot, actorId, declaration }).blockReasons || [];
+  }
+
   function assessWorldAction(input = {}) {
     const declaration = input?.declaration && typeof input.declaration === 'object' ? input.declaration : {};
     const actor = input?.actor || findUnit(input?.worldSnapshot || {}, input?.actorId || declaration?.actorId) || {};
@@ -13634,7 +13648,7 @@ function conditionSubject(condition = {}, actor = {}, target = {}, context = {})
       resolved,
       environmentRules.防护来源标签,
     ).sourceMatched;
-    if (soulPowerDisabled && hasPositiveEnvironmentCost(activeCosts, '魂力')) {
+    if (soulPowerDisabled && hasPositiveEnvironmentCost(activeCosts, '魂力', actor)) {
       addUnique(blockReasons, maintenance
         ? '环境限制：当前环境无法维持含魂力消耗的技能'
         : '环境限制：当前环境无法使用含魂力消耗的技能');
@@ -13643,7 +13657,7 @@ function conditionSubject(condition = {}, actor = {}, target = {}, context = {})
       const text = String(reason || '').trim();
       if (!text) return;
       if (text === '当前环境禁止调用魂力') {
-        if (soulPowerDisabled && hasPositiveEnvironmentCost(activeCosts, '魂力')) {
+        if (soulPowerDisabled && hasPositiveEnvironmentCost(activeCosts, '魂力', actor)) {
           addUnique(blockReasons, maintenance
             ? '环境限制：当前环境无法维持含魂力消耗的技能'
             : '环境限制：当前环境无法使用含魂力消耗的技能');
@@ -29330,6 +29344,8 @@ function conditionSubject(condition = {}, actor = {}, target = {}, context = {})
     sampleSignedValue,
     sampleSignedValueExpression,
     assessWorldAction,
+    worldActionRestricted,
+    worldActionBlockReasons,
     bindWorldActionContext,
     clearWorldActionContext,
     previewAction,

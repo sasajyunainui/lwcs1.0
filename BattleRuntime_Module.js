@@ -20913,6 +20913,24 @@
               const actionSettlementStartedAt = collectPerformanceBreakdown
                 ? performanceNow()
                 : 0;
+              // 结算前最后核验本地点环境限制：违反的声明不结算，这一手作废（同结算时资源已不足的处理）。
+              const placeBarred = previewRuntime.worldActionBlockReasons(combatData, previewRuntime.unitId(actor), shared.declaration);
+              if (placeBarred.length) {
+                writeLedgerEvent(combatData, {
+                  eventKind: 'blocked_settlement', round: Number(combatData.回合 || 0),
+                  actorId: previewRuntime.unitId(actor), actorName: previewRuntime.unitName(actor),
+                  actionName: shared.actionContext.actionName, actionType: shared.actionContext.actionKind,
+                  actorControl: node.actorControl, actionRole: node.actionRole,
+                  actionId: shared.actionContext.actionEvent.actionId, sourceActionId: shared.actionContext.actionEvent.actionId,
+                  parentNodeId: shared.actionContext.actionEvent.chainNodeId || '',
+                  result: 'environment_blocked', resultState: 'ABORTED', ruleCode: 'ENVIRONMENT_BLOCKED_AT_SETTLEMENT',
+                  meta: { source: 'structured_runtime', grantId: node.grantId, reasonCode: 'ENVIRONMENT_BLOCKED_AT_SETTLEMENT',
+                    reasonText: placeBarred.join('；') },
+                });
+                queue.recordTrace('CANCELLED', node, { reason: 'ENVIRONMENT_BLOCKED_AT_SETTLEMENT', actionId: shared.actionContext.actionEvent.actionId });
+                consumeAutonomousSummonWindow(actor, node);
+                continue;
+              }
               let settlement;
               try {
                 settlement = executeStructuredDeclaration({
