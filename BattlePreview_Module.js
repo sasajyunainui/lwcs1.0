@@ -27748,9 +27748,11 @@ function conditionSubject(condition = {}, actor = {}, target = {}, context = {})
   const WITHDRAWAL_MIN_SUCCESS = 0.03;
   // 追得上追不上只比身体（用户 2026-12-08「就算精神力跟上了，速度跟不上的话怎么反击」）：敏捷与体力，减速 / 控制等状态照算；
   // 精神力锁定与精神力余量只管闪避的较量（calculateReactionContest），不进追击、脱身追击与撤离。
+  // 身心疲劳 M4 后体力只算一次（用户 12-10「去掉吧，只算一次」）：敏捷已按身体曲线随体力降，原先另乘的 (0.75 + 0.25 × 体力比) 去掉；
+  // 满体力时那项是 1，满体力数值不变。
   function chasePressure(unit, stance) {
     const own = unitOnce(unit, 'pressParts', pressurePartsOf);
-    return Math.max(0, own.agilityBreakdown.value * 0.72 * (0.75 + own.staminaRatio * 0.25) * pressureStance(stance) * own.reactionScale +
+    return Math.max(0, own.agilityBreakdown.value * 0.72 * pressureStance(stance) * own.reactionScale +
       own.dodgeModifier + own.reactionModifier - own.hardControlPenalty);
   }
   function estimateWithdrawal(actor = {}, pursuer = {}) {
