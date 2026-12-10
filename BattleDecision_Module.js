@@ -1890,7 +1890,10 @@
     cached.byActor.set(id, spent);
     return spent;
   }
-  function buildDecisionWorldOutcomes(worldSnapshot = {}, actorId = '', beliefState = {}, alreadyPublic = false) {
+  // 投影分层（性能重构 1A-F F3）：projection.levelOf(单位 id, 真实单位) 说这个单位在看到的局面里画到哪一层——'FULL' 现行完整投影（缺省；
+  // 不给 projection 就全走这层）｜'LITE'｜'ALERT'（内容还没做：要这两层直接抛错，不拿 FULL 顶、更不许把单位漏掉）。分层只改单个单位画得
+  // 多细：参战者、召唤单位表里的单位一个不少，被动投影照旧在整份局面上跑（它逐个单位读被动，F4 做简略层时被动来源要留着）。
+  function buildDecisionWorldOutcomes(worldSnapshot = {}, actorId = '', beliefState = {}, alreadyPublic = false, projection = null) {
     const sourceActor = findUnitInWorld(worldSnapshot, actorId);
     if (!sourceActor) throw new Error('battle_decision_projection_actor_missing');
     const actorSide = sideOf(worldSnapshot, sourceActor);
@@ -2307,12 +2310,18 @@
         calib: !!systemCalib, panel: Object.fromEntries(['str', 'def', 'agi'].map(key => [key, { belief: r20LedgerNum(projected[key]), true: r20LedgerNum(truePanel(key)) }])) });
       return projected;
     };
+    const levelOf = alreadyPublic !== true && typeof projection?.levelOf === 'function' ? projection.levelOf : null;
+    const projectAt = (sourceUnit, publicSide = '') => {
+      const level = levelOf ? levelOf(preview.unitId(sourceUnit), sourceUnit) || 'FULL' : 'FULL';
+      if (level === 'FULL') return projectUnit(sourceUnit, publicSide);
+      throw new Error(`battle_decision_projection_level_unavailable:${level}:${preview.unitId(sourceUnit)}`);
+    };
     const participants = worldSnapshot?.参战者 || {};
     const projectedParticipants = Object.fromEntries(Object.entries(participants).map(([side, value]) => {
       const publicSide = side === 'team_enemy' ? 'team_enemy' : side === 'team_player' ? 'team_player' : '';
-      if (Array.isArray(value)) return [side, value.map(unit => projectUnit(unit, publicSide))];
+      if (Array.isArray(value)) return [side, value.map(unit => projectAt(unit, publicSide))];
       if (value && typeof value === 'object') {
-        return [side, Object.fromEntries(Object.entries(value).map(([key, unit]) => [key, projectUnit(unit, publicSide)]))];
+        return [side, Object.fromEntries(Object.entries(value).map(([key, unit]) => [key, projectAt(unit, publicSide)]))];
       }
       return [side, value];
     }));
@@ -2336,7 +2345,7 @@
         writable: true,
         // A summon gone (已消散) is no unit of the battle (BattlePreview visitWorldUnits skips it): no side, no belief —
         // it is kept as it is. (任务卡⑧: projected as an enemy for want of a side, it threw belief_strength_range_missing.)
-        value: Object.fromEntries(Object.entries(summons).map(([key, unit]) => [key, alreadyPublic !== true && unit?.已消散 === true ? cloneValue(unit) : projectUnit(unit, r9v2PublicSideOf(unit))])),
+        value: Object.fromEntries(Object.entries(summons).map(([key, unit]) => [key, alreadyPublic !== true && unit?.已消散 === true ? cloneValue(unit) : projectAt(unit, r9v2PublicSideOf(unit))])),
       });
     }
     const passiveProjection = alreadyPublic !== true && typeof preview.materializePassiveEffects === 'function'
