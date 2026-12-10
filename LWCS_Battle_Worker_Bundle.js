@@ -1,6 +1,6 @@
 /* 此文件由 Build_Runtime_Bundles.cjs 生成，禁止直接编辑。 */
 ;
-/* sources-sha256: MVU_Skill_Runtime.js:f00c99fb0ddfe2e50d7e99a3a767c66ae2ecdabab7d70f3c5ad976a699c861f9|MVU_Schema_Runtime.js:b8a73e012e9f812c014ff5217f2f7046316fb6c0bc777ff0ea13d128f599eece|BattlePreview_Module.js:f6df2a103a028f59dc02f25f12f79604203a4b7192683d2518e72a6ec410f1fb|BehaviorDecisionPipeline_Module.js:c5bf45e392869a6ab1e0f7c46d9b3277f1517f3e7f090e7fdd8f58a360cb47f7|BattleDecision_Module.js:1b83701fd8e1d008bc096ca63acf0783535ade0be48f18342e5a720541cbeb89|BattleRuntime_Module.js:28dfebf0ccb60721ab3d63585929a50fd2d4fd9c44f093876951292d07a74536 */
+/* sources-sha256: MVU_Skill_Runtime.js:f00c99fb0ddfe2e50d7e99a3a767c66ae2ecdabab7d70f3c5ad976a699c861f9|MVU_Schema_Runtime.js:b8a73e012e9f812c014ff5217f2f7046316fb6c0bc777ff0ea13d128f599eece|BattlePreview_Module.js:e3d5bf24f84fbafe1aa02ddf004504013a36b9d9458e860efa28399ec698b723|BehaviorDecisionPipeline_Module.js:c5bf45e392869a6ab1e0f7c46d9b3277f1517f3e7f090e7fdd8f58a360cb47f7|BattleDecision_Module.js:1b83701fd8e1d008bc096ca63acf0783535ade0be48f18342e5a720541cbeb89|BattleRuntime_Module.js:c3717572656fc67553b85a6eccf33437edd69d3cebd80851efb02aa6f0f2572a */
 ;
 /* source: MVU_Skill_Runtime.js */
 // 从 MVU.js 机械拆分：技能机制注册表、技能生成、COST、预算、技能编译、基础属性与派生结算。
@@ -42093,7 +42093,7 @@ try {
     const opponent = (Array.isArray(declaration?.targetIds) ? declaration.targetIds : [])
       .map(id => readUnit(String(id || '').trim()))
       .find(unit => unit && sideOf(worldSnapshot, unit) && sideOf(worldSnapshot, unit) !== actorSide) || null;
-    const amount = declarationStaminaCost(actor, declaration, opponent);
+    const amount = declarationStaminaCost(actor, declaration, opponent) + (declarationDisengages(worldSnapshot, actor, declaration) ? chaseStaminaCost(actor) : 0);
     return amount > 0 || mental > 0 ? { nature, amount, mental } : null;
   }
   // 身心疲劳 M1：一次正式行动的认知费（BattleRuntime payMentalCognition 同价），推演与估值一并扣——反击（带 staminaFactor 的普攻 / 魂技，
@@ -42103,12 +42103,13 @@ try {
     const counter = Number(declaration?.staminaFactor) > 0 && (kind === 'BASIC_ATTACK' || kind === 'RELEASE_SKILL');
     return actionMentalCost(actor, declaration, counter ? { role: 'COUNTER', nth: answerNthOf(actor, worldSnapshot) } : {}) +
       advanceStaminaShares(declaration) * actionMentalCost(actor, declaration, { kind: 'ADVANCE' }) +
-      (declaration?.summonCommand ? actionMentalCost(actor, declaration, { kind: 'SUMMON_COMMAND' }) : 0);
+      (declaration?.summonCommand ? actionMentalCost(actor, declaration, { kind: 'SUMMON_COMMAND' }) : 0) +
+      (retreatShares(declaration) + (!counter && declarationDisengages(worldSnapshot, actor, declaration) ? 1 : 0)) * actionMentalCost(actor, declaration, { kind: 'RETREAT' });
   }
 
   // 两档距离（T25）：突进的那一段路另付一份闪避同价的体力（出手本身的体力照付）。身心疲劳 M2：赶路按 MOVE 档（闪避的费率 ×1.8）。
   function advanceStaminaCost(actor = {}, declaration = {}) {
-    return advanceStaminaShares(declaration) * actionStaminaCost(actor, 'EVADE', null, { kind: 'MOVE' }) +
+    return (advanceStaminaShares(declaration) + retreatShares(declaration)) * actionStaminaCost(actor, 'EVADE', null, { kind: 'MOVE' }) +
       // 虚招（T32）：作势那一下的体力。
       (declaration?.feintStrike ? FEINT_STRIKE_STAMINA * actionStaminaCost(actor, declarationIsRanged(declaration) ? 'ATTACK_RANGED' : 'ATTACK', null) : 0);
   }
@@ -42116,6 +42117,28 @@ try {
   function advanceStaminaShares(declaration = {}) {
     const run = Number(declaration?.advanceWindup || 0) - Number(declaration?.flankDetour || 0);
     return (run > 1e-9 ? 1 : 0) + (declaration?.flank === true && Number(declaration?.flankDetour || 0) > 0 ? 1 : 0);
+  }
+  // 身心疲劳收尾（用户 12-10「追逐这个动作本身会消耗体力吧」「可以补做」）：追逐、逃跑、脱身的一段跑路——同前压 / 后撤 / 突进那段路
+  //   （闪避的费率 × MOVE 档、不乘对手比值）。付的地方：撤离（撤离方、追方各一段；认输不付）、脱身（脱身方一段 + 认知费 RETREAT；每个不安全的
+  //   追方一段，追上 / 半追上再付一次普攻体力）、打完就走（出手方退回那段路随声明付 + 认知费 RETREAT；应对时追上去打的人另付一段）。
+  function chaseStaminaCost(unit = {}) {
+    return actionStaminaCost(unit, 'EVADE', null, { kind: 'MOVE' });
+  }
+  // 出手方自己退回去的那段路几份（方案「主动脱离」）：打完就走 1。
+  function retreatShares(declaration = {}) {
+    return declaration?.hitAndRun === true ? 1 : 0;
+  }
+  // 这次主动出手是不是脱身（丢下缠斗对手去打别人）：普攻 / 魂技打敌人、目标里没有自己的缠斗对手、还缠着人——同 BattleRuntime 脱身追击的门；
+  // 反击（带 staminaFactor）不算。
+  function declarationDisengages(world = {}, actor = {}, declaration = {}) {
+    const kind = String(declaration?.actionKind || '').trim().toUpperCase();
+    if (!['BASIC_ATTACK', 'RELEASE_SKILL'].includes(kind) || Number(declaration?.staminaFactor) > 0 || !isBattleCapable(actor)) return false;
+    const targetIds = new Set((Array.isArray(declaration?.targetIds) ? declaration.targetIds : []).map(String));
+    const side = sideOf(world, actor);
+    const hostile = listUnits(world).some(entry => entry?.unit && targetIds.has(String(unitId(entry.unit))) && entry.side !== side);
+    if (!hostile) return false;
+    const locked = lockedOpponentsOf(world, actor);
+    return locked.length > 0 && !locked.some(unit => targetIds.has(String(unitId(unit))));
   }
 
   function refreshStaminaAdjustedFinal(unit = {}) {
@@ -68132,7 +68155,7 @@ function conditionSubject(condition = {}, actor = {}, target = {}, context = {})
     suppressionBlocksSkill,
     meditationOptions, meditationSafe, MEDITATION_KEY, guardHoldFor,
     // 两档距离（T25）
-    POSITION_FRONT, POSITION_BACK, ADVANCE_WINDUP_BASE, bodyCondensation, elementDamageProfile, attackElementsOf, bodyElementOf, elementPair, humanShieldOptions, BAIT_OPENING, BAIT_COUNTER_BONUS, FEINT_STRIKE_STAMINA, FEINT_STRIKE_WINDOW, feintStrikeFooled, answerWindup, canFeintStrike, canDeflect, deflectForce, deflectOutcome, deflectedShare, applyDeflectUnbalance, DEFLECT_UNBALANCE, DEFLECT_CATCH_BONUS, isEntityControl, entityControls, controlDurability, controlHpLeft, controlStrikeDamage, controlStrikeOptions, controlStrikeOf, applyControlStrike, CONTROL_STRIKE_STATE, advanceStaminaCost, advanceStaminaShares, classifyDamageType, canFlank, flankDetourFor, pincerCut, besiegeFactor, pressTime, pressThreat, basicAttackEffect, PRESS_THREAT_BASE, PRESS_TAKE_SHARE, HIT_RUN_WINDUP, HIT_RUN_COUNTER_MULT, PRESS_SPEED_MIN, PRESS_SPEED_MAX, pressedBudget, isPressedOut, pressedOpportunityOutcome, BESIEGE_KEEP, PRESS_SHARE, FLANK_SURPRISE, unitPosition, setUnitPosition, unitsEngaged, unitsLocked, lockedOpponentsOf, disengageIsSafe, disengageCost, advanceWindupFor, withAdvanceWindup, positionOptions,
+    POSITION_FRONT, POSITION_BACK, ADVANCE_WINDUP_BASE, bodyCondensation, elementDamageProfile, attackElementsOf, bodyElementOf, elementPair, humanShieldOptions, BAIT_OPENING, BAIT_COUNTER_BONUS, FEINT_STRIKE_STAMINA, FEINT_STRIKE_WINDOW, feintStrikeFooled, answerWindup, canFeintStrike, canDeflect, deflectForce, deflectOutcome, deflectedShare, applyDeflectUnbalance, DEFLECT_UNBALANCE, DEFLECT_CATCH_BONUS, isEntityControl, entityControls, controlDurability, controlHpLeft, controlStrikeDamage, controlStrikeOptions, controlStrikeOf, applyControlStrike, CONTROL_STRIKE_STATE, advanceStaminaCost, advanceStaminaShares, chaseStaminaCost, retreatShares, declarationDisengages, classifyDamageType, canFlank, flankDetourFor, pincerCut, besiegeFactor, pressTime, pressThreat, basicAttackEffect, PRESS_THREAT_BASE, PRESS_TAKE_SHARE, HIT_RUN_WINDUP, HIT_RUN_COUNTER_MULT, PRESS_SPEED_MIN, PRESS_SPEED_MAX, pressedBudget, isPressedOut, pressedOpportunityOutcome, BESIEGE_KEEP, PRESS_SHARE, FLANK_SURPRISE, unitPosition, setUnitPosition, unitsEngaged, unitsLocked, lockedOpponentsOf, disengageIsSafe, disengageCost, advanceWindupFor, withAdvanceWindup, positionOptions,
     positionMoveOf, positionShiftOf,
     isFeint,
     feintRecord,
@@ -109600,12 +109623,22 @@ function conditionSubject(condition = {}, actor = {}, target = {}, context = {})
   // 伤害转治疗 回成生命，装备吸收（S80-A）扣斗铠 / 机甲的耐久。拿走的总量 = dealt ÷ Π(1−比例) − dealt，按各自比例分。
   // 脱身追击（交战关系，用户 11-21）：丢下缠斗对手的 leaver 被每个不安全的对手追一下——撤离对追击判定（BattlePreview estimateWithdrawal），追上了白挨一下
   // 普攻，部分追上挨半下；对手被硬控或在蓄力不追（disengageIsSafe）。撤离时追出去的敌人丢下缠着它的人也走这里（Z29 断后）。
+  // 身心疲劳收尾（用户 12-10）：追逐 / 逃跑 / 脱身的一段跑路（BattlePreview chaseStaminaCost，闪避费率 × MOVE 档、不乘对手比值）。
+  function payChaseStamina({ combatData, unit, actionName = '追击跑动', actionKind = 'WITHDRAW_PURSUIT', actionEvent = {}, actionRole = 'REACTION', actorControl = 'SYSTEM' }) {
+    if (!unit || !previewRuntime.isBattleCapable(unit)) return [];
+    return payActionStamina({ combatData, actor: unit, nature: 'EVADE', opponent: null, action: { actionName, actionKind }, actionEvent, actionRole, actorControl, factor: 1, kind: 'MOVE' });
+  }
   function settleDisengageStrikes({ combatData = {}, leaver = {}, opponents = [], actionEvent = {}, actionName = '', tag = 'disengage' } = {}) {
     const facts = [];
     for (const pursuer of opponents) {
       if (!previewRuntime.isBattleCapable(leaver) || previewRuntime.disengageIsSafe(combatData, leaver, pursuer)) continue;
       const estimate = previewRuntime.estimateWithdrawal(leaver, pursuer), roll = Math.random();
       const outcome = roll < estimate.successProbability ? 'SUCCESS' : roll < estimate.successProbability + estimate.partialProbability ? 'PARTIAL' : 'FAILURE';
+      // 身心疲劳收尾：追的人跑一段；追上 / 半追上打的那一下再付一次普攻体力（追击是近身普攻）。
+      const chaseName = tag === 'disengage' ? '脱身追击' : '断后追击';
+      facts.push(...payChaseStamina({ combatData, unit: pursuer, actionName: chaseName + '·跑动', actionEvent }));
+      if (outcome !== 'SUCCESS' && previewRuntime.isBattleCapable(pursuer)) facts.push(...payActionStamina({ combatData, actor: pursuer, nature: 'BASIC', opponent: null,
+        action: { actionName: chaseName, actionKind: 'WITHDRAW_PURSUIT' }, actionEvent, actionRole: 'REACTION', actorControl: 'SYSTEM', factor: 1 }));
       if (outcome === 'SUCCESS') continue;
       const strike = Math.max(0, Number(previewRuntime.incomingMoveDamage(pursuer, { actionKind: 'BASIC_ATTACK', targetIds: [previewRuntime.unitId(leaver)] }, leaver, combatData)) || 0);
       const beforeHp = previewRuntime.readHp(leaver);
@@ -112284,6 +112317,14 @@ function conditionSubject(condition = {}, actor = {}, target = {}, context = {})
       for (let share = 0; share < moveShares; share += 1) facts.push(...payActionStamina({ combatData, actor, nature: 'EVADE', opponent: null, action, actionEvent, actionRole, actorControl, factor: 1, kind: 'MOVE' }));
       // 身心疲劳 M1：突进那段路每段另付认知费（ADVANCE）。
       for (let share = 0; share < moveShares; share += 1) facts.push(...payMentalCognition({ combatData, actor, declaration, ctx: { kind: 'ADVANCE' }, action, actionEvent, actionRole }));
+      // 身心疲劳收尾（用户 12-10，方案「主动脱离」）：打完就走退回那段路——体力一段跑路 + 认知费 RETREAT。
+      const backShares = staminaNature && previewRuntime.retreatShares ? previewRuntime.retreatShares(declaration) : 0;
+      for (let share = 0; share < backShares; share += 1) {
+        facts.push(...payActionStamina({ combatData, actor, nature: 'EVADE', opponent: null, action, actionEvent, actionRole, actorControl, factor: 1, kind: 'MOVE' }));
+        facts.push(...payMentalCognition({ combatData, actor, declaration, ctx: { kind: 'RETREAT' }, action, actionEvent, actionRole }));
+      }
+      // 身心疲劳收尾：应对打完就走的来招时追上去打（runStructuredBattleSteps 进了追逐判定），另付一段跑路。
+      if (staminaNature && context.chaseRun === true) facts.push(...payActionStamina({ combatData, actor, nature: 'EVADE', opponent: null, action, actionEvent, actionRole, actorControl, factor: 1, kind: 'MOVE' }));
       // 虚招（T32）：作势那一下的体力（BattlePreview advanceStaminaCost 同价）。
       if (staminaNature && declaration?.feintStrike) facts.push(...payActionStamina({ combatData, actor, nature: previewRuntime.declarationDamageClass?.(declaration) === 'RANGED' ? 'ATTACK_RANGED' : 'ATTACK',
         opponent: null, action, actionEvent, actionRole, actorControl, factor: Number(previewRuntime.FEINT_STRIKE_STAMINA) || 0.5 }));
@@ -112437,6 +112478,11 @@ function conditionSubject(condition = {}, actor = {}, target = {}, context = {})
               previewRuntime.unitId(unit) === contest.pursuerId
             )
           : null;
+        // 身心疲劳收尾（用户 12-10）：撤离方跑一段、追方追一段（认输不跑）；精神按方案撤离 0。
+        const chaseFacts = contest.concede === true ? [] : [
+          ...payChaseStamina({ combatData, unit: actor, actionName: '撤离·跑动', actionKind: 'WITHDRAW', actionEvent, actionRole, actorControl }),
+          ...(pursuer ? payChaseStamina({ combatData, unit: pursuer, actionName: '撤离追击·跑动', actionEvent }) : []),
+        ];
         const pursuitDamage =
           outcome === 'PARTIAL'
             ? Number(contest.partialPursuitDamage || 0)
@@ -112561,7 +112607,7 @@ function conditionSubject(condition = {}, actor = {}, target = {}, context = {})
           probabilityGroupKey: contest.probabilityGroupKey,
           roll,
         });
-        facts.push(withdrawalEvent);
+        facts.push(withdrawalEvent, ...chaseFacts);
         // 断后（Z29）：敌人全被缠住时追出去的那个，缠着它的人白打它一下。
         if (pursuer && Array.isArray(contest.heldBy) && contest.heldBy.length) {
           const holders = contest.heldBy.map(id => listCombatUnits(combatData).find(unit => String(previewRuntime.unitId(unit)) === id)).filter(Boolean);
@@ -115172,6 +115218,9 @@ function conditionSubject(condition = {}, actor = {}, target = {}, context = {})
       const hostile = listCombatUnits(combatData).some(unit => targetIds.has(String(previewRuntime.unitId(unit))) && inferUnitSide(combatData, unit) !== actorSide);
       const opponents = hostile ? previewRuntime.lockedOpponentsOf(combatData, actor) : [];
       if (opponents.length && !opponents.some(unit => targetIds.has(String(previewRuntime.unitId(unit))))) {
+        // 身心疲劳收尾（用户 12-10，方案「主动脱离」）：脱身方跑一段 + 认知费 RETREAT（BattlePreview projectedActionStamina / projectedActionMental 同价）。
+        facts.push(...payChaseStamina({ combatData, unit: actor, actionName: '脱身·跑动', actionKind: String(declaration?.actionKind || ''), actionEvent, actionRole: 'ACTIVE', actorControl: String(actionEvent?.actorControl || 'AI') }));
+        facts.push(...payMentalCognition({ combatData, actor, declaration, ctx: { kind: 'RETREAT' }, action: { actionName: '脱身', actionKind: String(declaration?.actionKind || '') }, actionEvent, actionRole: 'ACTIVE' }));
         facts.push(...settleDisengageStrikes({ combatData, leaver: actor, opponents, actionEvent, actionName }));
       }
     }
@@ -117041,6 +117090,7 @@ function conditionSubject(condition = {}, actor = {}, target = {}, context = {})
       reactionNodeId: parentActionEvent.chainNodeId || '',
     });
     actionContext.mentalIntercept = input?.intercept === true;
+    actionContext.chaseRun = input?.chaseRan === true; // 身心疲劳收尾：追上去打的那段路（应对结算付一段跑路）
     // input.chaseScale（追上去打）：0 = 没追上、打空（体力和消耗照付），0.5 = 只追到一半。
     const settlement = executeStructuredDeclaration({ combatData, declaration, actionContext,
       ...(Number.isFinite(input?.chaseScale) ? (input.chaseScale > 0 ? { damageScale: input.chaseScale } : { voidEffects: true }) : {}) });
@@ -120879,13 +120929,14 @@ function conditionSubject(condition = {}, actor = {}, target = {}, context = {})
                 ? performanceNow()
                 : 0;
               // 打完就走的来招：选了近身打回去（普攻或近身魂技）= 追上去打，当场掷追不追得上（撤离对追击判定）；对轰、抢先是正面接招，不算追。
-              let chaseScale = null;
+              let chaseScale = null, chaseRan = false;
               if (shared.declaration?.hitAndRun === true && !reactionDeclaration?.engagement &&
                 ['BASIC_ATTACK', 'RELEASE_SKILL'].includes(String(reactionDeclaration?.actionKind || '').trim().toUpperCase()) &&
                 previewRuntime.declarationDamageClass?.(shared.declaration) === 'MELEE' && previewRuntime.declarationDamageClass?.(reactionDeclaration) === 'MELEE' &&
                 (Array.isArray(reactionDeclaration.targetIds) ? reactionDeclaration.targetIds : []).some(id => isUnitIdentityMatch(sourceActor, id))) {
                 let outcome = 'SUCCESS', estimate = null, roll = null;
                 if (!previewRuntime.disengageIsSafe(combatData, sourceActor, actor)) {
+                  chaseRan = true;
                   estimate = previewRuntime.estimateWithdrawal(sourceActor, actor);
                   roll = Math.random();
                   outcome = roll < estimate.successProbability ? 'SUCCESS' : roll < estimate.successProbability + estimate.partialProbability ? 'PARTIAL' : 'FAILURE';
@@ -120903,6 +120954,7 @@ function conditionSubject(condition = {}, actor = {}, target = {}, context = {})
                 reactor: actor,
                 sourceActor,
                 chaseScale,
+                chaseRan,
                 declaration: reactionDeclaration,
                 incomingDeclaration: shared.declaration,
                 hitTarget: listCombatUnits(combatData).find(unit => isUnitIdentityMatch(unit, reactionTargetId)) || actor,
