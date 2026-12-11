@@ -13837,8 +13837,12 @@
             const traumaUnconscious = previewRuntime.shouldTriggerTraumaUnconscious(damage, hpAfter, previewRuntime.readHpMax(target));
             // Held at the line (the fighters, or the referee), or landed whole and left under it: out of the fight.
             const lineIntent = { mode: battleMode };
-            const heldAtLine = nonlethal && !alreadyOut && previewRuntime.lifeThreatExit(nonlethalHpFloor, target, combatData, lineIntent) && before > 0 && damage >= before - nonlethalHpFloor - 1e-9;
-            const leftUnderLine = protectedBattle && (!nonlethal || sparOvershoot) && hpAfter > 0 && previewRuntime.lifeThreatExit(lifeFloor, target, combatData, lineIntent) && hpAfter < lifeFloor;
+            // 已经在线下还能打的人（切磋没收住、间接掉血等留下的）：这一下打穿了盾才算打到他，整个挡下不出局（用户 12-11，同击倒线那支）。
+            const piercedShield = settledSegmentDamage > shieldBefore + 1e-9;
+            const heldAtLine = nonlethal && !alreadyOut && previewRuntime.lifeThreatExit(nonlethalHpFloor, target, combatData, lineIntent) && before > 0 && (before > nonlethalHpFloor
+              ? damage >= before - nonlethalHpFloor - 1e-9 : piercedShield);
+            const leftUnderLine = protectedBattle && (!nonlethal || sparOvershoot) && hpAfter > 0 && previewRuntime.lifeThreatExit(lifeFloor, target, combatData, lineIntent) && hpAfter < lifeFloor &&
+              (before >= lifeFloor || piercedShield);
             // Held at the knockdown line: subdued, out of the fight (BattlePreview battleRules knockdown).
             const knockedDown = knockdownFloor > 0 && !nonlethal && !alreadyOut && before > 0 && (before > knockdownFloor
               ? damage >= before - knockdownFloor - 1e-9 : settledSegmentDamage > shieldBefore + 1e-9);

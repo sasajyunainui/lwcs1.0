@@ -8971,6 +8971,9 @@
     const branchByOutcome = new Map();
     const addBranch = (probability, hitCount, outcome) => {
       if (!(probability > 1e-15)) return;
+      // 线下目标（实扣上限 0：生命已到线下还在场的人）打没打穿盾：结算按它判出局（BattleRuntime heldAtLine）。
+      const pierced = hpDamageLimit <= 0 && perSegmentDamage * Math.max(0, hitCount - Math.min(blockCount, hitCount)) >
+        (input.shieldIncomingCap === 0 ? 0 : shieldBefore) + 1e-9;
       const key = [
         Number(outcome.incoming.toFixed(10)),
         Number(outcome.shieldAbsorb.toFixed(10)),
@@ -8981,6 +8984,7 @@
         ...(saveCount > 0 ? [outcome.deathSaveConsumed] : []),
         ...(blockCount > 0 ? [outcome.ruleBlockConsumed] : []),
         ...(input.preserveHitOutcome ? [hitCount > 0] : []),
+        ...(hpDamageLimit <= 0 ? [pierced] : []),
       ].join('|');
       // 封顶前的生命伤害（11-27 K7a 第十四节，推演判这一手当场打倒带信念误差用；只记录，不参与结算）：打中的段数（扣掉规则格挡）× 每段 − 护盾，
       // 不按「剩余 − 不致命下限」封顶；同一结局键合并时按概率平均。
@@ -8999,6 +9003,7 @@
         shieldAbsorb: outcome.shieldAbsorb,
         hpDamage: outcome.hpDamage,
         rawHpDamage,
+        ...(pierced ? { pierced } : {}),
         ...(outcome.reviveHealing ? { reviveHealing: outcome.reviveHealing, ...(outcome.revival ? { revival: outcome.revival } : {}) } : {}),
         ...(outcome.reflection ? { reflection: outcome.reflection } : {}),
         ...(outcome.absorption ? { absorption: outcome.absorption } : {}),
@@ -9041,6 +9046,7 @@
         shieldAbsorb: branch.shieldAbsorb,
         hpDamage: branch.hpDamage,
         rawHpDamage: branch.rawHpDamage,
+        ...(branch.pierced ? { pierced: true } : {}),
         ...(branch.reviveHealing ? { reviveHealing: branch.reviveHealing, ...(branch.revival ? { revival: branch.revival } : {}) } : {}),
         ...(branch.reflection ? { reflection: branch.reflection } : {}),
         ...(branch.absorption ? { absorption: branch.absorption } : {}),
@@ -16129,7 +16135,7 @@ function conditionSubject(condition = {}, actor = {}, target = {}, context = {})
         // 间接生命损失的线: a certain loss brought to the line takes the unit out, as the settlement's settleKnockdownExit
         // does (任务卡⑦: a heal turned by 治疗反转 onto a unit near the line; before, the projection kept it in the fight).
         if (isHp && resourceHpFloor > 0 && delta < 0 && applicationProbability >= 1 - 1e-12 && !range && !jointStrengthOutcomes &&
-          next <= resourceHpFloor + 1e-9 && lifeThreatExit(resourceHpFloor, currentTarget)) {
+          next <= resourceHpFloor + 1e-9 && lifeThreatExit(resourceHpFloor, currentTarget, context?.worldSnapshot || overlay.snapshot(), context?.battleIntent || {})) {
           const lineRules = battleRules(context?.worldSnapshot || overlay.snapshot(), context?.battleIntent || {});
           overlay.changeUnit(unitId(target), unit => {
             if (!String(unit.__战斗失能原因 || '').trim()) unit.__战斗失能原因 = lineRules.spar || lineRules.match ? 'INCAPACITATED' : 'SUBDUED';
@@ -16356,7 +16362,7 @@ function conditionSubject(condition = {}, actor = {}, target = {}, context = {})
       const expectation = expectedSegmentedDamageOutcome({ segments: 1, perSegmentDamage: input.perSegmentDamage,
         hitProbability: input.hitProbability, applicationProbability: 1, ...shieldProfile, hpDamageLimit, preserveHitOutcome: true,
         deathSaveCount: input.nonlethalHpFloor > 0 ? 0 : deathSaveCount(target, { segments: 1, actionId: context.rootActionId }),
-        ruleBlockCount: ruleBlockCount(target, { segments: 1, actionId: context.rootActionId, attacker: actor, incomingEffect: effect }), ruleBlockCastId: context.rootActionId,
+        ruleBlockCount: ruleBlockCount(target, { segments: 1, actionId: context.rootActionId, attacker: actor, incomingEffect: input.effect }), ruleBlockCastId: context.rootActionId,
         reviveTarget: !input.nonlethalHpFloor && hasDamageRevival(target) ? target : null,
         reflection: damageFollowUp(actor, target, context.declaration?.skill,
           indirectHpFloor(context?.worldSnapshot || {}, context?.battleIntent || {}, actor, unitId(target))) });
@@ -16367,8 +16373,9 @@ function conditionSubject(condition = {}, actor = {}, target = {}, context = {})
       const passed = selected.hitCounts.some(count => count > 0);
       const previousHp = passed ? new Map(listUnits(overlay.snapshot()).map(({ unit }) => [unitId(unit), readHp(unit)])) : null;
       const segmentTrauma = shouldTriggerTraumaUnconscious(selected.hpDamage, hpBefore - selected.hpDamage, readHpMax(target));
-      const segmentNonlethal = lifeThreatExit(input.nonlethalHpFloor, target) && hpBefore > input.nonlethalHpFloor &&
-        selected.hpDamage >= hpBefore - input.nonlethalHpFloor - 1e-9;
+      const segmentNonlethal = lifeThreatExit(input.nonlethalHpFloor, target, context?.worldSnapshot || overlay.snapshot(), context?.battleIntent || {}) && (hpBefore > input.nonlethalHpFloor
+        ? selected.hpDamage >= hpBefore - input.nonlethalHpFloor - 1e-9
+        : selected.pierced === true && !String(target.__战斗失能原因 || '').trim());
       if (passed) {
         sampledHits += 1;
         if (selected.incoming > 0 || selected.ruleBlockConsumed > 0) hitCount += 1;
@@ -16401,6 +16408,7 @@ function conditionSubject(condition = {}, actor = {}, target = {}, context = {})
     const allHits = gate.outcome === 'ACTIVE' && sampledHits === input.segments;
     const outcome = Object.freeze({ branchKey: gate.outcome === 'EVADED' ? 'damage:evaded' : 'damage:reactive-segments',
       probability: 1, incoming, shieldAbsorb, hpDamage, hitCounts: Object.freeze([hitCount]), delta: -hpDamage + reviveHealing,
+      ...(nonlethalIncapacitated ? { pierced: true } : {}),
       ...(reviveHealing ? { reviveHealing } : {}), deathSaveConsumed, ruleBlockConsumed,
       ...(reflectedDamage ? { reflection: { actorId, hpDamage: reflectedDamage, reviveHealing: reflectedHealing } } : {}),
       ...(input.outcomeAssignmentKey ? { assignments: { [input.outcomeAssignmentKey]: gate.outcome === 'EVADED' ? 'EVADED' : hitCount > 0 ? 'HIT' : 'MISS' } } : {}),
@@ -17115,11 +17123,12 @@ function conditionSubject(condition = {}, actor = {}, target = {}, context = {})
                 actionState: '',
               }] : []),
               ...conditionalDamageExpectation.outcomeDistribution.map(branch => {
+              const lineLimit = Number(branch.hpDamageLimit ?? hpDamageLimit);
               const branchNonlethalIncapacitated =
                 nonlethalIntent &&
-                lifeThreatExit(nonlethalHpFloor, currentTarget) &&
-                Number(branch.hpDamageLimit ?? hpDamageLimit) > 0 &&
-                Number(branch.hpDamage || 0) >= Number(branch.hpDamageLimit ?? hpDamageLimit) - 1e-9;
+                lifeThreatExit(nonlethalHpFloor, currentTarget, context?.worldSnapshot || overlay.snapshot(), context?.battleIntent || {}) &&
+                (lineLimit > 0 ? Number(branch.hpDamage || 0) >= lineLimit - 1e-9
+                  : branch.pierced === true && !String(currentTarget.__战斗失能原因 || '').trim());
               const branchTraumaUnconscious = shouldTriggerTraumaUnconscious(
                 Number(branch.hpDamage || 0),
                 Number(branch.hpBefore ?? readHp(currentTarget)) - Number(branch.hpDamage || 0),
@@ -17227,7 +17236,8 @@ function conditionSubject(condition = {}, actor = {}, target = {}, context = {})
             ? hpDamageLimits.reduce((sum, branch) => sum + branch.probability * branch.hitProbability, 0)
             : hitProbability;
           const nonlethalIncapacitated = reactiveDamage ? damageExpectation.nonlethalIncapacitated :
-            nonlethalIntent && lifeThreatExit(nonlethalHpFloor, currentTarget) && hpDamageLimit > 0 && expectedDamage >= hpDamageLimit - 1e-9;
+            nonlethalIntent && lifeThreatExit(nonlethalHpFloor, currentTarget, context?.worldSnapshot || overlay.snapshot(), context?.battleIntent || {}) && (hpDamageLimit > 0 ? expectedDamage >= hpDamageLimit - 1e-9
+              : !String(currentTarget.__战斗失能原因 || '').trim() && resolvedDamageOutcomes.every(branch => branch.pierced === true));
           if (!reactiveDamage && (nonlethalIncapacitated || deterministicTrauma)) {
             overlay.changeUnit(unitId(target), unit => {
               if (nonlethalIncapacitated) unit.__战斗失能原因 = 'INCAPACITATED';
@@ -20341,9 +20351,9 @@ function conditionSubject(condition = {}, actor = {}, target = {}, context = {})
           );
           const nonlethalIncapacitated =
             nonlethalIntent &&
-            lifeThreatExit(nonlethalHpFloor, target) &&
-            hpDamageLimit > 0 &&
-            expectedDamage >= hpDamageLimit - 1e-9;
+            lifeThreatExit(nonlethalHpFloor, target, worldSnapshot, battleIntent || {}) &&
+            (hpDamageLimit > 0 ? expectedDamage >= hpDamageLimit - 1e-9
+              : !String(target.__战斗失能原因 || '').trim() && damageExpectation.outcomeDistribution.every(branch => branch.pierced === true));
           if (nonlethalIncapacitated) {
             addContribution(effectInstanceId, {
               targetId,
