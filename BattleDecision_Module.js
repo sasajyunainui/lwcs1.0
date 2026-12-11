@@ -1950,7 +1950,8 @@
       // Its abilities are known by the exchanges and the acquaintance (clarity); its strength by those and by a sense that
       // outreaches it (strengthClarity, beliefSenses).
       const fullClarity = root.__LWCS_TUNE__?.MEASURE_FULL_CLARITY === true;   // 测量专用（11-25 推演对账：拆开信息模型与规则的误差），不是玩法开关
-      const seen = Number(exchanges.get(id) || 0) + sideFamiliarExchanges(worldSnapshot, sourceActor, sourceUnit), clarity = fullClarity ? 1 : seen / (seen + BELIEF_EXCHANGE_PRIOR);
+      const familiar = sideFamiliarExchanges(worldSnapshot, sourceActor, sourceUnit);
+      const seen = Number(exchanges.get(id) || 0) + familiar, clarity = fullClarity ? 1 : seen / (seen + BELIEF_EXCHANGE_PRIOR);
       const senses = sideSenses(worldSnapshot, sourceActor, sourceUnit);
       // 名人互知（sideRenowned，11-27）：实力看清取 1，系别直接知道（见下 systemBelief）。
       const renowned = sideRenowned(worldSnapshot, sourceActor, sourceUnit);
@@ -1998,7 +1999,9 @@
       // battle full and spend as it goes on). It used to be a flat half, which made every enemy look drained from the
       // first turn — a twin's evasion read 56% where the settlement rolled 15%, and the old valuation evaded in more
       // than half of its answers (2026-11-12).
-      // Seen in exchanges (beliefExchangeCounts), it is drawn toward the unit's own share. 魂力波动（用户 2026-11-15 敌方资源可见：
+      // 魂力、精神力（用户 12-11「就按你的建议来」）：没有感知的陌生人只按看见的消耗 + 回复估，本场交手再多也不往真值靠；熟人（本方任何人
+      // 对他有交往 / 打过的底数，sideFamiliarExchanges）和名人照交手看清程度向真值靠。面板强弱照旧靠交手摸清（strengthClarity 不动）。
+      // 魂力波动（用户 2026-11-15 敌方资源可见：
       // 「精神力大于对面，且精神力超过1000」）: a sense that outreaches the unit (beliefSenses) reads how much it has left as it is.
       // 看见的消耗（用户 11-22「就这样改吧」）：魂力、精神力从满额起算，扣掉看见它放过的魂技的启动消耗（observedSpentShares），加上回合末
       // 的自然回复；原先取「自己的占比」，满资源的一方便以为对面也满——35 级控制对元素系，元素系前 5 回合连放魂技只剩 18%，控制系仍当它满、
@@ -2011,7 +2014,12 @@
       const unknownShare = resource => { const own = ratio(sourceActor, resource), truth = ratio(sourceUnit, resource);
         if (resource === 'vit' && Number.isFinite(truth)) return truth;
         const start = Number.isFinite(seenShare[resource]) ? seenShare[resource] : Number.isFinite(own) ? own : 0.5;
-        return senses && Number.isFinite(truth) ? truth : toward(start, truth); };
+        if (senses && Number.isFinite(truth)) return truth;
+        return familiar > 0 || renowned || fullClarity ? toward(start, truth) : start; };
+      // 常规出手倍率里的命中较量吃当前精神力比例（精神疲劳）：陌生且无感知的对手按看到的那份算，不读真值（扰动对账查出）。
+      const routineSource = senses || familiar > 0 || renowned || fullClarity ? sourceUnit
+        : { ...sourceUnit, sp: preview.readResourceMax(sourceUnit, '魂力') * clamp(resourceRatios.soul ?? unknownShare('sp'), 0, 1),
+          men: preview.readResourceMax(sourceUnit, '精神力') * clamp(resourceRatios.spirit ?? unknownShare('men'), 0, 1) };
       // 资源上限的真值按不带状态的底子读：readResourceMax 含状态面板修正，看得见的状态在画面单位上会再算一次。
       const stateless = { ...sourceUnit, 状态效果: {} }, bareMax = resource => preview.readResourceMax(stateless, resource);
       const soulMax = toward(baseStats.sp_max * typical.sp_max, bareTruth('sp_max', bareMax('魂力'))) + gear('sp_max');
@@ -2181,11 +2189,11 @@
         // 对方也会试探（R20 底牌，同日）: an enemy that has not seen the actor either opens with a probe more than with its routine
         // skill — the routine attack is drawn toward the basic attack by the same reveal share, fading with the exchanges.
         routine_attack_ratio: publicUnitRole === 'SUMMON' ? 1 : 1 + (Math.max(1, clarity > 0
-          ? toward(typicalAttack, knownRoutineAttackRatio(sourceUnit))
+          ? toward(typicalAttack, knownRoutineAttackRatio(routineSource))
           : typicalAttack) - 1) * (1 - BELIEF_PROBE_SHARE * (1 - clarity) ** 2),
         // 不打试探折扣的常规攻击：R20 推演的格子用它（r20FullStrength）——试探只是开头几次交手的样子。
         __routine_full_ratio: publicUnitRole === 'SUMMON' ? 1 : Math.max(1, clarity > 0
-          ? toward(typicalAttack, knownRoutineAttackRatio(sourceUnit))
+          ? toward(typicalAttack, knownRoutineAttackRatio(routineSource))
           : typicalAttack),
         // S84 (11-14 推演—实际对账): an unseen 控制系 meets 16% of hits with a skill (38 of 242) — mostly a control thrown first —
         // and those took 12% → 7% of its HP; the table, seeing no skills, gave it 4%. Its own controls take over as they are
