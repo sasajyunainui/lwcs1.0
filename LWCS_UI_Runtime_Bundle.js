@@ -1,6 +1,6 @@
 /* 此文件由 Build_Runtime_Bundles.cjs 生成，禁止直接编辑。 */
 ;
-/* sources-sha256: LWCS_Location_Path.js:d483d4dfbbe0ae338fc379acba9fb7b6a2cdeedb16573650dd58930ab08dd205|LWCS_Message_Semantics.js:e5f1994102ba6f4952bcb26b7738625c71017973f2394702fc741fcb512c074a|LWCS_Host_Compatibility.js:79f8a996a913b1ebd6f50fdbd3e11653e67142c69ddfda4e46f8ac55b7e8a608|LWCS_TT_AutoUpdate_Debug.js:eac053d8254946452ab7dd84782ebd3ef6051da9fdd2cbcff5318e5d22f8847e|LWCS_Database_Adapter.js:bd356163d184e6a6190653498cdc4e7f869cc218300cda0b611dfd26ec3c572a|mvu_logic_bridge.js:c1da7790f045d52aefffe9edf17cd7db322bcbd3bc85ac9784a48eec6279c44a|cockpit/designer-model.js:09c05123dece0cb7693eb567a26e8f0355e684bee918995e2fc989c78e80f112|cockpit/locations.js:643eb8e5b8825c411b5467585e53e126be2f27cd4bf7ce247fe292a085a1ccf7|cockpit/cockpit.js:3918de44bc55238469a281fd0110d658159a97e0dc087f0e5f13c614b414d141|cockpit/pages-role.js:27bf5ed939a8ef0de80a10bb5a6c2114c41cd6f6ce0d8344d37fbfec3b95a0eb|cockpit/designer-sim.js:17f7d4c4048c846074f0ef7c06050b2addd43616466175bd38c370bc00c8dde4|cockpit/designer-ui.js:3186f2fe7ee869fba3ae8c23982d2557a0128152974a1f2763b82690b6be954b|cockpit/pages-ability.js:ea8009c57ae78294a2cd950b702533ac77b0f0c0c8979f0628ac07cf2dcfd710|cockpit/pages-supplies.js:4a0c021d1c0b4e4038dafb49ce66259c6d7230e0ba28cadbb23f833d01b7dfd5|cockpit/pages-map.js:af5f7b677e110ae261456d28dada635e23967a18104ea09ee189bc2961ba44d0|cockpit/pages-world.js:14f0089a4d639c1aa625e70295bd5fba84299910f5f7cfe26747547d47adac82|cockpit/pages-terminal.js:8aabecf5ea039b0619e36c13bbb6f2b7b2053e8d730c69cf90b8ff1f6adb6af1|TradeUI_Module.js:c0421946e544aa53bc6035e4787ae28e391fa0281d47dd971eb0fb8a879ede74|ProfessionUI_Module.js:ba25aa1b65bb9da7020e3730ee57b7ecb92d06cdad338293cb5cb43ccb541afa|CompetitionPrivilegeUI_Module.js:8f21922d81f3b5b5de09a7e109ed8ad2978495b3910d5a2fb57274736174eca2|BattlePreview_Module.js:6a72eb0b390ddf419da0b034a3f71ff5cba35ad226d4f2b45634a12aa3950936|BehaviorDecisionPipeline_Module.js:c5bf45e392869a6ab1e0f7c46d9b3277f1517f3e7f090e7fdd8f58a360cb47f7|BattleDecision_Module.js:0ccac6b4da6d3382511178ef2228b235aa47382f52dacf5e8f564fae4e3bc572|BattleRuntime_Module.js:06d8de1cf16ee8f445620fa4fbe2850fb85fd1bb51a16978d05af36af3b897ee|BattleReport_Module.js:4f6e0fc618ce9980c1fed526f549939f39b8336091840978bba9f23ea73efbd4|BattleUI_Module.js:6d0cf767e14cc08a9177510eeee186fb053a7655fff5d06eaac145b736e5b889|Database_Module.js:8d26f2b0aa9d71f29415d5e2b75dce414eeadb9918d10e36db49d54d6829f60f */
+/* sources-sha256: LWCS_Location_Path.js:d483d4dfbbe0ae338fc379acba9fb7b6a2cdeedb16573650dd58930ab08dd205|LWCS_Message_Semantics.js:e5f1994102ba6f4952bcb26b7738625c71017973f2394702fc741fcb512c074a|LWCS_Host_Compatibility.js:79f8a996a913b1ebd6f50fdbd3e11653e67142c69ddfda4e46f8ac55b7e8a608|LWCS_TT_AutoUpdate_Debug.js:eac053d8254946452ab7dd84782ebd3ef6051da9fdd2cbcff5318e5d22f8847e|LWCS_Database_Adapter.js:bd356163d184e6a6190653498cdc4e7f869cc218300cda0b611dfd26ec3c572a|mvu_logic_bridge.js:c1da7790f045d52aefffe9edf17cd7db322bcbd3bc85ac9784a48eec6279c44a|cockpit/designer-model.js:09c05123dece0cb7693eb567a26e8f0355e684bee918995e2fc989c78e80f112|cockpit/locations.js:643eb8e5b8825c411b5467585e53e126be2f27cd4bf7ce247fe292a085a1ccf7|cockpit/cockpit.js:3918de44bc55238469a281fd0110d658159a97e0dc087f0e5f13c614b414d141|cockpit/pages-role.js:27bf5ed939a8ef0de80a10bb5a6c2114c41cd6f6ce0d8344d37fbfec3b95a0eb|cockpit/designer-sim.js:17f7d4c4048c846074f0ef7c06050b2addd43616466175bd38c370bc00c8dde4|cockpit/designer-ui.js:3186f2fe7ee869fba3ae8c23982d2557a0128152974a1f2763b82690b6be954b|cockpit/pages-ability.js:ea8009c57ae78294a2cd950b702533ac77b0f0c0c8979f0628ac07cf2dcfd710|cockpit/pages-supplies.js:4a0c021d1c0b4e4038dafb49ce66259c6d7230e0ba28cadbb23f833d01b7dfd5|cockpit/pages-map.js:af5f7b677e110ae261456d28dada635e23967a18104ea09ee189bc2961ba44d0|cockpit/pages-world.js:14f0089a4d639c1aa625e70295bd5fba84299910f5f7cfe26747547d47adac82|cockpit/pages-terminal.js:8aabecf5ea039b0619e36c13bbb6f2b7b2053e8d730c69cf90b8ff1f6adb6af1|TradeUI_Module.js:c0421946e544aa53bc6035e4787ae28e391fa0281d47dd971eb0fb8a879ede74|ProfessionUI_Module.js:ba25aa1b65bb9da7020e3730ee57b7ecb92d06cdad338293cb5cb43ccb541afa|CompetitionPrivilegeUI_Module.js:8f21922d81f3b5b5de09a7e109ed8ad2978495b3910d5a2fb57274736174eca2|BattlePreview_Module.js:c22f0cd9d39309a6849b39cfef5a3fa5248a4293143073035ce61a5a84cf82de|BehaviorDecisionPipeline_Module.js:c5bf45e392869a6ab1e0f7c46d9b3277f1517f3e7f090e7fdd8f58a360cb47f7|BattleDecision_Module.js:09c9022b6b42354672e991c030ba0a3701e9d707069f1a1073473b6244c41ad9|BattleRuntime_Module.js:8d4c1c0150e4cf64aff04a08850b88cbc72bb178719199be5cc671c59e6f4c8e|BattleReport_Module.js:4f6e0fc618ce9980c1fed526f549939f39b8336091840978bba9f23ea73efbd4|BattleUI_Module.js:6d0cf767e14cc08a9177510eeee186fb053a7655fff5d06eaac145b736e5b889|Database_Module.js:8d26f2b0aa9d71f29415d5e2b75dce414eeadb9918d10e36db49d54d6829f60f */
 ;
 /* source: LWCS_Location_Path.js */
 /* LWCS 地点路径：存档地点树的共用解析（交易模块、桥接、座舱共用） */
@@ -70630,6 +70630,9 @@ window.mountProfessionUI = function(containerElement, snapshot, options = {}) {
     const branchByOutcome = new Map();
     const addBranch = (probability, hitCount, outcome) => {
       if (!(probability > 1e-15)) return;
+      // 线下目标（实扣上限 0：生命已到线下还在场的人）打没打穿盾：结算按它判出局（BattleRuntime heldAtLine）。
+      const pierced = hpDamageLimit <= 0 && perSegmentDamage * Math.max(0, hitCount - Math.min(blockCount, hitCount)) >
+        (input.shieldIncomingCap === 0 ? 0 : shieldBefore) + 1e-9;
       const key = [
         Number(outcome.incoming.toFixed(10)),
         Number(outcome.shieldAbsorb.toFixed(10)),
@@ -70640,6 +70643,7 @@ window.mountProfessionUI = function(containerElement, snapshot, options = {}) {
         ...(saveCount > 0 ? [outcome.deathSaveConsumed] : []),
         ...(blockCount > 0 ? [outcome.ruleBlockConsumed] : []),
         ...(input.preserveHitOutcome ? [hitCount > 0] : []),
+        ...(hpDamageLimit <= 0 ? [pierced] : []),
       ].join('|');
       // 封顶前的生命伤害（11-27 K7a 第十四节，推演判这一手当场打倒带信念误差用；只记录，不参与结算）：打中的段数（扣掉规则格挡）× 每段 − 护盾，
       // 不按「剩余 − 不致命下限」封顶；同一结局键合并时按概率平均。
@@ -70658,6 +70662,7 @@ window.mountProfessionUI = function(containerElement, snapshot, options = {}) {
         shieldAbsorb: outcome.shieldAbsorb,
         hpDamage: outcome.hpDamage,
         rawHpDamage,
+        ...(pierced ? { pierced } : {}),
         ...(outcome.reviveHealing ? { reviveHealing: outcome.reviveHealing, ...(outcome.revival ? { revival: outcome.revival } : {}) } : {}),
         ...(outcome.reflection ? { reflection: outcome.reflection } : {}),
         ...(outcome.absorption ? { absorption: outcome.absorption } : {}),
@@ -70700,6 +70705,7 @@ window.mountProfessionUI = function(containerElement, snapshot, options = {}) {
         shieldAbsorb: branch.shieldAbsorb,
         hpDamage: branch.hpDamage,
         rawHpDamage: branch.rawHpDamage,
+        ...(branch.pierced ? { pierced: true } : {}),
         ...(branch.reviveHealing ? { reviveHealing: branch.reviveHealing, ...(branch.revival ? { revival: branch.revival } : {}) } : {}),
         ...(branch.reflection ? { reflection: branch.reflection } : {}),
         ...(branch.absorption ? { absorption: branch.absorption } : {}),
@@ -77788,7 +77794,7 @@ function conditionSubject(condition = {}, actor = {}, target = {}, context = {})
         // 间接生命损失的线: a certain loss brought to the line takes the unit out, as the settlement's settleKnockdownExit
         // does (任务卡⑦: a heal turned by 治疗反转 onto a unit near the line; before, the projection kept it in the fight).
         if (isHp && resourceHpFloor > 0 && delta < 0 && applicationProbability >= 1 - 1e-12 && !range && !jointStrengthOutcomes &&
-          next <= resourceHpFloor + 1e-9 && lifeThreatExit(resourceHpFloor, currentTarget)) {
+          next <= resourceHpFloor + 1e-9 && lifeThreatExit(resourceHpFloor, currentTarget, context?.worldSnapshot || overlay.snapshot(), context?.battleIntent || {})) {
           const lineRules = battleRules(context?.worldSnapshot || overlay.snapshot(), context?.battleIntent || {});
           overlay.changeUnit(unitId(target), unit => {
             if (!String(unit.__战斗失能原因 || '').trim()) unit.__战斗失能原因 = lineRules.spar || lineRules.match ? 'INCAPACITATED' : 'SUBDUED';
@@ -78015,7 +78021,7 @@ function conditionSubject(condition = {}, actor = {}, target = {}, context = {})
       const expectation = expectedSegmentedDamageOutcome({ segments: 1, perSegmentDamage: input.perSegmentDamage,
         hitProbability: input.hitProbability, applicationProbability: 1, ...shieldProfile, hpDamageLimit, preserveHitOutcome: true,
         deathSaveCount: input.nonlethalHpFloor > 0 ? 0 : deathSaveCount(target, { segments: 1, actionId: context.rootActionId }),
-        ruleBlockCount: ruleBlockCount(target, { segments: 1, actionId: context.rootActionId, attacker: actor, incomingEffect: effect }), ruleBlockCastId: context.rootActionId,
+        ruleBlockCount: ruleBlockCount(target, { segments: 1, actionId: context.rootActionId, attacker: actor, incomingEffect: input.effect }), ruleBlockCastId: context.rootActionId,
         reviveTarget: !input.nonlethalHpFloor && hasDamageRevival(target) ? target : null,
         reflection: damageFollowUp(actor, target, context.declaration?.skill,
           indirectHpFloor(context?.worldSnapshot || {}, context?.battleIntent || {}, actor, unitId(target))) });
@@ -78026,8 +78032,9 @@ function conditionSubject(condition = {}, actor = {}, target = {}, context = {})
       const passed = selected.hitCounts.some(count => count > 0);
       const previousHp = passed ? new Map(listUnits(overlay.snapshot()).map(({ unit }) => [unitId(unit), readHp(unit)])) : null;
       const segmentTrauma = shouldTriggerTraumaUnconscious(selected.hpDamage, hpBefore - selected.hpDamage, readHpMax(target));
-      const segmentNonlethal = lifeThreatExit(input.nonlethalHpFloor, target) && hpBefore > input.nonlethalHpFloor &&
-        selected.hpDamage >= hpBefore - input.nonlethalHpFloor - 1e-9;
+      const segmentNonlethal = lifeThreatExit(input.nonlethalHpFloor, target, context?.worldSnapshot || overlay.snapshot(), context?.battleIntent || {}) && (hpBefore > input.nonlethalHpFloor
+        ? selected.hpDamage >= hpBefore - input.nonlethalHpFloor - 1e-9
+        : selected.pierced === true && !String(target.__战斗失能原因 || '').trim());
       if (passed) {
         sampledHits += 1;
         if (selected.incoming > 0 || selected.ruleBlockConsumed > 0) hitCount += 1;
@@ -78060,6 +78067,7 @@ function conditionSubject(condition = {}, actor = {}, target = {}, context = {})
     const allHits = gate.outcome === 'ACTIVE' && sampledHits === input.segments;
     const outcome = Object.freeze({ branchKey: gate.outcome === 'EVADED' ? 'damage:evaded' : 'damage:reactive-segments',
       probability: 1, incoming, shieldAbsorb, hpDamage, hitCounts: Object.freeze([hitCount]), delta: -hpDamage + reviveHealing,
+      ...(nonlethalIncapacitated ? { pierced: true } : {}),
       ...(reviveHealing ? { reviveHealing } : {}), deathSaveConsumed, ruleBlockConsumed,
       ...(reflectedDamage ? { reflection: { actorId, hpDamage: reflectedDamage, reviveHealing: reflectedHealing } } : {}),
       ...(input.outcomeAssignmentKey ? { assignments: { [input.outcomeAssignmentKey]: gate.outcome === 'EVADED' ? 'EVADED' : hitCount > 0 ? 'HIT' : 'MISS' } } : {}),
@@ -78774,11 +78782,12 @@ function conditionSubject(condition = {}, actor = {}, target = {}, context = {})
                 actionState: '',
               }] : []),
               ...conditionalDamageExpectation.outcomeDistribution.map(branch => {
+              const lineLimit = Number(branch.hpDamageLimit ?? hpDamageLimit);
               const branchNonlethalIncapacitated =
                 nonlethalIntent &&
-                lifeThreatExit(nonlethalHpFloor, currentTarget) &&
-                Number(branch.hpDamageLimit ?? hpDamageLimit) > 0 &&
-                Number(branch.hpDamage || 0) >= Number(branch.hpDamageLimit ?? hpDamageLimit) - 1e-9;
+                lifeThreatExit(nonlethalHpFloor, currentTarget, context?.worldSnapshot || overlay.snapshot(), context?.battleIntent || {}) &&
+                (lineLimit > 0 ? Number(branch.hpDamage || 0) >= lineLimit - 1e-9
+                  : branch.pierced === true && !String(currentTarget.__战斗失能原因 || '').trim());
               const branchTraumaUnconscious = shouldTriggerTraumaUnconscious(
                 Number(branch.hpDamage || 0),
                 Number(branch.hpBefore ?? readHp(currentTarget)) - Number(branch.hpDamage || 0),
@@ -78886,7 +78895,8 @@ function conditionSubject(condition = {}, actor = {}, target = {}, context = {})
             ? hpDamageLimits.reduce((sum, branch) => sum + branch.probability * branch.hitProbability, 0)
             : hitProbability;
           const nonlethalIncapacitated = reactiveDamage ? damageExpectation.nonlethalIncapacitated :
-            nonlethalIntent && lifeThreatExit(nonlethalHpFloor, currentTarget) && hpDamageLimit > 0 && expectedDamage >= hpDamageLimit - 1e-9;
+            nonlethalIntent && lifeThreatExit(nonlethalHpFloor, currentTarget, context?.worldSnapshot || overlay.snapshot(), context?.battleIntent || {}) && (hpDamageLimit > 0 ? expectedDamage >= hpDamageLimit - 1e-9
+              : !String(currentTarget.__战斗失能原因 || '').trim() && resolvedDamageOutcomes.every(branch => branch.pierced === true));
           if (!reactiveDamage && (nonlethalIncapacitated || deterministicTrauma)) {
             overlay.changeUnit(unitId(target), unit => {
               if (nonlethalIncapacitated) unit.__战斗失能原因 = 'INCAPACITATED';
@@ -82000,9 +82010,9 @@ function conditionSubject(condition = {}, actor = {}, target = {}, context = {})
           );
           const nonlethalIncapacitated =
             nonlethalIntent &&
-            lifeThreatExit(nonlethalHpFloor, target) &&
-            hpDamageLimit > 0 &&
-            expectedDamage >= hpDamageLimit - 1e-9;
+            lifeThreatExit(nonlethalHpFloor, target, worldSnapshot, battleIntent || {}) &&
+            (hpDamageLimit > 0 ? expectedDamage >= hpDamageLimit - 1e-9
+              : !String(target.__战斗失能原因 || '').trim() && damageExpectation.outcomeDistribution.every(branch => branch.pierced === true));
           if (nonlethalIncapacitated) {
             addContribution(effectInstanceId, {
               targetId,
@@ -100971,7 +100981,8 @@ function conditionSubject(condition = {}, actor = {}, target = {}, context = {})
       // Its abilities are known by the exchanges and the acquaintance (clarity); its strength by those and by a sense that
       // outreaches it (strengthClarity, beliefSenses).
       const fullClarity = root.__LWCS_TUNE__?.MEASURE_FULL_CLARITY === true;   // 测量专用（11-25 推演对账：拆开信息模型与规则的误差），不是玩法开关
-      const seen = Number(exchanges.get(id) || 0) + sideFamiliarExchanges(worldSnapshot, sourceActor, sourceUnit), clarity = fullClarity ? 1 : seen / (seen + BELIEF_EXCHANGE_PRIOR);
+      const familiar = sideFamiliarExchanges(worldSnapshot, sourceActor, sourceUnit);
+      const seen = Number(exchanges.get(id) || 0) + familiar, clarity = fullClarity ? 1 : seen / (seen + BELIEF_EXCHANGE_PRIOR);
       const senses = sideSenses(worldSnapshot, sourceActor, sourceUnit);
       // 名人互知（sideRenowned，11-27）：实力看清取 1，系别直接知道（见下 systemBelief）。
       const renowned = sideRenowned(worldSnapshot, sourceActor, sourceUnit);
@@ -101019,7 +101030,9 @@ function conditionSubject(condition = {}, actor = {}, target = {}, context = {})
       // battle full and spend as it goes on). It used to be a flat half, which made every enemy look drained from the
       // first turn — a twin's evasion read 56% where the settlement rolled 15%, and the old valuation evaded in more
       // than half of its answers (2026-11-12).
-      // Seen in exchanges (beliefExchangeCounts), it is drawn toward the unit's own share. 魂力波动（用户 2026-11-15 敌方资源可见：
+      // 魂力、精神力（用户 12-11「就按你的建议来」）：没有感知的陌生人只按看见的消耗 + 回复估，本场交手再多也不往真值靠；熟人（本方任何人
+      // 对他有交往 / 打过的底数，sideFamiliarExchanges）和名人照交手看清程度向真值靠。面板强弱照旧靠交手摸清（strengthClarity 不动）。
+      // 魂力波动（用户 2026-11-15 敌方资源可见：
       // 「精神力大于对面，且精神力超过1000」）: a sense that outreaches the unit (beliefSenses) reads how much it has left as it is.
       // 看见的消耗（用户 11-22「就这样改吧」）：魂力、精神力从满额起算，扣掉看见它放过的魂技的启动消耗（observedSpentShares），加上回合末
       // 的自然回复；原先取「自己的占比」，满资源的一方便以为对面也满——35 级控制对元素系，元素系前 5 回合连放魂技只剩 18%，控制系仍当它满、
@@ -101032,7 +101045,12 @@ function conditionSubject(condition = {}, actor = {}, target = {}, context = {})
       const unknownShare = resource => { const own = ratio(sourceActor, resource), truth = ratio(sourceUnit, resource);
         if (resource === 'vit' && Number.isFinite(truth)) return truth;
         const start = Number.isFinite(seenShare[resource]) ? seenShare[resource] : Number.isFinite(own) ? own : 0.5;
-        return senses && Number.isFinite(truth) ? truth : toward(start, truth); };
+        if (senses && Number.isFinite(truth)) return truth;
+        return familiar > 0 || renowned || fullClarity ? toward(start, truth) : start; };
+      // 常规出手倍率里的命中较量吃当前精神力比例（精神疲劳）：陌生且无感知的对手按看到的那份算，不读真值（扰动对账查出）。
+      const routineSource = senses || familiar > 0 || renowned || fullClarity ? sourceUnit
+        : { ...sourceUnit, sp: preview.readResourceMax(sourceUnit, '魂力') * clamp(resourceRatios.soul ?? unknownShare('sp'), 0, 1),
+          men: preview.readResourceMax(sourceUnit, '精神力') * clamp(resourceRatios.spirit ?? unknownShare('men'), 0, 1) };
       // 资源上限的真值按不带状态的底子读：readResourceMax 含状态面板修正，看得见的状态在画面单位上会再算一次。
       const stateless = { ...sourceUnit, 状态效果: {} }, bareMax = resource => preview.readResourceMax(stateless, resource);
       const soulMax = toward(baseStats.sp_max * typical.sp_max, bareTruth('sp_max', bareMax('魂力'))) + gear('sp_max');
@@ -101202,11 +101220,11 @@ function conditionSubject(condition = {}, actor = {}, target = {}, context = {})
         // 对方也会试探（R20 底牌，同日）: an enemy that has not seen the actor either opens with a probe more than with its routine
         // skill — the routine attack is drawn toward the basic attack by the same reveal share, fading with the exchanges.
         routine_attack_ratio: publicUnitRole === 'SUMMON' ? 1 : 1 + (Math.max(1, clarity > 0
-          ? toward(typicalAttack, knownRoutineAttackRatio(sourceUnit))
+          ? toward(typicalAttack, knownRoutineAttackRatio(routineSource))
           : typicalAttack) - 1) * (1 - BELIEF_PROBE_SHARE * (1 - clarity) ** 2),
         // 不打试探折扣的常规攻击：R20 推演的格子用它（r20FullStrength）——试探只是开头几次交手的样子。
         __routine_full_ratio: publicUnitRole === 'SUMMON' ? 1 : Math.max(1, clarity > 0
-          ? toward(typicalAttack, knownRoutineAttackRatio(sourceUnit))
+          ? toward(typicalAttack, knownRoutineAttackRatio(routineSource))
           : typicalAttack),
         // S84 (11-14 推演—实际对账): an unseen 控制系 meets 16% of hits with a skill (38 of 242) — mostly a control thrown first —
         // and those took 12% → 7% of its HP; the table, seeing no skills, gave it 4%. Its own controls take over as they are
@@ -136841,8 +136859,12 @@ function conditionSubject(condition = {}, actor = {}, target = {}, context = {})
             const traumaUnconscious = previewRuntime.shouldTriggerTraumaUnconscious(damage, hpAfter, previewRuntime.readHpMax(target));
             // Held at the line (the fighters, or the referee), or landed whole and left under it: out of the fight.
             const lineIntent = { mode: battleMode };
-            const heldAtLine = nonlethal && !alreadyOut && previewRuntime.lifeThreatExit(nonlethalHpFloor, target, combatData, lineIntent) && before > 0 && damage >= before - nonlethalHpFloor - 1e-9;
-            const leftUnderLine = protectedBattle && (!nonlethal || sparOvershoot) && hpAfter > 0 && previewRuntime.lifeThreatExit(lifeFloor, target, combatData, lineIntent) && hpAfter < lifeFloor;
+            // 已经在线下还能打的人（切磋没收住、间接掉血等留下的）：这一下打穿了盾才算打到他，整个挡下不出局（用户 12-11，同击倒线那支）。
+            const piercedShield = settledSegmentDamage > shieldBefore + 1e-9;
+            const heldAtLine = nonlethal && !alreadyOut && previewRuntime.lifeThreatExit(nonlethalHpFloor, target, combatData, lineIntent) && before > 0 && (before > nonlethalHpFloor
+              ? damage >= before - nonlethalHpFloor - 1e-9 : piercedShield);
+            const leftUnderLine = protectedBattle && (!nonlethal || sparOvershoot) && hpAfter > 0 && previewRuntime.lifeThreatExit(lifeFloor, target, combatData, lineIntent) && hpAfter < lifeFloor &&
+              (before >= lifeFloor || piercedShield);
             // Held at the knockdown line: subdued, out of the fight (BattlePreview battleRules knockdown).
             const knockedDown = knockdownFloor > 0 && !nonlethal && !alreadyOut && before > 0 && (before > knockdownFloor
               ? damage >= before - knockdownFloor - 1e-9 : settledSegmentDamage > shieldBefore + 1e-9);
