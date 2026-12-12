@@ -1,6 +1,6 @@
 /* 此文件由 Build_Runtime_Bundles.cjs 生成，禁止直接编辑。 */
 ;
-/* sources-sha256: LWCS_Location_Path.js:d483d4dfbbe0ae338fc379acba9fb7b6a2cdeedb16573650dd58930ab08dd205|LWCS_Message_Semantics.js:e5f1994102ba6f4952bcb26b7738625c71017973f2394702fc741fcb512c074a|LWCS_Host_Compatibility.js:79f8a996a913b1ebd6f50fdbd3e11653e67142c69ddfda4e46f8ac55b7e8a608|LWCS_TT_AutoUpdate_Debug.js:eac053d8254946452ab7dd84782ebd3ef6051da9fdd2cbcff5318e5d22f8847e|LWCS_Database_Adapter.js:bd356163d184e6a6190653498cdc4e7f869cc218300cda0b611dfd26ec3c572a|mvu_logic_bridge.js:c1da7790f045d52aefffe9edf17cd7db322bcbd3bc85ac9784a48eec6279c44a|cockpit/designer-model.js:09c05123dece0cb7693eb567a26e8f0355e684bee918995e2fc989c78e80f112|cockpit/locations.js:643eb8e5b8825c411b5467585e53e126be2f27cd4bf7ce247fe292a085a1ccf7|cockpit/cockpit.js:3918de44bc55238469a281fd0110d658159a97e0dc087f0e5f13c614b414d141|cockpit/pages-role.js:27bf5ed939a8ef0de80a10bb5a6c2114c41cd6f6ce0d8344d37fbfec3b95a0eb|cockpit/designer-sim.js:17f7d4c4048c846074f0ef7c06050b2addd43616466175bd38c370bc00c8dde4|cockpit/designer-ui.js:3186f2fe7ee869fba3ae8c23982d2557a0128152974a1f2763b82690b6be954b|cockpit/pages-ability.js:ea8009c57ae78294a2cd950b702533ac77b0f0c0c8979f0628ac07cf2dcfd710|cockpit/pages-supplies.js:4a0c021d1c0b4e4038dafb49ce66259c6d7230e0ba28cadbb23f833d01b7dfd5|cockpit/pages-map.js:af5f7b677e110ae261456d28dada635e23967a18104ea09ee189bc2961ba44d0|cockpit/pages-world.js:14f0089a4d639c1aa625e70295bd5fba84299910f5f7cfe26747547d47adac82|cockpit/pages-terminal.js:8aabecf5ea039b0619e36c13bbb6f2b7b2053e8d730c69cf90b8ff1f6adb6af1|TradeUI_Module.js:c0421946e544aa53bc6035e4787ae28e391fa0281d47dd971eb0fb8a879ede74|ProfessionUI_Module.js:ba25aa1b65bb9da7020e3730ee57b7ecb92d06cdad338293cb5cb43ccb541afa|CompetitionPrivilegeUI_Module.js:8f21922d81f3b5b5de09a7e109ed8ad2978495b3910d5a2fb57274736174eca2|BattlePreview_Module.js:f502810c067f4489863a814da7b76046afa4e3e1602bdd15a76530282f95d837|BehaviorDecisionPipeline_Module.js:c5bf45e392869a6ab1e0f7c46d9b3277f1517f3e7f090e7fdd8f58a360cb47f7|BattleDecision_Module.js:2ae49df4be29765024f88524578eef15244275c7e0ab8cc6156520d12965ac76|BattleRuntime_Module.js:d5a7e09f611138ac3a17f6b68a0683ca2dfdd41404685237885aeeef527c4190|BattleReport_Module.js:4f6e0fc618ce9980c1fed526f549939f39b8336091840978bba9f23ea73efbd4|BattleUI_Module.js:6d0cf767e14cc08a9177510eeee186fb053a7655fff5d06eaac145b736e5b889|Database_Module.js:8d26f2b0aa9d71f29415d5e2b75dce414eeadb9918d10e36db49d54d6829f60f */
+/* sources-sha256: LWCS_Location_Path.js:d483d4dfbbe0ae338fc379acba9fb7b6a2cdeedb16573650dd58930ab08dd205|LWCS_Message_Semantics.js:e5f1994102ba6f4952bcb26b7738625c71017973f2394702fc741fcb512c074a|LWCS_Host_Compatibility.js:79f8a996a913b1ebd6f50fdbd3e11653e67142c69ddfda4e46f8ac55b7e8a608|LWCS_TT_AutoUpdate_Debug.js:eac053d8254946452ab7dd84782ebd3ef6051da9fdd2cbcff5318e5d22f8847e|LWCS_Database_Adapter.js:bd356163d184e6a6190653498cdc4e7f869cc218300cda0b611dfd26ec3c572a|mvu_logic_bridge.js:c1da7790f045d52aefffe9edf17cd7db322bcbd3bc85ac9784a48eec6279c44a|cockpit/designer-model.js:09c05123dece0cb7693eb567a26e8f0355e684bee918995e2fc989c78e80f112|cockpit/locations.js:643eb8e5b8825c411b5467585e53e126be2f27cd4bf7ce247fe292a085a1ccf7|cockpit/cockpit.js:3918de44bc55238469a281fd0110d658159a97e0dc087f0e5f13c614b414d141|cockpit/pages-role.js:27bf5ed939a8ef0de80a10bb5a6c2114c41cd6f6ce0d8344d37fbfec3b95a0eb|cockpit/designer-sim.js:17f7d4c4048c846074f0ef7c06050b2addd43616466175bd38c370bc00c8dde4|cockpit/designer-ui.js:3186f2fe7ee869fba3ae8c23982d2557a0128152974a1f2763b82690b6be954b|cockpit/pages-ability.js:ea8009c57ae78294a2cd950b702533ac77b0f0c0c8979f0628ac07cf2dcfd710|cockpit/pages-supplies.js:4a0c021d1c0b4e4038dafb49ce66259c6d7230e0ba28cadbb23f833d01b7dfd5|cockpit/pages-map.js:af5f7b677e110ae261456d28dada635e23967a18104ea09ee189bc2961ba44d0|cockpit/pages-world.js:14f0089a4d639c1aa625e70295bd5fba84299910f5f7cfe26747547d47adac82|cockpit/pages-terminal.js:8aabecf5ea039b0619e36c13bbb6f2b7b2053e8d730c69cf90b8ff1f6adb6af1|TradeUI_Module.js:c0421946e544aa53bc6035e4787ae28e391fa0281d47dd971eb0fb8a879ede74|ProfessionUI_Module.js:ba25aa1b65bb9da7020e3730ee57b7ecb92d06cdad338293cb5cb43ccb541afa|CompetitionPrivilegeUI_Module.js:8f21922d81f3b5b5de09a7e109ed8ad2978495b3910d5a2fb57274736174eca2|BattlePreview_Module.js:f502810c067f4489863a814da7b76046afa4e3e1602bdd15a76530282f95d837|BehaviorDecisionPipeline_Module.js:c5bf45e392869a6ab1e0f7c46d9b3277f1517f3e7f090e7fdd8f58a360cb47f7|BattleDecision_Module.js:3a8421e09deffad69006e13bc26b69fc849d38f98438c0041d4c07a6a3dd601f|BattleRuntime_Module.js:d5a7e09f611138ac3a17f6b68a0683ca2dfdd41404685237885aeeef527c4190|BattleReport_Module.js:4f6e0fc618ce9980c1fed526f549939f39b8336091840978bba9f23ea73efbd4|BattleUI_Module.js:6d0cf767e14cc08a9177510eeee186fb053a7655fff5d06eaac145b736e5b889|Database_Module.js:8d26f2b0aa9d71f29415d5e2b75dce414eeadb9918d10e36db49d54d6829f60f */
 ;
 /* source: LWCS_Location_Path.js */
 /* LWCS 地点路径：存档地点树的共用解析（交易模块、桥接、座舱共用） */
@@ -100300,7 +100300,7 @@ function conditionSubject(condition = {}, actor = {}, target = {}, context = {})
 
   // A fresh belief (no existing one) is a pure function of the world and the actor: built once per world object
   // (capacity rows ask for one per world, unit and skill, and its revision hash was 3% of a high-level battle's CPU).
-  const freshBeliefs = new WeakMap();
+  let freshBeliefs = new WeakMap(); // 按对象身份做键：resetDecisionCaches 重置（插队选择读真实局面，12-12）
   function buildInitialBelief(worldSnapshot = {}, actorId = '', existing = {}) {
     const fresh = existing && typeof existing === 'object' && !Array.isArray(existing) && !Object.keys(existing).length &&
       worldSnapshot && typeof worldSnapshot === 'object';
@@ -100610,7 +100610,7 @@ function conditionSubject(condition = {}, actor = {}, target = {}, context = {})
      的敌人（熟人知根知底）、交过手的（了解程度取本方最高）、知道它暴露过的招、精神力感知压过它看出的实力——全队都按这份看；估敌
      等级的经验取本方最高（buildFreshBelief）。当下那一瞬间的判断（看破、看穿来招里自己的精神力优势、精神系）仍按各人。
      知情的人：本方非召唤物的参战者（倒下的也算：开战前就能说）。 */
-  const sideKnowersCache = new WeakMap();
+  let sideKnowersCache = new WeakMap(); // 按对象身份做键：resetDecisionCaches 重置（插队选择读真实局面，12-12）
   function sideKnowers(world = {}, observer = {}) {
     const side = sideOf(world, observer);
     if (!side || !world || typeof world !== 'object') return [observer];
@@ -104472,7 +104472,8 @@ function conditionSubject(condition = {}, actor = {}, target = {}, context = {})
   // which. Read on the field as it stands, by the settlement layer's own formulas: what the declared action lands on
   // a unit after its best plain answer (defending, evading or meeting it), a share of its HP maximum — then weighed by
   // the race (below). Returns the unit's id or ''.
-  function chooseInterceptor(input = {}) {
+  function chooseInterceptor(input = {}) { return onLiveWorld(input?.worldSnapshot, () => chooseInterceptorNow(input)); }
+  function chooseInterceptorNow(input = {}) {
     const world = input.worldSnapshot || {}, attacker = findUnitInWorld(world, input.sourceActorId), target = findUnitInWorld(world, input.targetId);
     if (!attacker || !target) return '';
     const declaration = input.declaration || {}, basic = String(declaration.actionKind || '').trim().toUpperCase() === 'BASIC_ATTACK';
@@ -104613,7 +104614,8 @@ function conditionSubject(condition = {}, actor = {}, target = {}, context = {})
   // 逐个加：每人试它来得及的伤害招（普攻、对敌伤害魂技），按 BattlePreview jointClashOutcome 结算后各人掉的（原目标的余威 / 震伤、加入者的震伤）
   // 与攻击者挨的放进推演（同援护 chooseInterceptor 的 r20Race 比较），减去加入者这一招的代价（r20AnswerPrice）；比现有组合好过 INTERCEPT_RACE_MARGIN
   // 才加——加进去档位不变、白付消耗的自然不选；加入者留下的攻击破绽按本回合还没出手的敌人折进它的剩余。返回 [{ unitId, declaration }]（按加入先后）。
-  function chooseClashJoiners(input = {}) {
+  function chooseClashJoiners(input = {}) { return onLiveWorld(input?.worldSnapshot, () => chooseClashJoinersNow(input)); }
+  function chooseClashJoinersNow(input = {}) {
     const world = input.worldSnapshot || {}, attacker = findUnitInWorld(world, input.sourceActorId), target = findUnitInWorld(world, input.targetId);
     const move = preview.incomingMove(input.declaration) ? input.declaration : null, answer = input.reactorDeclaration || null;
     if (!attacker || !target || !move || !answer || typeof preview.jointClashOutcome !== 'function') return [];
@@ -108133,7 +108135,30 @@ function conditionSubject(condition = {}, actor = {}, target = {}, context = {})
     decisionBeliefRevisionCache = new WeakMap();
     responseThreatSnapshotCache = new WeakMap();
     objectiveEvaluationCache = new WeakMap();
+    // 12-12（RCL-03）：下面这些按单位 / 局面 / 状态对象做键，原先是模块级常量、整局不清。决策请求的局面每次新造，键自然不复用；
+    // 插队选择却拿真实局面来问（单位原地改），旧表一直留着——3:93146 第 20 回合援护按早先回合算的「来招最强一下」派了人（按现值不该拦）。
+    formulaPaidCasterCache = new WeakMap();
+    r20RawHits = new WeakMap();
+    r20AnswerPrices = new WeakMap();
+    r20StartCostCache = new WeakMap();
+    r20Engages = new WeakMap();
+    r20Soaks = new WeakMap();
+    r20ResourceUses = new WeakMap();
+    r20UsableCache = new WeakMap();
+    r20InertStates = new WeakMap();
+    sideKnowersCache = new WeakMap();
+    freshBeliefs = new WeakMap();
     decisionRevisionSequence += 1;
+  }
+  // 插队选择（援护 / 合力 / 中止维持）由结算直接问，给的是真实局面：单位原地改、也会整个换掉。进来先清按对象身份记的缓存、作废这份局面的
+  // 单位索引（新链路 choosers.mjs 的 fresh 同做法）；嵌在 BD 自己的决策 / 准备里、或另一个插队选择里（合力预见）时不清，免得冲掉外层正在用的。
+  let liveChooserDepth = 0;
+  function onLiveWorld(world, run) {
+    if (providerDepth || providerFeaturePreparationDepth || liveChooserDepth) return run();
+    resetDecisionCaches();
+    if (world && typeof world === 'object') invalidateMutableWorldIndexes(world);
+    liveChooserDepth += 1;
+    try { return run(); } finally { liveChooserDepth -= 1; }
   }
 
   function teamCapacity(worldSnapshot, side, perspectiveSide, beliefState = {}, options = {}) {
@@ -112281,7 +112306,7 @@ function conditionSubject(condition = {}, actor = {}, target = {}, context = {})
   // The caster as it settles a cast's effects: startup costs paid, then the stamina every formal action pays by its
   // nature (BattlePreview projectedActionStamina), before any effect. A pure function of the unit, the skill and the
   // stamina owed, so one paid caster serves every target set and world holding this unit.
-  const formulaPaidCasterCache = new WeakMap();
+  let formulaPaidCasterCache = new WeakMap(); // 按对象身份做键：resetDecisionCaches 重置（插队选择读真实局面，12-12）
 
   // A stateful cast's projected successor, kept for the outermost decision (runProvider resets it): reserve and
   // sequence searches reach the same cast on the same state by different routes (≈36% of these projections). Keyed by
@@ -113633,7 +113658,7 @@ function conditionSubject(condition = {}, actor = {}, target = {}, context = {})
   // 推演里能用的技能（开武魂，11-25 最差局：95 级精神×召唤，召唤系武魂没开、放不出召唤，推演却按它维持召唤算出力，让过 +1.6、开武魂 −0.36，
   // 连让 26 回合）：武魂没开时去掉它的武魂魂技、武魂真身、融合技与自创魂技（BattlePreview spiritBlocksSkill，与候选生成同一规则）。
   // 「技能表为空就按亮过的招估」看的是没筛的表（看不到技能的敌方），自己人筛空了不退回亮过的招。
-  const r20UsableCache = new WeakMap();
+  let r20UsableCache = new WeakMap(); // 按对象身份做键：resetDecisionCaches 重置（插队选择读真实局面，12-12）
   function r20Usable(unit, all = affordablePreparedSkills(unit)) {
     if (!preview.spiritUnreleased?.(unit)) return all;
     const held = r20UsableCache.get(unit);
@@ -114750,7 +114775,7 @@ function conditionSubject(condition = {}, actor = {}, target = {}, context = {})
   const R20_INERT_COMBAT = new Set(['block_count', 'death_save_count', 'counter_attack_ratio', 'cost_share_ratio']);
   const R20_INERT_SETTLE = new Set(['反伤', '消耗分摊']);
   const R20_INERT_STATS = ['str', 'def', 'agi', 'men'], R20_INERT_POOLS = ['魂力', '精神力', '体力'];
-  const r20InertStates = new WeakMap();
+  let r20InertStates = new WeakMap(); // 按对象身份做键：resetDecisionCaches 重置（插队选择读真实局面，12-12）
   function r20InertState(state) {
     if (!state || typeof state !== 'object') return false;
     const known = r20InertStates.get(state);
@@ -115103,7 +115128,7 @@ function conditionSubject(condition = {}, actor = {}, target = {}, context = {})
   // it is hit (受击前; a 结算修正·受到伤害 on itself with no trigger written is one — passiveImplicitTriggerPhase). Such a
   // passive puts its state on at the hit, so between hits the unit does not carry it; one limited to an element or a
   // source is left to the state.
-  const r20Soaks = new WeakMap();
+  let r20Soaks = new WeakMap(); // 按对象身份做键：resetDecisionCaches 重置（插队选择读真实局面，12-12）
   const r20Soak = unit => {
     if (!unit || typeof unit !== 'object') return 1;
     let soak = r20Soaks.get(unit);
@@ -115246,7 +115271,7 @@ function conditionSubject(condition = {}, actor = {}, target = {}, context = {})
   }
   // 势均力敌时少收试探溢价和亮底牌的代价（PROBE_TENSION，12-01 用户「势均力敌或决定性时刻肯开真身，碾压局和切磋不开」；0 = 旧）：乘 1 − 它 × 4p(1 − p)，p = 自估胜率；切磋不减。
   const R20_PROBE_TENSION = clamp(Number(root.__LWCS_TUNE__?.PROBE_TENSION ?? 0.6), 0, 1);
-  const r20AnswerPrices = new WeakMap();
+  let r20AnswerPrices = new WeakMap(); // 按对象身份做键：resetDecisionCaches 重置（插队选择读真实局面，12-12）
   function r20AnswerPrice(unit, attacker, declaration = {}) {
     const cacheable = unit && typeof unit === 'object' && attacker && typeof attacker === 'object' && !declaration?.resourceCosts;
     const moveKey = declaration?.skill && typeof declaration.skill === 'object' ? declaration.skill : String(declaration?.actionKind || '').toUpperCase();
@@ -115262,7 +115287,8 @@ function conditionSubject(condition = {}, actor = {}, target = {}, context = {})
   }
   // 性能（11-21）：启动消耗只看出手单位与技能（costActor 的结算修正），与对手无关；r20AnswerPrices 按对手分键，对手换了新对象就
   // 重读一遍。按（单位、技能）记下。
-  const r20StartCostCache = new WeakMap(), r20SharedStartCosts = new WeakMap();
+  let r20StartCostCache = new WeakMap(); // 按单位对象做键：resetDecisionCaches 重置（插队选择读真实局面，12-12）
+  const r20SharedStartCosts = new WeakMap();
   function r20StartCosts(unit, declaration) {
     const skill = declaration.skill;
     const keyed = unit && typeof unit === 'object' && skill && typeof skill === 'object';
@@ -115330,7 +115356,7 @@ function conditionSubject(condition = {}, actor = {}, target = {}, context = {})
   // when it is quicker than the move. `incoming` the move when known; else a basic attack's windup is assumed. An enemy as
   // believed (no skill list) counts the skills it has shown. 接战链 阶段 2c: every such move is kept with its price
   // (r20AnswerPrice), `strikes` and `stops`, for r20Meet to weigh; once a unit and attacker pair for an unknown move.
-  const r20Engages = new WeakMap();
+  let r20Engages = new WeakMap(); // 按对象身份做键：resetDecisionCaches 重置（插队选择读真实局面，12-12）
   const R20_ASSUMED_MOVE = Object.freeze({ actionKind: 'BASIC_ATTACK' }), R20_SKILL_MOVE = Object.freeze({ actionKind: 'RELEASE_SKILL' });
   // 性能（11-21）：r20Engage 里一个技能能不能拿来应对、带不带伤害、哪些效果能打断或干扰未知的来招，只看技能本身，按技能对象记下
   // （效果数组换了就重算）；和对手有关的免疫、命中倍率、稳住系数照旧现算。已知来招（incoming）走原来的逐条判定。
@@ -115857,7 +115883,7 @@ function conditionSubject(condition = {}, actor = {}, target = {}, context = {})
   // 推演—实际对账（11-23）：攻击者最强一招的整招伤害（BattlePreview incomingMoveDamage：每一段、不算命中、不算应对），对轰按它比——
   // 运行时 clashOutcome 拿两招整招伤害比，此前表里拿的是格子 out（已乘命中、按魂力能放几次摊到 R20_HORIZON 的期望），对轰被看得容易赢：
   // 推演估对轰占来袭 47%、实际 9～13%，连带伤害低估 ×1.3～1.55、反击高估 3～10 倍。看不到技能的敌人只按普攻；算不出时 null（照旧按格子）。
-  const r20RawHits = new WeakMap();
+  let r20RawHits = new WeakMap(); // 按对象身份做键：resetDecisionCaches 重置（插队选择读真实局面，12-12）
   function r20RawHit(attacker, defender) {
     if (!attacker || !defender || typeof preview.incomingMoveDamage !== 'function') return null;
     let byDefender = r20RawHits.get(attacker);
@@ -118431,7 +118457,8 @@ function conditionSubject(condition = {}, actor = {}, target = {}, context = {})
   // kept and the stamina cut it put off taken (BattleRuntime refreshSustainRuntimeLoad). Released when that stands better by
   // R20_RELEASE_MARGIN. The unit's own side is read as it is (its own release); the enemy as the world has it.
   const R20_RELEASE_MARGIN = 0.02;
-  function sustainReleaseChoice(worldSnapshot = {}, unitId = '') {
+  function sustainReleaseChoice(worldSnapshot = {}, unitId = '') { return onLiveWorld(worldSnapshot, () => sustainReleaseChoiceNow(worldSnapshot, unitId)); }
+  function sustainReleaseChoiceNow(worldSnapshot = {}, unitId = '') {
     const runtime = root.__LWCS_BATTLE_RUNTIME__;
     const unit = findUnitInWorld(worldSnapshot, unitId);
     if (!unit || !runtime?.breakSustainEffect || !runtime?.readSustainCosts) return null;
@@ -121097,7 +121124,7 @@ function conditionSubject(condition = {}, actor = {}, target = {}, context = {})
   // 此前按场上已打出的伤害速率粗估：开局还没出手时，弱方能打掉对手多少估成 0，胜算也偏高。每张桌面每方算一次。
   const r20ExitOutlooks = new WeakMap(), R20_EXIT_SPEND_PRIOR = 0.1, R20_EXIT_VIT_PRIOR = 0.02, R20_EXIT_ODDS = Object.freeze({ solo: Object.freeze([-0.02, 1.62]), team: Object.freeze([-0.25, 0.94]) });
   // 技能里要不要花这种资源（魂力 / 精神力，启动或维持）：不花的不按先验估消耗（强攻系只花魂力）。
-  const r20ResourceUses = new WeakMap();
+  let r20ResourceUses = new WeakMap(); // 按对象身份做键：resetDecisionCaches 重置（插队选择读真实局面，12-12）
   function r20UsesResource(unit, resource) {
     if (!unit || typeof unit !== 'object') return false;
     let uses = r20ResourceUses.get(unit);
