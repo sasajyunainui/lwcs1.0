@@ -1,6 +1,6 @@
 /* 此文件由 Build_Runtime_Bundles.cjs 生成，禁止直接编辑。 */
 ;
-/* sources-sha256: MVU_Skill_Runtime.js:f00c99fb0ddfe2e50d7e99a3a767c66ae2ecdabab7d70f3c5ad976a699c861f9|MVU_Schema_Runtime.js:b8a73e012e9f812c014ff5217f2f7046316fb6c0bc777ff0ea13d128f599eece|BattlePreview_Module.js:f502810c067f4489863a814da7b76046afa4e3e1602bdd15a76530282f95d837|BehaviorDecisionPipeline_Module.js:c5bf45e392869a6ab1e0f7c46d9b3277f1517f3e7f090e7fdd8f58a360cb47f7|BattleDecision_Module.js:2ae49df4be29765024f88524578eef15244275c7e0ab8cc6156520d12965ac76|BattleRuntime_Module.js:8d4c1c0150e4cf64aff04a08850b88cbc72bb178719199be5cc671c59e6f4c8e */
+/* sources-sha256: MVU_Skill_Runtime.js:f00c99fb0ddfe2e50d7e99a3a767c66ae2ecdabab7d70f3c5ad976a699c861f9|MVU_Schema_Runtime.js:b8a73e012e9f812c014ff5217f2f7046316fb6c0bc777ff0ea13d128f599eece|BattlePreview_Module.js:f502810c067f4489863a814da7b76046afa4e3e1602bdd15a76530282f95d837|BehaviorDecisionPipeline_Module.js:c5bf45e392869a6ab1e0f7c46d9b3277f1517f3e7f090e7fdd8f58a360cb47f7|BattleDecision_Module.js:2ae49df4be29765024f88524578eef15244275c7e0ab8cc6156520d12965ac76|BattleRuntime_Module.js:d5a7e09f611138ac3a17f6b68a0683ca2dfdd41404685237885aeeef527c4190 */
 ;
 /* source: MVU_Skill_Runtime.js */
 // 从 MVU.js 机械拆分：技能机制注册表、技能生成、COST、预算、技能编译、基础属性与派生结算。
@@ -120558,6 +120558,15 @@ function conditionSubject(condition = {}, actor = {}, target = {}, context = {})
           const grantId = `${window.windowId}:${Number(combatData.回合 || 0)}:autonomous-window`;
           consumeSummonWindow(combatData, actor, '自主行动窗口耗尽', grantId);
         };
+        // 解控出手结算完仍被控（让过、解控技没解掉、结算时作废）：这次主动行动算被控制抵掉（用户 11-14「一回合硬控，打断了对方
+        // 行动就算一回合」）。12-12 前只有「机会被取消」「被抢先」两处抵扣，手里一直有付得起的解控技、每回合让过的人，1 回合眩晕
+        // 能挂到整局（3v3 93086 a1 第 3～12 回合）。这次结算排了接着动的先不扣：接着动的节点被控取消时照常抵扣，免得一回合扣两次。
+        const consumeBreakoutControl = (actor, node, actionId = '') => {
+          if (!actor || node?.nodeKind !== 'PRIMARY_SETTLEMENT' || node?.state?.breakout !== true) return;
+          if (!String(structuredActorIncapacityReason(actor, 'ACTIVE') || '').startsWith('CONTROLLED:')) return;
+          if (actionId && queue.hasPending(queued => queued?.nodeKind === 'CONTINUATION' && String(queued?.sourceActionId || '') === String(actionId))) return;
+          consumeStructuredControlActiveBudget(combatData, actor, node);
+        };
         // 等待连携（Z26）：排到队友那次自然机会之后；行动机会的编号换新（同一编号不能入队两次），压制占用跟着走。
         const requeueForAlly = (actor, node, opportunity, declaration) => {
           const round = Number(combatData?.回合 || 0), ally = listCombatUnits(combatData).find(unit => isUnitIdentityMatch(unit, declaration.waitFor.unitId));
@@ -121355,6 +121364,7 @@ function conditionSubject(condition = {}, actor = {}, target = {}, context = {})
                   reason: targetLost ? 'TARGET_LOST' : 'NO_VALID_TARGET',
                   actionId: shared.actionContext.actionEvent.actionId,
                 });
+                consumeBreakoutControl(actor, node);
                 consumeAutonomousSummonWindow(actor, node);
                 continue;
               }
@@ -121376,6 +121386,7 @@ function conditionSubject(condition = {}, actor = {}, target = {}, context = {})
                     reasonText: placeBarred.join('；') },
                 });
                 queue.recordTrace('CANCELLED', node, { reason: 'ENVIRONMENT_BLOCKED_AT_SETTLEMENT', actionId: shared.actionContext.actionEvent.actionId });
+                consumeBreakoutControl(actor, node);
                 consumeAutonomousSummonWindow(actor, node);
                 continue;
               }
@@ -121403,6 +121414,7 @@ function conditionSubject(condition = {}, actor = {}, target = {}, context = {})
                     reasonText: '结算时资源已不足，动作中止', detail: String(error.message).slice(0, 160) },
                 });
                 queue.recordTrace('CANCELLED', node, { reason: 'RESOURCE_INSUFFICIENT_AT_SETTLEMENT', actionId: shared.actionContext.actionEvent.actionId });
+                consumeBreakoutControl(actor, node);
                 consumeAutonomousSummonWindow(actor, node);
                 continue;
               }
@@ -121665,6 +121677,7 @@ function conditionSubject(condition = {}, actor = {}, target = {}, context = {})
                 });
               }
               if (node.actionRole === 'ASSIST' && actor.召唤键) consumeSummonWindow(combatData, actor, '协同行动窗口耗尽', node.grantId);
+              consumeBreakoutControl(actor, node, settlement.actionEvent.actionId);
               consumeAutonomousSummonWindow(actor, node);
               queue.recordTrace('EXECUTED', node, { actionId: settlement.actionEvent.actionId });
               continue;

@@ -1,6 +1,6 @@
 /* 此文件由 Build_Runtime_Bundles.cjs 生成，禁止直接编辑。 */
 ;
-/* sources-sha256: LWCS_Location_Path.js:d483d4dfbbe0ae338fc379acba9fb7b6a2cdeedb16573650dd58930ab08dd205|LWCS_Message_Semantics.js:e5f1994102ba6f4952bcb26b7738625c71017973f2394702fc741fcb512c074a|LWCS_Host_Compatibility.js:79f8a996a913b1ebd6f50fdbd3e11653e67142c69ddfda4e46f8ac55b7e8a608|LWCS_TT_AutoUpdate_Debug.js:eac053d8254946452ab7dd84782ebd3ef6051da9fdd2cbcff5318e5d22f8847e|LWCS_Database_Adapter.js:bd356163d184e6a6190653498cdc4e7f869cc218300cda0b611dfd26ec3c572a|mvu_logic_bridge.js:c1da7790f045d52aefffe9edf17cd7db322bcbd3bc85ac9784a48eec6279c44a|cockpit/designer-model.js:09c05123dece0cb7693eb567a26e8f0355e684bee918995e2fc989c78e80f112|cockpit/locations.js:643eb8e5b8825c411b5467585e53e126be2f27cd4bf7ce247fe292a085a1ccf7|cockpit/cockpit.js:3918de44bc55238469a281fd0110d658159a97e0dc087f0e5f13c614b414d141|cockpit/pages-role.js:27bf5ed939a8ef0de80a10bb5a6c2114c41cd6f6ce0d8344d37fbfec3b95a0eb|cockpit/designer-sim.js:17f7d4c4048c846074f0ef7c06050b2addd43616466175bd38c370bc00c8dde4|cockpit/designer-ui.js:3186f2fe7ee869fba3ae8c23982d2557a0128152974a1f2763b82690b6be954b|cockpit/pages-ability.js:ea8009c57ae78294a2cd950b702533ac77b0f0c0c8979f0628ac07cf2dcfd710|cockpit/pages-supplies.js:4a0c021d1c0b4e4038dafb49ce66259c6d7230e0ba28cadbb23f833d01b7dfd5|cockpit/pages-map.js:af5f7b677e110ae261456d28dada635e23967a18104ea09ee189bc2961ba44d0|cockpit/pages-world.js:14f0089a4d639c1aa625e70295bd5fba84299910f5f7cfe26747547d47adac82|cockpit/pages-terminal.js:8aabecf5ea039b0619e36c13bbb6f2b7b2053e8d730c69cf90b8ff1f6adb6af1|TradeUI_Module.js:c0421946e544aa53bc6035e4787ae28e391fa0281d47dd971eb0fb8a879ede74|ProfessionUI_Module.js:ba25aa1b65bb9da7020e3730ee57b7ecb92d06cdad338293cb5cb43ccb541afa|CompetitionPrivilegeUI_Module.js:8f21922d81f3b5b5de09a7e109ed8ad2978495b3910d5a2fb57274736174eca2|BattlePreview_Module.js:f502810c067f4489863a814da7b76046afa4e3e1602bdd15a76530282f95d837|BehaviorDecisionPipeline_Module.js:c5bf45e392869a6ab1e0f7c46d9b3277f1517f3e7f090e7fdd8f58a360cb47f7|BattleDecision_Module.js:2ae49df4be29765024f88524578eef15244275c7e0ab8cc6156520d12965ac76|BattleRuntime_Module.js:8d4c1c0150e4cf64aff04a08850b88cbc72bb178719199be5cc671c59e6f4c8e|BattleReport_Module.js:4f6e0fc618ce9980c1fed526f549939f39b8336091840978bba9f23ea73efbd4|BattleUI_Module.js:6d0cf767e14cc08a9177510eeee186fb053a7655fff5d06eaac145b736e5b889|Database_Module.js:8d26f2b0aa9d71f29415d5e2b75dce414eeadb9918d10e36db49d54d6829f60f */
+/* sources-sha256: LWCS_Location_Path.js:d483d4dfbbe0ae338fc379acba9fb7b6a2cdeedb16573650dd58930ab08dd205|LWCS_Message_Semantics.js:e5f1994102ba6f4952bcb26b7738625c71017973f2394702fc741fcb512c074a|LWCS_Host_Compatibility.js:79f8a996a913b1ebd6f50fdbd3e11653e67142c69ddfda4e46f8ac55b7e8a608|LWCS_TT_AutoUpdate_Debug.js:eac053d8254946452ab7dd84782ebd3ef6051da9fdd2cbcff5318e5d22f8847e|LWCS_Database_Adapter.js:bd356163d184e6a6190653498cdc4e7f869cc218300cda0b611dfd26ec3c572a|mvu_logic_bridge.js:c1da7790f045d52aefffe9edf17cd7db322bcbd3bc85ac9784a48eec6279c44a|cockpit/designer-model.js:09c05123dece0cb7693eb567a26e8f0355e684bee918995e2fc989c78e80f112|cockpit/locations.js:643eb8e5b8825c411b5467585e53e126be2f27cd4bf7ce247fe292a085a1ccf7|cockpit/cockpit.js:3918de44bc55238469a281fd0110d658159a97e0dc087f0e5f13c614b414d141|cockpit/pages-role.js:27bf5ed939a8ef0de80a10bb5a6c2114c41cd6f6ce0d8344d37fbfec3b95a0eb|cockpit/designer-sim.js:17f7d4c4048c846074f0ef7c06050b2addd43616466175bd38c370bc00c8dde4|cockpit/designer-ui.js:3186f2fe7ee869fba3ae8c23982d2557a0128152974a1f2763b82690b6be954b|cockpit/pages-ability.js:ea8009c57ae78294a2cd950b702533ac77b0f0c0c8979f0628ac07cf2dcfd710|cockpit/pages-supplies.js:4a0c021d1c0b4e4038dafb49ce66259c6d7230e0ba28cadbb23f833d01b7dfd5|cockpit/pages-map.js:af5f7b677e110ae261456d28dada635e23967a18104ea09ee189bc2961ba44d0|cockpit/pages-world.js:14f0089a4d639c1aa625e70295bd5fba84299910f5f7cfe26747547d47adac82|cockpit/pages-terminal.js:8aabecf5ea039b0619e36c13bbb6f2b7b2053e8d730c69cf90b8ff1f6adb6af1|TradeUI_Module.js:c0421946e544aa53bc6035e4787ae28e391fa0281d47dd971eb0fb8a879ede74|ProfessionUI_Module.js:ba25aa1b65bb9da7020e3730ee57b7ecb92d06cdad338293cb5cb43ccb541afa|CompetitionPrivilegeUI_Module.js:8f21922d81f3b5b5de09a7e109ed8ad2978495b3910d5a2fb57274736174eca2|BattlePreview_Module.js:f502810c067f4489863a814da7b76046afa4e3e1602bdd15a76530282f95d837|BehaviorDecisionPipeline_Module.js:c5bf45e392869a6ab1e0f7c46d9b3277f1517f3e7f090e7fdd8f58a360cb47f7|BattleDecision_Module.js:2ae49df4be29765024f88524578eef15244275c7e0ab8cc6156520d12965ac76|BattleRuntime_Module.js:d5a7e09f611138ac3a17f6b68a0683ca2dfdd41404685237885aeeef527c4190|BattleReport_Module.js:4f6e0fc618ce9980c1fed526f549939f39b8336091840978bba9f23ea73efbd4|BattleUI_Module.js:6d0cf767e14cc08a9177510eeee186fb053a7655fff5d06eaac145b736e5b889|Database_Module.js:8d26f2b0aa9d71f29415d5e2b75dce414eeadb9918d10e36db49d54d6829f60f */
 ;
 /* source: LWCS_Location_Path.js */
 /* LWCS 地点路径：存档地点树的共用解析（交易模块、桥接、座舱共用） */
@@ -143323,6 +143323,15 @@ function conditionSubject(condition = {}, actor = {}, target = {}, context = {})
           const grantId = `${window.windowId}:${Number(combatData.回合 || 0)}:autonomous-window`;
           consumeSummonWindow(combatData, actor, '自主行动窗口耗尽', grantId);
         };
+        // 解控出手结算完仍被控（让过、解控技没解掉、结算时作废）：这次主动行动算被控制抵掉（用户 11-14「一回合硬控，打断了对方
+        // 行动就算一回合」）。12-12 前只有「机会被取消」「被抢先」两处抵扣，手里一直有付得起的解控技、每回合让过的人，1 回合眩晕
+        // 能挂到整局（3v3 93086 a1 第 3～12 回合）。这次结算排了接着动的先不扣：接着动的节点被控取消时照常抵扣，免得一回合扣两次。
+        const consumeBreakoutControl = (actor, node, actionId = '') => {
+          if (!actor || node?.nodeKind !== 'PRIMARY_SETTLEMENT' || node?.state?.breakout !== true) return;
+          if (!String(structuredActorIncapacityReason(actor, 'ACTIVE') || '').startsWith('CONTROLLED:')) return;
+          if (actionId && queue.hasPending(queued => queued?.nodeKind === 'CONTINUATION' && String(queued?.sourceActionId || '') === String(actionId))) return;
+          consumeStructuredControlActiveBudget(combatData, actor, node);
+        };
         // 等待连携（Z26）：排到队友那次自然机会之后；行动机会的编号换新（同一编号不能入队两次），压制占用跟着走。
         const requeueForAlly = (actor, node, opportunity, declaration) => {
           const round = Number(combatData?.回合 || 0), ally = listCombatUnits(combatData).find(unit => isUnitIdentityMatch(unit, declaration.waitFor.unitId));
@@ -144120,6 +144129,7 @@ function conditionSubject(condition = {}, actor = {}, target = {}, context = {})
                   reason: targetLost ? 'TARGET_LOST' : 'NO_VALID_TARGET',
                   actionId: shared.actionContext.actionEvent.actionId,
                 });
+                consumeBreakoutControl(actor, node);
                 consumeAutonomousSummonWindow(actor, node);
                 continue;
               }
@@ -144141,6 +144151,7 @@ function conditionSubject(condition = {}, actor = {}, target = {}, context = {})
                     reasonText: placeBarred.join('；') },
                 });
                 queue.recordTrace('CANCELLED', node, { reason: 'ENVIRONMENT_BLOCKED_AT_SETTLEMENT', actionId: shared.actionContext.actionEvent.actionId });
+                consumeBreakoutControl(actor, node);
                 consumeAutonomousSummonWindow(actor, node);
                 continue;
               }
@@ -144168,6 +144179,7 @@ function conditionSubject(condition = {}, actor = {}, target = {}, context = {})
                     reasonText: '结算时资源已不足，动作中止', detail: String(error.message).slice(0, 160) },
                 });
                 queue.recordTrace('CANCELLED', node, { reason: 'RESOURCE_INSUFFICIENT_AT_SETTLEMENT', actionId: shared.actionContext.actionEvent.actionId });
+                consumeBreakoutControl(actor, node);
                 consumeAutonomousSummonWindow(actor, node);
                 continue;
               }
@@ -144430,6 +144442,7 @@ function conditionSubject(condition = {}, actor = {}, target = {}, context = {})
                 });
               }
               if (node.actionRole === 'ASSIST' && actor.召唤键) consumeSummonWindow(combatData, actor, '协同行动窗口耗尽', node.grantId);
+              consumeBreakoutControl(actor, node, settlement.actionEvent.actionId);
               consumeAutonomousSummonWindow(actor, node);
               queue.recordTrace('EXECUTED', node, { actionId: settlement.actionEvent.actionId });
               continue;
