@@ -10087,22 +10087,31 @@
     });
   }
 
-  function materializePassiveEffects(worldSnapshot = {}, options = {}) {
+  // 这一次被动投影要跑哪几个阶段（materializePassiveEffects 与决策按需投影 BattleDecision projectAt 共用一处判断）。
+  function passivePhasePlan(worldSnapshot = {}, options = {}) {
     const currentRound = Math.max(0, Number(options?.currentRound ?? worldSnapshot?.回合 ?? 0));
     const phases = String(options?.phase || '回合开始').trim().toUpperCase() === 'ALL'
       ? currentRound <= 1 ? ['战斗开始', '回合开始'] : ['回合开始']
       : [String(options?.phase || '回合开始').trim()];
     const phaseRuntime = options?.phaseRuntimeState || readPassivePhaseRuntimeState(worldSnapshot);
     const phaseRound = options?.currentRound ?? worldSnapshot?.回合;
+    // A failed application does not reopen a Native phase already settled.
+    // An in-flight Native consumer still owns the phase; do not reenter it.
+    const pending = phases.filter(phase => !(phaseRuntime.inNativePassiveConsumer === true ||
+      (phase === '战斗开始' && phaseRuntime.battleStarted === true) ||
+      (phase === '回合开始' && Number.isInteger(phaseRound) && phaseRound >= 0 &&
+        phaseRound === worldSnapshot?.回合 && phaseRuntime.lastRoundStart === phaseRound)));
+    return { currentRound, phases, pending };
+  }
+  function pendingPassivePhases(worldSnapshot = {}, options = {}) {
+    return passivePhasePlan(worldSnapshot, options).pending;
+  }
+
+  function materializePassiveEffects(worldSnapshot = {}, options = {}) {
+    const { currentRound, phases, pending } = passivePhasePlan(worldSnapshot, options);
     let frames = [{ world: worldSnapshot, probability: 1, pending: [], scheduledEvents: [],
       changedUnitIds: [], changedRules: {}, nodeCount: 0, applications: [] }];
-    for (const phase of phases) {
-      // A failed application does not reopen a Native phase already settled.
-      // An in-flight Native consumer still owns the phase; do not reenter it.
-      if (phaseRuntime.inNativePassiveConsumer === true) continue;
-      if (phase === '战斗开始' && phaseRuntime.battleStarted === true) continue;
-      if (phase === '回合开始' && Number.isInteger(phaseRound) && phaseRound >= 0 &&
-          phaseRound === worldSnapshot?.回合 && phaseRuntime.lastRoundStart === phaseRound) continue;
+    for (const phase of pending) {
       const expanded = [];
       for (const frame of frames) {
         const successors = passivePhaseFrames(frame, options, phase, {
@@ -29215,6 +29224,7 @@ function conditionSubject(condition = {}, actor = {}, target = {}, context = {})
     markPassiveApplication,
     buildEffectPlanningEvidence,
     readPassivePhaseRuntimeState,
+    pendingPassivePhases,
     materializePassiveEffects,
     skillMatchesLimitedElements,
     applySkillSettlementModifiers,

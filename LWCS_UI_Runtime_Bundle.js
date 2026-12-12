@@ -1,6 +1,6 @@
 /* 此文件由 Build_Runtime_Bundles.cjs 生成，禁止直接编辑。 */
 ;
-/* sources-sha256: LWCS_Location_Path.js:d483d4dfbbe0ae338fc379acba9fb7b6a2cdeedb16573650dd58930ab08dd205|LWCS_Message_Semantics.js:e5f1994102ba6f4952bcb26b7738625c71017973f2394702fc741fcb512c074a|LWCS_Host_Compatibility.js:79f8a996a913b1ebd6f50fdbd3e11653e67142c69ddfda4e46f8ac55b7e8a608|LWCS_TT_AutoUpdate_Debug.js:eac053d8254946452ab7dd84782ebd3ef6051da9fdd2cbcff5318e5d22f8847e|LWCS_Database_Adapter.js:bd356163d184e6a6190653498cdc4e7f869cc218300cda0b611dfd26ec3c572a|mvu_logic_bridge.js:c1da7790f045d52aefffe9edf17cd7db322bcbd3bc85ac9784a48eec6279c44a|cockpit/designer-model.js:09c05123dece0cb7693eb567a26e8f0355e684bee918995e2fc989c78e80f112|cockpit/locations.js:643eb8e5b8825c411b5467585e53e126be2f27cd4bf7ce247fe292a085a1ccf7|cockpit/cockpit.js:3918de44bc55238469a281fd0110d658159a97e0dc087f0e5f13c614b414d141|cockpit/pages-role.js:27bf5ed939a8ef0de80a10bb5a6c2114c41cd6f6ce0d8344d37fbfec3b95a0eb|cockpit/designer-sim.js:17f7d4c4048c846074f0ef7c06050b2addd43616466175bd38c370bc00c8dde4|cockpit/designer-ui.js:3186f2fe7ee869fba3ae8c23982d2557a0128152974a1f2763b82690b6be954b|cockpit/pages-ability.js:ea8009c57ae78294a2cd950b702533ac77b0f0c0c8979f0628ac07cf2dcfd710|cockpit/pages-supplies.js:4a0c021d1c0b4e4038dafb49ce66259c6d7230e0ba28cadbb23f833d01b7dfd5|cockpit/pages-map.js:af5f7b677e110ae261456d28dada635e23967a18104ea09ee189bc2961ba44d0|cockpit/pages-world.js:14f0089a4d639c1aa625e70295bd5fba84299910f5f7cfe26747547d47adac82|cockpit/pages-terminal.js:8aabecf5ea039b0619e36c13bbb6f2b7b2053e8d730c69cf90b8ff1f6adb6af1|TradeUI_Module.js:c0421946e544aa53bc6035e4787ae28e391fa0281d47dd971eb0fb8a879ede74|ProfessionUI_Module.js:ba25aa1b65bb9da7020e3730ee57b7ecb92d06cdad338293cb5cb43ccb541afa|CompetitionPrivilegeUI_Module.js:8f21922d81f3b5b5de09a7e109ed8ad2978495b3910d5a2fb57274736174eca2|BattlePreview_Module.js:c22f0cd9d39309a6849b39cfef5a3fa5248a4293143073035ce61a5a84cf82de|BehaviorDecisionPipeline_Module.js:c5bf45e392869a6ab1e0f7c46d9b3277f1517f3e7f090e7fdd8f58a360cb47f7|BattleDecision_Module.js:09c9022b6b42354672e991c030ba0a3701e9d707069f1a1073473b6244c41ad9|BattleRuntime_Module.js:8d4c1c0150e4cf64aff04a08850b88cbc72bb178719199be5cc671c59e6f4c8e|BattleReport_Module.js:4f6e0fc618ce9980c1fed526f549939f39b8336091840978bba9f23ea73efbd4|BattleUI_Module.js:6d0cf767e14cc08a9177510eeee186fb053a7655fff5d06eaac145b736e5b889|Database_Module.js:8d26f2b0aa9d71f29415d5e2b75dce414eeadb9918d10e36db49d54d6829f60f */
+/* sources-sha256: LWCS_Location_Path.js:d483d4dfbbe0ae338fc379acba9fb7b6a2cdeedb16573650dd58930ab08dd205|LWCS_Message_Semantics.js:e5f1994102ba6f4952bcb26b7738625c71017973f2394702fc741fcb512c074a|LWCS_Host_Compatibility.js:79f8a996a913b1ebd6f50fdbd3e11653e67142c69ddfda4e46f8ac55b7e8a608|LWCS_TT_AutoUpdate_Debug.js:eac053d8254946452ab7dd84782ebd3ef6051da9fdd2cbcff5318e5d22f8847e|LWCS_Database_Adapter.js:bd356163d184e6a6190653498cdc4e7f869cc218300cda0b611dfd26ec3c572a|mvu_logic_bridge.js:c1da7790f045d52aefffe9edf17cd7db322bcbd3bc85ac9784a48eec6279c44a|cockpit/designer-model.js:09c05123dece0cb7693eb567a26e8f0355e684bee918995e2fc989c78e80f112|cockpit/locations.js:643eb8e5b8825c411b5467585e53e126be2f27cd4bf7ce247fe292a085a1ccf7|cockpit/cockpit.js:3918de44bc55238469a281fd0110d658159a97e0dc087f0e5f13c614b414d141|cockpit/pages-role.js:27bf5ed939a8ef0de80a10bb5a6c2114c41cd6f6ce0d8344d37fbfec3b95a0eb|cockpit/designer-sim.js:17f7d4c4048c846074f0ef7c06050b2addd43616466175bd38c370bc00c8dde4|cockpit/designer-ui.js:3186f2fe7ee869fba3ae8c23982d2557a0128152974a1f2763b82690b6be954b|cockpit/pages-ability.js:ea8009c57ae78294a2cd950b702533ac77b0f0c0c8979f0628ac07cf2dcfd710|cockpit/pages-supplies.js:4a0c021d1c0b4e4038dafb49ce66259c6d7230e0ba28cadbb23f833d01b7dfd5|cockpit/pages-map.js:af5f7b677e110ae261456d28dada635e23967a18104ea09ee189bc2961ba44d0|cockpit/pages-world.js:14f0089a4d639c1aa625e70295bd5fba84299910f5f7cfe26747547d47adac82|cockpit/pages-terminal.js:8aabecf5ea039b0619e36c13bbb6f2b7b2053e8d730c69cf90b8ff1f6adb6af1|TradeUI_Module.js:c0421946e544aa53bc6035e4787ae28e391fa0281d47dd971eb0fb8a879ede74|ProfessionUI_Module.js:ba25aa1b65bb9da7020e3730ee57b7ecb92d06cdad338293cb5cb43ccb541afa|CompetitionPrivilegeUI_Module.js:8f21922d81f3b5b5de09a7e109ed8ad2978495b3910d5a2fb57274736174eca2|BattlePreview_Module.js:f502810c067f4489863a814da7b76046afa4e3e1602bdd15a76530282f95d837|BehaviorDecisionPipeline_Module.js:c5bf45e392869a6ab1e0f7c46d9b3277f1517f3e7f090e7fdd8f58a360cb47f7|BattleDecision_Module.js:2ae49df4be29765024f88524578eef15244275c7e0ab8cc6156520d12965ac76|BattleRuntime_Module.js:8d4c1c0150e4cf64aff04a08850b88cbc72bb178719199be5cc671c59e6f4c8e|BattleReport_Module.js:4f6e0fc618ce9980c1fed526f549939f39b8336091840978bba9f23ea73efbd4|BattleUI_Module.js:6d0cf767e14cc08a9177510eeee186fb053a7655fff5d06eaac145b736e5b889|Database_Module.js:8d26f2b0aa9d71f29415d5e2b75dce414eeadb9918d10e36db49d54d6829f60f */
 ;
 /* source: LWCS_Location_Path.js */
 /* LWCS 地点路径：存档地点树的共用解析（交易模块、桥接、座舱共用） */
@@ -71746,22 +71746,31 @@ window.mountProfessionUI = function(containerElement, snapshot, options = {}) {
     });
   }
 
-  function materializePassiveEffects(worldSnapshot = {}, options = {}) {
+  // 这一次被动投影要跑哪几个阶段（materializePassiveEffects 与决策按需投影 BattleDecision projectAt 共用一处判断）。
+  function passivePhasePlan(worldSnapshot = {}, options = {}) {
     const currentRound = Math.max(0, Number(options?.currentRound ?? worldSnapshot?.回合 ?? 0));
     const phases = String(options?.phase || '回合开始').trim().toUpperCase() === 'ALL'
       ? currentRound <= 1 ? ['战斗开始', '回合开始'] : ['回合开始']
       : [String(options?.phase || '回合开始').trim()];
     const phaseRuntime = options?.phaseRuntimeState || readPassivePhaseRuntimeState(worldSnapshot);
     const phaseRound = options?.currentRound ?? worldSnapshot?.回合;
+    // A failed application does not reopen a Native phase already settled.
+    // An in-flight Native consumer still owns the phase; do not reenter it.
+    const pending = phases.filter(phase => !(phaseRuntime.inNativePassiveConsumer === true ||
+      (phase === '战斗开始' && phaseRuntime.battleStarted === true) ||
+      (phase === '回合开始' && Number.isInteger(phaseRound) && phaseRound >= 0 &&
+        phaseRound === worldSnapshot?.回合 && phaseRuntime.lastRoundStart === phaseRound)));
+    return { currentRound, phases, pending };
+  }
+  function pendingPassivePhases(worldSnapshot = {}, options = {}) {
+    return passivePhasePlan(worldSnapshot, options).pending;
+  }
+
+  function materializePassiveEffects(worldSnapshot = {}, options = {}) {
+    const { currentRound, phases, pending } = passivePhasePlan(worldSnapshot, options);
     let frames = [{ world: worldSnapshot, probability: 1, pending: [], scheduledEvents: [],
       changedUnitIds: [], changedRules: {}, nodeCount: 0, applications: [] }];
-    for (const phase of phases) {
-      // A failed application does not reopen a Native phase already settled.
-      // An in-flight Native consumer still owns the phase; do not reenter it.
-      if (phaseRuntime.inNativePassiveConsumer === true) continue;
-      if (phase === '战斗开始' && phaseRuntime.battleStarted === true) continue;
-      if (phase === '回合开始' && Number.isInteger(phaseRound) && phaseRound >= 0 &&
-          phaseRound === worldSnapshot?.回合 && phaseRuntime.lastRoundStart === phaseRound) continue;
+    for (const phase of pending) {
       const expanded = [];
       for (const frame of frames) {
         const successors = passivePhaseFrames(frame, options, phase, {
@@ -90874,6 +90883,7 @@ function conditionSubject(condition = {}, actor = {}, target = {}, context = {})
     markPassiveApplication,
     buildEffectPlanningEvidence,
     readPassivePhaseRuntimeState,
+    pendingPassivePhases,
     materializePassiveEffects,
     skillMatchesLimitedElements,
     applySkillSettlementModifiers,
@@ -100921,9 +100931,50 @@ function conditionSubject(condition = {}, actor = {}, target = {}, context = {})
     cached.byActor.set(id, spent);
     return spent;
   }
-  // 投影分层（性能重构 1A-F F3）：projection.levelOf(单位 id, 真实单位) 说这个单位在看到的局面里画到哪一层——'FULL' 现行完整投影（缺省；
-  // 不给 projection 就全走这层）｜'LITE'｜'ALERT'（内容还没做：要这两层直接抛错，不拿 FULL 顶、更不许把单位漏掉）。分层只改单个单位画得
-  // 多细：参战者、召唤单位表里的单位一个不少，被动投影照旧在整份局面上跑（它逐个单位读被动，F4 做简略层时被动来源要留着）。
+  // 投影分层（性能重构 1A-F F3 / F4）：projection.levelOf(单位 id, 真实单位) 说这个单位在看到的局面里画到哪一层——'FULL' 现行完整投影（缺省；
+  // 不给 projection 就全走这层，和 F3 前逐位一样）｜'ALERT' 告警简略层（F4：同一处观察权限 seesAsIs，只画身份、存活、生命 / 体力比例、看得见
+  // 的状态、蓄力、站位 / 缠斗 / 破防 / 出手窗口等公开事实，挂 __alert 摘要；生命、体力按上限 1 的比例尺，不带招表、魂力精神力和面板，消费者
+  // 要这些就得要 FULL）｜'LITE' 简略层（F4：陌生人走 FULL 同一个函数、同一套公式画面板估计、资源、看得见的状态、蓄力、经验与一招结算会读的公开
+  // 运行记录，跳过对手建模用的常规出手倍率、应对能力估值、出手记录、维持载体、限次、可封装备与上限记账；照原样看的人要 LITE 升 FULL，原因 AS_IS，
+  // 它的完整画面本来就合法、省不出东西）。分层只改单个单位画得多细：参战者、召唤单位表里的单位一个不少。观察者自己、被动阶段还没
+  // 结清（被动投影要在整份局面上跑、会改到简略单位）时一律升 FULL 并记原因。有单位要了非 FULL 层时看到的局面上挂 __projectionLevels（每个单位
+  // 要的层、给的层、升级原因）与 __projectionUnknown（简略层判不了、消费者要升级核验的全场机制，现在只有领域），都不可枚举；全要 FULL 时不挂。
+  const PROJECTION_LEVELS = Object.freeze(['FULL', 'LITE', 'ALERT']);
+  // 告警摘要（F4）：只读看到的局面里这个单位身上已经带着的字段（FULL 或 ALERT 单位都行），不碰真实局面。同一单位在 FULL 与 ALERT 上算出来
+  // 必须一样（ai-next/audit/projection-alert-test、projection-equiv）。剩余前摇 ≤ 40 落进下个出手窗口（BattleRuntime 回合尾戒备、下回合威胁同一口径）。
+  function projectionAlertOf(unit = {}, world = {}) {
+    const round = Number(world?.回合 || 0), runtime = unit?.__battleRuntime && typeof unit.__battleRuntime === 'object' ? unit.__battleRuntime : {};
+    const share = (value, max) => Number(max) > 0 ? Math.round(clamp(Number(value) / Number(max), 0, 1) * 1e6) / 1e6 : 0;
+    const charge = unit?.蓄力技能 && typeof unit.蓄力技能 === 'object' ? unit.蓄力技能 : null;
+    const feint = !!charge && !!preview.isFeint(charge);
+    const held = feint ? charge.__佯装?.hidden : charge?.skill;
+    const effects = held && typeof held === 'object' ? preview.collectEffects(held) : [];
+    const left = charge ? Math.max(0, Number(charge.cast_time ?? charge.remainingCastTime ?? charge.skill?.前摇 ?? charge.skill?.cast_time ?? 0) || 0) : 0;
+    const states = Object.entries(unit?.状态效果 || {}).filter(([key, state]) => key !== preview.SPIRIT_UNRELEASED_KEY && state && typeof state === 'object').map(([, state]) => state);
+    const opportunity = runtime.naturalOpportunity && typeof runtime.naturalOpportunity === 'object' ? runtime.naturalOpportunity : null;
+    return {
+      id: preview.unitId(unit), side: sideOf(world, unit), summon: preview.isSummonUnit(unit), host: String(unit?.宿主ID || '').trim(),
+      system: String(unit?.系别 || unit?.属性?.系别 || '').trim(),
+      alive: preview.isPhysicallyAlive(unit), capable: preview.isBattleCapable(unit), out: String(unit?.__战斗失能原因 || '').trim(),
+      hp: share(preview.readHp(unit), preview.readHpMax(unit)), vit: share(preview.readResource(unit, '体力'), preview.readResourceMax(unit, '体力')),
+      charge: charge ? {
+        name: String(charge.actionName || held?.魂技名 || held?.name || '').trim(),
+        targets: (Array.isArray(charge.targetIds) ? charge.targetIds : []).map(String),
+        left, next: left <= 40, area: effects.some(effect => /群体|全场/.test(String(effect?.目标 || ''))),
+        control: effects.some(effect => preview.hardControlEffect(effect)), feint, fusion: !!charge.fusionKey,
+      } : null,
+      control: { cancelled: hasActionCancellation(unit), silence: hasStateFlag(unit, 'silence'), disarm: hasStateFlag(unit, 'disarm') },
+      states: states.map(state => String(state?.状态 || state?.状态名称 || '').trim()).filter(Boolean).sort(),
+      guards: states.map(state => String(state?.防御对象 || '').trim()).filter(Boolean).sort(),
+      shield: states.some(state => Number(state?.shield_value) > 0),
+      position: preview.unitPosition(unit),
+      locked: preview.lockedOpponentsOf(world, unit).map(other => String(preview.unitId(other))).sort(),
+      guardBroken: preview.guardBrokenOf(unit, round), blockOnly: runtime.blockOnly === true,
+      stance: !!runtime.activeDefenseStance, opening: !!runtime.attackOpening,
+      opportunity: opportunity ? { round: opportunity.round, status: opportunity.status, ...(opportunity.sequence !== undefined ? { sequence: opportunity.sequence } : {}) } : null,
+      windows: preview.isSummonUnit(unit) ? Math.max(0, Number(unit?.剩余窗口 ?? 0) || 0) : null,
+    };
+  }
   function buildDecisionWorldOutcomes(worldSnapshot = {}, actorId = '', beliefState = {}, alreadyPublic = false, projection = null) {
     const sourceActor = findUnitInWorld(worldSnapshot, actorId);
     if (!sourceActor) throw new Error('battle_decision_projection_actor_missing');
@@ -100931,13 +100982,101 @@ function conditionSubject(condition = {}, actor = {}, target = {}, context = {})
     // DEBUG：信念过程的暂存只留这一次最外层准备的（见 r20BeliefLog）。
     if (!providerDepth && lwcsDebug()) r20BeliefLog.length = 0;
     const exchanges = alreadyPublic === true ? new Map() : beliefExchangeCounts(worldSnapshot, actorSide);
-    const projectUnit = (sourceUnit, publicSide = '') => {
-      // 熟人知根知底（用户 2026-11-15「原本就很熟悉的两人，或者近期对战过的，就没必要试探了」）: an enemy the actor has fought or
-      // is close to is pictured as it is — its skills and panel — like the actor's own side.
-      // 预演里刚放出来的召唤物带预演编号，信念表没有它（Z41：召唤协同援护在预演节点里问决策，报 battle_decision_belief_strength_range_missing）：
-      // 它本来就是按所见世界推出来的，照预演里的样子取。
-      const unpictured = preview.isSummonUnit(sourceUnit) && !beliefState?.units?.[preview.unitId(sourceUnit)];
-      if (alreadyPublic === true || unpictured || sideOf(worldSnapshot, sourceUnit) === actorSide || sideIntimate(worldSnapshot, sourceActor, sourceUnit)) {
+    // 谁照原样看（F4 起 FULL / ALERT / LITE 共用这一处权限判断）：
+    // 熟人知根知底（用户 2026-11-15「原本就很熟悉的两人，或者近期对战过的，就没必要试探了」）: an enemy the actor has fought or
+    // is close to is pictured as it is — its skills and panel — like the actor's own side.
+    // 预演里刚放出来的召唤物带预演编号，信念表没有它（Z41：召唤协同援护在预演节点里问决策，报 battle_decision_belief_strength_range_missing）：
+    // 它本来就是按所见世界推出来的，照预演里的样子取。
+    const seesAsIs = sourceUnit => alreadyPublic === true || (preview.isSummonUnit(sourceUnit) && !beliefState?.units?.[preview.unitId(sourceUnit)]) ||
+      sideOf(worldSnapshot, sourceUnit) === actorSide || sideIntimate(worldSnapshot, sourceActor, sourceUnit);
+    // 陌生人的系别信念（FULL / ALERT 共用）。
+    const seenSystemOf = (sourceUnit, beliefUnit, renowned) => {
+      const publicUnitRole = String(beliefUnit.publicUnitRole || '').trim().toUpperCase();
+      // 系别信念（0b）: the system as the deciding side believes it (beliefSystemPosterior) — the pictured panel, the typical attack
+      // and the agility correction are the believed systems' blended by their weights; 系别 names the likeliest.
+      // 跨场情报（0c）: what it showed in earlier battles, when the deciding unit knows of them (beliefKnowsExposure).
+      const exposed = publicUnitRole !== 'SUMMON' && sideKnowsExposure(worldSnapshot, sourceActor, sourceUnit) ? preview.exposedSkills(sourceUnit) : [];
+      const trueSystem = String(sourceUnit?.系别 || sourceUnit?.type || sourceUnit?.第1武魂?.系别 || sourceUnit?.属性?.系别 || '').trim();
+      const systemBelief = publicUnitRole === 'SUMMON' ? { [String(beliefUnit.visibleSystem || '').trim()]: 1 }
+        : renowned && BELIEF_SYSTEMS.includes(trueSystem) ? { [trueSystem]: 1 } : beliefSystemPosterior(sourceUnit, beliefState, exposed);
+      const system = beliefMostLikelySystem(systemBelief);
+      return { publicUnitRole, exposed, systemBelief, system };
+    };
+    // 陌生人看得见的状态（FULL / ALERT 共用；hpMax 是护盾折算用的生命上限，ALERT 按比例尺给 1）。
+    const pictureStates = (sourceUnit, beliefUnit, id, hpMax, sustainKeys) => {
+      // 应对时顺带开武魂: an enemy that has not hidden its 武魂 meets a move released (spiritOpensOnAnswer).
+      const states = Object.fromEntries((beliefUnit.visibleStates || []).filter(state => !(String(state?.name || '').trim() === '武魂未释放' && spiritOpensOnAnswer(sourceUnit, worldSnapshot))).map((state, index) => {
+        // 「武魂未释放」要沿用规则认的键名（preview spiritUnreleased 按键判）：换了键，没开的对手会被读成已开。
+        const pictureKey = String(state?.name || '').trim() === '武魂未释放' ? preview.SPIRIT_UNRELEASED_KEY : `visible:${id}:${index}`;
+        if (state?.sustainKey) [state.sustainKey, state.sustainId].filter(Boolean).forEach(real => sustainKeys.set(real, pictureKey));
+        return [pictureKey, {
+        状态: String(state?.name || '').trim(),
+        ...(pictureKey === preview.SPIRIT_UNRELEASED_KEY ? { __武魂未释放: true } : {}),
+        duration: Math.max(0, Number(state?.duration || 0)),
+        类型: String(state?.type || '').trim(),
+        战斗效果: cloneValue(state?.combatEffect || {}),
+        ...(state?.prototype ? { 原型: state.prototype } : {}),
+        ...(state?.rule ? { 规则: state.rule } : {}),
+        ...(state?.defenseTarget ? { 防御对象: state.defenseTarget } : {}),
+        ...(state?.source ? { 来源角色: state.source } : {}),
+        ...(state?.panelRatios ? { 面板修改比例: cloneValue(state.panelRatios) } : {}),
+        ...(state?.panelFixed ? { 面板固定修正: cloneValue(state.panelFixed) } : {}),
+        ...(state?.equipmentPassive === true ? { __equipmentPassiveState: true } : {}),
+        ...(state?.fresh === true ? { __本回合新附加: true } : {}),
+        // VISSRC：来源身份照 visibleStates 带回状态字段（规则分实例 / R01 读这些）。
+        ...(state?.stateId ? { 状态ID: state.stateId } : {}), ...(state?.sourceActorId ? { sourceActorId: state.sourceActorId } : {}),
+        ...(state?.sourceSkillId ? { sourceSkillId: state.sourceSkillId } : {}), ...(state?.sourceSkill ? { 来源技能: state.sourceSkill } : {}),
+        ...(state?.castId ? { 来源动作ID: state.castId } : {}), ...(state?.sideEffectInstance === true ? { 副作用实例: true } : {}),
+        ...(state?.layers ? { 层数: state.layers } : {}), ...(state?.strength !== undefined ? { 强度: cloneValue(state.strength) } : {}),
+        ...(state?.tier !== undefined ? { 状态位阶: cloneValue(state.tier) } : {}),
+        ...(state?.settlement ? { 结算: state.settlement, ...(state.settlementValue !== undefined ? { 数值: cloneValue(state.settlementValue) } : {}) } : {}),
+        ...(state?.sustained === true ? { __被维持: true, ...(state.sustainSource ? { sustainSourceActionId: state.sustainSource } : {}) } : {}),
+        ...(state?.lifeValue !== undefined ? { 数值: cloneValue(state.lifeValue), 资源: ['生命'] } : {}),
+        // VIS-r2l：公开字段照 visibleStates 带回。
+        ...(state?.guardHold !== undefined ? { __守护挡下: state.guardHold } : {}), ...(state?.sourceId ? { 来源ID: state.sourceId } : {}),
+        ...(state?.endOfRoundLift === true ? { __回合末解除: true } : {}),
+        ...(state?.absorbSource !== undefined ? { 吸收来源: cloneValue(state.absorbSource) } : {}), ...(state?.absorbResource !== undefined ? { 吸收资源: cloneValue(state.absorbResource) } : {}),
+        ...(state?.conversion !== undefined ? { 转化效果: cloneValue(state.conversion) } : {}),
+        ...(state?.limitElement !== undefined ? { 限定元素: cloneValue(state.limitElement) } : {}), ...(state?.limitAttackType !== undefined ? { 限定攻击类型: cloneValue(state.limitAttackType) } : {}),
+        ...(state?.limitSource !== undefined ? { 限定来源: cloneValue(state.limitSource) } : {}),
+        __previewApplicationProbability: clamp(Number(state?.applicationProbability ?? 1), 0, 1),
+        ...(Number(state?.shieldRatio || 0) > 1e-12
+          ? {
+              shield_value:
+                hpMax *
+                Math.max(0, Number(state.shieldRatio || 0)),
+            }
+          : {}),
+      }]; }));
+      // 双生武魂：对手身上的开武魂记录要带「开了哪几个」，没带的话两个都会当开着（BattlePreview openSpiritSlots）。
+      if (preview.spiritSlotsOf(sourceUnit).length > 1 && states[preview.SPIRIT_UNRELEASED_KEY]?.__武魂未释放 !== true) {
+        states[preview.SPIRIT_UNRELEASED_KEY] = preview.spiritReleasedMarker(sourceUnit,
+          preview.spiritUnreleased(sourceUnit) ? preview.spiritSlotsOf(sourceUnit).slice(0, 1) : preview.openSpiritSlots(sourceUnit));
+      }
+      return states;
+    };
+    // LITE 的公开运行记录：一招结算会读的（站位、打飞、本回合自然机会、夹击、压制、缠斗、架势 / 卖破绽、久守、低魂砍体力），不带出手记录类（对手建模用）。
+    const liteRuntimeOf = sourceUnit => {
+      const source = sourceUnit?.__battleRuntime;
+      if (!source || typeof source !== 'object') return {};
+      const runtime = {
+        ...(source.position ? { position: source.position } : {}),
+        ...(source.pushedBack === true ? { pushedBack: true } : {}),
+        ...(source.naturalOpportunity && typeof source.naturalOpportunity === 'object' ? { naturalOpportunity: { round: source.naturalOpportunity.round, status: source.naturalOpportunity.status } } : {}),
+        ...(source.closeStruck ? { closeStruck: cloneValue(source.closeStruck) } : {}),
+        ...(source.pressure ? { pressure: cloneValue(source.pressure) } : {}),
+        ...(source.pressedTurn ? { pressedTurn: { ...source.pressedTurn } } : {}),
+        ...(source.engaged ? { engaged: { ...source.engaged } } : {}),
+        ...(source.activeDefenseStance?.bait === true && !seenThroughBy(worldSnapshot, actorId, source.activeDefenseStance.seenBy, source.activeDefenseStance.seenRound)
+          ? { attackOpening: { strength: Number(preview.BAIT_OPENING) || 1 } }
+          : source.activeDefenseStance ? { activeDefenseStance: cloneValue(source.activeDefenseStance) } : {}),
+        ...(Number(source.passiveStreak) > 0 ? { passiveStreak: Number(source.passiveStreak) } : {}),
+        ...(source.lowResourceStaminaCut ? { lowResourceStaminaCut: { ...source.lowResourceStaminaCut } } : {}),
+      };
+      return Object.keys(runtime).length ? { __battleRuntime: runtime } : {};
+    };
+    const projectUnit = (sourceUnit, publicSide = '', lite = false) => {
+      if (seesAsIs(sourceUnit)) {
         const unit = preview.inheritProjectedStateSourceWindows(cloneValue(sourceUnit), sourceUnit, worldSnapshot);
         // 佯装蓄力 of an enemy known well: still a feint it may or may not have seen through (BattlePreview feintShown).
         if (sideOf(worldSnapshot, sourceUnit) !== actorSide && preview.isFeint(unit.蓄力技能)) {
@@ -101001,15 +101140,7 @@ function conditionSubject(condition = {}, actor = {}, target = {}, context = {})
         throw new Error(`battle_decision_base_stats_invalid:${perceivedLevel}`);
       }
       const combatBase = Math.cbrt(baseStats.str * baseStats.def * baseStats.agi);
-      const publicUnitRole = String(beliefUnit.publicUnitRole || '').trim().toUpperCase();
-      // 系别信念（0b）: the system as the deciding side believes it (beliefSystemPosterior) — the pictured panel, the typical attack
-      // and the agility correction are the believed systems' blended by their weights; 系别 names the likeliest.
-      // 跨场情报（0c）: what it showed in earlier battles, when the deciding unit knows of them (beliefKnowsExposure).
-      const exposed = publicUnitRole !== 'SUMMON' && sideKnowsExposure(worldSnapshot, sourceActor, sourceUnit) ? preview.exposedSkills(sourceUnit) : [];
-      const trueSystem = String(sourceUnit?.系别 || sourceUnit?.type || sourceUnit?.第1武魂?.系别 || sourceUnit?.属性?.系别 || '').trim();
-      const systemBelief = publicUnitRole === 'SUMMON' ? { [String(beliefUnit.visibleSystem || '').trim()]: 1 }
-        : renowned && BELIEF_SYSTEMS.includes(trueSystem) ? { [trueSystem]: 1 } : beliefSystemPosterior(sourceUnit, beliefState, exposed);
-      const system = beliefMostLikelySystem(systemBelief);
+      const { publicUnitRole, exposed, systemBelief, system } = seenSystemOf(sourceUnit, beliefUnit, renowned);
       // 看得见的倾向乘在面板上（11-27）：属性倾向字段就是真实面板的系数（MVU_Skill_Runtime 应用武魂属性倾向_V1），开武魂后看得见；字段没填时真实
       // 面板按均衡，按外形读出的倾向只用来猜系别，不乘。典型面板（TYPICAL_SYSTEM_STAT_BY_LEVEL）是生成器按均衡生成的角色标定的，不会乘两遍。
       // 宿主没有系数表（root.武魂属性倾向系数表_V1）时不乘。
@@ -101056,56 +101187,9 @@ function conditionSubject(condition = {}, actor = {}, target = {}, context = {})
       const soulMax = toward(baseStats.sp_max * typical.sp_max, bareTruth('sp_max', bareMax('魂力'))) + gear('sp_max');
       const spiritMax = toward(baseStats.men_max * typical.men_max * shapeOf('men_max'), bareTruth('men_max', bareMax('精神力'))) + gear('men_max');
       const staminaMax = toward(baseStats.vit_max * typical.vit_max, bareTruth('vit_max', bareMax('体力'))) + gear('vit_max');
-      // 应对时顺带开武魂: an enemy that has not hidden its 武魂 meets a move released (spiritOpensOnAnswer).
+      // 看得见的状态（pictureStates）。
       const sustainKeys = new Map(); // 维持中的状态：真实键 / 状态编号 → 画面里的键，维持载体的指向照它换
-      const states = Object.fromEntries((beliefUnit.visibleStates || []).filter(state => !(String(state?.name || '').trim() === '武魂未释放' && spiritOpensOnAnswer(sourceUnit, worldSnapshot))).map((state, index) => {
-        // 「武魂未释放」要沿用规则认的键名（preview spiritUnreleased 按键判）：换了键，没开的对手会被读成已开。
-        const pictureKey = String(state?.name || '').trim() === '武魂未释放' ? preview.SPIRIT_UNRELEASED_KEY : `visible:${id}:${index}`;
-        if (state?.sustainKey) [state.sustainKey, state.sustainId].filter(Boolean).forEach(real => sustainKeys.set(real, pictureKey));
-        return [pictureKey, {
-        状态: String(state?.name || '').trim(),
-        ...(pictureKey === preview.SPIRIT_UNRELEASED_KEY ? { __武魂未释放: true } : {}),
-        duration: Math.max(0, Number(state?.duration || 0)),
-        类型: String(state?.type || '').trim(),
-        战斗效果: cloneValue(state?.combatEffect || {}),
-        ...(state?.prototype ? { 原型: state.prototype } : {}),
-        ...(state?.rule ? { 规则: state.rule } : {}),
-        ...(state?.defenseTarget ? { 防御对象: state.defenseTarget } : {}),
-        ...(state?.source ? { 来源角色: state.source } : {}),
-        ...(state?.panelRatios ? { 面板修改比例: cloneValue(state.panelRatios) } : {}),
-        ...(state?.panelFixed ? { 面板固定修正: cloneValue(state.panelFixed) } : {}),
-        ...(state?.equipmentPassive === true ? { __equipmentPassiveState: true } : {}),
-        ...(state?.fresh === true ? { __本回合新附加: true } : {}),
-        // VISSRC：来源身份照 visibleStates 带回状态字段（规则分实例 / R01 读这些）。
-        ...(state?.stateId ? { 状态ID: state.stateId } : {}), ...(state?.sourceActorId ? { sourceActorId: state.sourceActorId } : {}),
-        ...(state?.sourceSkillId ? { sourceSkillId: state.sourceSkillId } : {}), ...(state?.sourceSkill ? { 来源技能: state.sourceSkill } : {}),
-        ...(state?.castId ? { 来源动作ID: state.castId } : {}), ...(state?.sideEffectInstance === true ? { 副作用实例: true } : {}),
-        ...(state?.layers ? { 层数: state.layers } : {}), ...(state?.strength !== undefined ? { 强度: cloneValue(state.strength) } : {}),
-        ...(state?.tier !== undefined ? { 状态位阶: cloneValue(state.tier) } : {}),
-        ...(state?.settlement ? { 结算: state.settlement, ...(state.settlementValue !== undefined ? { 数值: cloneValue(state.settlementValue) } : {}) } : {}),
-        ...(state?.sustained === true ? { __被维持: true, ...(state.sustainSource ? { sustainSourceActionId: state.sustainSource } : {}) } : {}),
-        ...(state?.lifeValue !== undefined ? { 数值: cloneValue(state.lifeValue), 资源: ['生命'] } : {}),
-        // VIS-r2l：公开字段照 visibleStates 带回。
-        ...(state?.guardHold !== undefined ? { __守护挡下: state.guardHold } : {}), ...(state?.sourceId ? { 来源ID: state.sourceId } : {}),
-        ...(state?.endOfRoundLift === true ? { __回合末解除: true } : {}),
-        ...(state?.absorbSource !== undefined ? { 吸收来源: cloneValue(state.absorbSource) } : {}), ...(state?.absorbResource !== undefined ? { 吸收资源: cloneValue(state.absorbResource) } : {}),
-        ...(state?.conversion !== undefined ? { 转化效果: cloneValue(state.conversion) } : {}),
-        ...(state?.limitElement !== undefined ? { 限定元素: cloneValue(state.limitElement) } : {}), ...(state?.limitAttackType !== undefined ? { 限定攻击类型: cloneValue(state.limitAttackType) } : {}),
-        ...(state?.limitSource !== undefined ? { 限定来源: cloneValue(state.limitSource) } : {}),
-        __previewApplicationProbability: clamp(Number(state?.applicationProbability ?? 1), 0, 1),
-        ...(Number(state?.shieldRatio || 0) > 1e-12
-          ? {
-              shield_value:
-                hpMax *
-                Math.max(0, Number(state.shieldRatio || 0)),
-            }
-          : {}),
-      }]; }));
-      // 双生武魂：对手身上的开武魂记录要带「开了哪几个」，没带的话两个都会当开着（BattlePreview openSpiritSlots）。
-      if (preview.spiritSlotsOf(sourceUnit).length > 1 && states[preview.SPIRIT_UNRELEASED_KEY]?.__武魂未释放 !== true) {
-        states[preview.SPIRIT_UNRELEASED_KEY] = preview.spiritReleasedMarker(sourceUnit,
-          preview.spiritUnreleased(sourceUnit) ? preview.spiritSlotsOf(sourceUnit).slice(0, 1) : preview.openSpiritSlots(sourceUnit));
-      }
+      const states = pictureStates(sourceUnit, beliefUnit, id, hpMax, sustainKeys);
       // 接战链 阶段 2e/2f: the agility pictured, and the bounds settled clashes and preemptions put on it.
       const pictureAgility = toward(combatBase * systemScale.agi * typical.agi * shapeOf('agi') * (systemCalib ? 1 : blend(name => systemAgilityCorrection(perceivedLevel, name))), bareTruth('agi', truePanel('agi'))) + gear('agi');
       const boundLow = Number(beliefState?.agilityBounds?.[id]?.lo) || 0, boundHigh = Number(beliefState?.agilityBounds?.[id]?.hi) || Infinity;
@@ -101161,7 +101245,7 @@ function conditionSubject(condition = {}, actor = {}, target = {}, context = {})
         ...(sourceUnit?.身份 ? { 身份: String(sourceUnit.身份) } : {}),
         // Its worn equipment and a tool spirit are seen — what a seal could take of them (BattlePreview sealableEquipment);
         // the equipment itself (its passives) stays unknown.
-        ...(() => { const sealable = preview.sealableEquipment(sourceUnit); return Object.keys(sealable).length ? { __可封装备: sealable } : {}; })(),
+        ...(lite ? {} : (() => { const sealable = preview.sealableEquipment(sourceUnit); return Object.keys(sealable).length ? { __可封装备: sealable } : {}; })()),
         状态效果: states,
         // 画成已开时拿掉的那条看得见的「武魂未释放」（名字、面板减半比例照 visibleStates）留在 __武魂按已开：这回合被控 / 不能应对的人开不了（SPIRIT 余项，12-06）。
         ...(spiritOpensOnAnswer(sourceUnit, worldSnapshot) ? (() => { const vs = (beliefUnit.visibleStates || []).find(state => String(state?.name || '').trim() === '武魂未释放'); return vs ? { __武魂按已开: {
@@ -101176,7 +101260,7 @@ function conditionSubject(condition = {}, actor = {}, target = {}, context = {})
         // And where it stands (两档距离 T25, BattlePreview unitPosition): in front or held back, plain to see.
         // And who closed in on it this round (夹击 T30, BattlePreview pincerCut), and whom it is locked with (交战关系 11-21, BattlePreview unitsLocked).
         // And who has been at it since it last acted and how much of its next action that took (围攻与压制 11-23, BattlePreview besiegeFactor / pressedBudget).
-        ...(sourceUnit?.__battleRuntime?.lastReleasedSkill || Number(sourceUnit?.__battleRuntime?.passiveStreak) > 0 || sourceUnit?.__battleRuntime?.lowResourceStaminaCut ||
+        ...(lite ? liteRuntimeOf(sourceUnit) : (sourceUnit?.__battleRuntime?.lastReleasedSkill || Number(sourceUnit?.__battleRuntime?.passiveStreak) > 0 || sourceUnit?.__battleRuntime?.lowResourceStaminaCut ||
           sourceUnit?.__battleRuntime?.activeDefenseStance || sourceUnit?.__battleRuntime?.position || sourceUnit?.__battleRuntime?.closeStruck || sourceUnit?.__battleRuntime?.engaged ||
           sourceUnit?.__battleRuntime?.pressure || sourceUnit?.__battleRuntime?.pressedTurn || sourceUnit?.__battleRuntime?.attackLog || sourceUnit?.__battleRuntime?.turnLog || sourceUnit?.__battleRuntime?.intentLog || sourceUnit?.__battleRuntime?.supportLog || sourceUnit?.__battleRuntime?.moveLog || sourceUnit?.__battleRuntime?.dealtLog || sourceUnit?.__battleRuntime?.pressLog || sourceUnit?.__battleRuntime?.answerTimeLog || sourceUnit?.__battleRuntime?.lastTarget || sourceUnit?.__battleRuntime?.answerLog || sourceUnit?.__battleRuntime?.counterLog || sourceUnit?.__battleRuntime?.pushedBack || sourceUnit?.__battleRuntime?.turnLogRound !== undefined ||
           (sourceUnit?.__battleRuntime?.naturalOpportunity && typeof sourceUnit.__battleRuntime.naturalOpportunity === 'object') ? { __battleRuntime: {
@@ -101213,12 +101297,13 @@ function conditionSubject(condition = {}, actor = {}, target = {}, context = {})
             : sourceUnit.__battleRuntime.activeDefenseStance ? { activeDefenseStance: cloneValue(sourceUnit.__battleRuntime.activeDefenseStance) } : {}),
           ...(sourceUnit.__battleRuntime.lastReleasedSkill ? { lastReleasedSkill: cloneValue(sourceUnit.__battleRuntime.lastReleasedSkill) } : {}),
           ...(Number(sourceUnit.__battleRuntime.passiveStreak) > 0 ? { passiveStreak: Number(sourceUnit.__battleRuntime.passiveStreak) } : {}),
-          ...(sourceUnit.__battleRuntime.lowResourceStaminaCut ? { lowResourceStaminaCut: { ...sourceUnit.__battleRuntime.lowResourceStaminaCut } } : {}) } } : {}),
+          ...(sourceUnit.__battleRuntime.lowResourceStaminaCut ? { lowResourceStaminaCut: { ...sourceUnit.__battleRuntime.lowResourceStaminaCut } } : {}) } } : {})),
         // 交手看清对手 for its attacks too (11-14: a 控制系 with no damaging skill was pictured with its level's typical
         // skill for 300 rounds, and a 治疗系 kept cleansing a one-round debuff against a threat that never came): drawn
         // toward the unit's own routine attack (knownRoutineAttackRatio) by what has been seen of it.
         // 对方也会试探（R20 底牌，同日）: an enemy that has not seen the actor either opens with a probe more than with its routine
         // skill — the routine attack is drawn toward the basic attack by the same reveal share, fading with the exchanges.
+        ...(lite ? {} : {
         routine_attack_ratio: publicUnitRole === 'SUMMON' ? 1 : 1 + (Math.max(1, clarity > 0
           ? toward(typicalAttack, knownRoutineAttackRatio(routineSource))
           : typicalAttack) - 1) * (1 - BELIEF_PROBE_SHARE * (1 - clarity) ** 2),
@@ -101226,6 +101311,7 @@ function conditionSubject(condition = {}, actor = {}, target = {}, context = {})
         __routine_full_ratio: publicUnitRole === 'SUMMON' ? 1 : Math.max(1, clarity > 0
           ? toward(typicalAttack, knownRoutineAttackRatio(routineSource))
           : typicalAttack),
+        }),
         // S84 (11-14 推演—实际对账): an unseen 控制系 meets 16% of hits with a skill (38 of 242) — mostly a control thrown first —
         // and those took 12% → 7% of its HP; the table, seeing no skills, gave it 4%. Its own controls take over as they are
         // shown (r20Shown), so the expectation fades with the exchanges seen.
@@ -101240,6 +101326,7 @@ function conditionSubject(condition = {}, actor = {}, target = {}, context = {})
         // Its strength as pictured (谨慎: an enemy gauged as strong as the actor or stronger calls for more care, R20_CAUTION_SLOPE).
         __perceivedLevel: perceivedLevel,
       };
+      if (!lite) {
       const observedResponses = (Array.isArray(beliefUnit?.knownResponses)
         ? beliefUnit.knownResponses
         : []).filter(response => {
@@ -101251,8 +101338,9 @@ function conditionSubject(condition = {}, actor = {}, target = {}, context = {})
       projected.observed_response_capacity = hasActionCancellation(projected)
         ? 0
         : perceivedEnemyBaseValue({ ...beliefUnit, knownResponses: observedResponses }, sourceActor);
+      }
       // VIS-r2l：技能次数限制运行态（每战 / 每日限次的招用过几次）——用过是公开的（战报），不带时敌方限次招永远算没用过。
-      if (sourceUnit?.__技能限制运行态 && typeof sourceUnit.__技能限制运行态 === 'object' && Object.keys(sourceUnit.__技能限制运行态).length) projected.__技能限制运行态 = cloneValue(sourceUnit.__技能限制运行态);
+      if (!lite && sourceUnit?.__技能限制运行态 && typeof sourceUnit.__技能限制运行态 === 'object' && Object.keys(sourceUnit.__技能限制运行态).length) projected.__技能限制运行态 = cloneValue(sourceUnit.__技能限制运行态);
       if (publicUnitRole === 'SUMMON') {
         projected.单位性质 = '召唤物';
         projected.行动模式 = String(sourceUnit?.行动模式 || '').trim();
@@ -101266,7 +101354,7 @@ function conditionSubject(condition = {}, actor = {}, target = {}, context = {})
         if (String(sourceUnit?.召唤单位类型 || '').trim()) projected.召唤单位类型 = String(sourceUnit.召唤单位类型).trim();
         if (String(sourceUnit?.__死亡反噬 || '').trim()) projected.__死亡反噬 = String(sourceUnit.__死亡反噬).trim();
         if (sourceUnit?.承伤规则 !== undefined) projected.承伤规则 = cloneValue(sourceUnit.承伤规则); /* VIS-r2l：召唤物承伤规则（护卫 / 分摊……，召唤技能定义公开）——不带时核心一律按缺省护卫 */
-        if (sourceUnit?.持续效果 && typeof sourceUnit.持续效果 === 'object' && Object.keys(sourceUnit.持续效果).length) projected.持续效果 = cloneValue(sourceUnit.持续效果);
+        if (!lite && sourceUnit?.持续效果 && typeof sourceUnit.持续效果 === 'object' && Object.keys(sourceUnit.持续效果).length) projected.持续效果 = cloneValue(sourceUnit.持续效果);
         const window = sourceUnit?.召唤窗口运行态 || sourceUnit?.__battleRuntime?.summonWindow;
         // 并入，不覆盖：原先整个换成 { summonWindow }，上面白名单拷好的站位 / 缠斗 / 压制 / 出手记录全丢（sweep-v93-001）。
         if (window) projected.__battleRuntime = { ...(projected.__battleRuntime || {}), summonWindow: {
@@ -101328,9 +101416,9 @@ function conditionSubject(condition = {}, actor = {}, target = {}, context = {})
       }
       // 维持载体（费用）看得见（用户 2026-12-06 定，和召唤物的维持一致）：给看得见的维持状态、或替别人付费的载体带过去，指向换成画面里的键；
       // 付费、还撑得起几回合按画面资源算。
-      const paidFor = new Set(worldEntries(worldSnapshot).flatMap(entry => entry.unit === sourceUnit ? []
+      const paidFor = lite ? new Set() : new Set(worldEntries(worldSnapshot).flatMap(entry => entry.unit === sourceUnit ? []
         : Object.values(entry.unit?.状态效果 || {}).map(state => state?.sustainSourceActionId).filter(Boolean)));
-      const carriers = Object.entries(sourceUnit?.持续效果 || {}).filter(([, effect]) => effect?.effect_type === 'condition' &&
+      const carriers = lite ? [] : Object.entries(sourceUnit?.持续效果 || {}).filter(([, effect]) => effect?.effect_type === 'condition' &&
         (sustainKeys.has(effect.related_condition) || paidFor.has(effect.sourceActionId)));
       if (carriers.length) {
         projected.持续效果 = { ...(projected.持续效果 || {}), ...Object.fromEntries(carriers.map(([key, effect]) =>
@@ -101339,22 +101427,115 @@ function conditionSubject(condition = {}, actor = {}, target = {}, context = {})
       // 规则 C 的上限加成记账（11-18）：推想出来的敌方单位是新建的，没带 __生命上限加成 等记账字段，它的当前值已经是战斗视角
       //（按看到的比例摆好）。不补记账的话，推演里第一次同步（r10RefreshPanel、状态到期重算面板）会把看得见的上限加成当成新加的，
       // 再给当前值加一遍。这里只记账、不动当前值。
-      preview.syncStaminaMaxGain(projected, { credit: false });
+      if (!lite) preview.syncStaminaMaxGain(projected, { credit: false });
       // DEBUG：信念是怎么算出来的（看清几成、等级区间与估计、系别后验、是否按系别典型值校准、推出的面板对真值）；最外层决策准备时记，
       // 决策条目建好时挂上（r20LedgerOpen → beliefTrace）。
-      if (!providerDepth && lwcsDebug()) r20BeliefLog.push({ observer: String(actorId || ''), id, seen: r20LedgerNum(seen), senses: !!senses, renowned: !!renowned,
+      if (!lite && !providerDepth && lwcsDebug()) r20BeliefLog.push({ observer: String(actorId || ''), id, seen: r20LedgerNum(seen), senses: !!senses, renowned: !!renowned,
         tendency: seenTendency ? `${seenTendency.tendency}（${seenTendency.source}）` : '武魂没开', shape: Object.keys(tendencyShape).length ? tendencyShape : null, clarity: r20LedgerNum(clarity),
         strengthClarity: r20LedgerNum(strengthClarity), level: { range: [r20LedgerNum(lower), r20LedgerNum(upper)], perceived: r20LedgerNum(perceivedLevel), true: r20LedgerNum(unitLevel(sourceUnit)) },
         system: Object.fromEntries(Object.entries(systemBelief || {}).sort((a, b) => b[1] - a[1]).slice(0, 4).map(([name, share]) => [name, r20LedgerNum(share)])), pictured: system,
         calib: !!systemCalib, panel: Object.fromEntries(['str', 'def', 'agi'].map(key => [key, { belief: r20LedgerNum(projected[key]), true: r20LedgerNum(truePanel(key)) }])) });
+      if (lite) projected.__projectionLevel = 'LITE';
       return projected;
     };
-    const levelOf = alreadyPublic !== true && typeof projection?.levelOf === 'function' ? projection.levelOf : null;
-    const projectAt = (sourceUnit, publicSide = '') => {
-      const level = levelOf ? levelOf(preview.unitId(sourceUnit), sourceUnit) || 'FULL' : 'FULL';
-      if (level === 'FULL') return projectUnit(sourceUnit, publicSide);
-      throw new Error(`battle_decision_projection_level_unavailable:${level}:${preview.unitId(sourceUnit)}`);
+    // ALERT 层（F4）：权限同 FULL（seesAsIs）。照原样看的人：状态、蓄力、站位记录照真实单位取（FULL 同样整份照抄）；陌生人：状态走信念里看得见
+    //   的那份（pictureStates，护盾按比例尺）、蓄力按看没看破佯装、站位 / 缠斗 / 出手窗口只取 FULL 也给的那几项。不先跑 FULL 再删字段。
+    const ALERT_RUNTIME_KEYS = ['position', 'engaged', 'guardBroken', 'blockOnly', 'attackOpening', 'activeDefenseStance', 'naturalOpportunity', 'summonWindow'];
+    const alertUnit = (sourceUnit, publicSide = '') => {
+      const id = preview.unitId(sourceUnit), beliefUnit = beliefState?.units?.[id] || {};
+      const enemy = sideOf(worldSnapshot, sourceUnit) !== actorSide, source = sourceUnit?.__battleRuntime || {};
+      const stub = { id, name: preview.unitName(sourceUnit), 名称: preview.unitName(sourceUnit), __projectionLevel: 'ALERT' };
+      let states, hpShare, vitShare;
+      if (seesAsIs(sourceUnit)) {
+        states = cloneValue(sourceUnit?.状态效果 || {});
+        // 和 FULL 一样：会在应对时顺带开武魂的人画成已开（双生只开第一个）。
+        if (spiritOpensOnAnswer(sourceUnit, worldSnapshot)) {
+          delete states[preview.SPIRIT_UNRELEASED_KEY];
+          if (preview.spiritSlotsOf(sourceUnit).length > 1) states[preview.SPIRIT_UNRELEASED_KEY] = preview.spiritReleasedMarker({ ...sourceUnit, 状态效果: states });
+        }
+        const seen = { ...sourceUnit, 状态效果: states };
+        hpShare = preview.readHp(seen) / Math.max(1e-9, preview.readHpMax(seen));
+        vitShare = preview.readResource(seen, '体力') / Math.max(1e-9, preview.readResourceMax(seen, '体力'));
+        for (const key of ['阵营', '单位性质', '类型', '召唤键', '宿主ID', '宿主名', '召唤单位类型', '剩余窗口', '身份', '邪魂师', '状态', '__战斗失能原因']) {
+          if (sourceUnit?.[key] !== undefined) stub[key] = cloneValue(sourceUnit[key]);
+        }
+        stub.系别 = String(sourceUnit?.系别 || sourceUnit?.属性?.系别 || '').trim();
+        const runtime = Object.fromEntries(ALERT_RUNTIME_KEYS.filter(key => source[key] !== undefined).map(key => [key, cloneValue(source[key])]));
+        if (Object.keys(runtime).length) stub.__battleRuntime = runtime;
+        if (sourceUnit?.蓄力技能) {
+          const charge = cloneValue(sourceUnit.蓄力技能);
+          stub.蓄力技能 = enemy && preview.isFeint(charge)
+            ? (seenThroughBy(worldSnapshot, actorId, charge.__佯装.看破, charge.__佯装.看破回合) ? null : preview.feintShown(charge)) : charge;
+        }
+      } else {
+        states = pictureStates(sourceUnit, beliefUnit, id, 1, new Map());
+        hpShare = clamp(beliefUnit.hpRatio ?? 1, 0, 1);
+        // 体力看得见（同 FULL unknownShare('vit')）。
+        const truth = ratio(sourceUnit, 'vit'), own = ratio(sourceActor, 'vit');
+        vitShare = beliefUnit.resources?.stamina ?? (Number.isFinite(truth) ? truth : Number.isFinite(own) ? own : 0.5);
+        stub.阵营 = publicSide === 'team_enemy' ? '敌方' : publicSide === 'team_player' ? '玩家' : '';
+        stub.状态 = { 存活: beliefUnit.alive !== false };
+        stub.__战斗失能原因 = String(sourceUnit?.__战斗失能原因 || '').trim();
+        if (sourceUnit?.邪魂师 === true || sourceUnit?.属性?.邪魂师 === true) stub.邪魂师 = true;
+        if (sourceUnit?.单位性质) stub.单位性质 = String(sourceUnit.单位性质);
+        if (sourceUnit?.身份) stub.身份 = String(sourceUnit.身份);
+        const { publicUnitRole, system } = seenSystemOf(sourceUnit, beliefUnit, sideRenowned(worldSnapshot, sourceActor, sourceUnit));
+        stub.系别 = system;
+        const runtime = {};
+        if (source.position) runtime.position = source.position;
+        if (source.engaged) runtime.engaged = { ...source.engaged };
+        if (source.naturalOpportunity && typeof source.naturalOpportunity === 'object') runtime.naturalOpportunity = { round: source.naturalOpportunity.round, status: source.naturalOpportunity.status };
+        if (source.activeDefenseStance?.bait === true && !seenThroughBy(worldSnapshot, actorId, source.activeDefenseStance.seenBy, source.activeDefenseStance.seenRound)) {
+          runtime.attackOpening = { strength: Number(preview.BAIT_OPENING) || 1 };
+        } else if (source.activeDefenseStance) runtime.activeDefenseStance = cloneValue(source.activeDefenseStance);
+        for (const stance of ['attackOpening', 'guardBroken']) if (source[stance] && typeof source[stance] === 'object') runtime[stance] = { ...source[stance] };
+        if (source.blockOnly === true) runtime.blockOnly = true;
+        if (publicUnitRole === 'SUMMON') {
+          stub.单位性质 = '召唤物';
+          stub.剩余窗口 = Math.max(0, Number(sourceUnit?.召唤窗口运行态?.remainingWindows ?? source.summonWindow?.remainingWindows ?? sourceUnit?.剩余窗口 ?? 0));
+          stub.宿主名 = String(sourceUnit?.宿主名 || '').trim();
+          stub.宿主ID = String(sourceUnit?.宿主ID || '').trim();
+          if (String(sourceUnit?.类型 || '').trim()) stub.类型 = String(sourceUnit.类型).trim();
+          if (String(sourceUnit?.召唤单位类型 || '').trim()) stub.召唤单位类型 = String(sourceUnit.召唤单位类型).trim();
+          const window = sourceUnit?.召唤窗口运行态 || source.summonWindow;
+          if (window) runtime.summonWindow = { windowId: window.windowId, remainingWindows: stub.剩余窗口,
+            consumedActionGrantIds: [...(window.consumedActionGrantIds || [])], consumedWindowGrantIds: [...(window.consumedWindowGrantIds || [])] };
+        }
+        if (sourceUnit?.蓄力技能) {
+          const feintSeen = preview.isFeint(sourceUnit.蓄力技能) && seenThroughBy(worldSnapshot, actorId, sourceUnit.蓄力技能.__佯装.看破, sourceUnit.蓄力技能.__佯装.看破回合);
+          stub.蓄力技能 = feintSeen ? cloneValue(sourceUnit.蓄力技能) : preview.feintShown(cloneValue(sourceUnit.蓄力技能));
+          const natural = source.naturalOpportunity;
+          if (natural && typeof natural === 'object' && !Array.isArray(natural)) runtime.naturalOpportunity = { round: natural.round, status: natural.status,
+            ...(Object.hasOwn(natural, 'sequence') ? { sequence: natural.sequence } : {}) };
+        }
+        if (Object.keys(runtime).length) stub.__battleRuntime = runtime;
+      }
+      // 比例尺：上限按 1 加看得见的状态修正（同 FULL 的 poolOf 摆法），生命 / 体力 = 有效上限 × 看到的比例。
+      const pools = { hp_max: 1, vit_max: 1, 状态效果: states };
+      return Object.assign(stub, { hp_max: 1, hp: preview.readHpMax(pools) * clamp(hpShare, 0, 1),
+        vit_max: 1, vit: preview.readResourceMax(pools, '体力') * clamp(vitShare, 0, 1), 状态效果: states });
     };
+    const levelOf = alreadyPublic !== true && typeof projection?.levelOf === 'function' ? projection.levelOf : null;
+    const levelRecords = levelOf ? {} : null;
+    // 被动阶段还没结清：被动投影要在整份局面上跑、会改到简略单位（比例尺的生命、没有招表），这一次全部升 FULL。
+    const passivePending = !!levelOf && (typeof preview.pendingPassivePhases !== 'function' || preview.pendingPassivePhases(worldSnapshot, {
+      phase: 'ALL', currentRound: Number(worldSnapshot?.回合 || 0), phaseRuntimeState: preview.readPassivePhaseRuntimeState(worldSnapshot) }).length > 0);
+    const projectAt = (sourceUnit, publicSide = '') => {
+      if (!levelOf) return projectUnit(sourceUnit, publicSide);
+      const id = preview.unitId(sourceUnit), asked = levelOf(id, sourceUnit) || 'FULL';
+      if (!PROJECTION_LEVELS.includes(asked)) throw new Error(`battle_decision_projection_level_invalid:${asked}:${id}`);
+      const reasons = asked === 'FULL' ? [] : [...(id === preview.unitId(sourceActor) ? ['OBSERVER'] : []), ...(passivePending ? ['PASSIVE_PHASE'] : []),
+        ...(asked === 'LITE' && seesAsIs(sourceUnit) ? ['AS_IS'] : [])];
+      const level = reasons.length ? 'FULL' : asked;
+      levelRecords[id] = Object.freeze({ asked, level, reasons: Object.freeze(reasons) });
+      if (level === 'FULL') return projectUnit(sourceUnit, publicSide);
+      if (level === 'ALERT') return alertUnit(sourceUnit, publicSide);
+      return projectUnit(sourceUnit, publicSide, true);
+    };
+    // 简略层判不了、消费者要升级核验的全场机制：领域（场上展开的领域人人看得见；投影与新核心都还没建领域，规则登记 DOMAIN.COMPETITION）。
+    const projectionUnknown = levelOf ? Object.freeze([
+      ...(worldEntries(worldSnapshot).some(entry => Object.values(entry.unit?.状态效果 || {}).some(state => state?.__领域)) ? ['DOMAIN'] : []),
+    ]) : null;
     const participants = worldSnapshot?.参战者 || {};
     const projectedParticipants = Object.fromEntries(Object.entries(participants).map(([side, value]) => {
       const publicSide = side === 'team_enemy' ? 'team_enemy' : side === 'team_player' ? 'team_player' : '';
@@ -101412,6 +101593,12 @@ function conditionSubject(condition = {}, actor = {}, target = {}, context = {})
         writable: false,
         value: Object.freeze([...(projection.applications || [])]),
       });
+      // 只在真的要了简略层时挂（显式全 FULL 与缺省逐位一致）。
+      if (levelRecords && Object.values(levelRecords).some(row => row.asked !== 'FULL')) {
+        for (const { unit } of preview.listUnits(world)) if (unit?.__projectionLevel) unit.__alert = projectionAlertOf(unit, world);
+        Object.defineProperty(world, '__projectionLevels', { configurable: true, enumerable: false, writable: false, value: Object.freeze({ ...levelRecords }) });
+        Object.defineProperty(world, '__projectionUnknown', { configurable: true, enumerable: false, writable: false, value: projectionUnknown });
+      }
       return world;
     };
     if (passiveProjection?.outcomeBranches) return passiveProjection.outcomeBranches.map(branch => ({
