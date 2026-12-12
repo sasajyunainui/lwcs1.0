@@ -1,6 +1,6 @@
 /* 此文件由 Build_Runtime_Bundles.cjs 生成，禁止直接编辑。 */
 ;
-/* sources-sha256: LWCS_Location_Path.js:d483d4dfbbe0ae338fc379acba9fb7b6a2cdeedb16573650dd58930ab08dd205|LWCS_Message_Semantics.js:e5f1994102ba6f4952bcb26b7738625c71017973f2394702fc741fcb512c074a|LWCS_Host_Compatibility.js:79f8a996a913b1ebd6f50fdbd3e11653e67142c69ddfda4e46f8ac55b7e8a608|LWCS_TT_AutoUpdate_Debug.js:eac053d8254946452ab7dd84782ebd3ef6051da9fdd2cbcff5318e5d22f8847e|LWCS_Database_Adapter.js:bd356163d184e6a6190653498cdc4e7f869cc218300cda0b611dfd26ec3c572a|mvu_logic_bridge.js:c1da7790f045d52aefffe9edf17cd7db322bcbd3bc85ac9784a48eec6279c44a|cockpit/designer-model.js:09c05123dece0cb7693eb567a26e8f0355e684bee918995e2fc989c78e80f112|cockpit/locations.js:643eb8e5b8825c411b5467585e53e126be2f27cd4bf7ce247fe292a085a1ccf7|cockpit/cockpit.js:3918de44bc55238469a281fd0110d658159a97e0dc087f0e5f13c614b414d141|cockpit/pages-role.js:27bf5ed939a8ef0de80a10bb5a6c2114c41cd6f6ce0d8344d37fbfec3b95a0eb|cockpit/designer-sim.js:17f7d4c4048c846074f0ef7c06050b2addd43616466175bd38c370bc00c8dde4|cockpit/designer-ui.js:3186f2fe7ee869fba3ae8c23982d2557a0128152974a1f2763b82690b6be954b|cockpit/pages-ability.js:ea8009c57ae78294a2cd950b702533ac77b0f0c0c8979f0628ac07cf2dcfd710|cockpit/pages-supplies.js:4a0c021d1c0b4e4038dafb49ce66259c6d7230e0ba28cadbb23f833d01b7dfd5|cockpit/pages-map.js:af5f7b677e110ae261456d28dada635e23967a18104ea09ee189bc2961ba44d0|cockpit/pages-world.js:14f0089a4d639c1aa625e70295bd5fba84299910f5f7cfe26747547d47adac82|cockpit/pages-terminal.js:8aabecf5ea039b0619e36c13bbb6f2b7b2053e8d730c69cf90b8ff1f6adb6af1|TradeUI_Module.js:c0421946e544aa53bc6035e4787ae28e391fa0281d47dd971eb0fb8a879ede74|ProfessionUI_Module.js:ba25aa1b65bb9da7020e3730ee57b7ecb92d06cdad338293cb5cb43ccb541afa|CompetitionPrivilegeUI_Module.js:8f21922d81f3b5b5de09a7e109ed8ad2978495b3910d5a2fb57274736174eca2|BattlePreview_Module.js:f502810c067f4489863a814da7b76046afa4e3e1602bdd15a76530282f95d837|BehaviorDecisionPipeline_Module.js:c5bf45e392869a6ab1e0f7c46d9b3277f1517f3e7f090e7fdd8f58a360cb47f7|BattleDecision_Module.js:3a8421e09deffad69006e13bc26b69fc849d38f98438c0041d4c07a6a3dd601f|BattleRuntime_Module.js:d5a7e09f611138ac3a17f6b68a0683ca2dfdd41404685237885aeeef527c4190|BattleReport_Module.js:4f6e0fc618ce9980c1fed526f549939f39b8336091840978bba9f23ea73efbd4|BattleUI_Module.js:6d0cf767e14cc08a9177510eeee186fb053a7655fff5d06eaac145b736e5b889|Database_Module.js:8d26f2b0aa9d71f29415d5e2b75dce414eeadb9918d10e36db49d54d6829f60f */
+/* sources-sha256: LWCS_Location_Path.js:d483d4dfbbe0ae338fc379acba9fb7b6a2cdeedb16573650dd58930ab08dd205|LWCS_Message_Semantics.js:e5f1994102ba6f4952bcb26b7738625c71017973f2394702fc741fcb512c074a|LWCS_Host_Compatibility.js:79f8a996a913b1ebd6f50fdbd3e11653e67142c69ddfda4e46f8ac55b7e8a608|LWCS_TT_AutoUpdate_Debug.js:eac053d8254946452ab7dd84782ebd3ef6051da9fdd2cbcff5318e5d22f8847e|LWCS_Database_Adapter.js:bd356163d184e6a6190653498cdc4e7f869cc218300cda0b611dfd26ec3c572a|mvu_logic_bridge.js:c1da7790f045d52aefffe9edf17cd7db322bcbd3bc85ac9784a48eec6279c44a|cockpit/designer-model.js:09c05123dece0cb7693eb567a26e8f0355e684bee918995e2fc989c78e80f112|cockpit/locations.js:643eb8e5b8825c411b5467585e53e126be2f27cd4bf7ce247fe292a085a1ccf7|cockpit/cockpit.js:3918de44bc55238469a281fd0110d658159a97e0dc087f0e5f13c614b414d141|cockpit/pages-role.js:27bf5ed939a8ef0de80a10bb5a6c2114c41cd6f6ce0d8344d37fbfec3b95a0eb|cockpit/designer-sim.js:17f7d4c4048c846074f0ef7c06050b2addd43616466175bd38c370bc00c8dde4|cockpit/designer-ui.js:3186f2fe7ee869fba3ae8c23982d2557a0128152974a1f2763b82690b6be954b|cockpit/pages-ability.js:ea8009c57ae78294a2cd950b702533ac77b0f0c0c8979f0628ac07cf2dcfd710|cockpit/pages-supplies.js:4a0c021d1c0b4e4038dafb49ce66259c6d7230e0ba28cadbb23f833d01b7dfd5|cockpit/pages-map.js:af5f7b677e110ae261456d28dada635e23967a18104ea09ee189bc2961ba44d0|cockpit/pages-world.js:14f0089a4d639c1aa625e70295bd5fba84299910f5f7cfe26747547d47adac82|cockpit/pages-terminal.js:8aabecf5ea039b0619e36c13bbb6f2b7b2053e8d730c69cf90b8ff1f6adb6af1|TradeUI_Module.js:c0421946e544aa53bc6035e4787ae28e391fa0281d47dd971eb0fb8a879ede74|ProfessionUI_Module.js:ba25aa1b65bb9da7020e3730ee57b7ecb92d06cdad338293cb5cb43ccb541afa|CompetitionPrivilegeUI_Module.js:8f21922d81f3b5b5de09a7e109ed8ad2978495b3910d5a2fb57274736174eca2|BattlePreview_Module.js:f502810c067f4489863a814da7b76046afa4e3e1602bdd15a76530282f95d837|BehaviorDecisionPipeline_Module.js:c5bf45e392869a6ab1e0f7c46d9b3277f1517f3e7f090e7fdd8f58a360cb47f7|BattleDecision_Module.js:c4a34e2e6df1f3a763968c7e8bed3831a6b3a5fbcb70f924cbf62dca24c007c4|BattleRuntime_Module.js:471d761ec3190aaeb1136d10270da166f2ddecec01d833250e8da8c3bc5d80d6|BattleReport_Module.js:4f6e0fc618ce9980c1fed526f549939f39b8336091840978bba9f23ea73efbd4|BattleUI_Module.js:6d0cf767e14cc08a9177510eeee186fb053a7655fff5d06eaac145b736e5b889|Database_Module.js:8d26f2b0aa9d71f29415d5e2b75dce414eeadb9918d10e36db49d54d6829f60f */
 ;
 /* source: LWCS_Location_Path.js */
 /* LWCS 地点路径：存档地点树的共用解析（交易模块、桥接、座舱共用） */
@@ -105133,6 +105133,9 @@ function conditionSubject(condition = {}, actor = {}, target = {}, context = {})
     livingEntriesCache.delete(worldSnapshot);
     sideCache.delete(worldSnapshot);
     decisionWorldRevisionCache.delete(worldSnapshot);
+    // 12-12（RCL-03）：按局面对象记的知情人名单与初始信念也跟着作废（单位被整个换掉后名单会指着旧对象）。
+    sideKnowersCache.delete(worldSnapshot);
+    freshBeliefs.delete(worldSnapshot);
   }
 
   function aliveEntries(worldSnapshot = {}) {
@@ -123117,6 +123120,7 @@ function conditionSubject(condition = {}, actor = {}, target = {}, context = {})
   }
 
   root.__LWCS_BATTLE_DECISION__ = Object.freeze({
+    invalidateMutableWorldIndexes, // 12-12：结算拿真实局面直接问概率前先作废它的单位索引（BR liveDecisionWorld）
     version: VERSION,
     // 反击资格（规则副本方案 1，12-05）：新链路只读用——哪些魂技算明确的反击招、哪些是即时攻击性反击（反击窗口里能不能拿来打）。
     isExplicitCounterSkill, isImmediateOffensiveCounterSkill,
@@ -123243,6 +123247,9 @@ function conditionSubject(condition = {}, actor = {}, target = {}, context = {})
   const { Number, String, Object, Array, Math, JSON, Map, Set, WeakMap, WeakSet } = root;
   const previewRuntime = root.__LWCS_BATTLE_PREVIEW__;
   const decisionRuntime = root.__LWCS_BATTLE_DECISION__;
+  // 12-12（RCL-03）：结算里直接拿真实局面问 BD 的概率（预判 / 看破佯装 / 骗术兑现）前，先让 BD 作废这份局面的单位索引——结算会把单位整个换掉，
+  // BD 按局面对象记的单位列表 / 按 id 找人的表只在决策请求开始作废，不作废会读到换下来的旧单位。
+  const liveDecisionWorld = world => { decisionRuntime?.invalidateMutableWorldIndexes?.(world); return world; };
   if (!previewRuntime || previewRuntime.version !== '7.3-R6.3-preview-2') {
     throw new Error(`battle_runtime_preview_version_mismatch:${previewRuntime?.version || 'missing'}`);
   }
@@ -127618,7 +127625,7 @@ function conditionSubject(condition = {}, actor = {}, target = {}, context = {})
     const realized = [];
     for (const id of seerIds.map(String)) {
       const seer = listCombatUnits(combatData).find(unit => String(previewRuntime.unitId(unit)) === id);
-      if (!seer || !(Math.random() < Number(decisionRuntime.deceptionRealizeChance(combatData, deceiver, seer) || 0))) continue;
+      if (!seer || !(Math.random() < Number(decisionRuntime.deceptionRealizeChance(liveDecisionWorld(combatData), deceiver, seer) || 0))) continue;
       realized.push(id);
       const records = combatData.骗招察觉 && typeof combatData.骗招察觉 === 'object' ? combatData.骗招察觉 : {};
       const name = previewRuntime.unitName(deceiver), seerName = previewRuntime.unitName(seer), own = records[name] || {};
@@ -135439,7 +135446,7 @@ function conditionSubject(condition = {}, actor = {}, target = {}, context = {})
           const ownSide = previewRuntime.sideOf(combatData, actor);
           const neverSeen = globalThis.__LWCS_DECISION_DEBUG__?.feintNeverSeen === true;
           const seenBy = listCombatUnits(combatData).filter(unit => previewRuntime.isBattleCapable(unit) && previewRuntime.sideOf(combatData, unit) !== ownSide)
-            .filter(unit => !neverSeen && Math.random() < Number(decisionRuntime.feintSeeThroughChance?.(combatData, unit, actor, {}) ?? 0))
+            .filter(unit => !neverSeen && Math.random() < Number(decisionRuntime.feintSeeThroughChance?.(liveDecisionWorld(combatData), unit, actor, {}) ?? 0))
             .map(unit => String(previewRuntime.unitId(unit)));
           actor.__battleRuntime.activeDefenseStance = { ...actor.__battleRuntime.activeDefenseStance, bait: true, seenBy, seenRound: Number(combatData.回合 || 0) };
           recordDeceptionRealized(combatData, actor, seenBy);
@@ -135469,7 +135476,7 @@ function conditionSubject(condition = {}, actor = {}, target = {}, context = {})
         // feint unseen in the middle of a battle; a rare roll otherwise).
         const neverSeen = globalThis.__LWCS_DECISION_DEBUG__?.feintNeverSeen === true;
         const seenBy = listCombatUnits(combatData).filter(unit => previewRuntime.isBattleCapable(unit) && previewRuntime.sideOf(combatData, unit) !== ownSide)
-          .filter(unit => !neverSeen && Math.random() < Number(decisionRuntime.feintSeeThroughChance?.(combatData, unit, actor, declaration.feintSkill) ?? 0))
+          .filter(unit => !neverSeen && Math.random() < Number(decisionRuntime.feintSeeThroughChance?.(liveDecisionWorld(combatData), unit, actor, declaration.feintSkill) ?? 0))
           .map(unit => previewRuntime.unitId(unit));
         actor.蓄力技能 = previewRuntime.feintRecord(declaration.feintSkill, declaration.targetIds || [], actionEvent.actionId, seenBy);
         // 看破的回合：队友下一回合才从眼神里知道（BattleDecision seenThroughBy）。
@@ -143805,7 +143812,7 @@ function conditionSubject(condition = {}, actor = {}, target = {}, context = {})
                 ? Math.max(0, previewRuntime.interceptWindupBudget(sourceActor, shared.declaration, actor))
                 : Math.max(0, previewRuntime.reactionWindupBudget(sourceActor, shared.declaration, actor) - Math.max(0, Number(node?.state?.windupSpent) || 0));
               const foreseeOdds = reactionResume ? reactionResume.foreseeOdds : preparedDefense || summonGuard || feintMeet || node?.state?.intercept === true ? 0
-                : Math.max(0, Math.min(1, Number(decisionRuntime.foreseeChance?.(combatData, actor, sourceActor, shared.declaration?.skill || {}) ?? 0) || 0));
+                : Math.max(0, Math.min(1, Number(decisionRuntime.foreseeChance?.(liveDecisionWorld(combatData), actor, sourceActor, shared.declaration?.skill || {}) ?? 0) || 0));
               const foresaw = reactionResume ? reactionResume.foresaw : foreseeOdds > 0 && Math.random() < foreseeOdds;
               forkReactionResume = { foreseeOdds, foresaw };
               const foreseeBudget = foresaw
@@ -145029,7 +145036,7 @@ function conditionSubject(condition = {}, actor = {}, target = {}, context = {})
             if (declaration?.feintStrike && typeof declaration.feintStrike === 'object' && declaration.feintStrike.rolled !== true) {
               const targetId = String((declaration.targetIds || [])[0] || '');
               const target = listCombatUnits(combatData).find(unit => String(previewRuntime.unitId(unit)) === targetId) || null;
-              const chance = target ? Math.max(0, Math.min(1, Number(decisionRuntime.feintSeeThroughChance?.(combatData, target, actor, {}) ?? 0) || 0)) : 1;
+              const chance = target ? Math.max(0, Math.min(1, Number(decisionRuntime.feintSeeThroughChance?.(liveDecisionWorld(combatData), target, actor, {}) ?? 0) || 0)) : 1;
               const neverSeen = globalThis.__LWCS_DECISION_DEBUG__?.feintNeverSeen === true;
               const seen = !neverSeen && Math.random() < chance ? 1 : 0;
               declaration = { ...declaration, feintStrike: { seen, chance, rolled: true } };

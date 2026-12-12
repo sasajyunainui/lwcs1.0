@@ -6092,6 +6092,9 @@
     livingEntriesCache.delete(worldSnapshot);
     sideCache.delete(worldSnapshot);
     decisionWorldRevisionCache.delete(worldSnapshot);
+    // 12-12（RCL-03）：按局面对象记的知情人名单与初始信念也跟着作废（单位被整个换掉后名单会指着旧对象）。
+    sideKnowersCache.delete(worldSnapshot);
+    freshBeliefs.delete(worldSnapshot);
   }
 
   function aliveEntries(worldSnapshot = {}) {
@@ -24076,6 +24079,7 @@
   }
 
   root.__LWCS_BATTLE_DECISION__ = Object.freeze({
+    invalidateMutableWorldIndexes, // 12-12：结算拿真实局面直接问概率前先作废它的单位索引（BR liveDecisionWorld）
     version: VERSION,
     // 反击资格（规则副本方案 1，12-05）：新链路只读用——哪些魂技算明确的反击招、哪些是即时攻击性反击（反击窗口里能不能拿来打）。
     isExplicitCounterSkill, isImmediateOffensiveCounterSkill,

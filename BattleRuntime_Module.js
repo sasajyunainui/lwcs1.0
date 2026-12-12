@@ -7,6 +7,9 @@
   const { Number, String, Object, Array, Math, JSON, Map, Set, WeakMap, WeakSet } = root;
   const previewRuntime = root.__LWCS_BATTLE_PREVIEW__;
   const decisionRuntime = root.__LWCS_BATTLE_DECISION__;
+  // 12-12（RCL-03）：结算里直接拿真实局面问 BD 的概率（预判 / 看破佯装 / 骗术兑现）前，先让 BD 作废这份局面的单位索引——结算会把单位整个换掉，
+  // BD 按局面对象记的单位列表 / 按 id 找人的表只在决策请求开始作废，不作废会读到换下来的旧单位。
+  const liveDecisionWorld = world => { decisionRuntime?.invalidateMutableWorldIndexes?.(world); return world; };
   if (!previewRuntime || previewRuntime.version !== '7.3-R6.3-preview-2') {
     throw new Error(`battle_runtime_preview_version_mismatch:${previewRuntime?.version || 'missing'}`);
   }
@@ -4382,7 +4385,7 @@
     const realized = [];
     for (const id of seerIds.map(String)) {
       const seer = listCombatUnits(combatData).find(unit => String(previewRuntime.unitId(unit)) === id);
-      if (!seer || !(Math.random() < Number(decisionRuntime.deceptionRealizeChance(combatData, deceiver, seer) || 0))) continue;
+      if (!seer || !(Math.random() < Number(decisionRuntime.deceptionRealizeChance(liveDecisionWorld(combatData), deceiver, seer) || 0))) continue;
       realized.push(id);
       const records = combatData.骗招察觉 && typeof combatData.骗招察觉 === 'object' ? combatData.骗招察觉 : {};
       const name = previewRuntime.unitName(deceiver), seerName = previewRuntime.unitName(seer), own = records[name] || {};
@@ -12203,7 +12206,7 @@
           const ownSide = previewRuntime.sideOf(combatData, actor);
           const neverSeen = globalThis.__LWCS_DECISION_DEBUG__?.feintNeverSeen === true;
           const seenBy = listCombatUnits(combatData).filter(unit => previewRuntime.isBattleCapable(unit) && previewRuntime.sideOf(combatData, unit) !== ownSide)
-            .filter(unit => !neverSeen && Math.random() < Number(decisionRuntime.feintSeeThroughChance?.(combatData, unit, actor, {}) ?? 0))
+            .filter(unit => !neverSeen && Math.random() < Number(decisionRuntime.feintSeeThroughChance?.(liveDecisionWorld(combatData), unit, actor, {}) ?? 0))
             .map(unit => String(previewRuntime.unitId(unit)));
           actor.__battleRuntime.activeDefenseStance = { ...actor.__battleRuntime.activeDefenseStance, bait: true, seenBy, seenRound: Number(combatData.回合 || 0) };
           recordDeceptionRealized(combatData, actor, seenBy);
@@ -12233,7 +12236,7 @@
         // feint unseen in the middle of a battle; a rare roll otherwise).
         const neverSeen = globalThis.__LWCS_DECISION_DEBUG__?.feintNeverSeen === true;
         const seenBy = listCombatUnits(combatData).filter(unit => previewRuntime.isBattleCapable(unit) && previewRuntime.sideOf(combatData, unit) !== ownSide)
-          .filter(unit => !neverSeen && Math.random() < Number(decisionRuntime.feintSeeThroughChance?.(combatData, unit, actor, declaration.feintSkill) ?? 0))
+          .filter(unit => !neverSeen && Math.random() < Number(decisionRuntime.feintSeeThroughChance?.(liveDecisionWorld(combatData), unit, actor, declaration.feintSkill) ?? 0))
           .map(unit => previewRuntime.unitId(unit));
         actor.蓄力技能 = previewRuntime.feintRecord(declaration.feintSkill, declaration.targetIds || [], actionEvent.actionId, seenBy);
         // 看破的回合：队友下一回合才从眼神里知道（BattleDecision seenThroughBy）。
@@ -20569,7 +20572,7 @@
                 ? Math.max(0, previewRuntime.interceptWindupBudget(sourceActor, shared.declaration, actor))
                 : Math.max(0, previewRuntime.reactionWindupBudget(sourceActor, shared.declaration, actor) - Math.max(0, Number(node?.state?.windupSpent) || 0));
               const foreseeOdds = reactionResume ? reactionResume.foreseeOdds : preparedDefense || summonGuard || feintMeet || node?.state?.intercept === true ? 0
-                : Math.max(0, Math.min(1, Number(decisionRuntime.foreseeChance?.(combatData, actor, sourceActor, shared.declaration?.skill || {}) ?? 0) || 0));
+                : Math.max(0, Math.min(1, Number(decisionRuntime.foreseeChance?.(liveDecisionWorld(combatData), actor, sourceActor, shared.declaration?.skill || {}) ?? 0) || 0));
               const foresaw = reactionResume ? reactionResume.foresaw : foreseeOdds > 0 && Math.random() < foreseeOdds;
               forkReactionResume = { foreseeOdds, foresaw };
               const foreseeBudget = foresaw
@@ -21793,7 +21796,7 @@
             if (declaration?.feintStrike && typeof declaration.feintStrike === 'object' && declaration.feintStrike.rolled !== true) {
               const targetId = String((declaration.targetIds || [])[0] || '');
               const target = listCombatUnits(combatData).find(unit => String(previewRuntime.unitId(unit)) === targetId) || null;
-              const chance = target ? Math.max(0, Math.min(1, Number(decisionRuntime.feintSeeThroughChance?.(combatData, target, actor, {}) ?? 0) || 0)) : 1;
+              const chance = target ? Math.max(0, Math.min(1, Number(decisionRuntime.feintSeeThroughChance?.(liveDecisionWorld(combatData), target, actor, {}) ?? 0) || 0)) : 1;
               const neverSeen = globalThis.__LWCS_DECISION_DEBUG__?.feintNeverSeen === true;
               const seen = !neverSeen && Math.random() < chance ? 1 : 0;
               declaration = { ...declaration, feintStrike: { seen, chance, rolled: true } };
