@@ -767,6 +767,7 @@
     resourceOutcomeBranchReplays: 0,
     resourceOutcomeBranchStates: 0,
     resourceOutcomeBranchMaxStates: 0,
+    resourceOutcomeFocusedPrefixes: 0,
     resourceOutcomeUnrepresentedDamagePrefixes: 0,
     resourceOutcomeDamagePrefixReplays: 0,
     resourceOutcomeDamagePrefixStates: 0,
@@ -15729,7 +15730,39 @@ function conditionSubject(condition = {}, actor = {}, target = {}, context = {})
     };
   }
 
-  function resourcePrefixBranches(overlay, ledger, context, dependencyKeys = []) {
+  // A caller that only reads certain units does not need the joint outcome of
+  // everyone else: drop events that change only other units and whose outcome no
+  // kept event is conditioned on. Their groups are independent, so the kept
+  // units keep exactly the same distribution. Small graphs stay fully joint.
+  const PREFIX_FULL_JOINT_LIMIT = 64;
+  function focusOperationGraph(graph, focusIds, fullJointLimit = PREFIX_FULL_JOINT_LIMIT) {
+    const events = [...graph.deterministicEvents, ...graph.conditionalEvents];
+    const referenced = new Set(events.flatMap(operationGraphRequiredKeys));
+    const joint = graph.outcomeGroups.reduce((product, group) =>
+      referenced.has(group.groupKey) ? product * Math.max(1, group.outcomes.length) : product, 1);
+    if (joint <= fullJointLimit) return graph;
+    const selfContained = event => {
+      const payload = event.payload || {};
+      return event.targetId && !focusIds.has(event.targetId) && !payload.transfer && !payload.resourcePool && !payload.poolFlowMembershipKey &&
+        !payload.rangeTransition && !payload.chargeTransition && !payload.stateTransfer && !payload.endRiskProfiles?.length;
+    };
+    const derivedKeys = event => {
+      const transition = event.payload?.damageTransition;
+      return transition ? [transition.outcomeKey, ...(transition.assignmentKeys || [])].filter(Boolean) : [];
+    };
+    const keep = new Set(events.filter(event => !selfContained(event)));
+    for (let size = -1; size !== keep.size;) {
+      size = keep.size;
+      const needed = new Set([...keep].flatMap(operationGraphRequiredKeys));
+      for (const event of events) if (!keep.has(event) && derivedKeys(event).some(key => needed.has(key))) keep.add(event);
+    }
+    if (keep.size === events.length) return graph;
+    metrics.resourceOutcomeFocusedPrefixes += 1;
+    return { ...graph, deterministicEvents: graph.deterministicEvents.filter(event => keep.has(event)),
+      conditionalEvents: graph.conditionalEvents.filter(event => keep.has(event)) };
+  }
+
+  function resourcePrefixBranches(overlay, ledger, context, dependencyKeys = [], focusIds = null) {
     const damageEntries = ledger.entries.filter(entry =>
       entry.outcomeKind === 'HP_DELTA' && !entry.evidence?.resourceChange &&
       !entry.evidence?.lethalSettlement && !entry.evidence?.transferRole);
@@ -15747,11 +15780,21 @@ function conditionSubject(condition = {}, actor = {}, target = {}, context = {})
       metrics.resourceOutcomeUnrepresentedDamagePrefixes += 1;
       return null;
     }
-    const graph = buildActionOperationGraph({ worldSnapshot: overlay.baseWorld, damageOutcomeEntries: damageEntries,
+    const jointGraph = buildActionOperationGraph({ worldSnapshot: overlay.baseWorld, damageOutcomeEntries: damageEntries,
       previewResult: { actionId: context.rootActionId, actorId: unitId(context.actor), contributions: ledger.entries,
         scheduledEvents: overlay.mergedScheduledEvents().filter(event => event.type === 'RESOURCE_CLASS') } });
-    const branches = evaluateOperationGraph({ graph, baseWorld: overlay.baseWorld,
+    const graph = focusIds ? focusOperationGraph(jointGraph, focusIds) : jointGraph;
+    const settle = settledGraph => evaluateOperationGraph({ graph: settledGraph, baseWorld: overlay.baseWorld,
       projectionContract: { dependencyKeys } }).finalStates;
+    let branches;
+    try {
+      branches = settle(graph);
+    } catch (error) {
+      // A small joint graph can still split past the branch budget while settling.
+      const focused = focusIds ? focusOperationGraph(graph, focusIds, 1) : graph;
+      if (focused === graph) throw error;
+      branches = settle(focused);
+    }
     metrics.resourceOutcomeBranchReplays += 1;
     metrics.resourceOutcomeBranchStates += branches.length;
     metrics.resourceOutcomeBranchMaxStates = Math.max(metrics.resourceOutcomeBranchMaxStates, branches.length);
@@ -16976,8 +17019,10 @@ function conditionSubject(condition = {}, actor = {}, target = {}, context = {})
               (entry.outcomeKind === 'HP_DELTA' && entry.evidence?.expectedDamage !== undefined) ||
               (entry.outcomeKind === 'SHIELD_DELTA' && entry.evidence?.absorbedDamage !== undefined) ||
               ['属性修正', '判定修正', '结算修正', '状态施加'].includes(entry.evidence?.prototype))) {
+            // Target counts and the required outcome are read off the joint assignments.
             const allBranches = resourcePrefixBranches(overlay, ledger, context,
-              [unitId(actor), unitId(target)].map(id => `unit:${id}:stat:str`));
+              [unitId(actor), unitId(target)].map(id => `unit:${id}:stat:str`),
+              primaryTargetCounts?.length || required.key ? null : new Set([unitId(actor), unitId(target)]));
             const branches = required.key ? allBranches?.filter(branch => required.values.includes(branch.assignments[required.key])) : allBranches;
             const conditionedMass = required.key ? (branches || []).reduce((sum, branch) => sum + branch.probability, 0) : 1;
             hpDamageLimits = branches?.map(branch => {
@@ -27093,23 +27138,24 @@ function conditionSubject(condition = {}, actor = {}, target = {}, context = {})
     if (states.length > maxActiveStates) throw new Error(`BATTLE_PREVIEW_PROBABILITY_BRANCH_BUDGET_EXCEEDED:${states.length}:${maxActiveStates}`);
     let peakActiveSufficientStates = states.length;
     let mergedEquivalentStateCount = 0;
-    for (const group of groups) {
-      battleEventContract.validateOutcomeGroup(group);
-      const expanded = [];
+    // Events are consumed strictly in order, so a run of groups with one certain
+    // outcome settles the same way whether its keys arrive one by one or together.
+    // A group hit leaves one such group per prior joint outcome (7 targets: 768).
+    const certainGroup = group => group?.outcomes?.length === 1 && Number(group.outcomes[0]?.probability) === 1;
+    const expandGroupRun = run => {
+      const group = run[run.length - 1], expanded = [];
       states.forEach((state, stateIndex) => {
         group.outcomes.forEach((outcome, outcomeIndex) => {
           const probability =
             Number(state.probability || 0) *
             Number(outcome.probability || 0);
           if (!(probability > 1e-15)) return;
-          const assignments = {
-            ...state.assignments,
-            ...(outcome.assignments || {}),
-          };
-          const outcomeIds = {
-            ...state.outcomeIds,
-            [group.groupKey]: outcome.outcomeId,
-          };
+          const assignments = { ...state.assignments }, outcomeIds = { ...state.outcomeIds };
+          for (const member of run) {
+            const settled = member === group ? outcome : member.outcomes[0];
+            Object.assign(assignments, settled.assignments || {});
+            outcomeIds[member.groupKey] = settled.outcomeId;
+          }
           const overlay = new PreviewOverlay(
             state.world,
             `${graph.graphHash}:factorized:${group.groupKey}:${stateIndex}:${outcomeIndex}`,
@@ -27132,6 +27178,25 @@ function conditionSubject(condition = {}, actor = {}, target = {}, context = {})
           metrics.operationGraphStateExpansions += 1;
         });
       });
+      return expanded;
+    };
+    for (let groupIndex = 0, splitUntil = 0; groupIndex < groups.length;) {
+      const run = [groups[groupIndex]];
+      if (groupIndex >= splitUntil && certainGroup(run[0])) {
+        while (groupIndex + run.length < groups.length && certainGroup(groups[groupIndex + run.length])) run.push(groups[groupIndex + run.length]);
+      }
+      run.forEach(group => battleEventContract.validateOutcomeGroup(group));
+      let expanded;
+      try {
+        expanded = expandGroupRun(run);
+      } catch (error) {
+        // Merging between groups can keep the frame count under the budget: retry this run one
+        // group at a time, where a genuine failure is raised again.
+        if (run.length === 1) throw error;
+        splitUntil = groupIndex + run.length;
+        continue;
+      }
+      groupIndex += run.length;
       // One surviving state has no peer to merge. Keep every trial and event,
       // but avoid hashing its whole world solely for this unused lookup.
       // Captured dependency reads still follow the original key path.
@@ -28846,6 +28911,7 @@ function conditionSubject(condition = {}, actor = {}, target = {}, context = {})
     if (options.resetPeaks === true) {
       metrics.maxNodesObserved = 0;
       metrics.resourceOutcomeBranchMaxStates = 0;
+      metrics.resourceOutcomeFocusedPrefixes = 0;
     }
     return Object.freeze({ ...metrics, cacheSize: previewCache.size });
   }
