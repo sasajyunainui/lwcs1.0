@@ -1,6 +1,6 @@
 /* 此文件由 Build_Runtime_Bundles.cjs 生成，禁止直接编辑。 */
 ;
-/* sources-sha256: MVU_Skill_Runtime.js:f00c99fb0ddfe2e50d7e99a3a767c66ae2ecdabab7d70f3c5ad976a699c861f9|MVU_Schema_Runtime.js:b8a73e012e9f812c014ff5217f2f7046316fb6c0bc777ff0ea13d128f599eece|BattlePreview_Module.js:2ecf6705e0677f97fb2909aef146980a4b5209c5dadcac7f53d327e60ec4237d|BehaviorDecisionPipeline_Module.js:c5bf45e392869a6ab1e0f7c46d9b3277f1517f3e7f090e7fdd8f58a360cb47f7|BattleDecision_Module.js:c4a34e2e6df1f3a763968c7e8bed3831a6b3a5fbcb70f924cbf62dca24c007c4|BattleRuntime_Module.js:471d761ec3190aaeb1136d10270da166f2ddecec01d833250e8da8c3bc5d80d6 */
+/* sources-sha256: MVU_Skill_Runtime.js:a88c5abe6423a353a977bde74436db1ccd40bf099a16bcfc119efa8f7525368f|MVU_Schema_Runtime.js:b8a73e012e9f812c014ff5217f2f7046316fb6c0bc777ff0ea13d128f599eece|BattlePreview_Module.js:2ecf6705e0677f97fb2909aef146980a4b5209c5dadcac7f53d327e60ec4237d|BehaviorDecisionPipeline_Module.js:c5bf45e392869a6ab1e0f7c46d9b3277f1517f3e7f090e7fdd8f58a360cb47f7|BattleDecision_Module.js:c4a34e2e6df1f3a763968c7e8bed3831a6b3a5fbcb70f924cbf62dca24c007c4|BattleRuntime_Module.js:471d761ec3190aaeb1136d10270da166f2ddecec01d833250e8da8c3bc5d80d6 */
 ;
 /* source: MVU_Skill_Runtime.js */
 // 从 MVU.js 机械拆分：技能机制注册表、技能生成、COST、预算、技能编译、基础属性与派生结算。
@@ -3489,13 +3489,14 @@ var SKILL_MAIN_MECHANIC_DISTRIBUTION_V1 = {
   // 用户 2026-11-14「那确实得提高一下控制比例…控制系技能可以参考一下多情斗罗vs黑暗凤凰」：原作控制系几乎每招都落在对手身上，
   // 控制 32 → 40；感知不动（幻境、认知扭曲、催眠这类硬控在感知里，减了感知硬控反而变少，实测抵消）；位移 10 → 8（位移里约一半是
   // 对敌的强制位移：击退＋闪避 −10%，本身也是控制，用户 2026-11-14「位移类不也是降低闪避等控制吗」）；削弱 26 → 24，伤害 7 → 5，防御 6 → 4。
+  // 用户 2026-12-24「控制如果真的只有5%的话，是可以调高到20%」：伤害 5 → 20；控制 40、感知 16 照 11-14 定的不动，从削弱 24 → 14、位移 8 → 5、防御 4 → 2 里出。
   控制系: [
     { min: 1, max: 40, main: '控制类' },
-    { min: 41, max: 64, main: '削弱类' },
-    { min: 65, max: 80, main: '感知/认知类' },
-    { min: 81, max: 88, main: '位移类' },
-    { min: 89, max: 93, main: '伤害类' },
-    { min: 94, max: 97, main: '防御类' },
+    { min: 41, max: 54, main: '削弱类' },
+    { min: 55, max: 70, main: '感知/认知类' },
+    { min: 71, max: 75, main: '位移类' },
+    { min: 76, max: 95, main: '伤害类' },
+    { min: 96, max: 97, main: '防御类' },
     { min: 98, max: 98, main: '增益类' },
     { min: 99, max: 99, main: '回复类' },
     { min: 100, max: 100, main: '特殊规则类' },
@@ -3522,10 +3523,11 @@ var SKILL_MAIN_MECHANIC_DISTRIBUTION_V1 = {
     { min: 90, max: 90, main: '位移类' },
     { min: 91, max: 100, main: '特殊规则类' },
   ],
+  // 用户 2026-12-24「防御也可以调到25%」「纯防还是不太行，防御还是得攻防结合」：伤害 14 → 25；从增益 20 → 12、防御 40 → 37 里出（其余不动）。
   防御系: [
-    { min: 1, max: 40, main: '防御类' },
-    { min: 41, max: 60, main: '增益类' },
-    { min: 61, max: 74, main: '伤害类' },
+    { min: 1, max: 37, main: '防御类' },
+    { min: 38, max: 49, main: '增益类' },
+    { min: 50, max: 74, main: '伤害类' },
     { min: 75, max: 84, main: '控制类' },
     { min: 85, max: 91, main: '削弱类' },
     { min: 92, max: 97, main: '回复类' },

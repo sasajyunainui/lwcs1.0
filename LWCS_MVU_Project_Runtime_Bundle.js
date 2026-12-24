@@ -1,6 +1,6 @@
 /* 此文件由 Build_Runtime_Bundles.cjs 生成，禁止直接编辑。 */
 ;
-/* sources-sha256: LWCS_Location_Path.js:d483d4dfbbe0ae338fc379acba9fb7b6a2cdeedb16573650dd58930ab08dd205|LWCS_TT_AutoUpdate_Debug.js:eac053d8254946452ab7dd84782ebd3ef6051da9fdd2cbcff5318e5d22f8847e|LibraryData_Runtime.js:db57a9b2dc23342f362bea03c40a8976ff2866568dd99097bca7207d6810e8bf|EraDataRegistry.js:74d280273114bcbb92a05015205f71fd35407f122a8fd4c03d36262bd7b3cc85|EraCurrencyRegistry.js:0f525f04cde0a09165467dfb60a6235d3c6533c0d19cb19042ecec23b0bc29d6|TimelineRuntime.js:bd39c241a145f01e315010128d4924f32f4aacf72dd3f7eec83bce8cd770c7c8|EraRuntime_Integration.js:afa433280c1eb9d514a0efd9d4cd570ea48dae7d6e03bc83f2c43360723ecca2|EraCultivation_Runtime.js:5bd9512ab59721fe7b2ce4f84c6af4f3c52375514db8bab552886b4a207bc129|IntelEvents.js:d208d9f02be49b17373093bc02609b36739ce9556e8cc0763f6e7c55cafe61e6|MVU_Skill_Runtime.js:f00c99fb0ddfe2e50d7e99a3a767c66ae2ecdabab7d70f3c5ad976a699c861f9|MVU_Schema_Runtime.js:b8a73e012e9f812c014ff5217f2f7046316fb6c0bc777ff0ea13d128f599eece|MVU_Competition_Runtime.js:19b01728fafb9359d7e6dc713d3dca2d96a29474fef1b66531b78ce7507376fc|MVU_Runtime_View.js:9146e58c1f1cedba35df8048c00721d36c3a0657078c624d37becb640057313c */
+/* sources-sha256: LWCS_Location_Path.js:d483d4dfbbe0ae338fc379acba9fb7b6a2cdeedb16573650dd58930ab08dd205|LWCS_TT_AutoUpdate_Debug.js:eac053d8254946452ab7dd84782ebd3ef6051da9fdd2cbcff5318e5d22f8847e|LibraryData_Runtime.js:db57a9b2dc23342f362bea03c40a8976ff2866568dd99097bca7207d6810e8bf|EraDataRegistry.js:74d280273114bcbb92a05015205f71fd35407f122a8fd4c03d36262bd7b3cc85|EraCurrencyRegistry.js:0f525f04cde0a09165467dfb60a6235d3c6533c0d19cb19042ecec23b0bc29d6|TimelineRuntime.js:bd39c241a145f01e315010128d4924f32f4aacf72dd3f7eec83bce8cd770c7c8|EraRuntime_Integration.js:afa433280c1eb9d514a0efd9d4cd570ea48dae7d6e03bc83f2c43360723ecca2|EraCultivation_Runtime.js:5bd9512ab59721fe7b2ce4f84c6af4f3c52375514db8bab552886b4a207bc129|IntelEvents.js:d208d9f02be49b17373093bc02609b36739ce9556e8cc0763f6e7c55cafe61e6|MVU_Skill_Runtime.js:a88c5abe6423a353a977bde74436db1ccd40bf099a16bcfc119efa8f7525368f|MVU_Schema_Runtime.js:b8a73e012e9f812c014ff5217f2f7046316fb6c0bc777ff0ea13d128f599eece|MVU_Competition_Runtime.js:19b01728fafb9359d7e6dc713d3dca2d96a29474fef1b66531b78ce7507376fc|MVU_Runtime_View.js:9146e58c1f1cedba35df8048c00721d36c3a0657078c624d37becb640057313c */
 ;
 /* source: LWCS_Location_Path.js */
 /* LWCS 地点路径：存档地点树的共用解析（交易模块、桥接、座舱共用） */
@@ -8298,13 +8298,14 @@ var SKILL_MAIN_MECHANIC_DISTRIBUTION_V1 = {
   // 用户 2026-11-14「那确实得提高一下控制比例…控制系技能可以参考一下多情斗罗vs黑暗凤凰」：原作控制系几乎每招都落在对手身上，
   // 控制 32 → 40；感知不动（幻境、认知扭曲、催眠这类硬控在感知里，减了感知硬控反而变少，实测抵消）；位移 10 → 8（位移里约一半是
   // 对敌的强制位移：击退＋闪避 −10%，本身也是控制，用户 2026-11-14「位移类不也是降低闪避等控制吗」）；削弱 26 → 24，伤害 7 → 5，防御 6 → 4。
+  // 用户 2026-12-24「控制如果真的只有5%的话，是可以调高到20%」：伤害 5 → 20；控制 40、感知 16 照 11-14 定的不动，从削弱 24 → 14、位移 8 → 5、防御 4 → 2 里出。
   控制系: [
     { min: 1, max: 40, main: '控制类' },
-    { min: 41, max: 64, main: '削弱类' },
-    { min: 65, max: 80, main: '感知/认知类' },
-    { min: 81, max: 88, main: '位移类' },
-    { min: 89, max: 93, main: '伤害类' },
-    { min: 94, max: 97, main: '防御类' },
+    { min: 41, max: 54, main: '削弱类' },
+    { min: 55, max: 70, main: '感知/认知类' },
+    { min: 71, max: 75, main: '位移类' },
+    { min: 76, max: 95, main: '伤害类' },
+    { min: 96, max: 97, main: '防御类' },
     { min: 98, max: 98, main: '增益类' },
     { min: 99, max: 99, main: '回复类' },
     { min: 100, max: 100, main: '特殊规则类' },
@@ -8331,10 +8332,11 @@ var SKILL_MAIN_MECHANIC_DISTRIBUTION_V1 = {
     { min: 90, max: 90, main: '位移类' },
     { min: 91, max: 100, main: '特殊规则类' },
   ],
+  // 用户 2026-12-24「防御也可以调到25%」「纯防还是不太行，防御还是得攻防结合」：伤害 14 → 25；从增益 20 → 12、防御 40 → 37 里出（其余不动）。
   防御系: [
-    { min: 1, max: 40, main: '防御类' },
-    { min: 41, max: 60, main: '增益类' },
-    { min: 61, max: 74, main: '伤害类' },
+    { min: 1, max: 37, main: '防御类' },
+    { min: 38, max: 49, main: '增益类' },
+    { min: 50, max: 74, main: '伤害类' },
     { min: 75, max: 84, main: '控制类' },
     { min: 85, max: 91, main: '削弱类' },
     { min: 92, max: 97, main: '回复类' },
