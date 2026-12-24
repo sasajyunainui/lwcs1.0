@@ -1,6 +1,6 @@
 /* 此文件由 Build_Runtime_Bundles.cjs 生成，禁止直接编辑。 */
 ;
-/* sources-sha256: MVU_Skill_Runtime.js:a88c5abe6423a353a977bde74436db1ccd40bf099a16bcfc119efa8f7525368f|MVU_Schema_Runtime.js:b8a73e012e9f812c014ff5217f2f7046316fb6c0bc777ff0ea13d128f599eece|BattlePreview_Module.js:2ecf6705e0677f97fb2909aef146980a4b5209c5dadcac7f53d327e60ec4237d|BehaviorDecisionPipeline_Module.js:c5bf45e392869a6ab1e0f7c46d9b3277f1517f3e7f090e7fdd8f58a360cb47f7|BattleDecision_Module.js:c4a34e2e6df1f3a763968c7e8bed3831a6b3a5fbcb70f924cbf62dca24c007c4|BattleRuntime_Module.js:471d761ec3190aaeb1136d10270da166f2ddecec01d833250e8da8c3bc5d80d6 */
+/* sources-sha256: MVU_Skill_Runtime.js:254d42673e44eddf654e8281b663968531dc9c5b7c96c1c2b7e6bdf64ed7c584|MVU_Schema_Runtime.js:b8a73e012e9f812c014ff5217f2f7046316fb6c0bc777ff0ea13d128f599eece|BattlePreview_Module.js:2ecf6705e0677f97fb2909aef146980a4b5209c5dadcac7f53d327e60ec4237d|BehaviorDecisionPipeline_Module.js:c5bf45e392869a6ab1e0f7c46d9b3277f1517f3e7f090e7fdd8f58a360cb47f7|BattleDecision_Module.js:c4a34e2e6df1f3a763968c7e8bed3831a6b3a5fbcb70f924cbf62dca24c007c4|BattleRuntime_Module.js:471d761ec3190aaeb1136d10270da166f2ddecec01d833250e8da8c3bc5d80d6 */
 ;
 /* source: MVU_Skill_Runtime.js */
 // 从 MVU.js 机械拆分：技能机制注册表、技能生成、COST、预算、技能编译、基础属性与派生结算。
@@ -3524,13 +3524,14 @@ var SKILL_MAIN_MECHANIC_DISTRIBUTION_V1 = {
     { min: 91, max: 100, main: '特殊规则类' },
   ],
   // 用户 2026-12-24「防御也可以调到25%」「纯防还是不太行，防御还是得攻防结合」：伤害 14 → 25；从增益 20 → 12、防御 40 → 37 里出（其余不动）。
+  // 同日夜再定「防御的攻击魂技改成40%算了」：伤害 25 → 40；从防御 37 → 30、增益 12 → 8、控制 10 → 9、削弱 7 → 5、回复 6 → 5 里出。
   防御系: [
-    { min: 1, max: 37, main: '防御类' },
-    { min: 38, max: 49, main: '增益类' },
-    { min: 50, max: 74, main: '伤害类' },
-    { min: 75, max: 84, main: '控制类' },
-    { min: 85, max: 91, main: '削弱类' },
-    { min: 92, max: 97, main: '回复类' },
+    { min: 1, max: 30, main: '防御类' },
+    { min: 31, max: 38, main: '增益类' },
+    { min: 39, max: 78, main: '伤害类' },
+    { min: 79, max: 87, main: '控制类' },
+    { min: 88, max: 92, main: '削弱类' },
+    { min: 93, max: 97, main: '回复类' },
     { min: 98, max: 98, main: '感知/认知类' },
     { min: 99, max: 99, main: '位移类' },
     { min: 100, max: 100, main: '特殊规则类' },
