@@ -1,6 +1,6 @@
 /* 此文件由 Build_Runtime_Bundles.cjs 生成，禁止直接编辑。 */
 ;
-/* sources-sha256: CharacterLibrary.js:6c18c923706e8a55d9eef147ab00e4c43c83c07045b973e90e0e374d7eb0a279|ItemLibrary.js:384fc05f0add67e4051265ad2b56e2d66a01cc3c9fcd2ec4d521a47fe83e4b68|FactionLibrary.js:255b37b457bfca7deb43134747c9165b31dded4ad76838ba20c369eaee318200|LocationLibrary.js:beea8cf8be9d358499a679f679d73ae4ca96ece3d8af9113ff031b1b296472ea|timeline.js:26b59eba2d288d6ce89b4e1fa60d9ea3c39ffec882d6deaccf2c8b20316ac35d */
+/* sources-sha256: CharacterLibrary.js:d87062f783e4d33a07b0a4ad408d38120c1262ed05906833a3f7709709fb03b3|ItemLibrary.js:384fc05f0add67e4051265ad2b56e2d66a01cc3c9fcd2ec4d521a47fe83e4b68|FactionLibrary.js:255b37b457bfca7deb43134747c9165b31dded4ad76838ba20c369eaee318200|LocationLibrary.js:beea8cf8be9d358499a679f679d73ae4ca96ece3d8af9113ff031b1b296472ea|timeline.js:26b59eba2d288d6ce89b4e1fa60d9ea3c39ffec882d6deaccf2c8b20316ac35d */
 ;
 /* source: CharacterLibrary.js */
 !(function () {
@@ -8988,7 +8988,7 @@
               },
               第1武魂: {
                 表象名称: '幽冥灵猫',
-                系别: '强攻系',
+                系别: '敏攻系',
                 描述: "敏攻系兽武魂，以速度、突袭与近身撕裂见长。",
                 属性体系: '元素',
                 可调用元素: ['暗'],
