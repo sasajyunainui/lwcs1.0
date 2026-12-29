@@ -1718,12 +1718,18 @@
       else unit.状态效果[key] = { ...state, __previewApplicationProbability: clamp(Number(state?.__previewApplicationProbability ?? 1), 0, 1) * (1 - hit) };
     });
   }
+  // 挨一下真掉血会解掉哪几种控制、各几成（预演 wakeOnHit 与结算 BattleRuntime 共用）：冻结不满的按冻结程度，火必碎，其余必解。
+  function wakeStatesOf(unit = {}, fire = false) {
+    if (!unit?.状态效果 || typeof unit.状态效果 !== 'object') return [];
+    return Object.entries(unit.状态效果).filter(([key, state]) => state && WAKE_ON_HIT_STATES.test(String(state?.状态 || state?.状态名称 || key)))
+      .map(([key, state]) => ({ key, state, chance: isPartialFreeze({ 状态: key, ...state }) && !fire ? freezeDegreeOf(state) : 1 }));
+  }
+  const isFireHit = (context = {}) => /火|炎|焰/.test(currentSkillAttributeText(context));
   function wakeOnHit(unit = {}, share = 0, fire = false) {
     const hit = clamp(Number(share) || 0, 0, 1);
     if (!(hit > 1e-12) || !unit?.状态效果 || typeof unit.状态效果 !== 'object') return;
-    for (const [key, state] of Object.entries(unit.状态效果)) {
-      if (!WAKE_ON_HIT_STATES.test(String(state?.状态 || state?.状态名称 || key))) continue;
-      const chance = isPartialFreeze({ 状态: key, ...state }) && !fire ? hit * freezeDegreeOf(state) : hit;
+    for (const { key, state, chance: odds } of wakeStatesOf(unit, fire)) {
+      const chance = hit * odds;
       if (!(chance > 1e-12)) continue;
       if (chance >= 1 - 1e-12) delete unit.状态效果[key];
       else unit.状态效果[key] = { ...state, __previewApplicationProbability: clamp(Number(state?.__previewApplicationProbability ?? 1), 0, 1) * (1 - chance) };
@@ -1877,14 +1883,12 @@
   }
   // 一种资源的上限变化落到当前值上。返回记账的变化量。
   // 记账可以是负的：斗铠 / 机甲没释放（或换下）把上限压到本体以下时，当前值同样按比例缩，不然装备那份成了看不见的备用量，受过伤的人
-  // 读出来是满的。别的压低上限的状态照旧只截断。
-  const armourCutsMaxima = unit => Object.values(unit?.状态效果 || {}).some(state =>
-    state && (state.__装备未释放 || state.__换下槽位 === '斗铠' || state.__换下槽位 === '机甲' || (state.状态 || state.状态名称) === '封甲'));
+  // 读出来是满的。别的压低上限的状态也一样（12-28）：折的时候按比例，状态没了按比例还回来。
   function syncResourceMaxGain(unit = null, resource = 'HP', { credit = true } = {}) {
     if (!unit || typeof unit !== 'object' || Object.isFrozen(unit)) return 0;
     const spec = maxGainResourceOf(resource);
     const base = spec.base(unit), maximum = spec.maximum(unit);
-    const bonus = maximum > base || armourCutsMaxima(unit) ? maximum - base : 0;
+    const bonus = maximum - base; // 压低也按比例（12-28；用户 11-18「升高、回落都按比例」）：原来只有斗铠没放出来那种才折，别的压上限状态一刀切掉当前值、到期不还
     const credited = Number(unit[spec.ledgerKey] || 0);
     if (bonus === credited) return 0;
     if (credit) {
@@ -17248,7 +17252,7 @@ function conditionSubject(condition = {}, actor = {}, target = {}, context = {})
             const landedShare = (typeof context.damageOutcomeResolver === 'function' ? outcomeDistribution : damageExpectation.outcomeDistribution || [])
               .reduce((sum, row) => sum + (Number(row?.hpDamage || 0) > 0 ? Number(row?.probability ?? 1) : 0), 0);
             consumeDetonatedState(unit, effect, landedShare);
-            wakeOnHit(unit, landedShare, /火|炎|焰/.test(currentSkillAttributeText({ ...context, effect })));
+            wakeOnHit(unit, landedShare, isFireHit({ ...context, effect }));
           });
           if (reactiveDamage) shieldAbsorb = expectedShieldAbsorb;
           const resolvedDamageOutcomes = typeof context.damageOutcomeResolver === 'function' ? outcomeDistribution : damageExpectation.outcomeDistribution;
@@ -28449,9 +28453,14 @@ function conditionSubject(condition = {}, actor = {}, target = {}, context = {})
     const kind = declarationDamageClass(move);
     return (kind === 'MELEE' || kind === 'RANGED') && !incomingIsArea(move);
   }
-  // 这一招的力（力量口径）：近身是对方力量，远程是对方魂力上限 × 基础表的 力量 ÷ 魂力上限（同等级两人对等为 1）。
+  // 身体的力（12-28）：和近身伤害公式里那份同一个数——力量 + 敏捷，占比按这一招是普攻还是魂技（格挡 12-27 起也是两边用同一个力比）。
+  function bodyForceOf(unit = {}, incoming = null) {
+    const basic = String(incomingMove(incoming)?.actionKind || '').toUpperCase() === 'BASIC_ATTACK';
+    return Math.max(1, meleeAttackStat(unit, Number(readCombatStat(unit, 'str')) || 1, Number(readCombatStat(unit, 'agi')) || 0, basic ? MELEE_AGILITY_SHARE : MELEE_SKILL_AGILITY_SHARE));
+  }
+  // 这一招的力：近身是对方身体的力，远程是对方魂力上限 × 基础表的 力量 ÷ 魂力上限（同等级两人对等为 1）。
   function deflectForce(sourceActor = {}, incoming = null) {
-    const strength = Math.max(1, Number(readCombatStat(sourceActor, 'str')) || 1);
+    const strength = bodyForceOf(sourceActor, incoming);
     if (declarationDamageClass(incomingMove(incoming) || {}) !== 'RANGED') return strength;
     const level = Number(sourceActor?.属性?.等级 ?? sourceActor?.等级 ?? sourceActor?.level ?? 0);
     const base = typeof root.__LWCS_GET_BASE_STATS__ === 'function' && level > 0 ? root.__LWCS_GET_BASE_STATS__(level) : null;
@@ -28467,7 +28476,7 @@ function conditionSubject(condition = {}, actor = {}, target = {}, context = {})
   // { multiplier（挨上的份额）, deflected, ratio, failed, unbalance（近身卸开才有）, art（会控鹤擒龙）, artLevel, fine（精细操控）, besiege（围攻）}；卸不了的来招 null。
   function deflectOutcome(reactor = {}, sourceActor = {}, incoming = null) {
     if (!canDeflect(incoming)) return null;
-    const ratio = Math.max(0, Number(readCombatStat(reactor, 'str')) || 0) / deflectForce(sourceActor, incoming);
+    const ratio = bodyForceOf(reactor, incoming) / deflectForce(sourceActor, incoming);
     const art = deflectArt(reactor);
     const failed = ratio < DEFLECT_FAIL_RATIO - art * DEFLECT_ART_FAIL;
     // 围攻：卸开的那份 ×besiegeFactor。
@@ -29437,6 +29446,8 @@ function conditionSubject(condition = {}, actor = {}, target = {}, context = {})
     previewAction,
     lateDefenseSkill,
     struggleChance,
+    wakeStatesOf, // 受击即醒：掉血会解掉哪几种控制（结算用）
+    isFireHit,
     isBreakoutSkill,
     projectConditionedAction, withControlOdds, controlChance, unitControlChance,
     delayedStateRegistration,

@@ -10771,10 +10771,11 @@
         committedStateNames.push(stateIdentity);
       });
       if (prototype === '属性修正' && committedStateNames.length) {
-        const panel = equipmentPassivePanel(committedEffect);
         committedStateNames.forEach(stateName => {
           const condition = actual.状态效果[stateName];
           if (condition.sourceSkillId && condition.sourceActorId !== unitId) return;
+          // 状态上写的是按驱动属性缩放过的，面板照它改（12-28；原先拿没缩放的重写一遍，和「受到伤害」那处同一个坑）。
+          const panel = equipmentPassivePanel({ ...committedEffect, 数值: condition.数值 ?? committedEffect.数值 });
           condition.面板修改比例 = panel.ratio;
           condition.面板固定修正 = panel.fixed;
         });
@@ -13897,6 +13898,23 @@
             });
             facts.push(damageEvent);
             facts.push(...settleDamageRevival(combatData, target, damageEvent));
+            // 受击即醒（用户 11-14「解控四项都做」之一，预演 wakeOnHit 同一个判断）：真掉了血、人没倒，身上的沉睡、催眠、幻境、混乱、魅惑、冻结解掉。
+            if (damage > 0 && previewRuntime.readHp(target) > 0 && !traumaUnconscious && !nonlethalIncapacitated) {
+              for (const { key: wakeKey, state: wakeState, chance: wakeChance } of previewRuntime.wakeStatesOf(target, previewRuntime.isFireHit({ actor, target, declaration, skill: declaration?.skill, effect }))) {
+                if (target.状态效果?.[wakeKey] !== wakeState) continue;
+                const wakeRoll = wakeChance < 1 ? Math.random() : 0;
+                if (!(wakeRoll < wakeChance)) continue;
+                const wakeName = String(wakeState?.状态名称 || wakeState?.状态 || wakeKey).trim();
+                const wakeEvent = writeLedgerEvent(combatData, {
+                  eventKind: 'state_expire', round: Number(combatData?.回合 || 0), actorId: previewRuntime.unitId(target), actorName: previewRuntime.unitName(target),
+                  targetId: previewRuntime.unitId(target), targetName: previewRuntime.unitName(target), actionName: wakeName, actionType: 'control_wake', actorControl: 'SYSTEM', actionRole: 'STATE_TICK',
+                  actionId: actionEvent.actionId, sourceActionId: actionEvent.actionId, result: 'expired', resultState: 'EXPIRED', factType: 'STATE_CHANGE', ruleCode: 'CONTROL_WAKE_ON_HIT',
+                  meta: { source: 'structured_runtime', stateKey: wakeKey, stateName: wakeName, by: previewRuntime.unitName(actor), caster: String(wakeState?.来源角色 || ''), chance: wakeChance, damageEventId: String(damageEvent?.eventId || '') },
+                });
+                facts.push(wakeEvent);
+                settleExpiredConditionBase(target, wakeKey, wakeState, previewRuntime.unitName(target), combatData, String(wakeState?.__状态来源窗口?.[0] || wakeState?.__状态来源键 || '').trim(), { event: wakeEvent });
+              }
+            }
             facts.push(...settleCounterDamage({
               combatData,
               actor,

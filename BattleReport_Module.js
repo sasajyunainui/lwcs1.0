@@ -1898,6 +1898,7 @@
       if (Number.isFinite(Number(meta?.after))) return `${actor}砸向${target}的【${name}】，耐久 ${Math.round(Number(meta.before))} → ${Math.round(Number(meta.after))}`;
       return `${actor}要砸的【${name}】已经不在了`;
     }
+    if (kind === 'state_expire' && event.ruleCode === 'CONTROL_WAKE_ON_HIT') return `${target || actor}挨了打，【${namedState || action}】解除了`;
     if (kind === 'state_expire' && event.ruleCode === 'CONTROL_BROKEN') return `${target || actor}的【${namedState || action}】被${String(meta?.by || '人')}砸碎，解除了`;
     if (kind === 'state_expire') return event.ruleCode === 'STATE_WINDOW_EXPIRED' && Object.hasOwn(meta, 'remainingStateNames')
       ? runtime.describeObservedStateExpiry(event, target || actor, namedState || action).summary : `${target || actor}的【${namedState || action}】到期`;
