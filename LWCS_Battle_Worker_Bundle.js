@@ -1,6 +1,6 @@
 /* 此文件由 Build_Runtime_Bundles.cjs 生成，禁止直接编辑。 */
 ;
-/* sources-sha256: MVU_Skill_Runtime.js:d71efd12ecbe4ecf7db4abba94f63b4585dfbcf12beb7eb986de5784a2b858fa|MVU_Schema_Runtime.js:e4d9804110b5eeb22ef7c3b992037fa05a0106136cd344fa32c3195874640f71|BattlePreview_Module.js:aa630e6a34533d514e8d05aa7cc73a673a0ef28b68ea14742fc21750f85468c8|BehaviorDecisionPipeline_Module.js:c5bf45e392869a6ab1e0f7c46d9b3277f1517f3e7f090e7fdd8f58a360cb47f7|BattleDecision_Module.js:6da924f931f5859da769dccd637448ef2878c51635672e21aae9e9e05229a4d9|BattleRuntime_Module.js:825e724f46d76fdd1da0e710c89509ee9eb3faa2d4ece9a0fb8c6d6854505e22 */
+/* sources-sha256: MVU_Skill_Runtime.js:6b6cd561308ca0466ac3830e5ec88fb957920fd971582d37d0f551464ee51ee1|MVU_Schema_Runtime.js:30c847752adb01f54c50d3bba510b35a5ec52b0f1082aa98992d7667340a26c2|BattlePreview_Module.js:8c749aa4105d24448501c9b8f835f2cfbc636c8c411f13e27b04ca6f4f2b3411|BehaviorDecisionPipeline_Module.js:c5bf45e392869a6ab1e0f7c46d9b3277f1517f3e7f090e7fdd8f58a360cb47f7|BattleDecision_Module.js:9b50ec5882dd175a71eb4e4e6add2117ef609e2f9a35afe1f95922122e65d2f3|BattleRuntime_Module.js:7adf6003120f93a9d3fcb860f65b1e19f015383e53c78e2c50815ed2ecf97b32 */
 ;
 /* source: MVU_Skill_Runtime.js */
 // 从 MVU.js 机械拆分：技能机制注册表、技能生成、COST、预算、技能编译、基础属性与派生结算。
@@ -2830,7 +2830,7 @@ function 标记生成领域技_V1(技能 = {}, 品质 = '', 魂环位 = 1, 来�
   if (!档 || 环 < (档 === 'A' ? 8 : 6)) return false;
   const 效果 = (Array.isArray(技能._效果数组) ? 技能._效果数组 : []).filter(效果项 => String(效果项?.目标 || '').trim() !== '自身');
   if (!效果.length || !效果.every(效果项 => /群体|全场/.test(String(效果项?.目标 || '')) && Number(效果项?.持续回合) >= 2)) return false;
-  const 抽样 = hashBattleSeedValue(JSON.stringify([技能.魂技名 || '', 技能._效果数组])) / 4294967296;
+  const 抽样 = hashBattleSeedValue(JSON.stringify([技能.魂技名 || '', 去掉只记的驱动_V1(技能._效果数组)])) / 4294967296;
   if (!(抽样 < Number(领域生成概率_V1?.[档] ?? 0))) return false;
   const 落点 = 效果.map(效果项 => String(效果项?.目标 || '').trim());
   技能.领域 = {
@@ -6264,7 +6264,8 @@ function 机制抹消支持原型_V1(原型 = '') {
 var SKILL_PROTOTYPE_REGISTRY_V1 = Object.freeze(
   Object.fromEntries(
     SKILL_PROTOTYPE_DEFINITION_LIST_V1.map(([原型, 类别, 默认方向, 允许字段, 必填字段, 描述, 审计分类]) => {
-      const 原始字段列表 = [...SKILL_PROTOTYPE_COMMON_FIELDS_V1, ...允许字段];
+      // 驱动属性不是可选项（用户 2026-12-26、12-30「角色库所有技能都需要驱动属性」）：除伤害结算外都允许写。哪些按自己强弱缩放见 驱动随自身缩放_V1。
+      const 原始字段列表 = [...SKILL_PROTOTYPE_COMMON_FIELDS_V1, ...允许字段, ...(原型 === '伤害结算' ? [] : ['驱动属性', '影响方向'].filter(项 => !允许字段.includes(项)))];
       const 字段列表 = 技能原型允许延迟回合_V1(原型) && !原始字段列表.includes('延迟回合')
         ? [...原始字段列表, '延迟回合']
         : 原始字段列表;
@@ -6293,10 +6294,35 @@ var SKILL_PROTOTYPE_REGISTRY_V1 = Object.freeze(
   ),
 );
 
+// 定义表里原来就写着这两个字段的原型：没写时按默认补，数值按施放者自己的强弱缩放（12-30 前只有它们能写）。
+var 驱动按默认补原型集合_V1 = new Set(SKILL_PROTOTYPE_DEFINITION_LIST_V1.filter(项 => Array.isArray(项[3]) && 项[3].includes('驱动属性') && 项[3].includes('影响方向')).map(项 => 项[0]));
+// 这条效果的数值跟不跟施放者自己的强弱走：目标自身、固定点数、写了对应等级、召唤 / 规则防御 / 反伤这些只记着驱动属性，数值照写的（BattlePreview fillDriveEffects 开战时打记号）。
+function 驱动随自身缩放_V1(效果 = {}) {
+  return 技能原型需要默认驱动判定_V1(String(效果?.原型 || '').trim(), 效果);
+}
+// 出成品时把只记不缩放的那几类没写的补上（生成收尾 ensureSkillStructGenerated、解析 规范化技能结构Schema_V1）。副作用、抹消对象不算效果。
+function 补齐只记驱动_V1(值, 深度 = 0) {
+  if (!值 || typeof 值 !== 'object' || 深度 > 12) return 值;
+  if (Array.isArray(值)) { 值.forEach(项 => 补齐只记驱动_V1(项, 深度 + 1)); return 值; }
+  const 原型名 = String(值.原型 || '').trim();
+  if (原型名 && 原型名 !== '伤害结算' && SKILL_PROTOTYPE_REGISTRY_V1[原型名] && !技能原型需要默认驱动判定_V1(原型名, 值)) {
+    if (!String(值.驱动属性 || '').trim()) 值.驱动属性 = 选择技能原型默认驱动属性_V1(原型名, 值) || '魂力上限';
+    if (!String(值.影响方向 || '').trim()) 值.影响方向 = 选择技能原型默认影响方向_V1(原型名, 值, '效果强度');
+  }
+  Object.entries(值).forEach(([键, 子]) => { if (键 !== '副作用列表' && 键 !== '抹消对象' && 键 !== '条件' && 键 !== '触发限制') 补齐只记驱动_V1(子, 深度 + 1); });
+  return 值;
+}
+function 去掉只记的驱动_V1(值) {
+  if (Array.isArray(值)) return 值.map(去掉只记的驱动_V1);
+  if (!值 || typeof 值 !== 'object') return 值;
+  const 去掉 = !!String(值.原型 || '').trim() && !驱动随自身缩放_V1(值);
+  return Object.fromEntries(Object.entries(值).filter(([键]) => !(去掉 && (键 === '驱动属性' || 键 === '影响方向'))).map(([键, 子]) => [键, 去掉只记的驱动_V1(子)]));
+}
 function 技能原型支持驱动判定字段_V1(原型 = '', 字段 = {}) {
   const 原型名 = String(原型 || '').trim();
+  if (原型名 !== '结算修正') return 驱动按默认补原型集合_V1.has(原型名);
   if (原型名 === '结算修正') {
-    const 支持字段 = 读取结算修正支持字段_V1(字段?.结算);
+    const 支持字段 = 结算修正支持字段矩阵_V1[String(字段?.结算 || '').trim()] || null;
     return !!支持字段 && 支持字段.includes('驱动属性') && 支持字段.includes('影响方向');
   }
   const 定义 = SKILL_PROTOTYPE_REGISTRY_V1[原型名];
@@ -6348,24 +6374,22 @@ function 技能原型需要默认驱动判定_V1(原型 = '', 字段 = {}) {
 function 应用技能原型目标驱动契约_V1(原型 = '', 字段 = {}) {
   if (!字段 || typeof 字段 !== 'object') return;
   const 原型名 = String(原型 || '').trim();
-  if (原型名 === '伤害结算' || !技能原型支持驱动判定字段_V1(原型名, 字段)) {
+  if (原型名 === '伤害结算') {
     delete 字段.驱动属性;
     delete 字段.影响方向;
     return;
   }
-  if (!['机制授予', '时光回溯', '位移执行', '复制执行'].includes(原型名) && String(字段.目标 || '').trim() === '自身') {
-    delete 字段.驱动属性;
-    delete 字段.影响方向;
-    return;
-  }
-  if (!技能原型需要默认驱动判定_V1(原型名, 字段)) {
-    delete 字段.驱动属性;
-    delete 字段.影响方向;
-    return;
-  }
+  // 写「无」不算数：驱动属性必须有（用户 2026-12-26），按默认补。
   if (String(字段.驱动属性 ?? '').trim() === '无') {
     delete 字段.驱动属性;
     delete 字段.影响方向;
+  }
+  // 只记不缩放的那几类：写了的照留；没写的这里不补（生成途中目标、状态还没定型，补早了后面不会重挑），出成品时由 补齐只记驱动_V1 统一补。
+  if (!技能原型需要默认驱动判定_V1(原型名, 字段)) {
+    if (自动生成进行中_V1 > 0) { // 生成途中照旧去掉：模板先写的默认值，后面目标改成给队友时要重挑
+      delete 字段.驱动属性;
+      delete 字段.影响方向;
+    }
     return;
   }
   if (!String(字段.驱动属性 || '').trim()) 字段.驱动属性 = 选择技能原型默认驱动属性_V1(原型名, 字段);
@@ -6485,6 +6509,7 @@ if (typeof globalThis !== 'undefined') {
     换算持续伤害每回合比例_V1,
     换算持续恢复每回合比例_V1,
     读取持续状态显示数值_V1,
+    驱动随自身缩放_V1,
     按施放等级转译_V1,
     读取技能百分比百分点_V1,
     读取技能比例值_V1,
@@ -11352,12 +11377,6 @@ function 状态施加是布尔无数值类_V1(状态 = '') {
     !状态施加允许数值字段_V1(状态);
 }
 
-function 状态施加应清理驱动字段_V1(状态 = '', 目标 = '') {
-  const 分类 = 读取状态施加分类_V1(状态);
-  return ['硬控封禁类', '防御布尔类', '增益类'].includes(分类) &&
-    ['自身', '召唤物', '分身'].includes(String(目标 || '').trim());
-}
-
 function 状态施加是否负面语义_V1(状态 = '') {
   const 分类 = 读取状态施加分类_V1(状态);
   return ['持续伤害类', '硬控封禁类', '削弱标记类'].includes(分类) || String(状态 || '').trim() === '资源燃烧';
@@ -12489,10 +12508,6 @@ function 补足机制模板原型数值_V1(原型 = '', 字段 = {}, source = {}
       delete 字段.保存上限;
       delete 字段.可用次数;
     }
-    if (!/属性|全部/.test(String(字段.复制类型 || ''))) {
-      delete 字段.驱动属性;
-      delete 字段.影响方向;
-    }
     if (字段.保留时长tick !== undefined) {
       const 保留时长tick = Math.max(0, Math.floor(Number(字段.保留时长tick || 0)));
       if (保留时长tick > 0) 字段.保留时长tick = 保留时长tick;
@@ -12742,10 +12757,6 @@ function 清理执行效果原型语义_V1(原型 = '', 字段 = {}, 上下文 =
       次数: Math.max(1, Math.round(Number(字段.触发限制.次数 || 1))),
     };
   }
-  if (原型 === '规则防御') {
-    delete 字段.驱动属性;
-    delete 字段.影响方向;
-  }
   if (原型 === '判定修正') {
     清理判定修正打断效果_V1(字段);
   }
@@ -12865,10 +12876,7 @@ function 清理执行效果原型语义_V1(原型 = '', 字段 = {}, 上下文 =
       if (!String(字段.驱动属性 || '').trim()) 字段.驱动属性 = '魂力上限';
       if (!String(字段.影响方向 || '').trim()) 字段.影响方向 = '效果强度';
     } else {
-      if (String(字段.影响方向 || '').trim() === '成功率' && !技能原型值需要默认驱动判定_V1(原型, 字段)) {
-        delete 字段.驱动属性;
-        delete 字段.影响方向;
-      }
+      if (String(字段.影响方向 || '').trim() === '成功率' && !技能原型值需要默认驱动判定_V1(原型, 字段)) 字段.影响方向 = '效果强度';
     }
     return;
   }
@@ -13088,10 +13096,6 @@ function 清理执行效果原型语义_V1(原型 = '', 字段 = {}, 上下文 =
   if (字段.副数值 !== undefined) 字段.副数值 = 格式化状态施加比例字段_V1(字段.副数值, 读取状态施加默认副数值_V1(正式状态名));
   if (字段.数值 !== undefined) 字段.数值 = 限制状态施加比例字段_V1(正式状态名, '数值', 字段.数值);
   if (字段.副数值 !== undefined) 字段.副数值 = 限制状态施加比例字段_V1(正式状态名, '副数值', 字段.副数值);
-  if (状态施加应清理驱动字段_V1(正式状态名, 目标)) {
-    delete 字段.驱动属性;
-    delete 字段.影响方向;
-  }
   if (!状态施加允许触发限制_V1(正式状态名, 目标)) delete 字段.触发限制;
   delete 字段.概率;
 }
@@ -13311,10 +13315,6 @@ function 收口原型效果条目_V1(value = {}, fallbackTargetKind = '单体', 
   if (原型字段.结算倍率 !== undefined) 原型字段.结算倍率 = 规范化执行效果数值_V1(原型字段.结算倍率);
   if (原型字段.防御穿透 !== undefined) 原型字段.防御穿透 = Math.max(0, Math.min(100, Math.round(Number(原型字段.防御穿透) || 0)));
   if (!['独立生效', '跟随主原型'].includes(String(原型字段.生效方式 || '').trim())) 原型字段.生效方式 = '独立生效';
-  if (原型字段.生效方式 === '跟随主原型' && String(原型字段.目标 || '').trim() === '自身') {
-      delete 原型字段.驱动属性;
-      delete 原型字段.影响方向;
-    }
   if (原型字段.匹配原型 === '无') delete 原型字段.匹配原型;
   if (原型 === '状态移除') {
     const 匹配原型 = String(原型字段.匹配原型 || '').trim();
@@ -13556,7 +13556,6 @@ function 断言技能执行效果原型契约_V1(effectArray = [], path = '_效�
     if (是顶层路径 && ['状态转移', '状态交换'].includes(原型) && String(effect.目标 || '').trim() !== '单体') throw new Error(`技能执行结构错误:${path}[${index}]${原型}顶层目标只允许单体`);
     if (是顶层路径 && 原型 === '状态移除' && !['自身', '单体', '群体'].includes(String(effect.目标 || '').trim())) throw new Error(`技能执行结构错误:${path}[${index}]状态移除顶层目标只允许自身/单体/群体`);
     if (是顶层路径 && 原型 === '规则防御' && !['自身', '单体', '群体'].includes(String(effect.目标 || '').trim())) throw new Error(`技能执行结构错误:${path}[${index}]规则防御顶层目标只允许自身/单体/群体`);
-    if (原型 === '规则防御' && (effect.驱动属性 !== undefined || effect.影响方向 !== undefined)) throw new Error(`技能执行结构错误:${path}[${index}]${原型}不允许驱动属性或影响方向`);
     if (原型 === '结算修正' && ['伤害分摊', '消耗分摊'].includes(String(effect.结算 || '').trim()) && !['单体', '群体'].includes(String(effect.目标 || '').trim())) throw new Error(`技能执行结构错误:${path}[${index}]${String(effect.结算 || '').trim()}目标只允许单体/群体`);
     if (原型 === '修炼增益' && !['自身', '单体', '群体', '全场'].includes(String(effect.目标 || '').trim())) throw new Error(`技能执行结构错误:${path}[${index}]修炼增益目标只允许自身/单体/群体/全场`);
     if (原型 === '魂骨年限提升') {
@@ -13648,8 +13647,6 @@ function 断言技能执行效果原型契约_V1(effectArray = [], path = '_效�
         if (effect[字段名] !== undefined && !['复制技能', '复制全部'].includes(String(复制类型)))
           throw new Error(`技能执行结构错误:${path}[${index}]复制${字段名}只允许复制技能或复制全部使用`);
       });
-      if (!/属性|全部/.test(String(复制类型)) && (effect.驱动属性 !== undefined || effect.影响方向 !== undefined))
-        throw new Error(`技能执行结构错误:${path}[${index}]复制技能不允许驱动属性或影响方向`);
     }
     if (原型 === '规则防御' && !['免伤', '免死', '反射'].includes(String(effect.规则 || '').trim())) throw new Error(`技能执行结构错误:${path}[${index}]规则防御规则只允许免伤/免死/反射`);
     if (原型 === '规则防御' && effect.持续回合 !== undefined) {
@@ -13700,7 +13697,6 @@ function 断言技能执行效果原型契约_V1(effectArray = [], path = '_效�
       if (!读取时光回溯影响方向选项_V1(effect).includes(String(effect.影响方向 || '').trim())) throw new Error(`技能执行结构错误:${path}[${index}]时光回溯影响方向不适用于当前发动方式`);
     }
     if (原型 !== '伤害结算' && 技能原型支持驱动判定字段_V1(原型)) {
-      if (!['机制授予', '时光回溯', '位移执行', '复制执行'].includes(原型) && String(effect.目标 || '').trim() === '自身' && (effect.驱动属性 !== undefined || effect.影响方向 !== undefined)) throw new Error(`技能执行结构错误:${path}[${index}]自身目标不允许驱动属性或影响方向`);
       if (技能原型需要默认驱动判定_V1(原型, effect) && (!String(effect.驱动属性 || '').trim() || !String(effect.影响方向 || '').trim())) throw new Error(`技能执行结构错误:${path}[${index}]目标驱动效果必须提供驱动属性和影响方向`);
     }
     if (原型 === '伤害结算' && effect.触发限制 !== undefined) throw new Error(`技能执行结构错误:${path}[${index}]伤害结算不允许触发限制`);
@@ -13937,11 +13933,6 @@ function 断言技能执行效果原型契约_V1(effectArray = [], path = '_效�
       if (状态 === '魂力枯竭' && !(数值 > 0)) throw new Error(`技能执行结构错误:${path}[${index}]魂力枯竭数值必须为正`);
       if (状态 === '护盾' && !(数值 > 0)) throw new Error(`技能执行结构错误:${path}[${index}]护盾数值必须为正`);
       if (['禁疗', '治疗反转', '防御剥夺', '精神抗性剥夺'].includes(状态) && !(数值 > 0)) throw new Error(`技能执行结构错误:${path}[${index}]${状态}数值必须为正`);
-      if (状态施加应清理驱动字段_V1(状态, effect.目标)) {
-        ['驱动属性', '影响方向'].forEach(字段名 => {
-          if (effect[字段名] !== undefined) throw new Error(`技能执行结构错误:${path}[${index}]${状态}不应携带${字段名}`);
-        });
-      }
       if (effect.概率 !== undefined) throw new Error(`技能执行结构错误:${path}[${index}]状态施加不允许概率`);
       if (effect.资源 !== undefined && (typeof effect.资源 !== 'string' || !技能正式资源选项_V1.includes(effect.资源.trim()))) {
         throw new Error(`技能执行结构错误:${path}[${index}]状态施加资源无效`);
@@ -16688,7 +16679,7 @@ function 计算同母态风险条件程序_V1(技能, 风险组, 阶段声明组
       const 净化 = 是移除 && Number(效果.持续回合) > 0, 移除 = 是移除 && !净化 ? 选择 : '';
       if (是移除 && (效果.目标 !== '自身' ||
         String(效果.触发方式 || '立即触发') !== '立即触发' || Number(效果.延迟回合 || 0) > 0 ||
-        ['匹配原型', '资源', '数值方向', '驱动属性', '影响方向', '对应等级', '触发概率', '成功率'].some(字段 => 效果[字段] !== undefined) ||
+        ['匹配原型', '资源', '数值方向', '对应等级', '触发概率', '成功率'].some(字段 => 效果[字段] !== undefined) ||
         (净化 ? !['任意负面', 风险组[0].声明[0].条目.副作用状态].includes(选择) || [关联, '无视异常'].includes(选择) ||
           !Number.isInteger(效果.持续回合) || 效果.持续回合 > 10 :
           ![关联, '无视异常'].includes(移除) || ['持续回合', '数量'].some(字段 => 效果[字段] !== undefined)))) return null;
@@ -18080,7 +18071,7 @@ function 读取技能结构独立随机数_V1(技能 = {}, 上下文 = {}, 盐 =
     Number(上下文?.候选序号 || 0),
     String(技能?.魂技名 || 技能?.名称 || ''),
     技能?.消耗 || {},
-    技能?._效果数组 || [],
+    去掉只记的驱动_V1(技能?._效果数组 || []),
   ]);
   let 哈希 = 2166136261;
   for (let 索引 = 0; 索引 < 种子文本.length; 索引 += 1) {
@@ -21013,6 +21004,7 @@ function 技能原型字段值是数值修正_V1(value) {
   return /^[-+]?\d+(?:\.\d+)?%?$/.test(String(value ?? '').trim());
 }
 
+var 结算修正允许字段缓存_V1 = new Map();
 var 结算修正支持字段矩阵_V1 = Object.freeze({
   造成伤害: Object.freeze(['目标', '原型', '生效方式', '条件分支', '结算', '数值', '持续回合', '限定元素', '限定来源', '驱动属性', '影响方向']),
   受到伤害: Object.freeze(['目标', '原型', '生效方式', '条件分支', '结算', '数值', '持续回合', '限定元素', '限定攻击类型', '限定来源', '驱动属性', '影响方向']),
@@ -21036,7 +21028,11 @@ var 结算修正支持字段矩阵_V1 = Object.freeze({
 });
 
 function 读取结算修正支持字段_V1(结算 = '') {
-  return 结算修正支持字段矩阵_V1[String(结算 || '').trim()] || null;
+  // 驱动属性、影响方向每一种都允许写（12-30）；矩阵里原来就有的才按默认补、按自己强弱缩放。
+  const 名 = String(结算 || '').trim(), 原表 = 结算修正支持字段矩阵_V1[名];
+  if (!原表) return null;
+  if (!结算修正允许字段缓存_V1.has(名)) 结算修正允许字段缓存_V1.set(名, Object.freeze([...new Set([...原表, '驱动属性', '影响方向'])]));
+  return 结算修正允许字段缓存_V1.get(名);
 }
 
 function 技能条件分支包含释放后条件_V1(effect = {}) {
@@ -21706,7 +21702,8 @@ function 转译技能结构附加语义_V1(效果 = {}, 深度 = 0) {
   // 驱动属性 × 影响方向（11-15 战斗侧已生效）：写进描述，例如「按魂力上限强弱影响效果强度」。
   // 软控和减益写着魂力上限的，强度比的是双方精神力（Z62-2，BattlePreview controlDriveKey），描述照实写。
   const 显示驱动 = 驱动属性 === '魂力上限' && 对敌软控减益_V1(效果) ? '精神力上限' : 驱动属性;
-  if (驱动属性 && 驱动属性 !== '无' && 影响方向) 片段.push(`按${显示驱动}强弱影响${影响方向}`);
+  // 只记不缩放的（目标自身、固定点数这些）不写进说明，免得读成会随强弱变。
+  if (驱动属性 && 驱动属性 !== '无' && 影响方向 && 驱动随自身缩放_V1(效果)) 片段.push(`按${显示驱动}强弱影响${影响方向}`);
   // 护盾的限定来源（单位来源或环境来源）：只挡这类攻击者。
   const 护盾限定来源 = 原型 === '护盾变化' ? 格式化技能结构转译字段_V1(效果?.限定来源, '') : '';
   if (护盾限定来源) 片段.push(`只挡来自${护盾限定来源}的攻击`);
@@ -27687,7 +27684,12 @@ function 构建副作用条目_V1(副作用类型 = '', context = {}) {
   return 副作用映射[类型文本] ? normalizeSkillSideEffectEntry(副作用映射[类型文本]) : null;
 }
 
-function 直接自动生成技能结构_V1(skill = {}, context = {}) {
+var 自动生成进行中_V1 = 0;
+function 直接自动生成技能结构_V1(...参数) {
+  自动生成进行中_V1 += 1;
+  try { return 直接自动生成技能结构核心_V1(...参数); } finally { 自动生成进行中_V1 -= 1; }
+}
+function 直接自动生成技能结构核心_V1(skill = {}, context = {}) {
   if (!skill || typeof skill !== 'object') return false;
   const 直接生成开始毫秒 = 读取性能计时毫秒_V1();
   const 主机制队列快照 = [...v9_3_最近主机制队列_V1];
@@ -28307,6 +28309,7 @@ function ensureSkillStructGenerated(skill, context = {}) {
     return ensureSkillStructGeneratedCore_V1(skill, context);
   } finally {
     try { 规范化魂技成长消耗_V1(skill, 成长上下文); } catch (错误) { /* 换算失败时保持绝对值消耗，不影响读档 */ }
+    补齐只记驱动_V1(skill?._效果数组);
   }
 }
 
@@ -28315,7 +28318,7 @@ function 技能消耗是成长写法_V1(消耗) {
 }
 // 读档修越界时的随机数按招的内容定（12-30）：同一份档读几次都修成一样。
 function 读档修正随机种子_V1(技能 = {}, 魂环位 = 1) {
-  return JSON.stringify([魂环位, 技能?.消耗 ?? null, 技能?.前摇 ?? null, 技能?._效果数组 ?? null]);
+  return JSON.stringify([魂环位, 技能?.消耗 ?? null, 技能?.前摇 ?? null, 去掉只记的驱动_V1(技能?._效果数组 ?? null)]);
 }
 // 带计价版本戳的招，按原样估一次价：在 [最低有效COST, 门禁]（含容差）里就不用修（12-30「读档不改招」）。
 function 技能原样在预算区间内_V1(技能 = {}, 上下文 = {}) {
@@ -37504,10 +37507,12 @@ function 规范化技能结构Schema_V1(skill) {
     if (String(skill.承载方式 || '').trim() !== '造物承载' && !是造物承载效果数组_V1(skill._效果数组)) delete skill.产物描述;
     // v3 阶段 7：旧档迁移——_效果数组 内 状态:'沉默' 自动转为 '封技'（沉默与封技语义重合，统一）
     迁移沉默到封技_V1(skill._效果数组);
-    return 收口技能执行结构_V1(skill, {
+    收口技能执行结构_V1(skill, {
       目标: '单体',
       passiveMode: String(skill.承载方式 || '').trim() === '被动',
     });
+    补齐只记驱动_V1(skill._效果数组);
+    return skill;
 
 }
 
@@ -52576,10 +52581,91 @@ function conditionSubject(condition = {}, actor = {}, target = {}, context = {})
     if (!key || !actor || typeof actor !== 'object') return null;
     // 魂导器的效果（MVU 换算魂导器效果_V1 记 __魂导器等级）：施法方属性取这一级的标准值，对自己的效果比的也是这一级。
     const toolLevel = Number(effect?.__魂导器等级) > 0 ? Number(effect.__魂导器等级) : 0;
+    if (!selfOnly && driveOwnShareOff(effect)) return null; // DRV：补填的、别人做的食物不按这个人自己的强弱缩放
     const own = toolLevel ? driveLevelValue({ 属性: { 等级: toolLevel } }, key) : driveAttributeValue(actor, key);
     const opposed = !selfOnly && target && typeof target === 'object' && unitId(target) !== unitId(actor) && effectPolarity(effect) <= 0;
     const other = opposed ? driveAttributeValue(target, key) : toolLevel ? own : driveLevelValue(actor, key);
     return own > 0 && other > 0 ? own / other : null;
+  }
+  // DRV（用户 12-26「驱动属性必须要有，这不是可选项。七宝九宝这类的可以设计成影响消耗，不影响效果。其他增益类是影响效果，不影响消耗。注意生成的食物也得带这个影响」）：
+  // 给别人的正向效果，受益人等级更高时按 √（施法者那一级标准值 ÷ 受益人那一级）折，不设下限；同级、往下给 = 1。食物按做的人比（__制作者等级），魂导器另有自己的等级口径，不管。
+  const DRIVE_FILL_PROTOTYPES = new Set(['属性修正', '资源变化', '护盾变化', '判定修正', '结算修正', '状态施加']);
+  const driveOwnShareOff = effect => effect?.__驱动补填 === true;
+  // 造物编号按配方内容算哈希：补填的驱动、制作者等级不是配方，算之前剔掉（不剔，做出来的和吃下去的对不上号，第二份认不出来）
+  const withoutDriveMarks = value => (Array.isArray(value) ? value.map(withoutDriveMarks) : !value || typeof value !== 'object' ? value
+    : Object.fromEntries(Object.entries(value).filter(([key]) => key !== '__驱动补填' && key !== '__制作者等级' && !(value.__驱动补填 === true && (key === '驱动属性' || key === '影响方向'))).map(([key, child]) => [key, withoutDriveMarks(child)])));
+  // 写死的点数（护盾 +150 这类）不随等级涨，本来就不会超模，不补（同生成器「绝对值默认无驱动」）
+  const driveFlatAmount = effect => { const raw = String(effect?.数值 ?? '').trim(); return /^[+-]?[0-9]+([.][0-9]+)?$/.test(raw) && Math.abs(Number(raw)) > 1; };
+  function driveBenefits(effect = {}) {
+    const prototype = String(effect?.原型 || '').trim();
+    if (prototype === '资源变化' || prototype === '护盾变化') return parseSignedValue(effect?.数值, 1) > 0;
+    return DRIVE_FILL_PROTOTYPES.has(prototype) && effectPolarity(effect) > 0;
+  }
+  function driveReach(effect = {}, actor = null, target = null) {
+    if (!actor || !target || Number(effect?.__魂导器等级) > 0 || !driveBenefits(effect)) return 1;
+    const made = Number(effect?.__制作者等级) || 0;
+    if (!made && unitId(target) === unitId(actor)) return 1;
+    const from = made || unitLevelOf(actor), to = unitLevelOf(target);
+    if (!(to > from) || typeof root.__LWCS_GET_BASE_STATS__ !== 'function') return 1;
+    const key = controlDriveKey(effect) || 'sp_max', a = Number(root.__LWCS_GET_BASE_STATS__(from)?.[key]) || 0, b = Number(root.__LWCS_GET_BASE_STATS__(to)?.[key]) || 0;
+    return a > 0 && b > a ? Math.sqrt(a / b) : 1;
+  }
+  // 各受益人折得不一样（混级群体）→ 要逐人结
+  function driveReachMixed(effect, actor, targets) {
+    if (!Array.isArray(targets) || targets.length < 2 || !effect?.影响方向 || driveDirections(effect).includes('消耗')) return false;
+    const first = driveReach(effect, actor, targets[0]);
+    return targets.some(target => Math.abs(driveReach(effect, actor, target) - first) > 1e-9);
+  }
+  // 影响方向 = 消耗：启动、维持花费 ÷ 同一个比（取最难够到的那个受益人）；已经乘过的（__跨级耗魂）不再乘
+  function crossCostSkill(actor = null, skill = null, targets = []) {
+    if (!actor || !skill || typeof skill !== 'object' || Number(skill.__跨级耗魂) > 0) return skill;
+    let reach = 1;
+    for (const effect of collectEffects(skill)) if (driveDirections(effect).includes('消耗')) for (const target of targets || []) reach = Math.min(reach, driveReach(effect, actor, target));
+    if (!(reach < 1)) return skill;
+    const next = { ...skill, 消耗: scaleSkillCosts(skill.消耗, 1 / reach), __跨级耗魂: 1 / reach };
+    ['魂力消耗', '精神力消耗', '体力消耗'].forEach(key => { if (Number.isFinite(Number(skill[key])) && skill[key] !== undefined) next[key] = Number(skill[key]) / reach; });
+    return next;
+  }
+  // 声明里另带一份算好的花费（resourceCosts），同乘
+  const crossCostValues = (costs, rate) => (!costs || typeof costs !== 'object' || !(rate > 1) ? costs : Object.fromEntries(Object.entries(costs).map(([key, amount]) => [key, typeof amount === 'number' ? amount * rate : scaleCostAmount(String(amount), rate)])));
+  const DRIVE_COST_SPIRITS = /琉璃塔/; // 七宝 / 九宝琉璃塔；别的特殊武魂要进来，等用户点名
+  function fillDriveEffects(effects, costly, eaten) {
+    (Array.isArray(effects) ? effects : []).forEach(effect => {
+      if (!effect || typeof effect !== 'object' || Object.isFrozen(effect)) return;
+      const toOthers = eaten || /单体|群体|全场|友|队/.test(String(effect.目标 || ''));
+      // 12-30 放开的那几类（目标自身、固定点数、写了对应等级、召唤 / 规则防御 / 反伤这些）：写了驱动属性也只记着，数值不按这个人自己的强弱缩放——不然 60 级以上精神力驱动的一下变 1.5 倍
+      if (effect.驱动属性 && !effect.__驱动补填 && effect.原型 && root.__LWCS_SKILL_COST_HELPERS_V1__?.驱动随自身缩放_V1?.(effect) === false) effect.__驱动补填 = true;
+      if (toOthers && !(Number(effect.__魂导器等级) > 0) && driveBenefits(effect) && !driveFlatAmount(effect)) {
+        const key = String(effect.驱动属性 || '').trim(), way = driveDirections(effect), want = costly ? '消耗' : '效果强度';
+        if (!key || key === '无' || !way.length) { effect.驱动属性 = '魂力上限'; effect.影响方向 = want; effect.__驱动补填 = true; }
+        else if (costly !== way.includes('消耗')) { effect.影响方向 = want; effect.__驱动补填 = true; }
+      }
+      (Array.isArray(effect.使用效果) ? [effect.使用效果] : []).forEach(list => fillDriveEffects(list, false, true));
+      (Array.isArray(effect.授予效果) ? [effect.授予效果] : []).forEach(list => fillDriveEffects(list, costly, eaten));
+      (Array.isArray(effect.条件分支) ? effect.条件分支 : []).forEach(branch => ['替换效果', '追加效果', '效果'].forEach(field => fillDriveEffects(branch?.[field], costly, eaten)));
+    });
+  }
+  // 一个人身上全部技能和背包食物补齐（开战时、每回合开头各走一遍；补过的不再动）
+  function fillMandatoryDrive(unit = {}) {
+    const visit = (value, costly, depth) => {
+      if (!value || typeof value !== 'object' || depth > 9) return;
+      if (Array.isArray(value)) { value.forEach(entry => visit(entry, costly, depth + 1)); return; }
+      const mine = costly || !!value.表象名称 && DRIVE_COST_SPIRITS.test(String(value.表象名称)); // 魂灵也有自己的表象名称，往下只加不减
+      if (Array.isArray(value._效果数组)) { fillDriveEffects(value._效果数组, mine, false); return; }
+      Object.entries(value).forEach(([key, child]) => { if (key !== '状态效果' && key !== '背包') visit(child, mine, depth + 1); });
+    };
+    Object.entries(unit || {}).forEach(([key, value]) => { if (/武魂|魂骨|自创|融合|血脉|技能|魂技/.test(key)) visit(value, false, 0); });
+    Object.values(unit?.背包 && typeof unit.背包 === 'object' ? unit.背包 : {}).forEach(item => { if (item?.制作者ID && Array.isArray(item.使用效果)) fillDriveEffects(item.使用效果, false, true); });
+    return unit;
+  }
+  // 食物做出来：每条效果记下做的人多少级
+  function stampMakerLevel(effects = [], maker = null) {
+    const level = unitLevelOf(maker || {}), list = cloneValue(effects) || [], mark = entries => (Array.isArray(entries) ? entries : []).forEach(effect => {
+      if (!effect || typeof effect !== 'object') return;
+      if (!(Number(effect.__制作者等级) > 0)) effect.__制作者等级 = level;
+      (Array.isArray(effect.条件分支) ? effect.条件分支 : []).forEach(branch => ['替换效果', '追加效果', '效果'].forEach(field => mark(branch?.[field])));
+    });
+    fillDriveEffects(list, false, true); mark(list); return list;
   }
   function driveFactor(ratio, low, high) {
     return ratio === null || !Number.isFinite(ratio) ? 1 : clamp(Math.sqrt(ratio), low, high);
@@ -52589,16 +52675,18 @@ function conditionSubject(condition = {}, actor = {}, target = {}, context = {})
   function driveScaledEffect(effect = {}, actor = null, targets = []) {
     const directions = driveDirections(effect);
     const strength = directions.includes('效果强度'), lasting = directions.includes('持续时间');
-    if (!strength && !lasting) return effect;
-    const list = (Array.isArray(targets) && targets.length ? targets : [actor]).filter(Boolean);
-    const factor = list.reduce((sum, target) => sum + driveFactor(driveRatio(actor, target, effect), 0.5, 1.5), 0) / Math.max(1, list.length);
+    const list = (Array.isArray(targets) && targets.length ? targets : [actor]).filter(Boolean), costly = directions.includes('消耗');
+    const reachOf = target => (costly ? 1 : driveReach(effect, actor, target)), across = !costly && directions.length > 0 && list.some(target => reachOf(target) < 1); // DRV
+    if (!strength && !lasting && !across) return effect;
+    // DRV：够不到的那个人只按施法者自己那一级缩（不再叠回血 / 护盾原来那支「比对方、至多折一半」），再乘跨级折扣
+    const factor = list.reduce((sum, target) => { const reach = reachOf(target); return sum + (reach < 1 ? driveFactor((strength || lasting) && !driveOwnShareOff(effect) && !(Number(effect?.__制作者等级) > 0) ? driveRatio(actor, null, effect, true) : null, 0.5, 1.5) * reach : driveFactor(driveRatio(actor, target, effect), 0.5, 1.5)); }, 0) / Math.max(1, list.length);
     if (Math.abs(factor - 1) <= 1e-9) return effect;
     // 性能（Z75）：推演对每一对单位都读，同一条效果同一个倍率只放大一次。
     let memo = driveScaledMemo.get(effect);
     if (!memo) driveScaledMemo.set(effect, memo = new Map());
     let scaled = memo.get(factor);
     if (scaled) return scaled;
-    scaled = strength ? scaleSkillEffectTree(effect, factor) : { ...effect };
+    scaled = strength || across ? scaleSkillEffectTree(effect, factor) : { ...effect };
     if (lasting && Number(effect?.持续回合) > 0) scaled = { ...scaled, 持续回合: Math.max(1, Math.round(Number(effect.持续回合) * factor)) };
     if (memo.size >= 256) memo.clear();
     memo.set(factor, scaled);
@@ -52620,6 +52708,7 @@ function conditionSubject(condition = {}, actor = {}, target = {}, context = {})
   function skillSelfDriveMultipliers(unit = {}, skill = {}) {
     let cost = 1, windup = 1, costSet = false, windupSet = false;
     selfDriveEffects(skill).forEach(([effect, directions]) => {
+      if (driveOwnShareOff(effect)) return;
       const factor = driveFactor(driveRatio(unit, null, effect, true), 0.67, 1.5);
       if (directions.includes('消耗') && !costSet) { cost = 1 / factor; costSet = true; }
       if (directions.includes('前摇') && !windupSet) { windup = 1 / factor; windupSet = true; }
@@ -52630,7 +52719,7 @@ function conditionSubject(condition = {}, actor = {}, target = {}, context = {})
   const abnormalResistanceOf = unit => stateEntries(unit, 'CONDITION').reduce((maximum, [, entry]) => Math.max(maximum, Math.min(1, Math.max(0, Number(entry?.战斗效果?.abnormal_resistance || 0)))), 0);
   function stateApplicationProbabilityMultiplier(unit = {}, effect = {}, actor = null) {
     const drive = driveDirections(effect).includes('成功率') && actor
-      ? Math.min(driveFactor(driveRatio(actor, unit, effect), 0.3, 1.3), 1 / Math.max(1e-9, normalizeEffectProbability(effect?.成功率 ?? effect?.触发概率, 1)))
+      ? Math.min(driveOwnShareOff(effect) ? 1 : driveFactor(driveRatio(actor, unit, effect), 0.3, 1.3), 1 / Math.max(1e-9, normalizeEffectProbability(effect?.成功率 ?? effect?.触发概率, 1)))
       : 1;
     if (String(effect?.原型 || '').trim() !== '状态施加') return drive;
     if (effectPolarity(effect) >= 0) return drive;
@@ -56230,6 +56319,7 @@ function conditionSubject(condition = {}, actor = {}, target = {}, context = {})
       return;
     }
     const prototype = String(effect?.原型 || '').trim();
+    if (driveReachMixed(effect, context.actor, targets)) { targets.forEach(target => applyEffect(effect, [target], overlay, ledger, context, depth)); return; } // DRV：混级群体逐人结
     validateEffect(effect);
     if (!effectSourceRestrictionAllows(effect, context?.environmentContext)) return;
     const effectContext = { ...context, depth, effectPath: [...context.effectPath, context.effectInstanceId] };
@@ -61106,7 +61196,7 @@ function conditionSubject(condition = {}, actor = {}, target = {}, context = {})
       (typeof product === 'string' || typeof product === 'number' ? product : '') ||
       skill?.产物名称 || skill?.魂技名 || skill?.name || fallbackName || product?.id || product?.物品ID || '').trim();
     const explicitId = String(product?.id || product?.物品ID || '').trim();
-    const describe = effect => ({ useEffects: effect.使用效果, sideEffects: effect.副作用列表 || [],
+    const describe = effect => ({ useEffects: withoutDriveMarks(effect.使用效果), sideEffects: effect.副作用列表 || [],
       type: effect.物品类型 || '物品', expiry: Number(effect.有效期tick || 0) });
     const products = (Array.isArray(skill?._效果数组) ? skill._效果数组 : [])
       .filter(effect => !String(effect?.原型 || '').trim() && Array.isArray(effect?.使用效果)).map(describe);
@@ -61595,7 +61685,7 @@ function conditionSubject(condition = {}, actor = {}, target = {}, context = {})
           name: String(existing.name || product.name).trim() || product.name,
           名称: String(existing.名称 || product.name).trim() || product.name,
           物品名: String(existing.物品名 || product.name).trim() || product.name,
-          制作者ID: actorId,
+          制作者ID: actorId, 制作者等级: unitLevelOf(context.actor),
           类型: String(existing.类型 || effect?.物品类型 || '物品').trim() || '物品',
           ...creationInventoryStock(existing, quantity, effect?.有效期tick, context.worldSnapshot?.当前世界tick ?? context.worldSnapshot?.当前tick ?? 0),
           有效期tick: Math.max(Number(existing.有效期tick || 0), Math.max(0, Number(effect?.有效期tick || 0))),
@@ -68948,7 +69038,7 @@ function conditionSubject(condition = {}, actor = {}, target = {}, context = {})
     pendingPassivePhases,
     materializePassiveEffects,
     skillMatchesLimitedElements,
-    applySkillSettlementModifiers,
+    applySkillSettlementModifiers, fillMandatoryDrive, stampMakerLevel, crossCostSkill, crossCostValues, driveReach, driveReachMixed,
     settlementModifierUnit,
     healingMultiplierForUnit,
     healInversionOf,
@@ -83073,7 +83163,7 @@ function conditionSubject(condition = {}, actor = {}, target = {}, context = {})
         ...preview.creationInventoryStock(existing, product.quantity, product.expiryTick, currentTick),
         ...(product.itemType ? { 类型: product.itemType } : {}),
         ...(product.expiryTick ? { 有效期tick: Math.max(Number(existing.有效期tick || 0), product.expiryTick) } : {}),
-        使用效果: cloneValue(product.useEffects),
+        使用效果: preview.unitId(unit) === String(product.creatorId || creation.creatorId || '').trim() ? preview.stampMakerLevel(product.useEffects, unit) : cloneValue(product.useEffects), // DRV
         副作用列表: cloneValue(product.sideEffects || []),
       };
     }
@@ -83787,6 +83877,14 @@ function conditionSubject(condition = {}, actor = {}, target = {}, context = {})
     const worldSnapshot = input?.worldSnapshot || {};
     let candidates = withCounterStaminaFactor(withoutTargetlessCandidates(enumerateCandidatesUnchecked(input),
       typeof input?.rejectionCollector === 'function' ? input.rejectionCollector : null), input?.actionOpportunity);
+    // DRV：影响消耗的招给更高级的人放要多花，列候选时就按多花的算；付不起的不列
+    if (Array.isArray(candidates)) { const caster = preview.findUnit(worldSnapshot, input?.actorId);
+      if (caster) candidates = candidates.flatMap(candidate => {
+        const declaration = candidate?.declaration; if (!declaration?.skill || typeof declaration.skill !== 'object' || String(declaration.actionKind || '').toUpperCase() !== 'RELEASE_SKILL' || !declaration.targetIds?.length) return [candidate];
+        const skill = preview.crossCostSkill(caster, declaration.skill, declaration.targetIds.map(id => preview.findUnit(worldSnapshot, id)).filter(Boolean)); if (skill === declaration.skill) return [candidate];
+        const cost = preview.readSkillCostStages(skill, { costActor: caster })?.启动 || {};
+        return Object.keys(cost).every(key => preview.resolveSkillResourceCost(caster, key, cost[key]) <= Number(preview.readResource(caster, key) || 0) + 1e-9) ? [{ ...candidate, ...(candidate.costs ? { costs: preview.crossCostValues(candidate.costs, skill.__跨级耗魂) } : {}), declaration: { ...declaration, skill, ...(declaration.resourceCosts ? { resourceCosts: preview.crossCostValues(declaration.resourceCosts, skill.__跨级耗魂) } : {}) } }] : [];
+      }); }
     // 环境限制（本地点规则：禁调魂力、不可动用武魂、展不开载具 / 召唤物……）：违反的不列。原先列候选不判，旧 AI 预演撞上就抛错整场中止，
     // 新链路不走预演会照选照出（12-10 实测）。没有本地点规则时这段不走；全部违反时（行动可行性 0 之类）保留原单子，总得有一手。
     if (Array.isArray(candidates) && preview.worldActionRestricted(worldSnapshot)) {
@@ -106104,7 +106202,7 @@ function conditionSubject(condition = {}, actor = {}, target = {}, context = {})
     });
   }
 
-  function resolveDeclaredSkill(declaration = {}, actor = {}) {
+  function resolveDeclaredSkill(declaration = {}, actor = {}, combatData = null) {
     if (String(declaration?.actionKind || '').trim() !== 'RELEASE_SKILL') return declaration;
     const rawSkill = declaration?.skill;
     const skill = ownSkillOf(rawSkill, actor);
@@ -106119,7 +106217,10 @@ function conditionSubject(condition = {}, actor = {}, target = {}, context = {})
       : declaredSkill;
     // 来不及放全的防御招（BattlePreview lateDefenseSkill）：换回本人招表里的原招以后照样按声明里的折扣打折，不然付了费还拿满效果（12-28，和上面蓄力那份同一个坑）。
     const lateShare = Number(rawSkill?.__lateDefenseCoverage);
-    const resolvedSkill = cloneValue(!cutShort && skill && lateShare > 0 && lateShare < 1 ? previewRuntime.lateDefenseSkill(effectiveSkill, lateShare, Number(rawSkill.前摇 ?? rawSkill.cast_time) || 0) : effectiveSkill);
+    // DRV：影响消耗的（琉璃塔类）给更高级的人放，花费按差距涨（BattlePreview crossCostSkill）
+    const crossTargets = combatData && Array.isArray(declaration?.targetIds) ? declaration.targetIds.map(id => previewRuntime.findUnit(combatData, id)).filter(Boolean) : [];
+    const ownSkill = !cutShort && skill && lateShare > 0 && lateShare < 1 ? previewRuntime.lateDefenseSkill(effectiveSkill, lateShare, Number(rawSkill.前摇 ?? rawSkill.cast_time) || 0) : effectiveSkill;
+    const resolvedSkill = cloneValue(crossTargets.length ? previewRuntime.crossCostSkill(actor, ownSkill, crossTargets) : ownSkill);
     const displayName = String(
       resolvedSkill?.name ||
       resolvedSkill?.技能名称 ||
@@ -106129,7 +106230,9 @@ function conditionSubject(condition = {}, actor = {}, target = {}, context = {})
       '',
     ).trim();
     if (displayName) resolvedSkill.name = displayName;
-    return { ...declaration, skill: resolvedSkill };
+    // DRV：列候选时没乘过的（旧存档、外部给的声明），花费在这里补乘一次
+    const crossRate = Number(resolvedSkill.__跨级耗魂) > 1 && !(Number(rawSkill?.__跨级耗魂) > 0) && declaration.resourceCosts ? Number(resolvedSkill.__跨级耗魂) : 0;
+    return { ...declaration, skill: resolvedSkill, ...(crossRate ? { resourceCosts: previewRuntime.crossCostValues(declaration.resourceCosts, crossRate) } : {}) };
   }
 
   function prepareStructuredFusion(combatData = {}, actor = {}, declaration = {}, storedCharge = null) {
@@ -106213,7 +106316,7 @@ function conditionSubject(condition = {}, actor = {}, target = {}, context = {})
   }
 
   function buildDeclarationAction(declaration = {}, actor = {}, combatData = {}) {
-    declaration = resolveDeclaredSkill(declaration, actor);
+    declaration = resolveDeclaredSkill(declaration, actor, combatData);
     const actionKind = String(declaration?.actionKind || '').trim();
     const targetId = String(declaration?.targetIds?.[0] || '').trim();
     const target = listCombatUnits(combatData).find(unit => isUnitIdentityMatch(unit, targetId));
@@ -113059,7 +113162,7 @@ function conditionSubject(condition = {}, actor = {}, target = {}, context = {})
     const actorId = String(declaration?.actorId || '').trim();
     const actor = listCombatUnits(combatData).find(unit => isUnitIdentityMatch(unit, actorId));
     if (!actor || !previewRuntime.isBattleCapable(actor)) throw new Error('battle_structured_actor_unavailable');
-    declaration = resolveDeclaredSkill(declaration, actor);
+    declaration = resolveDeclaredSkill(declaration, actor, combatData);
     if (declaration?.skill && typeof declaration.skill === 'object') {
       declaration = { ...declaration, skill: applySkillEquipmentRequirements(actor, declaration.skill) };
     }
@@ -114585,12 +114688,12 @@ function conditionSubject(condition = {}, actor = {}, target = {}, context = {})
           name: String(existing.name || createdName).trim() || createdName,
           名称: String(existing.名称 || createdName).trim() || createdName,
           物品名: String(existing.物品名 || createdName).trim() || createdName,
-          制作者ID: previewRuntime.unitId(actor),
+          制作者ID: previewRuntime.unitId(actor), 制作者等级: Number(previewRuntime.stampMakerLevel([{}], actor)[0].__制作者等级) || 1,
           类型: String(existing.类型 || effect?.物品类型 || '物品').trim() || '物品',
           ...createdStock,
           有效期tick: Math.max(Number(existing.有效期tick || 0), Math.max(0, Number(effect?.有效期tick || 0))),
           来源: String(existing.来源 || actionName || actionEvent.actionId || '').trim(),
-          使用效果: cloneValue(effect.使用效果),
+          使用效果: previewRuntime.stampMakerLevel(effect.使用效果, actor), // DRV：食物按做的人比
           副作用列表: cloneValue(effect.副作用列表 || []),
         };
         facts.push(writeLedgerEvent(combatData, {
@@ -114756,6 +114859,10 @@ function conditionSubject(condition = {}, actor = {}, target = {}, context = {})
       }
       // 驱动属性的 效果强度 / 持续时间（用户 11-15 定五个影响方向全部实现）：走预演提交的原型在预演里缩放（BattlePreview applyEffect），
       // 这里自己结算的几类原先从不缩放（12-08 查出：同一面护盾预演 526、结算 350）。持续效果每回合的结算不再缩一次。
+      if (actionRole !== 'STATE_TICK' && conditionalMeta.driveSplit !== true && previewRuntime.driveReachMixed(effect, actor, resolvedTargets)) { // DRV：混级群体逐人结
+        resolvedTargets.forEach(target => executeResolvedEffect(effect, sourceEffectIndex, [target], { ...conditionalMeta, driveSplit: true }));
+        return;
+      }
       if (effect?.影响方向 && actionRole !== 'STATE_TICK' && ['伤害结算', '资源变化', '护盾变化', '状态施加'].includes(prototype)) {
         effect = previewRuntime.driveScaledEffect(effect, actor, resolvedTargets);
       }
@@ -120232,6 +120339,7 @@ function conditionSubject(condition = {}, actor = {}, target = {}, context = {})
         });
         if (fork) forkDrawKey(`${Number(combatData.回合 || 0)}|ROUND_BEGIN`);
         if (!resuming) {
+        previewRuntime.listUnits(combatData).forEach(({ unit }) => previewRuntime.fillMandatoryDrive(unit)); // DRV：驱动属性必填，赶在这回合一切计算之前
         logs.push(...beginBattleRound(combatData, combatData.回合).filter(Boolean));
         ensureArmourUnreleased(combatData);
         carryArchivedInjuries(combatData);
@@ -121778,7 +121886,7 @@ function conditionSubject(condition = {}, actor = {}, target = {}, context = {})
             ...decisionResult.selected,
             declaration: resolveDeclaredSkill(
               skillId ? { ...selectedDeclaration, skill: skillId } : selectedDeclaration,
-              actor,
+              actor, combatData,
             ),
           };
           setVisibleBelief(

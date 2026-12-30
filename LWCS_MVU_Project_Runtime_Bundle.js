@@ -1,6 +1,6 @@
 /* 此文件由 Build_Runtime_Bundles.cjs 生成，禁止直接编辑。 */
 ;
-/* sources-sha256: LWCS_Location_Path.js:d483d4dfbbe0ae338fc379acba9fb7b6a2cdeedb16573650dd58930ab08dd205|LWCS_TT_AutoUpdate_Debug.js:eac053d8254946452ab7dd84782ebd3ef6051da9fdd2cbcff5318e5d22f8847e|LibraryData_Runtime.js:db57a9b2dc23342f362bea03c40a8976ff2866568dd99097bca7207d6810e8bf|EraDataRegistry.js:74d280273114bcbb92a05015205f71fd35407f122a8fd4c03d36262bd7b3cc85|EraCurrencyRegistry.js:0f525f04cde0a09165467dfb60a6235d3c6533c0d19cb19042ecec23b0bc29d6|TimelineRuntime.js:bd39c241a145f01e315010128d4924f32f4aacf72dd3f7eec83bce8cd770c7c8|EraRuntime_Integration.js:afa433280c1eb9d514a0efd9d4cd570ea48dae7d6e03bc83f2c43360723ecca2|EraCultivation_Runtime.js:5bd9512ab59721fe7b2ce4f84c6af4f3c52375514db8bab552886b4a207bc129|IntelEvents.js:d208d9f02be49b17373093bc02609b36739ce9556e8cc0763f6e7c55cafe61e6|MVU_Skill_Runtime.js:d71efd12ecbe4ecf7db4abba94f63b4585dfbcf12beb7eb986de5784a2b858fa|MVU_Schema_Runtime.js:e4d9804110b5eeb22ef7c3b992037fa05a0106136cd344fa32c3195874640f71|MVU_Competition_Runtime.js:19b01728fafb9359d7e6dc713d3dca2d96a29474fef1b66531b78ce7507376fc|MVU_Runtime_View.js:18dd5fd1ca7d152a430e06e064c24589317d7b6b599c061652c15f92329c5ea7 */
+/* sources-sha256: LWCS_Location_Path.js:d483d4dfbbe0ae338fc379acba9fb7b6a2cdeedb16573650dd58930ab08dd205|LWCS_TT_AutoUpdate_Debug.js:eac053d8254946452ab7dd84782ebd3ef6051da9fdd2cbcff5318e5d22f8847e|LibraryData_Runtime.js:db57a9b2dc23342f362bea03c40a8976ff2866568dd99097bca7207d6810e8bf|EraDataRegistry.js:74d280273114bcbb92a05015205f71fd35407f122a8fd4c03d36262bd7b3cc85|EraCurrencyRegistry.js:0f525f04cde0a09165467dfb60a6235d3c6533c0d19cb19042ecec23b0bc29d6|TimelineRuntime.js:bd39c241a145f01e315010128d4924f32f4aacf72dd3f7eec83bce8cd770c7c8|EraRuntime_Integration.js:afa433280c1eb9d514a0efd9d4cd570ea48dae7d6e03bc83f2c43360723ecca2|EraCultivation_Runtime.js:5bd9512ab59721fe7b2ce4f84c6af4f3c52375514db8bab552886b4a207bc129|IntelEvents.js:d208d9f02be49b17373093bc02609b36739ce9556e8cc0763f6e7c55cafe61e6|MVU_Skill_Runtime.js:6b6cd561308ca0466ac3830e5ec88fb957920fd971582d37d0f551464ee51ee1|MVU_Schema_Runtime.js:30c847752adb01f54c50d3bba510b35a5ec52b0f1082aa98992d7667340a26c2|MVU_Competition_Runtime.js:19b01728fafb9359d7e6dc713d3dca2d96a29474fef1b66531b78ce7507376fc|MVU_Runtime_View.js:18dd5fd1ca7d152a430e06e064c24589317d7b6b599c061652c15f92329c5ea7 */
 ;
 /* source: LWCS_Location_Path.js */
 /* LWCS 地点路径：存档地点树的共用解析（交易模块、桥接、座舱共用） */
@@ -7639,7 +7639,7 @@ function 标记生成领域技_V1(技能 = {}, 品质 = '', 魂环位 = 1, 来�
   if (!档 || 环 < (档 === 'A' ? 8 : 6)) return false;
   const 效果 = (Array.isArray(技能._效果数组) ? 技能._效果数组 : []).filter(效果项 => String(效果项?.目标 || '').trim() !== '自身');
   if (!效果.length || !效果.every(效果项 => /群体|全场/.test(String(效果项?.目标 || '')) && Number(效果项?.持续回合) >= 2)) return false;
-  const 抽样 = hashBattleSeedValue(JSON.stringify([技能.魂技名 || '', 技能._效果数组])) / 4294967296;
+  const 抽样 = hashBattleSeedValue(JSON.stringify([技能.魂技名 || '', 去掉只记的驱动_V1(技能._效果数组)])) / 4294967296;
   if (!(抽样 < Number(领域生成概率_V1?.[档] ?? 0))) return false;
   const 落点 = 效果.map(效果项 => String(效果项?.目标 || '').trim());
   技能.领域 = {
@@ -11073,7 +11073,8 @@ function 机制抹消支持原型_V1(原型 = '') {
 var SKILL_PROTOTYPE_REGISTRY_V1 = Object.freeze(
   Object.fromEntries(
     SKILL_PROTOTYPE_DEFINITION_LIST_V1.map(([原型, 类别, 默认方向, 允许字段, 必填字段, 描述, 审计分类]) => {
-      const 原始字段列表 = [...SKILL_PROTOTYPE_COMMON_FIELDS_V1, ...允许字段];
+      // 驱动属性不是可选项（用户 2026-12-26、12-30「角色库所有技能都需要驱动属性」）：除伤害结算外都允许写。哪些按自己强弱缩放见 驱动随自身缩放_V1。
+      const 原始字段列表 = [...SKILL_PROTOTYPE_COMMON_FIELDS_V1, ...允许字段, ...(原型 === '伤害结算' ? [] : ['驱动属性', '影响方向'].filter(项 => !允许字段.includes(项)))];
       const 字段列表 = 技能原型允许延迟回合_V1(原型) && !原始字段列表.includes('延迟回合')
         ? [...原始字段列表, '延迟回合']
         : 原始字段列表;
@@ -11102,10 +11103,35 @@ var SKILL_PROTOTYPE_REGISTRY_V1 = Object.freeze(
   ),
 );
 
+// 定义表里原来就写着这两个字段的原型：没写时按默认补，数值按施放者自己的强弱缩放（12-30 前只有它们能写）。
+var 驱动按默认补原型集合_V1 = new Set(SKILL_PROTOTYPE_DEFINITION_LIST_V1.filter(项 => Array.isArray(项[3]) && 项[3].includes('驱动属性') && 项[3].includes('影响方向')).map(项 => 项[0]));
+// 这条效果的数值跟不跟施放者自己的强弱走：目标自身、固定点数、写了对应等级、召唤 / 规则防御 / 反伤这些只记着驱动属性，数值照写的（BattlePreview fillDriveEffects 开战时打记号）。
+function 驱动随自身缩放_V1(效果 = {}) {
+  return 技能原型需要默认驱动判定_V1(String(效果?.原型 || '').trim(), 效果);
+}
+// 出成品时把只记不缩放的那几类没写的补上（生成收尾 ensureSkillStructGenerated、解析 规范化技能结构Schema_V1）。副作用、抹消对象不算效果。
+function 补齐只记驱动_V1(值, 深度 = 0) {
+  if (!值 || typeof 值 !== 'object' || 深度 > 12) return 值;
+  if (Array.isArray(值)) { 值.forEach(项 => 补齐只记驱动_V1(项, 深度 + 1)); return 值; }
+  const 原型名 = String(值.原型 || '').trim();
+  if (原型名 && 原型名 !== '伤害结算' && SKILL_PROTOTYPE_REGISTRY_V1[原型名] && !技能原型需要默认驱动判定_V1(原型名, 值)) {
+    if (!String(值.驱动属性 || '').trim()) 值.驱动属性 = 选择技能原型默认驱动属性_V1(原型名, 值) || '魂力上限';
+    if (!String(值.影响方向 || '').trim()) 值.影响方向 = 选择技能原型默认影响方向_V1(原型名, 值, '效果强度');
+  }
+  Object.entries(值).forEach(([键, 子]) => { if (键 !== '副作用列表' && 键 !== '抹消对象' && 键 !== '条件' && 键 !== '触发限制') 补齐只记驱动_V1(子, 深度 + 1); });
+  return 值;
+}
+function 去掉只记的驱动_V1(值) {
+  if (Array.isArray(值)) return 值.map(去掉只记的驱动_V1);
+  if (!值 || typeof 值 !== 'object') return 值;
+  const 去掉 = !!String(值.原型 || '').trim() && !驱动随自身缩放_V1(值);
+  return Object.fromEntries(Object.entries(值).filter(([键]) => !(去掉 && (键 === '驱动属性' || 键 === '影响方向'))).map(([键, 子]) => [键, 去掉只记的驱动_V1(子)]));
+}
 function 技能原型支持驱动判定字段_V1(原型 = '', 字段 = {}) {
   const 原型名 = String(原型 || '').trim();
+  if (原型名 !== '结算修正') return 驱动按默认补原型集合_V1.has(原型名);
   if (原型名 === '结算修正') {
-    const 支持字段 = 读取结算修正支持字段_V1(字段?.结算);
+    const 支持字段 = 结算修正支持字段矩阵_V1[String(字段?.结算 || '').trim()] || null;
     return !!支持字段 && 支持字段.includes('驱动属性') && 支持字段.includes('影响方向');
   }
   const 定义 = SKILL_PROTOTYPE_REGISTRY_V1[原型名];
@@ -11157,24 +11183,22 @@ function 技能原型需要默认驱动判定_V1(原型 = '', 字段 = {}) {
 function 应用技能原型目标驱动契约_V1(原型 = '', 字段 = {}) {
   if (!字段 || typeof 字段 !== 'object') return;
   const 原型名 = String(原型 || '').trim();
-  if (原型名 === '伤害结算' || !技能原型支持驱动判定字段_V1(原型名, 字段)) {
+  if (原型名 === '伤害结算') {
     delete 字段.驱动属性;
     delete 字段.影响方向;
     return;
   }
-  if (!['机制授予', '时光回溯', '位移执行', '复制执行'].includes(原型名) && String(字段.目标 || '').trim() === '自身') {
-    delete 字段.驱动属性;
-    delete 字段.影响方向;
-    return;
-  }
-  if (!技能原型需要默认驱动判定_V1(原型名, 字段)) {
-    delete 字段.驱动属性;
-    delete 字段.影响方向;
-    return;
-  }
+  // 写「无」不算数：驱动属性必须有（用户 2026-12-26），按默认补。
   if (String(字段.驱动属性 ?? '').trim() === '无') {
     delete 字段.驱动属性;
     delete 字段.影响方向;
+  }
+  // 只记不缩放的那几类：写了的照留；没写的这里不补（生成途中目标、状态还没定型，补早了后面不会重挑），出成品时由 补齐只记驱动_V1 统一补。
+  if (!技能原型需要默认驱动判定_V1(原型名, 字段)) {
+    if (自动生成进行中_V1 > 0) { // 生成途中照旧去掉：模板先写的默认值，后面目标改成给队友时要重挑
+      delete 字段.驱动属性;
+      delete 字段.影响方向;
+    }
     return;
   }
   if (!String(字段.驱动属性 || '').trim()) 字段.驱动属性 = 选择技能原型默认驱动属性_V1(原型名, 字段);
@@ -11294,6 +11318,7 @@ if (typeof globalThis !== 'undefined') {
     换算持续伤害每回合比例_V1,
     换算持续恢复每回合比例_V1,
     读取持续状态显示数值_V1,
+    驱动随自身缩放_V1,
     按施放等级转译_V1,
     读取技能百分比百分点_V1,
     读取技能比例值_V1,
@@ -16161,12 +16186,6 @@ function 状态施加是布尔无数值类_V1(状态 = '') {
     !状态施加允许数值字段_V1(状态);
 }
 
-function 状态施加应清理驱动字段_V1(状态 = '', 目标 = '') {
-  const 分类 = 读取状态施加分类_V1(状态);
-  return ['硬控封禁类', '防御布尔类', '增益类'].includes(分类) &&
-    ['自身', '召唤物', '分身'].includes(String(目标 || '').trim());
-}
-
 function 状态施加是否负面语义_V1(状态 = '') {
   const 分类 = 读取状态施加分类_V1(状态);
   return ['持续伤害类', '硬控封禁类', '削弱标记类'].includes(分类) || String(状态 || '').trim() === '资源燃烧';
@@ -17298,10 +17317,6 @@ function 补足机制模板原型数值_V1(原型 = '', 字段 = {}, source = {}
       delete 字段.保存上限;
       delete 字段.可用次数;
     }
-    if (!/属性|全部/.test(String(字段.复制类型 || ''))) {
-      delete 字段.驱动属性;
-      delete 字段.影响方向;
-    }
     if (字段.保留时长tick !== undefined) {
       const 保留时长tick = Math.max(0, Math.floor(Number(字段.保留时长tick || 0)));
       if (保留时长tick > 0) 字段.保留时长tick = 保留时长tick;
@@ -17551,10 +17566,6 @@ function 清理执行效果原型语义_V1(原型 = '', 字段 = {}, 上下文 =
       次数: Math.max(1, Math.round(Number(字段.触发限制.次数 || 1))),
     };
   }
-  if (原型 === '规则防御') {
-    delete 字段.驱动属性;
-    delete 字段.影响方向;
-  }
   if (原型 === '判定修正') {
     清理判定修正打断效果_V1(字段);
   }
@@ -17674,10 +17685,7 @@ function 清理执行效果原型语义_V1(原型 = '', 字段 = {}, 上下文 =
       if (!String(字段.驱动属性 || '').trim()) 字段.驱动属性 = '魂力上限';
       if (!String(字段.影响方向 || '').trim()) 字段.影响方向 = '效果强度';
     } else {
-      if (String(字段.影响方向 || '').trim() === '成功率' && !技能原型值需要默认驱动判定_V1(原型, 字段)) {
-        delete 字段.驱动属性;
-        delete 字段.影响方向;
-      }
+      if (String(字段.影响方向 || '').trim() === '成功率' && !技能原型值需要默认驱动判定_V1(原型, 字段)) 字段.影响方向 = '效果强度';
     }
     return;
   }
@@ -17897,10 +17905,6 @@ function 清理执行效果原型语义_V1(原型 = '', 字段 = {}, 上下文 =
   if (字段.副数值 !== undefined) 字段.副数值 = 格式化状态施加比例字段_V1(字段.副数值, 读取状态施加默认副数值_V1(正式状态名));
   if (字段.数值 !== undefined) 字段.数值 = 限制状态施加比例字段_V1(正式状态名, '数值', 字段.数值);
   if (字段.副数值 !== undefined) 字段.副数值 = 限制状态施加比例字段_V1(正式状态名, '副数值', 字段.副数值);
-  if (状态施加应清理驱动字段_V1(正式状态名, 目标)) {
-    delete 字段.驱动属性;
-    delete 字段.影响方向;
-  }
   if (!状态施加允许触发限制_V1(正式状态名, 目标)) delete 字段.触发限制;
   delete 字段.概率;
 }
@@ -18120,10 +18124,6 @@ function 收口原型效果条目_V1(value = {}, fallbackTargetKind = '单体', 
   if (原型字段.结算倍率 !== undefined) 原型字段.结算倍率 = 规范化执行效果数值_V1(原型字段.结算倍率);
   if (原型字段.防御穿透 !== undefined) 原型字段.防御穿透 = Math.max(0, Math.min(100, Math.round(Number(原型字段.防御穿透) || 0)));
   if (!['独立生效', '跟随主原型'].includes(String(原型字段.生效方式 || '').trim())) 原型字段.生效方式 = '独立生效';
-  if (原型字段.生效方式 === '跟随主原型' && String(原型字段.目标 || '').trim() === '自身') {
-      delete 原型字段.驱动属性;
-      delete 原型字段.影响方向;
-    }
   if (原型字段.匹配原型 === '无') delete 原型字段.匹配原型;
   if (原型 === '状态移除') {
     const 匹配原型 = String(原型字段.匹配原型 || '').trim();
@@ -18365,7 +18365,6 @@ function 断言技能执行效果原型契约_V1(effectArray = [], path = '_效�
     if (是顶层路径 && ['状态转移', '状态交换'].includes(原型) && String(effect.目标 || '').trim() !== '单体') throw new Error(`技能执行结构错误:${path}[${index}]${原型}顶层目标只允许单体`);
     if (是顶层路径 && 原型 === '状态移除' && !['自身', '单体', '群体'].includes(String(effect.目标 || '').trim())) throw new Error(`技能执行结构错误:${path}[${index}]状态移除顶层目标只允许自身/单体/群体`);
     if (是顶层路径 && 原型 === '规则防御' && !['自身', '单体', '群体'].includes(String(effect.目标 || '').trim())) throw new Error(`技能执行结构错误:${path}[${index}]规则防御顶层目标只允许自身/单体/群体`);
-    if (原型 === '规则防御' && (effect.驱动属性 !== undefined || effect.影响方向 !== undefined)) throw new Error(`技能执行结构错误:${path}[${index}]${原型}不允许驱动属性或影响方向`);
     if (原型 === '结算修正' && ['伤害分摊', '消耗分摊'].includes(String(effect.结算 || '').trim()) && !['单体', '群体'].includes(String(effect.目标 || '').trim())) throw new Error(`技能执行结构错误:${path}[${index}]${String(effect.结算 || '').trim()}目标只允许单体/群体`);
     if (原型 === '修炼增益' && !['自身', '单体', '群体', '全场'].includes(String(effect.目标 || '').trim())) throw new Error(`技能执行结构错误:${path}[${index}]修炼增益目标只允许自身/单体/群体/全场`);
     if (原型 === '魂骨年限提升') {
@@ -18457,8 +18456,6 @@ function 断言技能执行效果原型契约_V1(effectArray = [], path = '_效�
         if (effect[字段名] !== undefined && !['复制技能', '复制全部'].includes(String(复制类型)))
           throw new Error(`技能执行结构错误:${path}[${index}]复制${字段名}只允许复制技能或复制全部使用`);
       });
-      if (!/属性|全部/.test(String(复制类型)) && (effect.驱动属性 !== undefined || effect.影响方向 !== undefined))
-        throw new Error(`技能执行结构错误:${path}[${index}]复制技能不允许驱动属性或影响方向`);
     }
     if (原型 === '规则防御' && !['免伤', '免死', '反射'].includes(String(effect.规则 || '').trim())) throw new Error(`技能执行结构错误:${path}[${index}]规则防御规则只允许免伤/免死/反射`);
     if (原型 === '规则防御' && effect.持续回合 !== undefined) {
@@ -18509,7 +18506,6 @@ function 断言技能执行效果原型契约_V1(effectArray = [], path = '_效�
       if (!读取时光回溯影响方向选项_V1(effect).includes(String(effect.影响方向 || '').trim())) throw new Error(`技能执行结构错误:${path}[${index}]时光回溯影响方向不适用于当前发动方式`);
     }
     if (原型 !== '伤害结算' && 技能原型支持驱动判定字段_V1(原型)) {
-      if (!['机制授予', '时光回溯', '位移执行', '复制执行'].includes(原型) && String(effect.目标 || '').trim() === '自身' && (effect.驱动属性 !== undefined || effect.影响方向 !== undefined)) throw new Error(`技能执行结构错误:${path}[${index}]自身目标不允许驱动属性或影响方向`);
       if (技能原型需要默认驱动判定_V1(原型, effect) && (!String(effect.驱动属性 || '').trim() || !String(effect.影响方向 || '').trim())) throw new Error(`技能执行结构错误:${path}[${index}]目标驱动效果必须提供驱动属性和影响方向`);
     }
     if (原型 === '伤害结算' && effect.触发限制 !== undefined) throw new Error(`技能执行结构错误:${path}[${index}]伤害结算不允许触发限制`);
@@ -18746,11 +18742,6 @@ function 断言技能执行效果原型契约_V1(effectArray = [], path = '_效�
       if (状态 === '魂力枯竭' && !(数值 > 0)) throw new Error(`技能执行结构错误:${path}[${index}]魂力枯竭数值必须为正`);
       if (状态 === '护盾' && !(数值 > 0)) throw new Error(`技能执行结构错误:${path}[${index}]护盾数值必须为正`);
       if (['禁疗', '治疗反转', '防御剥夺', '精神抗性剥夺'].includes(状态) && !(数值 > 0)) throw new Error(`技能执行结构错误:${path}[${index}]${状态}数值必须为正`);
-      if (状态施加应清理驱动字段_V1(状态, effect.目标)) {
-        ['驱动属性', '影响方向'].forEach(字段名 => {
-          if (effect[字段名] !== undefined) throw new Error(`技能执行结构错误:${path}[${index}]${状态}不应携带${字段名}`);
-        });
-      }
       if (effect.概率 !== undefined) throw new Error(`技能执行结构错误:${path}[${index}]状态施加不允许概率`);
       if (effect.资源 !== undefined && (typeof effect.资源 !== 'string' || !技能正式资源选项_V1.includes(effect.资源.trim()))) {
         throw new Error(`技能执行结构错误:${path}[${index}]状态施加资源无效`);
@@ -21497,7 +21488,7 @@ function 计算同母态风险条件程序_V1(技能, 风险组, 阶段声明组
       const 净化 = 是移除 && Number(效果.持续回合) > 0, 移除 = 是移除 && !净化 ? 选择 : '';
       if (是移除 && (效果.目标 !== '自身' ||
         String(效果.触发方式 || '立即触发') !== '立即触发' || Number(效果.延迟回合 || 0) > 0 ||
-        ['匹配原型', '资源', '数值方向', '驱动属性', '影响方向', '对应等级', '触发概率', '成功率'].some(字段 => 效果[字段] !== undefined) ||
+        ['匹配原型', '资源', '数值方向', '对应等级', '触发概率', '成功率'].some(字段 => 效果[字段] !== undefined) ||
         (净化 ? !['任意负面', 风险组[0].声明[0].条目.副作用状态].includes(选择) || [关联, '无视异常'].includes(选择) ||
           !Number.isInteger(效果.持续回合) || 效果.持续回合 > 10 :
           ![关联, '无视异常'].includes(移除) || ['持续回合', '数量'].some(字段 => 效果[字段] !== undefined)))) return null;
@@ -22889,7 +22880,7 @@ function 读取技能结构独立随机数_V1(技能 = {}, 上下文 = {}, 盐 =
     Number(上下文?.候选序号 || 0),
     String(技能?.魂技名 || 技能?.名称 || ''),
     技能?.消耗 || {},
-    技能?._效果数组 || [],
+    去掉只记的驱动_V1(技能?._效果数组 || []),
   ]);
   let 哈希 = 2166136261;
   for (let 索引 = 0; 索引 < 种子文本.length; 索引 += 1) {
@@ -25822,6 +25813,7 @@ function 技能原型字段值是数值修正_V1(value) {
   return /^[-+]?\d+(?:\.\d+)?%?$/.test(String(value ?? '').trim());
 }
 
+var 结算修正允许字段缓存_V1 = new Map();
 var 结算修正支持字段矩阵_V1 = Object.freeze({
   造成伤害: Object.freeze(['目标', '原型', '生效方式', '条件分支', '结算', '数值', '持续回合', '限定元素', '限定来源', '驱动属性', '影响方向']),
   受到伤害: Object.freeze(['目标', '原型', '生效方式', '条件分支', '结算', '数值', '持续回合', '限定元素', '限定攻击类型', '限定来源', '驱动属性', '影响方向']),
@@ -25845,7 +25837,11 @@ var 结算修正支持字段矩阵_V1 = Object.freeze({
 });
 
 function 读取结算修正支持字段_V1(结算 = '') {
-  return 结算修正支持字段矩阵_V1[String(结算 || '').trim()] || null;
+  // 驱动属性、影响方向每一种都允许写（12-30）；矩阵里原来就有的才按默认补、按自己强弱缩放。
+  const 名 = String(结算 || '').trim(), 原表 = 结算修正支持字段矩阵_V1[名];
+  if (!原表) return null;
+  if (!结算修正允许字段缓存_V1.has(名)) 结算修正允许字段缓存_V1.set(名, Object.freeze([...new Set([...原表, '驱动属性', '影响方向'])]));
+  return 结算修正允许字段缓存_V1.get(名);
 }
 
 function 技能条件分支包含释放后条件_V1(effect = {}) {
@@ -26515,7 +26511,8 @@ function 转译技能结构附加语义_V1(效果 = {}, 深度 = 0) {
   // 驱动属性 × 影响方向（11-15 战斗侧已生效）：写进描述，例如「按魂力上限强弱影响效果强度」。
   // 软控和减益写着魂力上限的，强度比的是双方精神力（Z62-2，BattlePreview controlDriveKey），描述照实写。
   const 显示驱动 = 驱动属性 === '魂力上限' && 对敌软控减益_V1(效果) ? '精神力上限' : 驱动属性;
-  if (驱动属性 && 驱动属性 !== '无' && 影响方向) 片段.push(`按${显示驱动}强弱影响${影响方向}`);
+  // 只记不缩放的（目标自身、固定点数这些）不写进说明，免得读成会随强弱变。
+  if (驱动属性 && 驱动属性 !== '无' && 影响方向 && 驱动随自身缩放_V1(效果)) 片段.push(`按${显示驱动}强弱影响${影响方向}`);
   // 护盾的限定来源（单位来源或环境来源）：只挡这类攻击者。
   const 护盾限定来源 = 原型 === '护盾变化' ? 格式化技能结构转译字段_V1(效果?.限定来源, '') : '';
   if (护盾限定来源) 片段.push(`只挡来自${护盾限定来源}的攻击`);
@@ -32496,7 +32493,12 @@ function 构建副作用条目_V1(副作用类型 = '', context = {}) {
   return 副作用映射[类型文本] ? normalizeSkillSideEffectEntry(副作用映射[类型文本]) : null;
 }
 
-function 直接自动生成技能结构_V1(skill = {}, context = {}) {
+var 自动生成进行中_V1 = 0;
+function 直接自动生成技能结构_V1(...参数) {
+  自动生成进行中_V1 += 1;
+  try { return 直接自动生成技能结构核心_V1(...参数); } finally { 自动生成进行中_V1 -= 1; }
+}
+function 直接自动生成技能结构核心_V1(skill = {}, context = {}) {
   if (!skill || typeof skill !== 'object') return false;
   const 直接生成开始毫秒 = 读取性能计时毫秒_V1();
   const 主机制队列快照 = [...v9_3_最近主机制队列_V1];
@@ -33116,6 +33118,7 @@ function ensureSkillStructGenerated(skill, context = {}) {
     return ensureSkillStructGeneratedCore_V1(skill, context);
   } finally {
     try { 规范化魂技成长消耗_V1(skill, 成长上下文); } catch (错误) { /* 换算失败时保持绝对值消耗，不影响读档 */ }
+    补齐只记驱动_V1(skill?._效果数组);
   }
 }
 
@@ -33124,7 +33127,7 @@ function 技能消耗是成长写法_V1(消耗) {
 }
 // 读档修越界时的随机数按招的内容定（12-30）：同一份档读几次都修成一样。
 function 读档修正随机种子_V1(技能 = {}, 魂环位 = 1) {
-  return JSON.stringify([魂环位, 技能?.消耗 ?? null, 技能?.前摇 ?? null, 技能?._效果数组 ?? null]);
+  return JSON.stringify([魂环位, 技能?.消耗 ?? null, 技能?.前摇 ?? null, 去掉只记的驱动_V1(技能?._效果数组 ?? null)]);
 }
 // 带计价版本戳的招，按原样估一次价：在 [最低有效COST, 门禁]（含容差）里就不用修（12-30「读档不改招」）。
 function 技能原样在预算区间内_V1(技能 = {}, 上下文 = {}) {
@@ -42313,10 +42316,12 @@ function 规范化技能结构Schema_V1(skill) {
     if (String(skill.承载方式 || '').trim() !== '造物承载' && !是造物承载效果数组_V1(skill._效果数组)) delete skill.产物描述;
     // v3 阶段 7：旧档迁移——_效果数组 内 状态:'沉默' 自动转为 '封技'（沉默与封技语义重合，统一）
     迁移沉默到封技_V1(skill._效果数组);
-    return 收口技能执行结构_V1(skill, {
+    收口技能执行结构_V1(skill, {
       目标: '单体',
       passiveMode: String(skill.承载方式 || '').trim() === '被动',
     });
+    补齐只记驱动_V1(skill._效果数组);
+    return skill;
 
 }
 

@@ -1,6 +1,6 @@
 /* 此文件由 Build_Runtime_Bundles.cjs 生成，禁止直接编辑。 */
 ;
-/* sources-sha256: LWCS_Location_Path.js:d483d4dfbbe0ae338fc379acba9fb7b6a2cdeedb16573650dd58930ab08dd205|LWCS_Message_Semantics.js:e5f1994102ba6f4952bcb26b7738625c71017973f2394702fc741fcb512c074a|LWCS_Host_Compatibility.js:79f8a996a913b1ebd6f50fdbd3e11653e67142c69ddfda4e46f8ac55b7e8a608|LWCS_TT_AutoUpdate_Debug.js:eac053d8254946452ab7dd84782ebd3ef6051da9fdd2cbcff5318e5d22f8847e|LWCS_Database_Adapter.js:bd356163d184e6a6190653498cdc4e7f869cc218300cda0b611dfd26ec3c572a|mvu_logic_bridge.js:c1da7790f045d52aefffe9edf17cd7db322bcbd3bc85ac9784a48eec6279c44a|cockpit/designer-model.js:09c05123dece0cb7693eb567a26e8f0355e684bee918995e2fc989c78e80f112|cockpit/locations.js:643eb8e5b8825c411b5467585e53e126be2f27cd4bf7ce247fe292a085a1ccf7|cockpit/cockpit.js:3918de44bc55238469a281fd0110d658159a97e0dc087f0e5f13c614b414d141|cockpit/pages-role.js:27bf5ed939a8ef0de80a10bb5a6c2114c41cd6f6ce0d8344d37fbfec3b95a0eb|cockpit/designer-sim.js:17f7d4c4048c846074f0ef7c06050b2addd43616466175bd38c370bc00c8dde4|cockpit/designer-ui.js:3186f2fe7ee869fba3ae8c23982d2557a0128152974a1f2763b82690b6be954b|cockpit/pages-ability.js:0e2f7742875eccd30fc2e63ced7c66c61a7efc26947ab7fbcb8f5c5cb2f67630|cockpit/pages-supplies.js:4a0c021d1c0b4e4038dafb49ce66259c6d7230e0ba28cadbb23f833d01b7dfd5|cockpit/pages-map.js:af5f7b677e110ae261456d28dada635e23967a18104ea09ee189bc2961ba44d0|cockpit/pages-world.js:14f0089a4d639c1aa625e70295bd5fba84299910f5f7cfe26747547d47adac82|cockpit/pages-terminal.js:8aabecf5ea039b0619e36c13bbb6f2b7b2053e8d730c69cf90b8ff1f6adb6af1|TradeUI_Module.js:c0421946e544aa53bc6035e4787ae28e391fa0281d47dd971eb0fb8a879ede74|ProfessionUI_Module.js:ba25aa1b65bb9da7020e3730ee57b7ecb92d06cdad338293cb5cb43ccb541afa|CompetitionPrivilegeUI_Module.js:8f21922d81f3b5b5de09a7e109ed8ad2978495b3910d5a2fb57274736174eca2|BattlePreview_Module.js:aa630e6a34533d514e8d05aa7cc73a673a0ef28b68ea14742fc21750f85468c8|BehaviorDecisionPipeline_Module.js:c5bf45e392869a6ab1e0f7c46d9b3277f1517f3e7f090e7fdd8f58a360cb47f7|BattleDecision_Module.js:6da924f931f5859da769dccd637448ef2878c51635672e21aae9e9e05229a4d9|BattleRuntime_Module.js:825e724f46d76fdd1da0e710c89509ee9eb3faa2d4ece9a0fb8c6d6854505e22|BattleReport_Module.js:ab09154891947746969cf2dc74aa6de1a49a51cd6072342c60215dcb406600d3|BattleUI_Module.js:6d0cf767e14cc08a9177510eeee186fb053a7655fff5d06eaac145b736e5b889|Database_Module.js:8d26f2b0aa9d71f29415d5e2b75dce414eeadb9918d10e36db49d54d6829f60f */
+/* sources-sha256: LWCS_Location_Path.js:d483d4dfbbe0ae338fc379acba9fb7b6a2cdeedb16573650dd58930ab08dd205|LWCS_Message_Semantics.js:e5f1994102ba6f4952bcb26b7738625c71017973f2394702fc741fcb512c074a|LWCS_Host_Compatibility.js:79f8a996a913b1ebd6f50fdbd3e11653e67142c69ddfda4e46f8ac55b7e8a608|LWCS_TT_AutoUpdate_Debug.js:eac053d8254946452ab7dd84782ebd3ef6051da9fdd2cbcff5318e5d22f8847e|LWCS_Database_Adapter.js:bd356163d184e6a6190653498cdc4e7f869cc218300cda0b611dfd26ec3c572a|mvu_logic_bridge.js:c1da7790f045d52aefffe9edf17cd7db322bcbd3bc85ac9784a48eec6279c44a|cockpit/designer-model.js:09c05123dece0cb7693eb567a26e8f0355e684bee918995e2fc989c78e80f112|cockpit/locations.js:643eb8e5b8825c411b5467585e53e126be2f27cd4bf7ce247fe292a085a1ccf7|cockpit/cockpit.js:3918de44bc55238469a281fd0110d658159a97e0dc087f0e5f13c614b414d141|cockpit/pages-role.js:27bf5ed939a8ef0de80a10bb5a6c2114c41cd6f6ce0d8344d37fbfec3b95a0eb|cockpit/designer-sim.js:17f7d4c4048c846074f0ef7c06050b2addd43616466175bd38c370bc00c8dde4|cockpit/designer-ui.js:3186f2fe7ee869fba3ae8c23982d2557a0128152974a1f2763b82690b6be954b|cockpit/pages-ability.js:0e2f7742875eccd30fc2e63ced7c66c61a7efc26947ab7fbcb8f5c5cb2f67630|cockpit/pages-supplies.js:4a0c021d1c0b4e4038dafb49ce66259c6d7230e0ba28cadbb23f833d01b7dfd5|cockpit/pages-map.js:af5f7b677e110ae261456d28dada635e23967a18104ea09ee189bc2961ba44d0|cockpit/pages-world.js:14f0089a4d639c1aa625e70295bd5fba84299910f5f7cfe26747547d47adac82|cockpit/pages-terminal.js:8aabecf5ea039b0619e36c13bbb6f2b7b2053e8d730c69cf90b8ff1f6adb6af1|TradeUI_Module.js:c0421946e544aa53bc6035e4787ae28e391fa0281d47dd971eb0fb8a879ede74|ProfessionUI_Module.js:ba25aa1b65bb9da7020e3730ee57b7ecb92d06cdad338293cb5cb43ccb541afa|CompetitionPrivilegeUI_Module.js:8f21922d81f3b5b5de09a7e109ed8ad2978495b3910d5a2fb57274736174eca2|BattlePreview_Module.js:8c749aa4105d24448501c9b8f835f2cfbc636c8c411f13e27b04ca6f4f2b3411|BehaviorDecisionPipeline_Module.js:c5bf45e392869a6ab1e0f7c46d9b3277f1517f3e7f090e7fdd8f58a360cb47f7|BattleDecision_Module.js:9b50ec5882dd175a71eb4e4e6add2117ef609e2f9a35afe1f95922122e65d2f3|BattleRuntime_Module.js:7adf6003120f93a9d3fcb860f65b1e19f015383e53c78e2c50815ed2ecf97b32|BattleReport_Module.js:ab09154891947746969cf2dc74aa6de1a49a51cd6072342c60215dcb406600d3|BattleUI_Module.js:6d0cf767e14cc08a9177510eeee186fb053a7655fff5d06eaac145b736e5b889|Database_Module.js:8d26f2b0aa9d71f29415d5e2b75dce414eeadb9918d10e36db49d54d6829f60f */
 ;
 /* source: LWCS_Location_Path.js */
 /* LWCS 地点路径：存档地点树的共用解析（交易模块、桥接、座舱共用） */
@@ -75046,10 +75046,91 @@ function conditionSubject(condition = {}, actor = {}, target = {}, context = {})
     if (!key || !actor || typeof actor !== 'object') return null;
     // 魂导器的效果（MVU 换算魂导器效果_V1 记 __魂导器等级）：施法方属性取这一级的标准值，对自己的效果比的也是这一级。
     const toolLevel = Number(effect?.__魂导器等级) > 0 ? Number(effect.__魂导器等级) : 0;
+    if (!selfOnly && driveOwnShareOff(effect)) return null; // DRV：补填的、别人做的食物不按这个人自己的强弱缩放
     const own = toolLevel ? driveLevelValue({ 属性: { 等级: toolLevel } }, key) : driveAttributeValue(actor, key);
     const opposed = !selfOnly && target && typeof target === 'object' && unitId(target) !== unitId(actor) && effectPolarity(effect) <= 0;
     const other = opposed ? driveAttributeValue(target, key) : toolLevel ? own : driveLevelValue(actor, key);
     return own > 0 && other > 0 ? own / other : null;
+  }
+  // DRV（用户 12-26「驱动属性必须要有，这不是可选项。七宝九宝这类的可以设计成影响消耗，不影响效果。其他增益类是影响效果，不影响消耗。注意生成的食物也得带这个影响」）：
+  // 给别人的正向效果，受益人等级更高时按 √（施法者那一级标准值 ÷ 受益人那一级）折，不设下限；同级、往下给 = 1。食物按做的人比（__制作者等级），魂导器另有自己的等级口径，不管。
+  const DRIVE_FILL_PROTOTYPES = new Set(['属性修正', '资源变化', '护盾变化', '判定修正', '结算修正', '状态施加']);
+  const driveOwnShareOff = effect => effect?.__驱动补填 === true;
+  // 造物编号按配方内容算哈希：补填的驱动、制作者等级不是配方，算之前剔掉（不剔，做出来的和吃下去的对不上号，第二份认不出来）
+  const withoutDriveMarks = value => (Array.isArray(value) ? value.map(withoutDriveMarks) : !value || typeof value !== 'object' ? value
+    : Object.fromEntries(Object.entries(value).filter(([key]) => key !== '__驱动补填' && key !== '__制作者等级' && !(value.__驱动补填 === true && (key === '驱动属性' || key === '影响方向'))).map(([key, child]) => [key, withoutDriveMarks(child)])));
+  // 写死的点数（护盾 +150 这类）不随等级涨，本来就不会超模，不补（同生成器「绝对值默认无驱动」）
+  const driveFlatAmount = effect => { const raw = String(effect?.数值 ?? '').trim(); return /^[+-]?[0-9]+([.][0-9]+)?$/.test(raw) && Math.abs(Number(raw)) > 1; };
+  function driveBenefits(effect = {}) {
+    const prototype = String(effect?.原型 || '').trim();
+    if (prototype === '资源变化' || prototype === '护盾变化') return parseSignedValue(effect?.数值, 1) > 0;
+    return DRIVE_FILL_PROTOTYPES.has(prototype) && effectPolarity(effect) > 0;
+  }
+  function driveReach(effect = {}, actor = null, target = null) {
+    if (!actor || !target || Number(effect?.__魂导器等级) > 0 || !driveBenefits(effect)) return 1;
+    const made = Number(effect?.__制作者等级) || 0;
+    if (!made && unitId(target) === unitId(actor)) return 1;
+    const from = made || unitLevelOf(actor), to = unitLevelOf(target);
+    if (!(to > from) || typeof root.__LWCS_GET_BASE_STATS__ !== 'function') return 1;
+    const key = controlDriveKey(effect) || 'sp_max', a = Number(root.__LWCS_GET_BASE_STATS__(from)?.[key]) || 0, b = Number(root.__LWCS_GET_BASE_STATS__(to)?.[key]) || 0;
+    return a > 0 && b > a ? Math.sqrt(a / b) : 1;
+  }
+  // 各受益人折得不一样（混级群体）→ 要逐人结
+  function driveReachMixed(effect, actor, targets) {
+    if (!Array.isArray(targets) || targets.length < 2 || !effect?.影响方向 || driveDirections(effect).includes('消耗')) return false;
+    const first = driveReach(effect, actor, targets[0]);
+    return targets.some(target => Math.abs(driveReach(effect, actor, target) - first) > 1e-9);
+  }
+  // 影响方向 = 消耗：启动、维持花费 ÷ 同一个比（取最难够到的那个受益人）；已经乘过的（__跨级耗魂）不再乘
+  function crossCostSkill(actor = null, skill = null, targets = []) {
+    if (!actor || !skill || typeof skill !== 'object' || Number(skill.__跨级耗魂) > 0) return skill;
+    let reach = 1;
+    for (const effect of collectEffects(skill)) if (driveDirections(effect).includes('消耗')) for (const target of targets || []) reach = Math.min(reach, driveReach(effect, actor, target));
+    if (!(reach < 1)) return skill;
+    const next = { ...skill, 消耗: scaleSkillCosts(skill.消耗, 1 / reach), __跨级耗魂: 1 / reach };
+    ['魂力消耗', '精神力消耗', '体力消耗'].forEach(key => { if (Number.isFinite(Number(skill[key])) && skill[key] !== undefined) next[key] = Number(skill[key]) / reach; });
+    return next;
+  }
+  // 声明里另带一份算好的花费（resourceCosts），同乘
+  const crossCostValues = (costs, rate) => (!costs || typeof costs !== 'object' || !(rate > 1) ? costs : Object.fromEntries(Object.entries(costs).map(([key, amount]) => [key, typeof amount === 'number' ? amount * rate : scaleCostAmount(String(amount), rate)])));
+  const DRIVE_COST_SPIRITS = /琉璃塔/; // 七宝 / 九宝琉璃塔；别的特殊武魂要进来，等用户点名
+  function fillDriveEffects(effects, costly, eaten) {
+    (Array.isArray(effects) ? effects : []).forEach(effect => {
+      if (!effect || typeof effect !== 'object' || Object.isFrozen(effect)) return;
+      const toOthers = eaten || /单体|群体|全场|友|队/.test(String(effect.目标 || ''));
+      // 12-30 放开的那几类（目标自身、固定点数、写了对应等级、召唤 / 规则防御 / 反伤这些）：写了驱动属性也只记着，数值不按这个人自己的强弱缩放——不然 60 级以上精神力驱动的一下变 1.5 倍
+      if (effect.驱动属性 && !effect.__驱动补填 && effect.原型 && root.__LWCS_SKILL_COST_HELPERS_V1__?.驱动随自身缩放_V1?.(effect) === false) effect.__驱动补填 = true;
+      if (toOthers && !(Number(effect.__魂导器等级) > 0) && driveBenefits(effect) && !driveFlatAmount(effect)) {
+        const key = String(effect.驱动属性 || '').trim(), way = driveDirections(effect), want = costly ? '消耗' : '效果强度';
+        if (!key || key === '无' || !way.length) { effect.驱动属性 = '魂力上限'; effect.影响方向 = want; effect.__驱动补填 = true; }
+        else if (costly !== way.includes('消耗')) { effect.影响方向 = want; effect.__驱动补填 = true; }
+      }
+      (Array.isArray(effect.使用效果) ? [effect.使用效果] : []).forEach(list => fillDriveEffects(list, false, true));
+      (Array.isArray(effect.授予效果) ? [effect.授予效果] : []).forEach(list => fillDriveEffects(list, costly, eaten));
+      (Array.isArray(effect.条件分支) ? effect.条件分支 : []).forEach(branch => ['替换效果', '追加效果', '效果'].forEach(field => fillDriveEffects(branch?.[field], costly, eaten)));
+    });
+  }
+  // 一个人身上全部技能和背包食物补齐（开战时、每回合开头各走一遍；补过的不再动）
+  function fillMandatoryDrive(unit = {}) {
+    const visit = (value, costly, depth) => {
+      if (!value || typeof value !== 'object' || depth > 9) return;
+      if (Array.isArray(value)) { value.forEach(entry => visit(entry, costly, depth + 1)); return; }
+      const mine = costly || !!value.表象名称 && DRIVE_COST_SPIRITS.test(String(value.表象名称)); // 魂灵也有自己的表象名称，往下只加不减
+      if (Array.isArray(value._效果数组)) { fillDriveEffects(value._效果数组, mine, false); return; }
+      Object.entries(value).forEach(([key, child]) => { if (key !== '状态效果' && key !== '背包') visit(child, mine, depth + 1); });
+    };
+    Object.entries(unit || {}).forEach(([key, value]) => { if (/武魂|魂骨|自创|融合|血脉|技能|魂技/.test(key)) visit(value, false, 0); });
+    Object.values(unit?.背包 && typeof unit.背包 === 'object' ? unit.背包 : {}).forEach(item => { if (item?.制作者ID && Array.isArray(item.使用效果)) fillDriveEffects(item.使用效果, false, true); });
+    return unit;
+  }
+  // 食物做出来：每条效果记下做的人多少级
+  function stampMakerLevel(effects = [], maker = null) {
+    const level = unitLevelOf(maker || {}), list = cloneValue(effects) || [], mark = entries => (Array.isArray(entries) ? entries : []).forEach(effect => {
+      if (!effect || typeof effect !== 'object') return;
+      if (!(Number(effect.__制作者等级) > 0)) effect.__制作者等级 = level;
+      (Array.isArray(effect.条件分支) ? effect.条件分支 : []).forEach(branch => ['替换效果', '追加效果', '效果'].forEach(field => mark(branch?.[field])));
+    });
+    fillDriveEffects(list, false, true); mark(list); return list;
   }
   function driveFactor(ratio, low, high) {
     return ratio === null || !Number.isFinite(ratio) ? 1 : clamp(Math.sqrt(ratio), low, high);
@@ -75059,16 +75140,18 @@ function conditionSubject(condition = {}, actor = {}, target = {}, context = {})
   function driveScaledEffect(effect = {}, actor = null, targets = []) {
     const directions = driveDirections(effect);
     const strength = directions.includes('效果强度'), lasting = directions.includes('持续时间');
-    if (!strength && !lasting) return effect;
-    const list = (Array.isArray(targets) && targets.length ? targets : [actor]).filter(Boolean);
-    const factor = list.reduce((sum, target) => sum + driveFactor(driveRatio(actor, target, effect), 0.5, 1.5), 0) / Math.max(1, list.length);
+    const list = (Array.isArray(targets) && targets.length ? targets : [actor]).filter(Boolean), costly = directions.includes('消耗');
+    const reachOf = target => (costly ? 1 : driveReach(effect, actor, target)), across = !costly && directions.length > 0 && list.some(target => reachOf(target) < 1); // DRV
+    if (!strength && !lasting && !across) return effect;
+    // DRV：够不到的那个人只按施法者自己那一级缩（不再叠回血 / 护盾原来那支「比对方、至多折一半」），再乘跨级折扣
+    const factor = list.reduce((sum, target) => { const reach = reachOf(target); return sum + (reach < 1 ? driveFactor((strength || lasting) && !driveOwnShareOff(effect) && !(Number(effect?.__制作者等级) > 0) ? driveRatio(actor, null, effect, true) : null, 0.5, 1.5) * reach : driveFactor(driveRatio(actor, target, effect), 0.5, 1.5)); }, 0) / Math.max(1, list.length);
     if (Math.abs(factor - 1) <= 1e-9) return effect;
     // 性能（Z75）：推演对每一对单位都读，同一条效果同一个倍率只放大一次。
     let memo = driveScaledMemo.get(effect);
     if (!memo) driveScaledMemo.set(effect, memo = new Map());
     let scaled = memo.get(factor);
     if (scaled) return scaled;
-    scaled = strength ? scaleSkillEffectTree(effect, factor) : { ...effect };
+    scaled = strength || across ? scaleSkillEffectTree(effect, factor) : { ...effect };
     if (lasting && Number(effect?.持续回合) > 0) scaled = { ...scaled, 持续回合: Math.max(1, Math.round(Number(effect.持续回合) * factor)) };
     if (memo.size >= 256) memo.clear();
     memo.set(factor, scaled);
@@ -75090,6 +75173,7 @@ function conditionSubject(condition = {}, actor = {}, target = {}, context = {})
   function skillSelfDriveMultipliers(unit = {}, skill = {}) {
     let cost = 1, windup = 1, costSet = false, windupSet = false;
     selfDriveEffects(skill).forEach(([effect, directions]) => {
+      if (driveOwnShareOff(effect)) return;
       const factor = driveFactor(driveRatio(unit, null, effect, true), 0.67, 1.5);
       if (directions.includes('消耗') && !costSet) { cost = 1 / factor; costSet = true; }
       if (directions.includes('前摇') && !windupSet) { windup = 1 / factor; windupSet = true; }
@@ -75100,7 +75184,7 @@ function conditionSubject(condition = {}, actor = {}, target = {}, context = {})
   const abnormalResistanceOf = unit => stateEntries(unit, 'CONDITION').reduce((maximum, [, entry]) => Math.max(maximum, Math.min(1, Math.max(0, Number(entry?.战斗效果?.abnormal_resistance || 0)))), 0);
   function stateApplicationProbabilityMultiplier(unit = {}, effect = {}, actor = null) {
     const drive = driveDirections(effect).includes('成功率') && actor
-      ? Math.min(driveFactor(driveRatio(actor, unit, effect), 0.3, 1.3), 1 / Math.max(1e-9, normalizeEffectProbability(effect?.成功率 ?? effect?.触发概率, 1)))
+      ? Math.min(driveOwnShareOff(effect) ? 1 : driveFactor(driveRatio(actor, unit, effect), 0.3, 1.3), 1 / Math.max(1e-9, normalizeEffectProbability(effect?.成功率 ?? effect?.触发概率, 1)))
       : 1;
     if (String(effect?.原型 || '').trim() !== '状态施加') return drive;
     if (effectPolarity(effect) >= 0) return drive;
@@ -78700,6 +78784,7 @@ function conditionSubject(condition = {}, actor = {}, target = {}, context = {})
       return;
     }
     const prototype = String(effect?.原型 || '').trim();
+    if (driveReachMixed(effect, context.actor, targets)) { targets.forEach(target => applyEffect(effect, [target], overlay, ledger, context, depth)); return; } // DRV：混级群体逐人结
     validateEffect(effect);
     if (!effectSourceRestrictionAllows(effect, context?.environmentContext)) return;
     const effectContext = { ...context, depth, effectPath: [...context.effectPath, context.effectInstanceId] };
@@ -83576,7 +83661,7 @@ function conditionSubject(condition = {}, actor = {}, target = {}, context = {})
       (typeof product === 'string' || typeof product === 'number' ? product : '') ||
       skill?.产物名称 || skill?.魂技名 || skill?.name || fallbackName || product?.id || product?.物品ID || '').trim();
     const explicitId = String(product?.id || product?.物品ID || '').trim();
-    const describe = effect => ({ useEffects: effect.使用效果, sideEffects: effect.副作用列表 || [],
+    const describe = effect => ({ useEffects: withoutDriveMarks(effect.使用效果), sideEffects: effect.副作用列表 || [],
       type: effect.物品类型 || '物品', expiry: Number(effect.有效期tick || 0) });
     const products = (Array.isArray(skill?._效果数组) ? skill._效果数组 : [])
       .filter(effect => !String(effect?.原型 || '').trim() && Array.isArray(effect?.使用效果)).map(describe);
@@ -84065,7 +84150,7 @@ function conditionSubject(condition = {}, actor = {}, target = {}, context = {})
           name: String(existing.name || product.name).trim() || product.name,
           名称: String(existing.名称 || product.name).trim() || product.name,
           物品名: String(existing.物品名 || product.name).trim() || product.name,
-          制作者ID: actorId,
+          制作者ID: actorId, 制作者等级: unitLevelOf(context.actor),
           类型: String(existing.类型 || effect?.物品类型 || '物品').trim() || '物品',
           ...creationInventoryStock(existing, quantity, effect?.有效期tick, context.worldSnapshot?.当前世界tick ?? context.worldSnapshot?.当前tick ?? 0),
           有效期tick: Math.max(Number(existing.有效期tick || 0), Math.max(0, Number(effect?.有效期tick || 0))),
@@ -91418,7 +91503,7 @@ function conditionSubject(condition = {}, actor = {}, target = {}, context = {})
     pendingPassivePhases,
     materializePassiveEffects,
     skillMatchesLimitedElements,
-    applySkillSettlementModifiers,
+    applySkillSettlementModifiers, fillMandatoryDrive, stampMakerLevel, crossCostSkill, crossCostValues, driveReach, driveReachMixed,
     settlementModifierUnit,
     healingMultiplierForUnit,
     healInversionOf,
@@ -105543,7 +105628,7 @@ function conditionSubject(condition = {}, actor = {}, target = {}, context = {})
         ...preview.creationInventoryStock(existing, product.quantity, product.expiryTick, currentTick),
         ...(product.itemType ? { 类型: product.itemType } : {}),
         ...(product.expiryTick ? { 有效期tick: Math.max(Number(existing.有效期tick || 0), product.expiryTick) } : {}),
-        使用效果: cloneValue(product.useEffects),
+        使用效果: preview.unitId(unit) === String(product.creatorId || creation.creatorId || '').trim() ? preview.stampMakerLevel(product.useEffects, unit) : cloneValue(product.useEffects), // DRV
         副作用列表: cloneValue(product.sideEffects || []),
       };
     }
@@ -106257,6 +106342,14 @@ function conditionSubject(condition = {}, actor = {}, target = {}, context = {})
     const worldSnapshot = input?.worldSnapshot || {};
     let candidates = withCounterStaminaFactor(withoutTargetlessCandidates(enumerateCandidatesUnchecked(input),
       typeof input?.rejectionCollector === 'function' ? input.rejectionCollector : null), input?.actionOpportunity);
+    // DRV：影响消耗的招给更高级的人放要多花，列候选时就按多花的算；付不起的不列
+    if (Array.isArray(candidates)) { const caster = preview.findUnit(worldSnapshot, input?.actorId);
+      if (caster) candidates = candidates.flatMap(candidate => {
+        const declaration = candidate?.declaration; if (!declaration?.skill || typeof declaration.skill !== 'object' || String(declaration.actionKind || '').toUpperCase() !== 'RELEASE_SKILL' || !declaration.targetIds?.length) return [candidate];
+        const skill = preview.crossCostSkill(caster, declaration.skill, declaration.targetIds.map(id => preview.findUnit(worldSnapshot, id)).filter(Boolean)); if (skill === declaration.skill) return [candidate];
+        const cost = preview.readSkillCostStages(skill, { costActor: caster })?.启动 || {};
+        return Object.keys(cost).every(key => preview.resolveSkillResourceCost(caster, key, cost[key]) <= Number(preview.readResource(caster, key) || 0) + 1e-9) ? [{ ...candidate, ...(candidate.costs ? { costs: preview.crossCostValues(candidate.costs, skill.__跨级耗魂) } : {}), declaration: { ...declaration, skill, ...(declaration.resourceCosts ? { resourceCosts: preview.crossCostValues(declaration.resourceCosts, skill.__跨级耗魂) } : {}) } }] : [];
+      }); }
     // 环境限制（本地点规则：禁调魂力、不可动用武魂、展不开载具 / 召唤物……）：违反的不列。原先列候选不判，旧 AI 预演撞上就抛错整场中止，
     // 新链路不走预演会照选照出（12-10 实测）。没有本地点规则时这段不走；全部违反时（行动可行性 0 之类）保留原单子，总得有一手。
     if (Array.isArray(candidates) && preview.worldActionRestricted(worldSnapshot)) {
@@ -128574,7 +128667,7 @@ function conditionSubject(condition = {}, actor = {}, target = {}, context = {})
     });
   }
 
-  function resolveDeclaredSkill(declaration = {}, actor = {}) {
+  function resolveDeclaredSkill(declaration = {}, actor = {}, combatData = null) {
     if (String(declaration?.actionKind || '').trim() !== 'RELEASE_SKILL') return declaration;
     const rawSkill = declaration?.skill;
     const skill = ownSkillOf(rawSkill, actor);
@@ -128589,7 +128682,10 @@ function conditionSubject(condition = {}, actor = {}, target = {}, context = {})
       : declaredSkill;
     // 来不及放全的防御招（BattlePreview lateDefenseSkill）：换回本人招表里的原招以后照样按声明里的折扣打折，不然付了费还拿满效果（12-28，和上面蓄力那份同一个坑）。
     const lateShare = Number(rawSkill?.__lateDefenseCoverage);
-    const resolvedSkill = cloneValue(!cutShort && skill && lateShare > 0 && lateShare < 1 ? previewRuntime.lateDefenseSkill(effectiveSkill, lateShare, Number(rawSkill.前摇 ?? rawSkill.cast_time) || 0) : effectiveSkill);
+    // DRV：影响消耗的（琉璃塔类）给更高级的人放，花费按差距涨（BattlePreview crossCostSkill）
+    const crossTargets = combatData && Array.isArray(declaration?.targetIds) ? declaration.targetIds.map(id => previewRuntime.findUnit(combatData, id)).filter(Boolean) : [];
+    const ownSkill = !cutShort && skill && lateShare > 0 && lateShare < 1 ? previewRuntime.lateDefenseSkill(effectiveSkill, lateShare, Number(rawSkill.前摇 ?? rawSkill.cast_time) || 0) : effectiveSkill;
+    const resolvedSkill = cloneValue(crossTargets.length ? previewRuntime.crossCostSkill(actor, ownSkill, crossTargets) : ownSkill);
     const displayName = String(
       resolvedSkill?.name ||
       resolvedSkill?.技能名称 ||
@@ -128599,7 +128695,9 @@ function conditionSubject(condition = {}, actor = {}, target = {}, context = {})
       '',
     ).trim();
     if (displayName) resolvedSkill.name = displayName;
-    return { ...declaration, skill: resolvedSkill };
+    // DRV：列候选时没乘过的（旧存档、外部给的声明），花费在这里补乘一次
+    const crossRate = Number(resolvedSkill.__跨级耗魂) > 1 && !(Number(rawSkill?.__跨级耗魂) > 0) && declaration.resourceCosts ? Number(resolvedSkill.__跨级耗魂) : 0;
+    return { ...declaration, skill: resolvedSkill, ...(crossRate ? { resourceCosts: previewRuntime.crossCostValues(declaration.resourceCosts, crossRate) } : {}) };
   }
 
   function prepareStructuredFusion(combatData = {}, actor = {}, declaration = {}, storedCharge = null) {
@@ -128683,7 +128781,7 @@ function conditionSubject(condition = {}, actor = {}, target = {}, context = {})
   }
 
   function buildDeclarationAction(declaration = {}, actor = {}, combatData = {}) {
-    declaration = resolveDeclaredSkill(declaration, actor);
+    declaration = resolveDeclaredSkill(declaration, actor, combatData);
     const actionKind = String(declaration?.actionKind || '').trim();
     const targetId = String(declaration?.targetIds?.[0] || '').trim();
     const target = listCombatUnits(combatData).find(unit => isUnitIdentityMatch(unit, targetId));
@@ -135529,7 +135627,7 @@ function conditionSubject(condition = {}, actor = {}, target = {}, context = {})
     const actorId = String(declaration?.actorId || '').trim();
     const actor = listCombatUnits(combatData).find(unit => isUnitIdentityMatch(unit, actorId));
     if (!actor || !previewRuntime.isBattleCapable(actor)) throw new Error('battle_structured_actor_unavailable');
-    declaration = resolveDeclaredSkill(declaration, actor);
+    declaration = resolveDeclaredSkill(declaration, actor, combatData);
     if (declaration?.skill && typeof declaration.skill === 'object') {
       declaration = { ...declaration, skill: applySkillEquipmentRequirements(actor, declaration.skill) };
     }
@@ -137055,12 +137153,12 @@ function conditionSubject(condition = {}, actor = {}, target = {}, context = {})
           name: String(existing.name || createdName).trim() || createdName,
           名称: String(existing.名称 || createdName).trim() || createdName,
           物品名: String(existing.物品名 || createdName).trim() || createdName,
-          制作者ID: previewRuntime.unitId(actor),
+          制作者ID: previewRuntime.unitId(actor), 制作者等级: Number(previewRuntime.stampMakerLevel([{}], actor)[0].__制作者等级) || 1,
           类型: String(existing.类型 || effect?.物品类型 || '物品').trim() || '物品',
           ...createdStock,
           有效期tick: Math.max(Number(existing.有效期tick || 0), Math.max(0, Number(effect?.有效期tick || 0))),
           来源: String(existing.来源 || actionName || actionEvent.actionId || '').trim(),
-          使用效果: cloneValue(effect.使用效果),
+          使用效果: previewRuntime.stampMakerLevel(effect.使用效果, actor), // DRV：食物按做的人比
           副作用列表: cloneValue(effect.副作用列表 || []),
         };
         facts.push(writeLedgerEvent(combatData, {
@@ -137226,6 +137324,10 @@ function conditionSubject(condition = {}, actor = {}, target = {}, context = {})
       }
       // 驱动属性的 效果强度 / 持续时间（用户 11-15 定五个影响方向全部实现）：走预演提交的原型在预演里缩放（BattlePreview applyEffect），
       // 这里自己结算的几类原先从不缩放（12-08 查出：同一面护盾预演 526、结算 350）。持续效果每回合的结算不再缩一次。
+      if (actionRole !== 'STATE_TICK' && conditionalMeta.driveSplit !== true && previewRuntime.driveReachMixed(effect, actor, resolvedTargets)) { // DRV：混级群体逐人结
+        resolvedTargets.forEach(target => executeResolvedEffect(effect, sourceEffectIndex, [target], { ...conditionalMeta, driveSplit: true }));
+        return;
+      }
       if (effect?.影响方向 && actionRole !== 'STATE_TICK' && ['伤害结算', '资源变化', '护盾变化', '状态施加'].includes(prototype)) {
         effect = previewRuntime.driveScaledEffect(effect, actor, resolvedTargets);
       }
@@ -142702,6 +142804,7 @@ function conditionSubject(condition = {}, actor = {}, target = {}, context = {})
         });
         if (fork) forkDrawKey(`${Number(combatData.回合 || 0)}|ROUND_BEGIN`);
         if (!resuming) {
+        previewRuntime.listUnits(combatData).forEach(({ unit }) => previewRuntime.fillMandatoryDrive(unit)); // DRV：驱动属性必填，赶在这回合一切计算之前
         logs.push(...beginBattleRound(combatData, combatData.回合).filter(Boolean));
         ensureArmourUnreleased(combatData);
         carryArchivedInjuries(combatData);
@@ -144248,7 +144351,7 @@ function conditionSubject(condition = {}, actor = {}, target = {}, context = {})
             ...decisionResult.selected,
             declaration: resolveDeclaredSkill(
               skillId ? { ...selectedDeclaration, skill: skillId } : selectedDeclaration,
-              actor,
+              actor, combatData,
             ),
           };
           setVisibleBelief(
