@@ -4488,6 +4488,10 @@
         .map(value => String(value || '').trim())
         .filter(Boolean),
     );
+    // 先按编号认，认不到再按名字（12-30）：同一招给出的两份授予都叫「某某·授予技」，编号不同。
+    const rawId = rawSkill && typeof rawSkill === 'object' ? String(rawSkill.id || rawSkill.技能ID || '').trim() : '';
+    const byId = rawId ? skills.find(candidate => String(candidate?.id || candidate?.技能ID || '').trim() === rawId) : undefined;
+    if (byId) return byId;
     return skills.find(candidate => {
       const candidateKeys = [
         candidate?.id,
@@ -6654,8 +6658,7 @@
     };
     const requested = previewRuntime.attentionMentalCost(unit, facts);
     if (!(requested > 0)) return '';
-    const before = persistentResourceValue(unit, 'men');
-    const after = writeCombatResource(unit, 'men', before - requested);
+    const { before, after } = takeMentalFee(unit, requested);
     const applied = Math.max(0, before - after);
     if (!(applied > 0)) return '';
     const kind = previewRuntime.attentionMentalKind(facts);
@@ -9424,6 +9427,14 @@
   }
   // 认知费（精神行为费）：付不起扣到 0、动作照常成立。ctx 同 actionMentalCost（kind 直接给档；role REACTION / COUNTER 按应对取档，
   // 这里补上本回合第几次、执行了就记一次）。记账来源 MENTAL_COGNITION。
+  // 精神费不满 1 点的攒着，满 1 点再扣（12-30）：资源按整数存，原来四舍五入，上限几十的人 0.5% 永远扣 0。
+  function takeMentalFee(unit, requested) {
+    const before = persistentResourceValue(unit, 'men');
+    const owed = Math.max(0, Number(unit.__battleRuntime?.mentalFeeOwed) || 0) + Math.max(0, Number(requested) || 0), whole = Math.floor(owed + 1e-9);
+    const after = whole > 0 ? writeCombatResource(unit, 'men', before - whole) : before;
+    unit.__battleRuntime = { ...(unit.__battleRuntime || {}), mentalFeeOwed: after > 0 ? Math.max(0, owed - whole) : 0 };
+    return { before, after };
+  }
   function payMentalCognition({ combatData, actor, declaration = {}, ctx = {}, action, actionEvent, actionRole }) {
     if (!actor || !previewRuntime.actionStaminaEnabled(combatData) || typeof previewRuntime.actionMentalCost !== 'function') return [];
     const role = String(ctx?.role || '').trim().toUpperCase();
@@ -9433,8 +9444,7 @@
     if (acts) acts.answers = nth;
     const requested = previewRuntime.actionMentalCost(actor, declaration, { ...ctx, ...(acts ? { nth } : {}) });
     if (!(requested > 0)) return [];
-    const before = persistentResourceValue(actor, 'men');
-    const after = writeCombatResource(actor, 'men', before - requested);
+    const { before, after } = takeMentalFee(actor, requested);
     const applied = Math.max(0, before - after);
     if (!(applied > 0)) return [];
     return [writeStructuredResourceFact(combatData, actor, actor, action, actionEvent, 'men', -applied, actionRole, 'PAY',
@@ -11694,6 +11704,8 @@
     // 元素积蓄的放出 / 中断一宣告就撤掉积蓄（BattlePreview endElementAccum）：拿放出去对轰、抢先时不跑技能效果，「元素积蓄散去」不会执行
     // （11-29 1v1-0085-o2：拿放出对轰输了，积蓄还在，之后失控自爆）。正常放出时效果里的散去随后记 no_effect。
     if (!stateTick && ['放出', '中断'].includes(String(declaration?.skill?.元素积蓄 || '')) && previewRuntime.elementAccumOf?.(actor)) {
+      const accumOwn = ownSkillOf(declaration.skill, actor);
+      if (accumOwn) actor.__battleRuntime = { ...(actor.__battleRuntime || {}), accumReleasedSkill: cloneValue(accumOwn) };
       const spent = previewRuntime.endElementAccum(actor);
       writeMechanicEvent(combatData, { eventKind: 'element_accum', actionName: '元素积蓄', round: Number(combatData?.回合 || 0),
         actorId: previewRuntime.unitId(actor), actorName: previewRuntime.unitName(actor), targetId: previewRuntime.unitId(actor), targetName: previewRuntime.unitName(actor),
@@ -12000,7 +12012,11 @@
       // 那份按去掉后缀的原招认；招表里没有的（临时给的招）只能按这一次声明的记。
       const shownName = String(declaration.skill.魂技名 || declaration.skill.name || '').trim();
       const plainName = shownName.replace(/（(?:佯装蓄力|蓄力迎击)）$/, '');
-      const own = (plainName !== shownName ? ownSkillOf(plainName, actor) : undefined) || ownSkillOf(declaration.skill, actor);
+      // 元素积蓄的放出 / 中断：宣告时积蓄已经撤了，招表里没有这招，用撤之前记下的那份（12-30）。
+      const accumOwn = actor.__battleRuntime.accumReleasedSkill;
+      if (accumOwn) delete actor.__battleRuntime.accumReleasedSkill;
+      const own = (plainName !== shownName ? ownSkillOf(plainName, actor) : undefined) || ownSkillOf(declaration.skill, actor) ||
+        (accumOwn && String(accumOwn.魂技名 || accumOwn.name || '').trim() === plainName ? accumOwn : undefined);
       const source = own && Array.isArray(own._效果数组) ? own : declaration.skill;
       actor.__battleRuntime.lastReleasedSkill = {
         魂技名: String(source.魂技名 || source.name || declaration.skill.魂技名 || declaration.skill.name || '').trim(),
@@ -22273,6 +22289,11 @@
               payMentalCognition({ combatData, actor, declaration, ctx: { kind: 'CHARGE_START' }, action: { actionName, actionKind: 'RELEASE_SKILL', actorControl: node?.actorControl || 'AI' },
                 actionEvent: chargeStart, actionRole: String(node?.actionRole || 'ACTIVE') });
               roundActsOf(combatData, actor).acted = true;
+              // 召唤物指令不占行动、不耗资源（Z28），起蓄那手带的也照样执行（12-30，原来只在出手那条路上执行，起蓄时丢了）。
+              if (String(node?.actionRole || 'ACTIVE') === 'ACTIVE' && declaration?.summonCommand) {
+                const commandFact = applySummonCommand(combatData, actor, declaration.summonCommand, { actorControl: node?.actorControl || 'AI', actionId: chargeStart.actionId, chainNodeId: chargeStart.chainNodeId });
+                if (commandFact) payMentalCognition({ combatData, actor, declaration, ctx: { kind: 'SUMMON_COMMAND' }, action: { actionName, actionKind: 'RELEASE_SKILL', actorControl: node?.actorControl || 'AI' }, actionEvent: chargeStart, actionRole: 'ACTIVE' });
+              }
               if (chargeFusion?.required) {
                 actor.蓄力技能.fusionKey = chargeFusion.fusionKey;
                 actor.蓄力技能.fusionPartnerIds = [...chargeFusion.partnerIds];

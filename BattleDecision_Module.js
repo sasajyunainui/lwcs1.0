@@ -7257,6 +7257,11 @@
     (!summonSkillDisabled && (skillReleaseAllowed || forcedSkill && !assistOnly) ? sourceSkills : []).forEach((sourceSkill, index) => {
       const sourceSkillId = skillId(sourceSkill, index);
       const sourceSkillName = skillName(sourceSkill, index);
+      // 束手（不能普攻）时，底子是普攻的招也打不出：授予的反击、蓄着的普攻拿来迎击（用户 12-10「沉默优先吧」同一口径，12-30）。
+      if (!basicAttackAllowed && !forcedSkill && (Array.isArray(sourceSkill?._效果数组) ? sourceSkill._效果数组 : []).some(effect => effect?.基础动作 === '普攻')) {
+        recordRejected({ actionKind: 'RELEASE_SKILL', sourceActionId: `${actorId}:skill:${sourceSkillId}`, rejectionCode: 'RULE_DISARMED', skillId: sourceSkillId, skillName: sourceSkillName });
+        return;
+      }
       // 开武魂（信息模型 0a）: a skill of the unreleased 武魂 (or 自创魂技, 融合技) is not offered (BattlePreview spiritBlocksSkill).
       // 蓄满强制释放的也查（V5：武魂没开却强制释放第 6 魂技，预演报 battle_preview_spirit_unreleased 整局失败）：没有可放的就按蓄力散去处理。
       // 双生武魂：AI 该亮第二个的时候，它的魂技照列（结算时先亮再出）；界面（playerPicking）不列，玩家要用得自己先开。
