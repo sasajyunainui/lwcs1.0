@@ -1,6 +1,6 @@
 /* 此文件由 Build_Runtime_Bundles.cjs 生成，禁止直接编辑。 */
 ;
-/* sources-sha256: MVU_Skill_Runtime.js:254d42673e44eddf654e8281b663968531dc9c5b7c96c1c2b7e6bdf64ed7c584|MVU_Schema_Runtime.js:b8a73e012e9f812c014ff5217f2f7046316fb6c0bc777ff0ea13d128f599eece|BattlePreview_Module.js:c5f14bab70fe8e1c3881e970271ab0a7fea7497a8736d0daa95fa34ba9544c23|BehaviorDecisionPipeline_Module.js:c5bf45e392869a6ab1e0f7c46d9b3277f1517f3e7f090e7fdd8f58a360cb47f7|BattleDecision_Module.js:c4a34e2e6df1f3a763968c7e8bed3831a6b3a5fbcb70f924cbf62dca24c007c4|BattleRuntime_Module.js:48b2ae5bb00c9a36e9f562addb8cc1773ad64c21f5317ba8a9ea12a17b1fd32d */
+/* sources-sha256: MVU_Skill_Runtime.js:a07b6d2210bfae3a2df7008f4531b22acc3c6679b95252238ca26e498c245941|MVU_Schema_Runtime.js:e4d9804110b5eeb22ef7c3b992037fa05a0106136cd344fa32c3195874640f71|BattlePreview_Module.js:c5f14bab70fe8e1c3881e970271ab0a7fea7497a8736d0daa95fa34ba9544c23|BehaviorDecisionPipeline_Module.js:c5bf45e392869a6ab1e0f7c46d9b3277f1517f3e7f090e7fdd8f58a360cb47f7|BattleDecision_Module.js:c4a34e2e6df1f3a763968c7e8bed3831a6b3a5fbcb70f924cbf62dca24c007c4|BattleRuntime_Module.js:48b2ae5bb00c9a36e9f562addb8cc1773ad64c21f5317ba8a9ea12a17b1fd32d */
 ;
 /* source: MVU_Skill_Runtime.js */
 // 从 MVU.js 机械拆分：技能机制注册表、技能生成、COST、预算、技能编译、基础属性与派生结算。
@@ -1591,10 +1591,18 @@ function 读取精神力魂灵总年限上限_V1(精神力上限 = 0) {
   return 400;
 }
 
+// 成神后的魂环（第十环起，每环一律 100 万年，用户 2026-11-19 定）不算进精神力的承载（12-30）：
+// 承载上限最高 999999 年，一个第十环就超，100 级以上的人读档就「精神超载」、体力只剩 3%。前九环照旧算。
+function 是神级魂环魂灵_V1(魂灵 = {}) {
+  const 魂环位 = 取魂灵魂环条目_V1(魂灵).map(([键]) => 读取槽位序号_V1(键, 0));
+  return 魂环位.length > 0 && 魂环位.every(位 => 位 >= 10);
+}
+
 function 读取角色魂灵年限总和_V1(char = {}) {
   let 总和 = 0;
   取角色武魂条目_V1(char).forEach(([, 武魂]) => {
     取武魂魂灵条目_V1(武魂).forEach(([, 魂灵]) => {
+      if (是神级魂环魂灵_V1(魂灵)) return;
       总和 += Math.max(0, Math.floor(Number(魂灵?.年限 || 0)));
     });
   });
@@ -35003,7 +35011,9 @@ function 规范化Schema根转换_V1(data = {}, 选项 = {}) {
       });
 
       let 魂灵计划 = 生成计划.filter(规划项 => 规划项.类型 === '魂灵');
-      const 魂灵年限预算 = 读取角色初始化魂灵可分配年限_V1(char, 待补武魂数);
+      // 独立魂环也是一个魂灵、也占精神力的承载，先扣掉再分给别的（12-30）：原来没扣，99 级和 100 级以上有人一生成就超载，再读一遍档体力只剩三到五成。
+      const 独立魂环年限和 = 生成计划.reduce((总和, 规划项) => 总和 + (规划项.类型 === '独立魂环' ? Math.max(0, Number(规划项.年限 || 0)) : 0), 0);
+      const 魂灵年限预算 = Math.max(0, 读取角色初始化魂灵可分配年限_V1(char, 待补武魂数) - 独立魂环年限和);
       if (魂灵计划.length > 0) {
         魂灵计划
           .sort((a, b) => Math.max(0, Number(a.魂灵序号 || 0)) - Math.max(0, Number(b.魂灵序号 || 0)))
