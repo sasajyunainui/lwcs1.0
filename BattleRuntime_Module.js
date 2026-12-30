@@ -4502,7 +4502,7 @@
     });
   }
 
-  function resolveDeclaredSkill(declaration = {}, actor = {}) {
+  function resolveDeclaredSkill(declaration = {}, actor = {}, combatData = null) {
     if (String(declaration?.actionKind || '').trim() !== 'RELEASE_SKILL') return declaration;
     const rawSkill = declaration?.skill;
     const skill = ownSkillOf(rawSkill, actor);
@@ -4517,7 +4517,10 @@
       : declaredSkill;
     // 来不及放全的防御招（BattlePreview lateDefenseSkill）：换回本人招表里的原招以后照样按声明里的折扣打折，不然付了费还拿满效果（12-28，和上面蓄力那份同一个坑）。
     const lateShare = Number(rawSkill?.__lateDefenseCoverage);
-    const resolvedSkill = cloneValue(!cutShort && skill && lateShare > 0 && lateShare < 1 ? previewRuntime.lateDefenseSkill(effectiveSkill, lateShare, Number(rawSkill.前摇 ?? rawSkill.cast_time) || 0) : effectiveSkill);
+    // DRV：影响消耗的（琉璃塔类）给更高级的人放，花费按差距涨（BattlePreview crossCostSkill）
+    const crossTargets = combatData && Array.isArray(declaration?.targetIds) ? declaration.targetIds.map(id => previewRuntime.findUnit(combatData, id)).filter(Boolean) : [];
+    const ownSkill = !cutShort && skill && lateShare > 0 && lateShare < 1 ? previewRuntime.lateDefenseSkill(effectiveSkill, lateShare, Number(rawSkill.前摇 ?? rawSkill.cast_time) || 0) : effectiveSkill;
+    const resolvedSkill = cloneValue(crossTargets.length ? previewRuntime.crossCostSkill(actor, ownSkill, crossTargets) : ownSkill);
     const displayName = String(
       resolvedSkill?.name ||
       resolvedSkill?.技能名称 ||
@@ -4527,7 +4530,9 @@
       '',
     ).trim();
     if (displayName) resolvedSkill.name = displayName;
-    return { ...declaration, skill: resolvedSkill };
+    // DRV：列候选时没乘过的（旧存档、外部给的声明），花费在这里补乘一次
+    const crossRate = Number(resolvedSkill.__跨级耗魂) > 1 && !(Number(rawSkill?.__跨级耗魂) > 0) && declaration.resourceCosts ? Number(resolvedSkill.__跨级耗魂) : 0;
+    return { ...declaration, skill: resolvedSkill, ...(crossRate ? { resourceCosts: previewRuntime.crossCostValues(declaration.resourceCosts, crossRate) } : {}) };
   }
 
   function prepareStructuredFusion(combatData = {}, actor = {}, declaration = {}, storedCharge = null) {
@@ -4611,7 +4616,7 @@
   }
 
   function buildDeclarationAction(declaration = {}, actor = {}, combatData = {}) {
-    declaration = resolveDeclaredSkill(declaration, actor);
+    declaration = resolveDeclaredSkill(declaration, actor, combatData);
     const actionKind = String(declaration?.actionKind || '').trim();
     const targetId = String(declaration?.targetIds?.[0] || '').trim();
     const target = listCombatUnits(combatData).find(unit => isUnitIdentityMatch(unit, targetId));
@@ -11457,7 +11462,7 @@
     const actorId = String(declaration?.actorId || '').trim();
     const actor = listCombatUnits(combatData).find(unit => isUnitIdentityMatch(unit, actorId));
     if (!actor || !previewRuntime.isBattleCapable(actor)) throw new Error('battle_structured_actor_unavailable');
-    declaration = resolveDeclaredSkill(declaration, actor);
+    declaration = resolveDeclaredSkill(declaration, actor, combatData);
     if (declaration?.skill && typeof declaration.skill === 'object') {
       declaration = { ...declaration, skill: applySkillEquipmentRequirements(actor, declaration.skill) };
     }
@@ -12983,12 +12988,12 @@
           name: String(existing.name || createdName).trim() || createdName,
           名称: String(existing.名称 || createdName).trim() || createdName,
           物品名: String(existing.物品名 || createdName).trim() || createdName,
-          制作者ID: previewRuntime.unitId(actor),
+          制作者ID: previewRuntime.unitId(actor), 制作者等级: Number(previewRuntime.stampMakerLevel([{}], actor)[0].__制作者等级) || 1,
           类型: String(existing.类型 || effect?.物品类型 || '物品').trim() || '物品',
           ...createdStock,
           有效期tick: Math.max(Number(existing.有效期tick || 0), Math.max(0, Number(effect?.有效期tick || 0))),
           来源: String(existing.来源 || actionName || actionEvent.actionId || '').trim(),
-          使用效果: cloneValue(effect.使用效果),
+          使用效果: previewRuntime.stampMakerLevel(effect.使用效果, actor), // DRV：食物按做的人比
           副作用列表: cloneValue(effect.副作用列表 || []),
         };
         facts.push(writeLedgerEvent(combatData, {
@@ -13154,6 +13159,10 @@
       }
       // 驱动属性的 效果强度 / 持续时间（用户 11-15 定五个影响方向全部实现）：走预演提交的原型在预演里缩放（BattlePreview applyEffect），
       // 这里自己结算的几类原先从不缩放（12-08 查出：同一面护盾预演 526、结算 350）。持续效果每回合的结算不再缩一次。
+      if (actionRole !== 'STATE_TICK' && conditionalMeta.driveSplit !== true && previewRuntime.driveReachMixed(effect, actor, resolvedTargets)) { // DRV：混级群体逐人结
+        resolvedTargets.forEach(target => executeResolvedEffect(effect, sourceEffectIndex, [target], { ...conditionalMeta, driveSplit: true }));
+        return;
+      }
       if (effect?.影响方向 && actionRole !== 'STATE_TICK' && ['伤害结算', '资源变化', '护盾变化', '状态施加'].includes(prototype)) {
         effect = previewRuntime.driveScaledEffect(effect, actor, resolvedTargets);
       }
@@ -18630,6 +18639,7 @@
         });
         if (fork) forkDrawKey(`${Number(combatData.回合 || 0)}|ROUND_BEGIN`);
         if (!resuming) {
+        previewRuntime.listUnits(combatData).forEach(({ unit }) => previewRuntime.fillMandatoryDrive(unit)); // DRV：驱动属性必填，赶在这回合一切计算之前
         logs.push(...beginBattleRound(combatData, combatData.回合).filter(Boolean));
         ensureArmourUnreleased(combatData);
         carryArchivedInjuries(combatData);
@@ -20176,7 +20186,7 @@
             ...decisionResult.selected,
             declaration: resolveDeclaredSkill(
               skillId ? { ...selectedDeclaration, skill: skillId } : selectedDeclaration,
-              actor,
+              actor, combatData,
             ),
           };
           setVisibleBelief(

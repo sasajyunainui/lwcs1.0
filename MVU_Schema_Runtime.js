@@ -8474,10 +8474,12 @@ function 规范化技能结构Schema_V1(skill) {
     if (String(skill.承载方式 || '').trim() !== '造物承载' && !是造物承载效果数组_V1(skill._效果数组)) delete skill.产物描述;
     // v3 阶段 7：旧档迁移——_效果数组 内 状态:'沉默' 自动转为 '封技'（沉默与封技语义重合，统一）
     迁移沉默到封技_V1(skill._效果数组);
-    return 收口技能执行结构_V1(skill, {
+    收口技能执行结构_V1(skill, {
       目标: '单体',
       passiveMode: String(skill.承载方式 || '').trim() === '被动',
     });
+    补齐只记驱动_V1(skill._效果数组);
+    return skill;
 
 }
 

@@ -5964,7 +5964,7 @@
         ...preview.creationInventoryStock(existing, product.quantity, product.expiryTick, currentTick),
         ...(product.itemType ? { 类型: product.itemType } : {}),
         ...(product.expiryTick ? { 有效期tick: Math.max(Number(existing.有效期tick || 0), product.expiryTick) } : {}),
-        使用效果: cloneValue(product.useEffects),
+        使用效果: preview.unitId(unit) === String(product.creatorId || creation.creatorId || '').trim() ? preview.stampMakerLevel(product.useEffects, unit) : cloneValue(product.useEffects), // DRV
         副作用列表: cloneValue(product.sideEffects || []),
       };
     }
@@ -6678,6 +6678,14 @@
     const worldSnapshot = input?.worldSnapshot || {};
     let candidates = withCounterStaminaFactor(withoutTargetlessCandidates(enumerateCandidatesUnchecked(input),
       typeof input?.rejectionCollector === 'function' ? input.rejectionCollector : null), input?.actionOpportunity);
+    // DRV：影响消耗的招给更高级的人放要多花，列候选时就按多花的算；付不起的不列
+    if (Array.isArray(candidates)) { const caster = preview.findUnit(worldSnapshot, input?.actorId);
+      if (caster) candidates = candidates.flatMap(candidate => {
+        const declaration = candidate?.declaration; if (!declaration?.skill || typeof declaration.skill !== 'object' || String(declaration.actionKind || '').toUpperCase() !== 'RELEASE_SKILL' || !declaration.targetIds?.length) return [candidate];
+        const skill = preview.crossCostSkill(caster, declaration.skill, declaration.targetIds.map(id => preview.findUnit(worldSnapshot, id)).filter(Boolean)); if (skill === declaration.skill) return [candidate];
+        const cost = preview.readSkillCostStages(skill, { costActor: caster })?.启动 || {};
+        return Object.keys(cost).every(key => preview.resolveSkillResourceCost(caster, key, cost[key]) <= Number(preview.readResource(caster, key) || 0) + 1e-9) ? [{ ...candidate, ...(candidate.costs ? { costs: preview.crossCostValues(candidate.costs, skill.__跨级耗魂) } : {}), declaration: { ...declaration, skill, ...(declaration.resourceCosts ? { resourceCosts: preview.crossCostValues(declaration.resourceCosts, skill.__跨级耗魂) } : {}) } }] : [];
+      }); }
     // 环境限制（本地点规则：禁调魂力、不可动用武魂、展不开载具 / 召唤物……）：违反的不列。原先列候选不判，旧 AI 预演撞上就抛错整场中止，
     // 新链路不走预演会照选照出（12-10 实测）。没有本地点规则时这段不走；全部违反时（行动可行性 0 之类）保留原单子，总得有一手。
     if (Array.isArray(candidates) && preview.worldActionRestricted(worldSnapshot)) {
