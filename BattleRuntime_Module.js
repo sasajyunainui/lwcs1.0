@@ -1547,6 +1547,7 @@
     // 夹击的「这回合挨过谁的近身攻击」只管一回合（T30）；卖破绽换来的反击加成（T32 baitCounter）没用上也只管这一回合。
     listCombatUnits(combatData).forEach(unit => {
       if (unit?.__battleRuntime?.baitCounter) { const { baitCounter, ...rest } = unit.__battleRuntime; unit.__battleRuntime = rest; }
+      if (Number(combatData?.回合) !== 1) previewRuntime.dropOpenLine?.(unit); // 开场两边前排隔着的那一段只管第 1 回合
       if (unit?.__battleRuntime?.closeStruck && Number(unit.__battleRuntime.closeStruck.round) !== Number(combatData?.回合)) {
         const { closeStruck, ...rest } = unit.__battleRuntime; unit.__battleRuntime = rest;
       }
@@ -1564,6 +1565,15 @@
     units.forEach(unit => previewRuntime.setUnitPosition(unit,
       names.has(String(previewRuntime.unitName(unit) || '').trim()) || names.has(String(previewRuntime.unitId(unit) || '').trim())
         ? previewRuntime.POSITION_FRONT : previewRuntime.POSITION_BACK));
+    // 照面先站好（12-31，BattleDecision chooseOpeningRows）：每边自己站；先攻点名的已经贴上去了，不动。
+    if (typeof decisionRuntime?.chooseOpeningRows === 'function' && previewRuntime.takeOpenLine) {
+      const sides = new Map();
+      units.forEach(unit => { const side = inferUnitSide(combatData, unit); if (side) sides.set(side, [...(sides.get(side) || []), unit]); });
+      for (const [side, team] of sides) {
+        const foe = units.find(unit => inferUnitSide(combatData, unit) !== side), front = new Set(decisionRuntime.chooseOpeningRows(team, foe || null).map(String));
+        team.forEach(unit => { if (front.has(String(previewRuntime.unitId(unit))) && previewRuntime.unitPosition(unit) !== previewRuntime.POSITION_FRONT) previewRuntime.takeOpenLine(unit); });
+      }
+    }
     recordBattlePositions(combatData);
     // 战报事实（POSITION opening）：开场谁在前、谁在后。
     const named = position => units.filter(unit => previewRuntime.unitPosition(unit) === position).map(unit => previewRuntime.unitName(unit));
@@ -19110,7 +19120,7 @@
                   writeMechanicEvent(combatData, { eventKind: 'front_line', actionName: '拦路', actionRole: 'REACTION', actorControl: 'AI', actorId: blockerId, actorName: previewRuntime.unitName(interceptor),
                     targetId: previewRuntime.unitId(actor), targetName: previewRuntime.unitName(actor), targetIds: [previewRuntime.unitId(actor)], sourceActionId: actionContext.actionEvent.actionId,
                     parentNodeId: actionContext.actionEvent.chainNodeId || '', sourceNodeId: actionContext.actionEvent.chainNodeId || '', result: held ? 'held' : 'passed', ruleCode: held ? 'FRONT_LINE_HELD' : 'FRONT_LINE_PASSED',
-                    meta: { frontLine, protectedId: previewRuntime.unitId(target), protectedName: previewRuntime.unitName(target) } });
+                    meta: { frontLine, ...(resolvedDeclaration?.flank === true ? { flank: true } : {}), protectedId: previewRuntime.unitId(target), protectedName: previewRuntime.unitName(target) } });
                   if (held) break;
                   passed.add(blockerId); frontLine = null; interceptor = null;
                 }

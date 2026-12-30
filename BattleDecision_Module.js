@@ -2082,7 +2082,7 @@
       states: states.map(state => String(state?.状态 || state?.状态名称 || '').trim()).filter(Boolean).sort(),
       guards: states.map(state => String(state?.防御对象 || '').trim()).filter(Boolean).sort(),
       shield: states.some(state => Number(state?.shield_value) > 0),
-      position: preview.unitPosition(unit),
+      position: preview.unitPosition(unit), openLine: runtime.openLine === true,
       locked: preview.lockedOpponentsOf(world, unit).map(other => String(preview.unitId(other))).sort(),
       guardBroken: preview.guardBrokenOf(unit, round), blockOnly: runtime.blockOnly === true,
       stance: !!runtime.activeDefenseStance, opening: !!runtime.attackOpening,
@@ -2177,7 +2177,7 @@
       const source = sourceUnit?.__battleRuntime;
       if (!source || typeof source !== 'object') return {};
       const runtime = {
-        ...(source.position ? { position: source.position } : {}),
+        ...(source.position ? { position: source.position } : {}), ...(source.openLine === true ? { openLine: true } : {}),
         ...(source.pushedBack === true ? { pushedBack: true } : {}),
         ...(source.naturalOpportunity && typeof source.naturalOpportunity === 'object' ? { naturalOpportunity: { round: source.naturalOpportunity.round, status: source.naturalOpportunity.status } } : {}),
         ...(source.closeStruck ? { closeStruck: cloneValue(source.closeStruck) } : {}),
@@ -2387,7 +2387,7 @@
           sourceUnit?.__battleRuntime?.activeDefenseStance || sourceUnit?.__battleRuntime?.position || sourceUnit?.__battleRuntime?.closeStruck || sourceUnit?.__battleRuntime?.engaged ||
           sourceUnit?.__battleRuntime?.pressure || sourceUnit?.__battleRuntime?.pressedTurn || sourceUnit?.__battleRuntime?.attackLog || sourceUnit?.__battleRuntime?.turnLog || sourceUnit?.__battleRuntime?.intentLog || sourceUnit?.__battleRuntime?.supportLog || sourceUnit?.__battleRuntime?.moveLog || sourceUnit?.__battleRuntime?.dealtLog || sourceUnit?.__battleRuntime?.pressLog || sourceUnit?.__battleRuntime?.answerTimeLog || sourceUnit?.__battleRuntime?.lastTarget || sourceUnit?.__battleRuntime?.answerLog || sourceUnit?.__battleRuntime?.counterLog || sourceUnit?.__battleRuntime?.pushedBack || sourceUnit?.__battleRuntime?.turnLogRound !== undefined ||
           (sourceUnit?.__battleRuntime?.naturalOpportunity && typeof sourceUnit.__battleRuntime.naturalOpportunity === 'object') ? { __battleRuntime: {
-          ...(sourceUnit.__battleRuntime.position ? { position: sourceUnit.__battleRuntime.position } : {}),
+          ...(sourceUnit.__battleRuntime.position ? { position: sourceUnit.__battleRuntime.position } : {}), ...(sourceUnit.__battleRuntime.openLine === true ? { openLine: true } : {}),
           // 被敌人打飞退到后排（出界判负 BattlePreview ringOutShift 读）、出手记录记的是哪一回合（turnLog 配套）、本回合有没有用掉自然行动——都看得见（规则副本方案 1，12-05）。
           ...(sourceUnit.__battleRuntime.pushedBack === true ? { pushedBack: true } : {}),
           ...(sourceUnit.__battleRuntime.turnLogRound !== undefined ? { turnLogRound: sourceUnit.__battleRuntime.turnLogRound } : {}),
@@ -2606,6 +2606,7 @@
         stub.系别 = system;
         const runtime = {};
         if (source.position) runtime.position = source.position;
+        if (source.openLine === true) runtime.openLine = true;
         if (source.engaged) runtime.engaged = { ...source.engaged };
         if (source.naturalOpportunity && typeof source.naturalOpportunity === 'object') runtime.naturalOpportunity = { round: source.naturalOpportunity.round, status: source.naturalOpportunity.status };
         if (source.activeDefenseStance?.bait === true && !seenThroughBy(worldSnapshot, actorId, source.activeDefenseStance.seenBy, source.activeDefenseStance.seenRound)) {
@@ -5786,6 +5787,32 @@
     return best;
   }
   const INTERCEPT_RACE_MARGIN = 0.01;
+
+  // 开场怎么站（12-31）：近身手和远程手哪个重（打同一个对手，防不防都算在里面）。
+  function openingReach(unit, foe) {
+    let near = 0, far = 0;
+    const weigh = (declaration, skill) => {
+      const worth = Math.max(0, Number(preview.calculateBaseActionValue(unit, foe, { actionKind: declaration.actionKind, skill, worldSnapshot: null, targetIds: [preview.unitId(foe)] })) || 0);
+      if (preview.declarationDamageClass(declaration) === 'MELEE') near = Math.max(near, worth); else far = Math.max(far, worth);
+    };
+    weigh({ actionKind: 'BASIC_ATTACK', targetIds: [preview.unitId(foe)], skill: basicAttackSkill(unit) }, null);
+    for (const entry of affordablePreparedSkills(unit)) {
+      if (entry.fusionMetadata || !['HOSTILE_SINGLE', 'ANY_SINGLE', 'HOSTILE_GROUP'].includes(targetProfile(entry.skill)) || !directImmediateSkillEffects(entry.skill).some(effect => effect?.原型 === '伤害结算')) continue;
+      weigh({ actionKind: 'RELEASE_SKILL', targetIds: [preview.unitId(foe)], skill: entry.skill }, entry.skill);
+    }
+    return { near, far };
+  }
+  // 照面先站好：近身手更重、又不比队里平均脆的站前排，别的站后排；近身手更重的都偏脆时，让其中最扛打的那个站前排。只看招和面板，不看系别。
+  // 扛打 = 血和盾够挨对手几下普攻。返回站前排的编号。
+  function chooseOpeningRows(team = [], foe = null) {
+    if (!foe || !team.length) return [];
+    const world = { 参战者: {} };
+    const rows = team.map(unit => ({ id: preview.unitId(unit), ...openingReach(unit, foe),
+      tough: (Math.max(0, preview.readHp(unit)) + Math.max(0, preview.readShield(unit))) / Math.max(1, Number(preview.incomingMoveDamage(foe, { actionKind: 'BASIC_ATTACK', targetIds: [preview.unitId(unit)] }, unit, world)) || 0) }));
+    const mean = rows.reduce((sum, row) => sum + row.tough, 0) / rows.length, close = rows.filter(row => row.near > 0 && row.near >= row.far);
+    const front = close.filter(row => row.tough >= mean - 1e-9);
+    return (front.length ? front : close.sort((a, b) => b.tough - a.tough).slice(0, 1)).map(row => row.id);
+  }
 
   // 隔空拦（用户 2026-12-30「也可以用远程魂技拦」）：attacker 冲着 target 去的路上，ally 手里来得及、放得起、不用近身的招（控制照抢先，伤害照对轰）。
   function rushStopOptions(world, attacker, declaration, ally) {
@@ -24469,7 +24496,7 @@
     actionCompletesWithinBattleHorizon,
     chooseInterceptor,
     chooseClashJoiners,
-    chooseRushStop, rushStopOptions,
+    chooseRushStop, rushStopOptions, chooseOpeningRows, openingReach,
     collectPassiveSkills: unit => typeof preview.collectPassiveSkills === 'function' ? preview.collectPassiveSkills(unit) : Object.freeze([]),
     buildPassiveConsumerEvidence: (worldSnapshot, unit, options) =>
       typeof preview.buildPassiveConsumerEvidence === 'function'

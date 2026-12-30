@@ -2485,7 +2485,8 @@
     const next = position === POSITION_BACK ? POSITION_BACK : POSITION_FRONT;
     // 出界判负：被打飞退到后排的记 pushedBack，回到前排就清掉。
     if (next === POSITION_FRONT && unit.__battleRuntime?.pushedBack !== undefined) { const { pushedBack, ...rest } = unit.__battleRuntime; unit.__battleRuntime = rest; }
-    if (unitPosition(unit) === next && unit.__battleRuntime?.position) return false;
+    const closed = dropOpenLine(unit);
+    if (unitPosition(unit) === next && unit.__battleRuntime?.position) return closed;
     unit.__battleRuntime = { ...(unit.__battleRuntime || {}), position: next };
     return true;
   }
@@ -2511,8 +2512,19 @@
     const id = String(unitId(leaver));
     return lockedOpponentsOf(world, pursuer).some(other => String(unitId(other)) !== id && !disengageIsSafe(world, pursuer, other));
   }
+  // 开场先站好（12-31；推演里四场都是照面先站好）：开场站在前排、第 1 回合里还没动过的记 openLine；两个这样的人之间还隔着一段，照样要冲。
+  // 谁冲出去了、前压了，他就算接上了；过了第 1 回合一律算接上（BattleRuntime syncBattlePositions 清掉）。
+  function dropOpenLine(unit = {}) {
+    if (unit?.__battleRuntime?.openLine === undefined || Object.isFrozen(unit)) return false;
+    const { openLine, ...rest } = unit.__battleRuntime; unit.__battleRuntime = rest;
+    return true;
+  }
+  function takeOpenLine(unit = {}) {
+    if (!unit || Object.isFrozen(unit)) return;
+    unit.__battleRuntime = { ...(unit.__battleRuntime || {}), position: POSITION_FRONT, openLine: true };
+  }
   function unitsEngaged(left = {}, right = {}) {
-    return unitPosition(left) === POSITION_FRONT && unitPosition(right) === POSITION_FRONT || pairHeld(left, right);
+    return unitPosition(left) === POSITION_FRONT && unitPosition(right) === POSITION_FRONT && !(left?.__battleRuntime?.openLine === true && right?.__battleRuntime?.openLine === true) || pairHeld(left, right);
   }
   // 近身攻击打 target 要多走的赶路时间；贴身、非近身、没有目标为 0。
   function advanceWindupFor(actor = {}, target = null, declaration = {}) {
@@ -28379,15 +28391,17 @@ function conditionSubject(condition = {}, actor = {}, target = {}, context = {})
 
   // 从站在前排的 interceptor 身边擦过去的几率：脱身判定那条曲线，拦的人占着路，和应对来招一样宽 REACTION_DEFENDER_MARGIN；
   // 一样快的约两成擦得过去，快五成的多半过得去。拦的人动不了（被控住）他必过。
-  function frontPassOdds(attacker = {}, interceptor = {}) {
+  // flank：绕侧面过去（用户 2026-12-30「也可以绕过前排偷后排，只是可能被提前挡下」），前排的人占不着路，宽的那一份反过来算给绕的人。
+  const FLANK_PASS = true;
+  function frontPassOdds(attacker = {}, interceptor = {}, flank = false) {
     const estimate = estimateWithdrawal(attacker, interceptor);
     if (!(estimate.ratio > 0)) return 0;
     if (!(estimate.pursuitScore > 0)) return 1;
-    return Math.max(WITHDRAWAL_MIN_SUCCESS, 1 / (1 + Math.pow(WITHDRAWAL_PARITY_RATIO * (1 + REACTION_DEFENDER_MARGIN) / estimate.ratio, WITHDRAWAL_ODDS_STEEPNESS)));
+    return Math.max(WITHDRAWAL_MIN_SUCCESS, 1 / (1 + Math.pow(WITHDRAWAL_PARITY_RATIO * (flank ? 1 / (1 + REACTION_DEFENDER_MARGIN) : 1 + REACTION_DEFENDER_MARGIN) / estimate.ratio, WITHDRAWAL_ODDS_STEEPNESS)));
   }
   // interceptor 去替 target 挡这一下，拦得住的几率：站前排拦冲后排的要比快慢；站在后排的人身边挡、打前排的，照旧只看赶不赶得上（1）。
   function frontHoldOdds(attacker = {}, declaration = {}, interceptor = {}, target = null) {
-    return interceptor && unitPosition(interceptor) === POSITION_FRONT && crossesFront(attacker, declaration, target) ? 1 - frontPassOdds(attacker, interceptor) : 1;
+    return interceptor && unitPosition(interceptor) === POSITION_FRONT && crossesFront(attacker, declaration, target) ? 1 - frontPassOdds(attacker, interceptor, declaration?.flank === true) : 1;
   }
   // 能拿来隔空拦的一招：放魂技、不用近身，带着对轰或抢先的打法；不是就返回空串。
   function rushStopMode(declaration = {}) {
@@ -29940,7 +29954,7 @@ function conditionSubject(condition = {}, actor = {}, target = {}, context = {})
     suppressionBlocksSkill,
     meditationOptions, meditationSafe, MEDITATION_KEY, guardHoldFor,
     // 两档距离（T25）
-    FRONT_LINE, crossesFront, frontPassOdds, frontHoldOdds, rushStopMode, ROW_PAIR, pursuitTied, unitsEngaged, POSITION_FRONT, POSITION_BACK, ADVANCE_WINDUP_BASE, bodyCondensation, elementDamageProfile, attackElementsOf, bodyElementOf, elementPair, humanShieldOptions, BAIT_OPENING, BAIT_COUNTER_BONUS, FEINT_STRIKE_STAMINA, FEINT_STRIKE_WINDOW, feintStrikeFooled, answerWindup, canFeintStrike, canDeflect, deflectForce, deflectOutcome, deflectedShare, applyDeflectUnbalance, DEFLECT_UNBALANCE, DEFLECT_CATCH_BONUS, isEntityControl, entityControls, controlDurability, controlHpLeft, controlStrikeDamage, controlStrikeOptions, controlStrikeOf, applyControlStrike, CONTROL_STRIKE_STATE, advanceStaminaCost, advanceStaminaShares, chaseStaminaCost, retreatShares, declarationDisengages, classifyDamageType, canFlank, flankDetourFor, pincerCut, besiegeFactor, pressTime, pressThreat, basicAttackEffect, PRESS_THREAT_BASE, PRESS_TAKE_SHARE, HIT_RUN_WINDUP, HIT_RUN_COUNTER_MULT, PRESS_SPEED_MIN, PRESS_SPEED_MAX, pressedBudget, isPressedOut, pressedOpportunityOutcome, BESIEGE_KEEP, PRESS_SHARE, FLANK_SURPRISE, unitPosition, setUnitPosition, unitsEngaged, unitsLocked, lockedOpponentsOf, disengageIsSafe, disengageCost, advanceWindupFor, withAdvanceWindup, positionOptions,
+    OPEN_LINE: true, takeOpenLine, dropOpenLine, FRONT_LINE, FLANK_PASS, crossesFront, frontPassOdds, frontHoldOdds, rushStopMode, ROW_PAIR, pursuitTied, unitsEngaged, POSITION_FRONT, POSITION_BACK, ADVANCE_WINDUP_BASE, bodyCondensation, elementDamageProfile, attackElementsOf, bodyElementOf, elementPair, humanShieldOptions, BAIT_OPENING, BAIT_COUNTER_BONUS, FEINT_STRIKE_STAMINA, FEINT_STRIKE_WINDOW, feintStrikeFooled, answerWindup, canFeintStrike, canDeflect, deflectForce, deflectOutcome, deflectedShare, applyDeflectUnbalance, DEFLECT_UNBALANCE, DEFLECT_CATCH_BONUS, isEntityControl, entityControls, controlDurability, controlHpLeft, controlStrikeDamage, controlStrikeOptions, controlStrikeOf, applyControlStrike, CONTROL_STRIKE_STATE, advanceStaminaCost, advanceStaminaShares, chaseStaminaCost, retreatShares, declarationDisengages, classifyDamageType, canFlank, flankDetourFor, pincerCut, besiegeFactor, pressTime, pressThreat, basicAttackEffect, PRESS_THREAT_BASE, PRESS_TAKE_SHARE, HIT_RUN_WINDUP, HIT_RUN_COUNTER_MULT, PRESS_SPEED_MIN, PRESS_SPEED_MAX, pressedBudget, isPressedOut, pressedOpportunityOutcome, BESIEGE_KEEP, PRESS_SHARE, FLANK_SURPRISE, unitPosition, setUnitPosition, unitsEngaged, unitsLocked, lockedOpponentsOf, disengageIsSafe, disengageCost, advanceWindupFor, withAdvanceWindup, positionOptions,
     positionMoveOf, positionShiftOf,
     isFeint,
     feintRecord,

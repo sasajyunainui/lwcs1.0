@@ -1429,7 +1429,7 @@
     // 冲后排要过前排这一关（12-30）：伸手拦比快慢；隔空拦。几率不露（敌方隐藏面板）。
     if (kind === 'front_line') {
       return { kind: 'POSITION', phase: result === 'held' ? 'front_held' : 'front_passed', subjectIds: [actorId, targetId].filter(Boolean),
-        values: { blocker: publicEntityName(directory, actorId, event?.actorName), attacker: publicEntityName(directory, targetId, event?.targetName), protected: playerSafeText(text(meta?.protectedName), directory) },
+        values: { blocker: publicEntityName(directory, actorId, event?.actorName), attacker: publicEntityName(directory, targetId, event?.targetName), protected: playerSafeText(text(meta?.protectedName), directory), ...(meta?.flank === true ? { flank: true } : {}) },
         judgement: null, visibility: { player: 'FULL', ai: 'FULL' } };
     }
     if (kind === 'rush_stop') {
@@ -1568,6 +1568,8 @@
       }
       if (mechanic.phase === 'advance' && values.flank) return `这一击是${values.attacker || actor}绕到${values.target || target}侧后打的（${mechanic.judgement?.outcome || '绕后'}），打完两人缠在一起`;
       if (mechanic.phase === 'advance') return `这一击是${values.attacker || actor}突进到${values.target || target}身前打的（${mechanic.judgement?.outcome || '突进'}），打完两人缠在一起`;
+      if (mechanic.phase === 'front_held' && values.flank) return `${values.attacker || target}想从侧面绕过去打${values.protected || '后排'}，被${values.blocker || actor}看破，半路截下`;
+      if (mechanic.phase === 'front_passed' && values.flank) return `${values.attacker || target}从侧面绕过了${values.blocker || actor}，直扑${values.protected || '后排'}`;
       if (mechanic.phase === 'front_held') return `${values.blocker || actor}拦住去路，截下了冲向${values.protected || '后排'}的${values.attacker || target}`;
       if (mechanic.phase === 'front_passed') return `${values.blocker || actor}想拦，${values.attacker || target}太快，从他身边擦过去直扑${values.protected || '后排'}`;
       if (mechanic.phase === 'rush_stopped') return `${values.attacker || target}还没冲到${values.protected || '后排'}身前，就被${values.blocker || actor}隔着用${values.move ? `【${values.move}】` : '魂技'}拦了下来`;
