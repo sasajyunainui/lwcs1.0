@@ -5787,6 +5787,67 @@
   }
   const INTERCEPT_RACE_MARGIN = 0.01;
 
+  // 隔空拦（用户 2026-12-30「也可以用远程魂技拦」）：attacker 冲着 target 去的路上，ally 手里来得及、放得起、不用近身的招（控制照抢先，伤害照对轰）。
+  function rushStopOptions(world, attacker, declaration, ally) {
+    const input = { worldSnapshot: world, battleIntent: { mode: world?.战斗意图, objectives: world?.胜负条件 || {} }, actionOpportunity: { role: 'REACTION', sourceActorId: preview.unitId(attacker), incomingAction: declaration } };
+    return engagementCandidates(input, ally, world, 0).map(entry => entry.declaration).filter(entry => preview.rushStopMode(entry));
+  }
+  // 谁来隔空拦、放哪一招（BattleRuntime chooseStructuredRushStop 问；新旧 AI 同一个挑法）。看危急程度：这一下（防了以后）会吃掉目标剩下的三成以上才拦。
+  // 好处 = 拦得住的几率 × 目标（或去替他挡的人）少挨的那份（打得倒另算一个人）+ 打到冲锋的人的；代价 = 这一招的花费、丢掉下一次出手。
+  // input.floorOf：这场打到剩多少就算下场（没给按 0）；input.payer(id)：付账按谁的真实资源算（没给按局面里的）。
+  const RUSH_STOP_HEAVY = 0.3, RUSH_STOP_MARGIN = 0.02, RUSH_STOP_COST_W = 0.5;
+  function chooseRushStop(input = {}) { return onLiveWorld(input?.worldSnapshot, () => chooseRushStopNow(input)); }
+  function chooseRushStopNow(input = {}) {
+    const world = input.worldSnapshot || {}, attacker = findUnitInWorld(world, input.sourceActorId), target = findUnitInWorld(world, input.targetId), move = preview.incomingMove(input.declaration) ? input.declaration : null;
+    if (!attacker || !target || !move) return null;
+    const maximum = unit => Math.max(1, preview.readHpMax(unit));
+    const bear = unit => (Math.max(0, preview.readHp(unit) - Math.max(0, Number(input.floorOf?.(unit)) || 0)) + Math.max(0, preview.readShield(unit))) / maximum(unit);
+    const kind = String(move.actionKind || '').trim().toUpperCase();
+    const hurt = unit => Math.max(0, Number(preview.calculateBaseActionValue(attacker, unit, { actionKind: kind, skill: kind === 'BASIC_ATTACK' ? null : move.skill, worldSnapshot: world, targetIds: [preview.unitId(unit)] })) || 0) / 100 *
+      preview.calculateDefenseDamageMultiplier(unit, attacker, false);
+    const hurts = new Map(), hurtOf = unit => { if (!hurts.has(unit)) hurts.set(unit, hurt(unit)); return hurts.get(unit); };
+    const price = (unit, scale = 1) => { const take = hurtOf(unit) * scale, left = bear(unit); return scale > 0 ? Math.min(take, left) + (take >= left ? 1 : 0) : 0; };
+    if (!(hurtOf(target) >= RUSH_STOP_HEAVY * bear(target))) return null;
+    // 有人替他挡的话，拦下的只是那一份。
+    const covers = (Array.isArray(input.coverIds) ? input.coverIds : []).map(id => findUnitInWorld(world, id)).filter(unit => unit && unit !== target).map(unit => ({ unit, hold: preview.frontHoldOdds(attacker, move, unit, target) }));
+    const stakeAt = scale => covers.reduce((least, row) => Math.min(least, row.hold * price(row.unit, scale) + (1 - row.hold) * price(target, scale)), price(target, scale));
+    const stake = stakeAt(1);
+    let best = null, bestValue = RUSH_STOP_MARGIN;
+    for (const id of Array.isArray(input.candidateIds) ? input.candidateIds : []) {
+      const seen = findUnitInWorld(world, id), ally = input.payer?.(id) || seen;
+      if (!seen || !ally || seen === target) continue;
+      for (const declaration of rushStopOptions(world, attacker, move, ally)) {
+        const mode = preview.rushStopMode(declaration);
+        let stop = 0, dealt = 0, scale = 0; // scale：没压过时还落几成（同对轰输了只落差额）
+        if (mode === 'PREEMPT') {
+          const confidence = Number(preview.preemptTiming(ally, declaration, attacker, move)?.confidence) || 0;
+          if (!(confidence > 0)) continue;
+          for (const effect of preview.collectEffects(declaration.skill)) {
+            const blocks = preview.effectBlocksMove(effect, move), disrupts = blocks ? null : preview.effectDisruptsMove(effect, move);
+            if (!blocks && !(disrupts?.deflect > 0) || /自身|己方|友方/.test(String(effect?.目标 || ''))) continue;
+            const chance = clamp(Number(preview.normalizeEffectProbability(effect?.成功率 ?? effect?.触发概率, 1)) || 0, 0, 1) * clamp(Number(preview.stateApplicationProbabilityMultiplier(attacker, effect, ally)) || 0, 0, 1);
+            stop = Math.max(stop, confidence * chance * (blocks ? 1 : disrupts.deflect));
+          }
+          if (directImmediateSkillEffects(declaration.skill).some(effect => effect?.原型 === '伤害结算')) dealt = Math.max(0, Number(preview.calculateBaseActionValue(ally, attacker, { actionKind: 'RELEASE_SKILL', skill: declaration.skill, worldSnapshot: world, targetIds: [preview.unitId(attacker)] })) || 0) / 100;
+        } else {
+          const clash = preview.clashOutcome(ally, declaration, attacker, move, world);
+          if (!clash) continue;
+          if (clash.result === 'LOSE') scale = clamp(Number(clash.inScale) || 0, 0, 1);
+          stop = Number(preview.clashTiming(attacker, move, ally, declaration)?.confidence) || 0;
+          dealt = stop * Math.max(0, Number(clash.mine) || 0) * Math.max(0, Number(clash.outScale) || 0) / maximum(attacker);
+        }
+        if (!(stop > 0)) continue;
+        const costs = Object.entries(declaration.resourceCosts || {}).reduce((sum, [resource, amount]) => { const top = Number(preview.readResourceMax(ally, resource)) || 0;
+          return sum + (top > 0 ? Math.max(0, Number(preview.resolveSkillResourceCost(ally, resource, amount)) || 0) / top : 0); }, 0);
+        const spare = preview.CONTINUOUS_ACTION_BUDGET - Math.max(0, Number(ally?.__battleRuntime?.pressure?.used) || 0) - preview.actionWindup(ally, declaration, { travel: false });
+        const lost = spare < preview.basicAttackWindup(ally) ? Math.max(0, Number(preview.calculateBaseActionValue(ally, attacker, { actionKind: 'BASIC_ATTACK', skill: null, worldSnapshot: world, targetIds: [preview.unitId(attacker)] })) || 0) / 100 : 0;
+        const value = stop * (stake - (scale > 0 ? stakeAt(scale) : 0)) + Math.min(dealt, bear(attacker)) - RUSH_STOP_COST_W * costs - lost;
+        if (value > bestValue) { bestValue = value; best = { unitId: String(id), declaration, value, stop, stake, dealt, scale, mode }; }
+      }
+    }
+    return best;
+  }
+
   // 合力对轰里一个队友来得及出的伤害招（普攻、对敌伤害魂技），按拦截的时限（clashTiming intercept）。
   function jointClashOptions(unit, attacker, move, world) {
     const list = [], attackerId = preview.unitId(attacker);
@@ -24408,6 +24469,7 @@
     actionCompletesWithinBattleHorizon,
     chooseInterceptor,
     chooseClashJoiners,
+    chooseRushStop, rushStopOptions,
     collectPassiveSkills: unit => typeof preview.collectPassiveSkills === 'function' ? preview.collectPassiveSkills(unit) : Object.freeze([]),
     buildPassiveConsumerEvidence: (worldSnapshot, unit, options) =>
       typeof preview.buildPassiveConsumerEvidence === 'function'

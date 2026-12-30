@@ -1426,6 +1426,17 @@
           ratio: null, outcome: '看穿' },
         visibility: { player: 'FULL', ai: 'FULL' } };
     }
+    // 冲后排要过前排这一关（12-30）：伸手拦比快慢；隔空拦。几率不露（敌方隐藏面板）。
+    if (kind === 'front_line') {
+      return { kind: 'POSITION', phase: result === 'held' ? 'front_held' : 'front_passed', subjectIds: [actorId, targetId].filter(Boolean),
+        values: { blocker: publicEntityName(directory, actorId, event?.actorName), attacker: publicEntityName(directory, targetId, event?.targetName), protected: playerSafeText(text(meta?.protectedName), directory) },
+        judgement: null, visibility: { player: 'FULL', ai: 'FULL' } };
+    }
+    if (kind === 'rush_stop') {
+      return { kind: 'POSITION', phase: result === 'stopped' ? 'rush_stopped' : result === 'weakened' ? 'rush_weakened' : 'rush_through', subjectIds: [actorId, targetId].filter(Boolean),
+        values: { blocker: publicEntityName(directory, actorId, event?.actorName), attacker: publicEntityName(directory, targetId, event?.targetName), protected: playerSafeText(text(meta?.protectedName), directory), move: playerSafeText(text(meta?.moveName), directory) },
+        judgement: null, visibility: { player: 'FULL', ai: 'FULL' } };
+    }
     if (kind === 'position_shift') {
       return { kind: 'POSITION', phase: 'shift', subjectIds: [targetId].filter(Boolean),
         values: { unit: publicEntityName(directory, targetId, event?.targetName), position: text(meta?.position), positionType: text(meta?.positionType) },
@@ -1555,8 +1566,13 @@
         const parts = [values.front?.length ? `${values.front.join('、')}在前` : '', values.back?.length ? `${values.back.join('、')}在后` : ''].filter(Boolean);
         return `开场站位：${parts.join('；') || '双方拉开'}${values.ambush ? '（先攻一方已经贴上去）' : ''}`;
       }
-      if (mechanic.phase === 'advance' && values.flank) return `这一击是${values.attacker || actor}绕到${values.target || target}侧后打的（${mechanic.judgement?.outcome || '绕后'}），打完双方都在前`;
-      if (mechanic.phase === 'advance') return `这一击是${values.attacker || actor}突进到${values.target || target}身前打的（${mechanic.judgement?.outcome || '突进'}），打完双方都在前`;
+      if (mechanic.phase === 'advance' && values.flank) return `这一击是${values.attacker || actor}绕到${values.target || target}侧后打的（${mechanic.judgement?.outcome || '绕后'}），打完两人缠在一起`;
+      if (mechanic.phase === 'advance') return `这一击是${values.attacker || actor}突进到${values.target || target}身前打的（${mechanic.judgement?.outcome || '突进'}），打完两人缠在一起`;
+      if (mechanic.phase === 'front_held') return `${values.blocker || actor}拦住去路，截下了冲向${values.protected || '后排'}的${values.attacker || target}`;
+      if (mechanic.phase === 'front_passed') return `${values.blocker || actor}想拦，${values.attacker || target}太快，从他身边擦过去直扑${values.protected || '后排'}`;
+      if (mechanic.phase === 'rush_stopped') return `${values.attacker || target}还没冲到${values.protected || '后排'}身前，就被${values.blocker || actor}隔着用${values.move ? `【${values.move}】` : '魂技'}拦了下来`;
+      if (mechanic.phase === 'rush_weakened') return `${values.blocker || actor}隔着放${values.move ? `【${values.move}】` : '魂技'}，没拦住冲向${values.protected || '后排'}的${values.attacker || target}，只削掉几分力道`;
+      if (mechanic.phase === 'rush_through') return `${values.blocker || actor}隔着放${values.move ? `【${values.move}】` : '魂技'}，没能拦住冲向${values.protected || '后排'}的${values.attacker || target}`;
       if (mechanic.phase === 'pursuit') return `${values.unit || target}贴身后撤，${values.pursuer || actor}趁他转身追了上来`;
       if (mechanic.phase === 'shift') return `${values.unit || target}被${values.positionType ? `【${values.positionType}】` : '位移'}${values.position === '后' ? '挪到了后排' : '拉到了前排'}`;
       if (mechanic.phase === 'retreat') return values.moved ? `${values.unit || actor}后撤，退到后排拉开距离` : `${values.unit || actor}已在后排`;

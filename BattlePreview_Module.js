@@ -2521,6 +2521,12 @@
     const ratio = own > 0 && theirs > 0 ? clamp(theirs / own, ADVANCE_RATIO_MIN, ADVANCE_RATIO_MAX) : 1;
     return ADVANCE_WINDUP_BASE * ratio;
   }
+  // 冲后排要过前排这一关（用户 2026-12-30「可以比快慢，也可以用远程魂技拦，对方本来也可以用远程攻击后排」）：近身打一个站后排、还没贴上的人，
+  // 路上要从对面前排身边过。站前排的人去挡先比快慢（frontHoldOdds）；手上没被别人缠着的队友可以隔着放一招不用近身的拦他（rushStopMode）。
+  const FRONT_LINE = true;
+  function crossesFront(actor = {}, declaration = {}, target = null) {
+    return !!target && target !== actor && unitPosition(target) === POSITION_BACK && !unitsEngaged(actor, target) && declarationDamageClass(declaration) === 'MELEE';
+  }
   /* 交战关系（缠斗，用户 11-21 定稿；方案 project-state 交战关系与候选预筛审核-20261121.md）：两人近身出手、对轰、反击、追击过就缠在
      一起（远程被贴脸也算缠住），记在双方 __battleRuntime.engaged { 对方id: 最近交手回合 }（BattleRuntime recordEngagement；跨请求存
      战斗层 缠斗）。一整回合没交手就散（最近交手回合 ≥ 当前回合 − 1 才算）；任一方不在前排（后撤、被打飞）、倒下、离场也散。
@@ -28371,6 +28377,24 @@ function conditionSubject(condition = {}, actor = {}, target = {}, context = {})
     });
   }
 
+  // 从站在前排的 interceptor 身边擦过去的几率：脱身判定那条曲线，拦的人占着路，和应对来招一样宽 REACTION_DEFENDER_MARGIN；
+  // 一样快的约两成擦得过去，快五成的多半过得去。拦的人动不了（被控住）他必过。
+  function frontPassOdds(attacker = {}, interceptor = {}) {
+    const estimate = estimateWithdrawal(attacker, interceptor);
+    if (!(estimate.ratio > 0)) return 0;
+    if (!(estimate.pursuitScore > 0)) return 1;
+    return Math.max(WITHDRAWAL_MIN_SUCCESS, 1 / (1 + Math.pow(WITHDRAWAL_PARITY_RATIO * (1 + REACTION_DEFENDER_MARGIN) / estimate.ratio, WITHDRAWAL_ODDS_STEEPNESS)));
+  }
+  // interceptor 去替 target 挡这一下，拦得住的几率：站前排拦冲后排的要比快慢；站在后排的人身边挡、打前排的，照旧只看赶不赶得上（1）。
+  function frontHoldOdds(attacker = {}, declaration = {}, interceptor = {}, target = null) {
+    return interceptor && unitPosition(interceptor) === POSITION_FRONT && crossesFront(attacker, declaration, target) ? 1 - frontPassOdds(attacker, interceptor) : 1;
+  }
+  // 能拿来隔空拦的一招：放魂技、不用近身，带着对轰或抢先的打法；不是就返回空串。
+  function rushStopMode(declaration = {}) {
+    const mode = String(declaration?.engagement?.mode || '').trim().toUpperCase();
+    return String(declaration?.actionKind || '').trim().toUpperCase() === 'RELEASE_SKILL' && (mode === 'CLASH' || mode === 'PREEMPT') && declarationDamageClass(declaration) !== 'MELEE' ? mode : '';
+  }
+
   // 群体撤离 in a battle (用户 2026-11-14「战斗中可用，带全队撤离」): the user and every teammate still able to fight leave
   // together — one draw for all, 基础成功率 × 每增加一人成功率倍率^(人数−1), no pursuit; in a spar or a match (battleRules
   // concede) leaving is a certain concession, as a single unit's is. Null where the battle allows no leaving. The effect's
@@ -29916,7 +29940,7 @@ function conditionSubject(condition = {}, actor = {}, target = {}, context = {})
     suppressionBlocksSkill,
     meditationOptions, meditationSafe, MEDITATION_KEY, guardHoldFor,
     // 两档距离（T25）
-    ROW_PAIR, pursuitTied, unitsEngaged, POSITION_FRONT, POSITION_BACK, ADVANCE_WINDUP_BASE, bodyCondensation, elementDamageProfile, attackElementsOf, bodyElementOf, elementPair, humanShieldOptions, BAIT_OPENING, BAIT_COUNTER_BONUS, FEINT_STRIKE_STAMINA, FEINT_STRIKE_WINDOW, feintStrikeFooled, answerWindup, canFeintStrike, canDeflect, deflectForce, deflectOutcome, deflectedShare, applyDeflectUnbalance, DEFLECT_UNBALANCE, DEFLECT_CATCH_BONUS, isEntityControl, entityControls, controlDurability, controlHpLeft, controlStrikeDamage, controlStrikeOptions, controlStrikeOf, applyControlStrike, CONTROL_STRIKE_STATE, advanceStaminaCost, advanceStaminaShares, chaseStaminaCost, retreatShares, declarationDisengages, classifyDamageType, canFlank, flankDetourFor, pincerCut, besiegeFactor, pressTime, pressThreat, basicAttackEffect, PRESS_THREAT_BASE, PRESS_TAKE_SHARE, HIT_RUN_WINDUP, HIT_RUN_COUNTER_MULT, PRESS_SPEED_MIN, PRESS_SPEED_MAX, pressedBudget, isPressedOut, pressedOpportunityOutcome, BESIEGE_KEEP, PRESS_SHARE, FLANK_SURPRISE, unitPosition, setUnitPosition, unitsEngaged, unitsLocked, lockedOpponentsOf, disengageIsSafe, disengageCost, advanceWindupFor, withAdvanceWindup, positionOptions,
+    FRONT_LINE, crossesFront, frontPassOdds, frontHoldOdds, rushStopMode, ROW_PAIR, pursuitTied, unitsEngaged, POSITION_FRONT, POSITION_BACK, ADVANCE_WINDUP_BASE, bodyCondensation, elementDamageProfile, attackElementsOf, bodyElementOf, elementPair, humanShieldOptions, BAIT_OPENING, BAIT_COUNTER_BONUS, FEINT_STRIKE_STAMINA, FEINT_STRIKE_WINDOW, feintStrikeFooled, answerWindup, canFeintStrike, canDeflect, deflectForce, deflectOutcome, deflectedShare, applyDeflectUnbalance, DEFLECT_UNBALANCE, DEFLECT_CATCH_BONUS, isEntityControl, entityControls, controlDurability, controlHpLeft, controlStrikeDamage, controlStrikeOptions, controlStrikeOf, applyControlStrike, CONTROL_STRIKE_STATE, advanceStaminaCost, advanceStaminaShares, chaseStaminaCost, retreatShares, declarationDisengages, classifyDamageType, canFlank, flankDetourFor, pincerCut, besiegeFactor, pressTime, pressThreat, basicAttackEffect, PRESS_THREAT_BASE, PRESS_TAKE_SHARE, HIT_RUN_WINDUP, HIT_RUN_COUNTER_MULT, PRESS_SPEED_MIN, PRESS_SPEED_MAX, pressedBudget, isPressedOut, pressedOpportunityOutcome, BESIEGE_KEEP, PRESS_SHARE, FLANK_SURPRISE, unitPosition, setUnitPosition, unitsEngaged, unitsLocked, lockedOpponentsOf, disengageIsSafe, disengageCost, advanceWindupFor, withAdvanceWindup, positionOptions,
     positionMoveOf, positionShiftOf,
     isFeint,
     feintRecord,

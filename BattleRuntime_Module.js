@@ -16446,7 +16446,34 @@
       previewRuntime.isBattleCapable(unit) && structuredActorCanAct(unit, 'ACTIVE') && !unit.蓄力技能) || null;
   }
 
-  function chooseStructuredInterceptor(combatData = {}, attacker = {}, declaration = {}, target = {}) {
+  // 隔空拦（用户 2026-12-30「也可以用远程魂技拦」；BattlePreview crossesFront / rushStopMode）：冲着后排去的近身单体，路上让 target 那边手上没被别人缠着的
+  // 队友放一招不用近身的：控制照抢先的规矩、伤害照对轰的规矩结算（settleStructuredEngagement）。谁拦、放哪招由决策层定，不拦返回 null。
+  function chooseStructuredRushStop(combatData = {}, attacker = {}, declaration = {}, target = {}) {
+    if (typeof decisionRuntime?.chooseRushStop !== 'function' || !previewRuntime.crossesFront?.(attacker, declaration, target)) return null;
+    const round = Number(combatData?.回合 || 0), side = inferUnitSide(combatData, target);
+    const free = unit => previewRuntime.lockedOpponentsOf(combatData, unit).every(other => other === attacker);
+    const candidates = listPrimaryCombatUnits(combatData).filter(unit => unit && unit !== target && unit !== attacker && !unit.召唤键 && inferUnitSide(combatData, unit) === side && previewRuntime.isBattleCapable(unit) &&
+      structuredActorCanAct(unit, 'REACTION') && !unit.蓄力技能 && !previewRuntime.fusionChargeHost(combatData, unit) && !previewRuntime.guardBrokenOf(unit, round) && free(unit));
+    if (!candidates.length) return null;
+    const attackerId = previewRuntime.unitId(attacker);
+    const picked = (activeFork?.choosers?.rushStop || (!activeFork && root.__LWCS_CHOOSERS__?.rushStop) || decisionRuntime.chooseRushStop)({
+      worldSnapshot: combatData, sourceActorId: attackerId, targetId: previewRuntime.unitId(target), declaration,
+      candidateIds: candidates.map(unit => previewRuntime.unitId(unit)), coverIds: structuredCoverCandidates(combatData, attacker, declaration, target).map(unit => previewRuntime.unitId(unit)),
+    });
+    const unit = picked ? candidates.find(entry => previewRuntime.unitId(entry) === String(picked.unitId || '')) : null, mode = unit ? previewRuntime.rushStopMode(picked.declaration) : '';
+    return mode ? { unit, mode, declaration: { ...picked.declaration, actorId: previewRuntime.unitId(unit), targetIds: [attackerId] } } : null;
+  }
+
+  // 够资格来替 target 挡这一下的人（不含 passed：这一下已经被擦过去的、隔空拦过的）。
+  function structuredCoverCandidates(combatData = {}, attacker = {}, declaration = {}, target = {}, passed = null) {
+    const round = Number(combatData?.回合 || 0), side = inferUnitSide(combatData, target);
+    return listPrimaryCombatUnits(combatData).filter(unit => unit && unit !== target && !unit.召唤键 && !passed?.has(previewRuntime.unitId(unit)) &&
+      inferUnitSide(combatData, unit) === side && previewRuntime.isBattleCapable(unit) && structuredActorCanAct(unit, 'REACTION') &&
+      !unit.蓄力技能 && !previewRuntime.fusionChargeHost(combatData, unit) && !previewRuntime.guardBrokenOf(unit, round) &&
+      previewRuntime.interceptWindupBudget(attacker, declaration, unit, target) >= 0);
+  }
+
+  function chooseStructuredInterceptor(combatData = {}, attacker = {}, declaration = {}, target = {}, passed = null) {
     if (typeof decisionRuntime?.chooseInterceptor !== 'function') return null;
     // 行为全系通用（用户 2026-12-26）：谁都能替队友挡，只看赶不赶得上、有没有被缠住、破防、能不能接招。
     // 被别的敌人缠着也能去挡（用户 2026-12-30「可以1个人拖住几个，只要有这个能力」）：抽身要冒挨追的险，见援护改落处；去不去由决策层看危急程度定。
@@ -16468,11 +16495,7 @@
       if (typeof gateHook === 'function') gateHook(row);
       if (gateDebug) lwcsRuntimeNote('援护门槛', { round, move: String(declaration?.actionKind || ''), ...row });
     }
-    const candidates = listPrimaryCombatUnits(combatData).filter(unit => unit && unit !== target && !unit.召唤键 &&
-      inferUnitSide(combatData, unit) === side && previewRuntime.isBattleCapable(unit) && structuredActorCanAct(unit, 'REACTION') &&
-      !unit.蓄力技能 && !previewRuntime.fusionChargeHost(combatData, unit) && !previewRuntime.guardBrokenOf(unit, round) &&
-      interceptorFree(unit) &&
-      previewRuntime.interceptWindupBudget(attacker, declaration, unit, target) >= 0);
+    const candidates = structuredCoverCandidates(combatData, attacker, declaration, target, passed);
     if (!candidates.length) return null;
     const chosen = String((activeFork?.choosers?.interceptor || (!activeFork && root.__LWCS_CHOOSERS__?.interceptor) || decisionRuntime.chooseInterceptor)({
       worldSnapshot: combatData, sourceActorId: previewRuntime.unitId(attacker), targetId: previewRuntime.unitId(target), declaration,
@@ -18986,6 +19009,42 @@
         // 换血先挨、再打（用户 2026-12-26：换血得保证自己没有被打得失去还手的能力，比如被破防）：应对时只记下要还的那一手，来招落完再结算；挨完倒下、动不了、被破防
         // 就打不出来（那一手的花费不付，起手的时间照占）。对方倒不倒都不影响他这招——已经落过了（12-07「双方同时命中」不变）。
         // 一次出手宣告之后：给每个打得到的敌人排应对，再排统一结算。自己回合出手、反击、换血放的群体招共用。
+        // 隔空拦：出招的队友照常付消耗、体力、认知费，占他下一次出手的时间，露破绽（同合力对轰的加入者）。拦住了（控住、打偏、对过、对平）这一下整个不落。
+        const settleRushStop = ({ actor, shared, actionContext, resolvedDeclaration, target }) => {
+          const pick = chooseStructuredRushStop(combatData, actor, resolvedDeclaration, target);
+          if (!pick) return null;
+          const ally = pick.unit, allyId = previewRuntime.unitId(ally), actorId = previewRuntime.unitId(actor), parent = actionContext.actionEvent;
+          const opportunity = consumeStructuredReactionOpportunity(combatData, ally, parent.actionId);
+          if (!opportunity.ok) return null;
+          const windup = Math.max(0, Number(previewRuntime.actionWindup(ally, pick.declaration, { travel: false })) || 0), usedBefore = Math.max(0, Number(ally?.__battleRuntime?.pressure?.used) || 0);
+          let reaction = null;
+          // 付不起、授予的那次先被用掉了：这一招没放出来（同换血还手）。
+          try {
+            reaction = settleStructuredReaction({ combatData, reactor: ally, sourceActor: actor, declaration: pick.declaration, incomingDeclaration: resolvedDeclaration, hitTarget: ally, parentActionEvent: parent,
+              opportunityId: opportunity.opportunityId, grantId: opportunity.grantId, decisionCandidateId: '', intercept: false });
+          } catch (error) {
+            if (!/^battle_(?:structured_(?:resource_insufficient|item_unavailable)|mechanism_grant_state_unavailable):/.test(String(error?.message || ''))) throw error;
+            return { allyId, stopped: false };
+          }
+          addPressTime(ally, windup, actorId);
+          previewRuntime.setAttackOpening(ally, previewRuntime.attackOpeningStrength(combatData, ally, pick.declaration), String(reaction?.event?.actionId || ''));
+          invalidateRouteHashesFromFacts(combatData, allyId, [reaction?.event, ...(Array.isArray(reaction?.facts) ? reaction.facts : [])]);
+          if (reaction?.agilityBounds) recordAgilityBounds(reaction.agilityBounds, ally, actor);
+          recordPublicReactionObservation({ reactor: ally, incomingSource: actor, declaration: pick.declaration, reaction });
+          const stopped = reaction?.preempted === true || reaction?.evaded === true || reaction?.nullified === true || reaction?.shockOnly === true;
+          const eventId = String(reaction?.engagementEvent?.eventId || '').trim();
+          // 伤害招来得及、没压过：同对轰输了，这一下只落差额（谁来接都是这么多）。
+          const landed = pick.mode === 'CLASH' && !stopped && Number(reaction?.damageMultiplier) < 1 ? Math.max(0, Number(reaction.damageMultiplier)) : 1;
+          if (landed < 1) shared.rushScale = landed;
+          writeMechanicEvent(combatData, { eventKind: 'rush_stop', actionName: '隔空拦截', actionRole: 'REACTION', actorControl: 'AI', actorId: allyId, actorName: previewRuntime.unitName(ally),
+            targetId: actorId, targetName: previewRuntime.unitName(actor), targetIds: [actorId], sourceActionId: parent.actionId, parentNodeId: parent.chainNodeId || '', sourceNodeId: parent.chainNodeId || '',
+            result: stopped ? 'stopped' : landed < 1 ? 'weakened' : 'failed', ruleCode: stopped ? 'RUSH_STOPPED' : 'RUSH_NOT_STOPPED',
+            meta: { mode: pick.mode, moveName: normalizeActionDisplayName(pick.declaration?.skill?.name || pick.declaration?.skill?.魂技名 || ''), protectedId: previewRuntime.unitId(target), protectedName: previewRuntime.unitName(target),
+              landed: stopped ? 0 : landed, windup, pressAdded: Math.max(0, Number(ally?.__battleRuntime?.pressure?.used) || 0) - usedBefore, opening: ally?.__battleRuntime?.attackOpening !== undefined && ally?.__battleRuntime?.attackOpening !== null,
+              melee: previewRuntime.declarationDamageClass(pick.declaration) === 'MELEE', engagementEventId: eventId } });
+          if (stopped) shared.preempted = { reactorId: allyId, eventId, rushStop: true, rushStopName: previewRuntime.unitName(ally) };
+          return { allyId, stopped };
+        };
         const enqueueDeclaredAction = ({ node, actor, shared, actionContext, resolvedDeclaration, declaration = resolvedDeclaration, noAnswerIds = [] }) => {
             const answeredEffects = previewRuntime.answeredMoveEffects(resolvedDeclaration);
             const hostileTargets = (node.nodeKind === 'COUNTER' && Number(node?.state?.engagementDepth || 0) >= ENGAGEMENT_CHAIN_LIMIT) ||
@@ -19011,13 +19070,50 @@
               // 援护 (用户 2026-11-11/12): an ally that has not acted this round and can get there in time may take a
               // single-target attack in the target's place — the action lands on it, it answers with its own defence,
               // evasion or response skill, the target does not answer, and its action of the round is spent.
-              let struck = target, interceptor = null, swapCover = null;
+              let struck = target, interceptor = null, swapCover = null, frontLine = null;
+              // 抽身去挡（12-30）：丢下手上缠着的敌人，照「丢下缠斗」的规矩挨他们追一下（手上还缠着别人的追不动）；挨完倒下、动不了就挡不成。
+              const leaveToCover = unit => {
+                const heldBy = previewRuntime.lockedOpponentsOf(combatData, unit).filter(other => other !== actor);
+                if (!heldBy.length) return true;
+                writeLedgerEvent(combatData, {
+                  eventKind: 'runtime_trace', round: Number(combatData.回合 || 0),
+                  actorId: previewRuntime.unitId(unit), actorName: previewRuntime.unitName(unit),
+                  targetId: previewRuntime.unitId(target), targetName: previewRuntime.unitName(target),
+                  actionName: '抽身援护', actionType: 'intercept_leave', actorControl: 'AI', actionRole: 'REACTION',
+                  sourceActionId: actionContext.actionEvent.actionId, parentNodeId: actionContext.actionEvent.chainNodeId || '', sourceNodeId: actionContext.actionEvent.chainNodeId || '',
+                  result: 'left', resultState: 'SUCCESS', ruleCode: 'INTERCEPT_LEAVE',
+                  meta: { source: 'structured_runtime', traceType: 'intercept_leave', heldByIds: heldBy.map(other => previewRuntime.unitId(other)) },
+                });
+                settleDisengageStrikes({ combatData, leaver: unit, opponents: heldBy, actionEvent: actionContext.actionEvent, actionName: '援护' });
+                return previewRuntime.isBattleCapable(unit) && structuredActorCanAct(unit, 'REACTION');
+              };
               // COVER_CONTINUED（用户 2026-12-29「当然都要让」）：接着动打的那一下也能替挡，不只自然轮到的第一下。
               if (!guardSummon && (node.nodeKind === 'ACTIVE' || node.nodeKind === 'CONTINUATION') && hostileTargets.length === 1 &&
                   !/群体|全场/.test(String(answeredEffects[0]?.目标 || '')) &&
                   Array.isArray(resolvedDeclaration.targetIds) && resolvedDeclaration.targetIds.some(id => isUnitIdentityMatch(target, id))) {
                 swapCover = chooseSwapCover(combatData, actor, target);
-                if (!swapCover) interceptor = chooseStructuredInterceptor(combatData, actor, resolvedDeclaration, target);
+                const passed = new Set();
+                if (!swapCover) {
+                  const rush = settleRushStop({ actor, shared, actionContext, resolvedDeclaration, target });
+                  if (rush?.stopped || shared.preempted) return; // 冲到一半就停了：谁都不用接，结算那一步按落空走
+                  if (rush) passed.add(rush.allyId);
+                  // 隔空那一下把他打倒、或控住了又没算拦住的：照旧往下走，结算时按出手的人还在不在判。
+                }
+                for (;;) {
+                  interceptor = swapCover ? null : chooseStructuredInterceptor(combatData, actor, resolvedDeclaration, target, passed);
+                  if (!interceptor || !leaveToCover(interceptor)) { interceptor = null; break; }
+                  // 站前排的人拦冲后排的：比快慢（BattlePreview frontHoldOdds），擦过去了他这一下就管不着，再问下一个肯去的。
+                  const hold = previewRuntime.frontHoldOdds(actor, resolvedDeclaration, interceptor, target);
+                  if (!(hold < 1)) break;
+                  const roll = Math.random(), held = roll < hold, blockerId = previewRuntime.unitId(interceptor);
+                  frontLine = { passOdds: 1 - hold, roll };
+                  writeMechanicEvent(combatData, { eventKind: 'front_line', actionName: '拦路', actionRole: 'REACTION', actorControl: 'AI', actorId: blockerId, actorName: previewRuntime.unitName(interceptor),
+                    targetId: previewRuntime.unitId(actor), targetName: previewRuntime.unitName(actor), targetIds: [previewRuntime.unitId(actor)], sourceActionId: actionContext.actionEvent.actionId,
+                    parentNodeId: actionContext.actionEvent.chainNodeId || '', sourceNodeId: actionContext.actionEvent.chainNodeId || '', result: held ? 'held' : 'passed', ruleCode: held ? 'FRONT_LINE_HELD' : 'FRONT_LINE_PASSED',
+                    meta: { frontLine, protectedId: previewRuntime.unitId(target), protectedName: previewRuntime.unitName(target) } });
+                  if (held) break;
+                  passed.add(blockerId); frontLine = null; interceptor = null;
+                }
               }
               if (swapCover) {
                 const coverId = previewRuntime.unitId(swapCover);
@@ -19041,21 +19137,6 @@
                 });
                 struck = swapCover;
               }
-              // 抽身去挡（12-30）：丢下手上缠着的敌人，照「丢下缠斗」的规矩挨他们追一下（手上还缠着别人的追不动）；挨完倒下就挡不成，这一击照旧打原来的人。
-              const heldBy = interceptor ? previewRuntime.lockedOpponentsOf(combatData, interceptor).filter(unit => unit !== actor) : [];
-              if (heldBy.length) {
-                writeLedgerEvent(combatData, {
-                  eventKind: 'runtime_trace', round: Number(combatData.回合 || 0),
-                  actorId: previewRuntime.unitId(interceptor), actorName: previewRuntime.unitName(interceptor),
-                  targetId: previewRuntime.unitId(target), targetName: previewRuntime.unitName(target),
-                  actionName: '抽身援护', actionType: 'intercept_leave', actorControl: 'AI', actionRole: 'REACTION',
-                  sourceActionId: actionContext.actionEvent.actionId, parentNodeId: actionContext.actionEvent.chainNodeId || '', sourceNodeId: actionContext.actionEvent.chainNodeId || '',
-                  result: 'left', resultState: 'SUCCESS', ruleCode: 'INTERCEPT_LEAVE',
-                  meta: { source: 'structured_runtime', traceType: 'intercept_leave', heldByIds: heldBy.map(unit => previewRuntime.unitId(unit)) },
-                });
-                settleDisengageStrikes({ combatData, leaver: interceptor, opponents: heldBy, actionEvent: actionContext.actionEvent, actionName: '援护' });
-                if (!previewRuntime.isBattleCapable(interceptor) || !structuredActorCanAct(interceptor, 'REACTION')) interceptor = null;
-              }
               if (interceptor) {
                 const interceptorId = previewRuntime.unitId(interceptor);
                 const redirected = { ...resolvedDeclaration, targetIds: resolvedDeclaration.targetIds.map(id => isUnitIdentityMatch(target, id) ? interceptorId : id) };
@@ -19072,7 +19153,7 @@
                   sourceNodeId: actionContext.actionEvent.chainNodeId || '',
                   result: 'intercepted', resultState: 'SUCCESS', ruleCode: 'ALLY_INTERCEPT',
                   meta: { source: 'structured_runtime', traceType: 'ally_intercept', attackerId: previewRuntime.unitId(actor),
-                    protectedId: previewRuntime.unitId(target), interceptorId,
+                    protectedId: previewRuntime.unitId(target), interceptorId, ...(frontLine ? { frontLine } : {}),
                     reasonText: `${previewRuntime.unitName(interceptor)}挡在${previewRuntime.unitName(target)}身前，接下了这一击` },
                 });
                 struck = interceptor;
@@ -20652,10 +20733,10 @@
               result: 'preempted', resultState: 'ABORTED', ruleCode: 'ENGAGEMENT_PREEMPTED',
               meta: { source: 'structured_runtime', grantId: node.grantId, reasonCode: 'ENGAGEMENT_PREEMPTED',
                 preemptedById: String(shared.preempted.reactorId || ''), preemptEventId: String(shared.preempted.eventId || ''),
-                reasonText: shared.preempted.pulled === true ? `${previewRuntime.unitName(actor)}收住了【${shared.actionContext.actionName}】` : `${previewRuntime.unitName(actor)}的【${shared.actionContext.actionName}】被抢先打断` },
+                reasonText: shared.preempted.rushStop === true ? `${previewRuntime.unitName(actor)}冲到一半，被${shared.preempted.rushStopName}隔着拦了下来` : shared.preempted.pulled === true ? `${previewRuntime.unitName(actor)}收住了【${shared.actionContext.actionName}】` : `${previewRuntime.unitName(actor)}的【${shared.actionContext.actionName}】被抢先打断` },
             });
             // 收招（shared.preempted.pulled）两边都落空，没有破绽可抓，不开反击窗口——开了会「反击→迎上来→收招→再开反击」绕满队列。
-            if (actor && actorPresentInBattle && structuredActorPhysicallyAlive(actor) && shared.preempted.pulled !== true) {
+            if (actor && actorPresentInBattle && structuredActorPhysicallyAlive(actor) && shared.preempted.pulled !== true && shared.preempted.rushStop !== true) {
               enqueueCounterWindows({ node, actor, shared, actionEvent, facts: [] });
             }
             if (actor && String(structuredActorIncapacityReason(actor, 'ACTIVE') || '').startsWith('CONTROLLED:')) consumeStructuredControlActiveBudget(combatData, actor, node);
@@ -21365,6 +21446,7 @@
                   declaration: shared.declaration,
                   actionContext: shared.actionContext,
                   reactionByTarget: shared.reactionByTarget,
+                  ...(Number.isFinite(shared.rushScale) ? { damageScale: shared.rushScale } : {}), // 路上被隔空那一招削过
                 });
               } catch (error) {
                 // The cost is paid when the action settles; what was there when it was declared may be gone by then (two
