@@ -1,6 +1,6 @@
 /* 此文件由 Build_Runtime_Bundles.cjs 生成，禁止直接编辑。 */
 ;
-/* sources-sha256: MVU_Skill_Runtime.js:a07b6d2210bfae3a2df7008f4531b22acc3c6679b95252238ca26e498c245941|MVU_Schema_Runtime.js:e4d9804110b5eeb22ef7c3b992037fa05a0106136cd344fa32c3195874640f71|BattlePreview_Module.js:c5f14bab70fe8e1c3881e970271ab0a7fea7497a8736d0daa95fa34ba9544c23|BehaviorDecisionPipeline_Module.js:c5bf45e392869a6ab1e0f7c46d9b3277f1517f3e7f090e7fdd8f58a360cb47f7|BattleDecision_Module.js:c4a34e2e6df1f3a763968c7e8bed3831a6b3a5fbcb70f924cbf62dca24c007c4|BattleRuntime_Module.js:42d8ada19641671b5d6eed013682372d0ffbaf325c103d93a214197b0dbc69e5 */
+/* sources-sha256: MVU_Skill_Runtime.js:d71efd12ecbe4ecf7db4abba94f63b4585dfbcf12beb7eb986de5784a2b858fa|MVU_Schema_Runtime.js:e4d9804110b5eeb22ef7c3b992037fa05a0106136cd344fa32c3195874640f71|BattlePreview_Module.js:aa630e6a34533d514e8d05aa7cc73a673a0ef28b68ea14742fc21750f85468c8|BehaviorDecisionPipeline_Module.js:c5bf45e392869a6ab1e0f7c46d9b3277f1517f3e7f090e7fdd8f58a360cb47f7|BattleDecision_Module.js:6da924f931f5859da769dccd637448ef2878c51635672e21aae9e9e05229a4d9|BattleRuntime_Module.js:825e724f46d76fdd1da0e710c89509ee9eb3faa2d4ece9a0fb8c6d6854505e22 */
 ;
 /* source: MVU_Skill_Runtime.js */
 // 从 MVU.js 机械拆分：技能机制注册表、技能生成、COST、预算、技能编译、基础属性与派生结算。
@@ -807,7 +807,7 @@ function 装备要求满足_V1(角色 = {}, 要求 = {}) {
         if (child && typeof child === 'object') visit(child, childKey);
       });
     };
-    visit({ 装备: 角色.装备 || {}, 已装备: 角色.已装备 || {}, 装备栏: 角色.装备栏 || {}, 魂骨: 角色.魂骨 || {} });
+    [角色.装备, 角色.已装备, 角色.装备栏, 角色.魂骨].forEach(容器 => visit(容器 || {})); // 容器自己的名字不算（12-30）：原来写「装备状态: 已装备」对谁都成立
     return values.filter(Boolean).join('|');
   };
   const 单位文本 = () => {
@@ -1923,7 +1923,8 @@ function 缩放技能效果数组_V1(effects = [], multiplier = 1, 原型过滤 
     if (!effect || typeof effect !== 'object' || Array.isArray(effect)) return effect;
     const next = JSON.parse(JSON.stringify(effect));
     // 带原型过滤（魂技消耗成长）：只放大名单内原型自己的数值；状态施加只放大带百分号的强度，计数型数值（如昏迷 1）不动。
-    const 本层放大 = !原型过滤 || 原型过滤.has(String(next.原型 || '').trim());
+    const 本层放大 = !原型过滤 || 原型过滤.has(String(next.原型 || '').trim()) &&
+      !(原型过滤 === 魂技消耗成长放大原型_V1 && 持续伤害状态表_V1.some(项 => String(next.状态 || next.状态名称 || '').includes(项)));
     ['数值', '副数值', '威力倍率'].forEach(key => {
       if (!本层放大 || next[key] === undefined) return;
       if (原型过滤 && String(next.原型 || '').trim() === '状态施加' && !/%/.test(String(next[key]))) return;
@@ -5950,6 +5951,7 @@ function 构建武魂真身默认承载消耗_V1(type = '强攻系', grade = 'B'
     附加常规体力: { 魂力: 0.85, 体力: 0.15 },
     附加大量体力: { 魂力: 0.75, 体力: 0.25 },
     魂神平摊: { 魂力: 0.5, 精神力: 0.5 },
+    七魂三精: { 魂力: 0.7, 精神力: 0.3 },
     纯耗魂力: { 魂力: 1 },
   };
   const 燃料模型 = 读取武魂真身燃料模型_V1(系别);
@@ -6153,9 +6155,11 @@ function 造物有效期是当场食用_V1(有效期tick = 0) {
 }
 // 计价版本戳（gen1b）：新生成与设计台保存的技能写 计价版本 = 当前技能计价版本_V1。读档收敛时带当前戳的按新计价、只修越界；
 // 没有戳的（之前生成或写入的）按旧计价（壳固定 25、有效期不计价），行为与之前一致。
-var 当前技能计价版本_V1 = 2;
+// 3 = 精神力、体力消耗按该环获得等级的标准上限折回魂力（见 消耗按获得等级折算_V1）。授予壳、有效期的新计价仍从 2 起算。
+var 当前技能计价版本_V1 = 3;
+var 授予壳有效期计价版本_V1 = 2;
 function 技能带当前计价版本_V1(技能 = {}) {
-  return Number(技能?.计价版本) >= 当前技能计价版本_V1;
+  return Number(技能?.计价版本) >= 授予壳有效期计价版本_V1;
 }
 function 技能预算沿用旧版授予壳与有效期计价_V1(上下文 = {}) {
   return 上下文?.沿用旧版授予壳与有效期计价 === true;
@@ -6481,6 +6485,7 @@ if (typeof globalThis !== 'undefined') {
     换算持续伤害每回合比例_V1,
     换算持续恢复每回合比例_V1,
     读取持续状态显示数值_V1,
+    按施放等级转译_V1,
     读取技能百分比百分点_V1,
     读取技能比例值_V1,
     读取技能绝对数值_V1,
@@ -6806,6 +6811,7 @@ function 构建魂技消耗结构_V1(燃料模型 = '纯耗魂力', 消耗基准
     附加常规体力: { 魂力: 0.85, 体力: 0.15 },
     附加大量体力: { 魂力: 0.75, 体力: 0.25 },
     魂神平摊: { 魂力: 0.5, 精神力: 0.5 },
+    七魂三精: { 魂力: 0.7, 精神力: 0.3 },
     纯耗魂力: { 魂力: 1 },
   };
   const 分摊 = 分摊表[模型] || 分摊表.纯耗魂力;
@@ -7123,8 +7129,7 @@ function buildFuelModelByType(type, main) {
   if (type === '召唤系') return '精神主导';
   if (type === '食物系') return '纯耗魂力';
   if (type === '控制系') return main === '控制类' || main === '削弱类' ? '附加微量精神力' : '纯耗魂力';
-  if (type === '治疗系') return '附加微量精神力';
-  if (type === '辅助系') return '魂神平摊';
+  if (type === '治疗系' || type === '辅助系') return '七魂三精'; // 用户 2026-12-29「食物系消耗魂力，辅助和治疗消耗7魂3精」
   if (type === '元素系') return '魂神平摊';
   if (type === '防御系') return main === '防御类' ? '附加常规体力' : '纯耗魂力';
   if (type === '敏攻系') return main === '位移类' ? '附加常规体力' : '纯耗魂力';
@@ -7917,7 +7922,7 @@ function 替换技能重复增益属性_V1(技能 = {}, context = {}) {
       if (正向) {
         const 原列表 = (Array.isArray(效果.属性) ? 效果.属性 : [效果.属性]).map(归一化自动生成增益属性名_V1).filter(Boolean);
         const 保留 = 原列表.filter(属性 => !恢复增益属性已被占用_V1(占用, 属性));
-        for (const 属性 of 可用属性) {
+        for (const 属性 of (String(效果.目标 || '').trim() === '自身' ? 可用属性 : [...可用属性, ...给别人的属性候选_V1.filter(项 => !恢复增益属性已被占用_V1(占用, 项))])) {
           if (保留.length >= 原列表.length) break;
           if (!保留.includes(属性)) 保留.push(属性);
         }
@@ -9552,6 +9557,16 @@ function rollTargetScaleByGrade(mainMechanic, grade, roll, subModel = '', type =
   return rollWeightedBucket(tableSet[tableGrade] || tableSet.C, roll) || '敌方单体';
 }
 
+// 给队友加属性、削弱对方时五样都能抽（用户 2026-12-25「辅助不能专门加力量和敏捷。 嗯？？？ 为什么？」、12-29「两样都改吧」）；按系的名单只管加自己。增益照旧避开五环内用过的属性。返回 null = 不归这条管
+var 给别人的属性候选_V1 = Object.freeze(['力量', '敏捷', '防御', '魂力', '精神力']);
+function 抽给别人的属性_V1(机制 = '', 目标 = '', context = {}) {
+  const 原型 = String(机制 || '').trim(), 增益 = ['单属性增益', '多属性增益'].includes(原型), 削弱 = ['单属性削弱', '多属性削弱'].includes(原型);
+  if (!增益 && !削弱 || String(目标 || '').trim() === '自身') return null;
+  const 数量 = /^多/.test(原型) ? 2 : 1;
+  const 候选 = 增益 ? 过滤自动生成增益属性候选_V1('', 原型, [...给别人的属性候选_V1], context) : [...给别人的属性候选_V1];
+  return 候选.length >= 数量 ? pickUniqueRandom(候选, 数量) : null;
+}
+
 function rollAttributeDirectionByType(type, subModel, roll, context = {}) {
   void roll;
   const 机制 = String(subModel || '').trim();
@@ -9621,6 +9636,14 @@ function 估算机制有意义下限COST_V1(机制名 = '', context = {}) {
   }
   if (缓存) 缓存.set(缓存键, 结果);
   return 结果;
+}
+
+// 机制授予这个壳自己的 COST（授予整条 − 里面效果）不超过里面效果的这么多，才允许生成（用户 2026-12-29「这个复制效果的cost需要机制赋予的2倍，才允许生成」）。
+var 授予壳最多占比_V1 = 0.5;
+function 授予壳过半_V1(效果 = {}, 上下文 = {}) {
+  if (效果?.原型 !== '机制授予') return false;
+  const 算 = 列表 => Number(计算技能效果累计COST_V1({ _效果数组: 列表 }, 上下文)?.总COST) || 0, 里面 = 算(Array.isArray(效果.授予效果) ? 效果.授予效果 : []);
+  return 里面 > 0 && (算([效果]) - 里面) / 里面 > 授予壳最多占比_V1 + 1e-6;
 }
 
 // Percent effects (main value 数值) below 有意义百分点下限_V1; the 机制授予 shell and conditional-branch variants are not counted.
@@ -10044,6 +10067,47 @@ function v9_3_推入主机制(main = '') {
   while (v9_3_最近主机制队列_V1.length > 2) v9_3_最近主机制队列_V1.shift();
 }
 
+// 防御系的精神防护（用户 2026-12-30「4 环以上较大概率生成一个，8 环保底吧」）：前面几环都没有时，第 4 环五成、第 5、6 环各三成改抽它，第 8 环起必给；第 7 环是真身，不碰。
+// 前面有没有：本次生成看代表魂技账本，存档里已有的环看角色身上（只减精神攻击的减伤就算）。机会按角色、武魂、环位算死，不取随机数，别人的招不跟着变。
+var 精神防护机会_V1 = Object.freeze({ 4: 0.5, 5: 0.3, 6: 0.3 });
+function 武魂已有精神防护_V1(节点, 深度 = 0) {
+  if (!节点 || typeof 节点 !== 'object' || 深度 > 10) return false;
+  if (Array.isArray(节点._效果数组)) return 节点._效果数组.some(效果 => String(效果?.结算 || '').trim() === '受到伤害' && [].concat(效果?.限定攻击类型 || []).includes('精神攻击') && !/敌/.test(String(效果?.目标 || '')));
+  return Object.values(节点).some(值 => 武魂已有精神防护_V1(值, 深度 + 1));
+}
+function 读取精神防护要求_V1(type = '', ringIndex = 1, options = {}) {
+  const 环 = Math.floor(Number(ringIndex) || 0);
+  if (String(type || '').trim() !== '防御系' || 环 < 4 || 环 === 7) return false;
+  if (String(options?.sourceCategory || '魂技').trim() !== '魂技' || options?.passiveMode === true || options?.forceTrueBody === true) return false;
+  const 角色键 = 读取技能生成角色键_V1(options), 武魂键 = 读取技能生成武魂键_V1(options);
+  if (!角色键 || 读取角色代表魂技账本_V1().some(项 => 项.角色键 === 角色键 && (项.武魂键 || '') === 武魂键 && 项.魂环位 !== 环 && 项.主机制原型 === '精神防护')) return false;
+  if (武魂键 && 武魂已有精神防护_V1(options?.角色?.[武魂键])) return false;
+  if (环 >= 8) return true;
+  let 值 = 2166136261; for (const 字 of 角色键 + '|' + 武魂键 + '|精神防护|' + 环) 值 = Math.imul(值 ^ 字.codePointAt(0), 16777619) >>> 0;
+  值 = Math.imul(值 ^ (值 >>> 15), 2246822507) >>> 0; 值 = (值 ^ (值 >>> 13)) >>> 0;
+  return 值 / 4294967296 < (精神防护机会_V1[环] || 0);
+}
+
+// 精神系保底一招写明伤害的精神攻击（用户 2026-12-30）：前面几环都没有时，第 2 环五成改抽伤害类，第 3 环起必给；第 7 环是真身，不碰。
+// 有没有：本次生成看代表魂技账本，存档里已有的环看角色身上。机会按角色、武魂、环位算死，不取随机数（同防御系的精神防护）。
+function 武魂已有精神攻击_V1(节点, 深度 = 0) {
+  if (!节点 || typeof 节点 !== 'object' || 深度 > 10) return false;
+  if (Array.isArray(节点._效果数组)) return 节点._效果数组.some(效果 => String(效果?.原型 || '').trim() === '伤害结算' && !/自身|友/.test(String(效果?.目标 || '')));
+  return Object.values(节点).some(值 => 武魂已有精神攻击_V1(值, 深度 + 1));
+}
+function 读取精神攻击要求_V1(type = '', ringIndex = 1, options = {}) {
+  const 环 = Math.floor(Number(ringIndex) || 0);
+  if (String(type || '').trim() !== '精神系' || 环 < 2 || 环 === 7) return false;
+  if (String(options?.sourceCategory || '魂技').trim() !== '魂技' || options?.passiveMode === true || options?.forceTrueBody === true) return false;
+  const 角色键 = 读取技能生成角色键_V1(options), 武魂键 = 读取技能生成武魂键_V1(options);
+  if (!角色键 || 读取角色代表魂技账本_V1().some(项 => 项.角色键 === 角色键 && (项.武魂键 || '') === 武魂键 && 项.魂环位 !== 环 && ['直接伤害', '多段伤害'].includes(项.主机制原型))) return false; // 「持续伤害」给的是流血、中毒，不算写明的一击
+  if (武魂键 && 武魂已有精神攻击_V1(options?.角色?.[武魂键])) return false;
+  if (环 >= 3) return true;
+  let 值 = 2166136261; for (const 字 of 角色键 + '|' + 武魂键 + '|精神攻击|' + 环) 值 = Math.imul(值 ^ 字.codePointAt(0), 16777619) >>> 0;
+  值 = Math.imul(值 ^ (值 >>> 15), 2246822507) >>> 0; 值 = (值 ^ (值 >>> 13)) >>> 0;
+  return 值 / 4294967296 < 0.5;
+}
+
 function rollSkillBlueprint(type, grade, ringIndex, preferredSecondary = [], options = {}) {
   const 是治疗系第一魂技 =
     String(type || '').trim() === '治疗系' &&
@@ -10068,6 +10132,8 @@ function rollSkillBlueprint(type, grade, ringIndex, preferredSecondary = [], opt
   });
   const mainRoll = Math.floor(Math.random() * 100) + 1;
   const 代表魂技要求 = 是治疗系第一魂技 ? null : 读取代表魂技要求_V1(type, ringIndex, options);
+  const 要精神防护 = 读取精神防护要求_V1(type, ringIndex, options);
+  const 要精神攻击 = 读取精神攻击要求_V1(type, ringIndex, options);
   // 用户：「代表技能不受」五环恢复/增益去重限制：强制抽代表时整条链忽略五环占用。
   if (代表魂技要求) options = { ...options, 忽略五环占用: true };
   const 本轮排除主机制大类 = new Set(Array.isArray(options?.排除主机制大类) ? options.排除主机制大类.map(项 => String(项 || '').trim()).filter(Boolean) : []);
@@ -10084,9 +10150,11 @@ function rollSkillBlueprint(type, grade, ringIndex, preferredSecondary = [], opt
         抽取用途: '初抽',
         排除主机制大类: [...本轮排除主机制大类],
       });
+  if (要精神防护 && !本轮排除主机制大类.has('防御类')) main = '防御类';
+  if (要精神攻击 && !本轮排除主机制大类.has('伤害类')) main = '伤害类';
   if (!main) throw new Error(`技能生成错误:${type || '未知系别'}没有合法主机制`);
   // v9.3：若与最近 2 次主机制大类重复，最多重 roll 3 次以避让（避免连续 3 次相同）
-  for (let 尝试 = 0; !是治疗系第一魂技 && !代表魂技要求 && !限定主机制大类 && 尝试 < 3 && v9_3_会连续三次(main); 尝试 += 1) {
+  for (let 尝试 = 0; !是治疗系第一魂技 && !代表魂技要求 && !要精神防护 && !要精神攻击 && !限定主机制大类 && 尝试 < 3 && v9_3_会连续三次(main); 尝试 += 1) {
     const 重roll = Math.floor(Math.random() * 100) + 1;
     const 候选 = rollMainMechanicByGrade(type, grade, 重roll, ringIndex, { ...options, 抽取用途: '多样性重抽' });
     if (候选 && !v9_3_会连续三次(候选)) {
@@ -10104,15 +10172,16 @@ function rollSkillBlueprint(type, grade, ringIndex, preferredSecondary = [], opt
   // 保留原候选池与随机映射，仅在实际抽中时重选/剔除，避免无关种子的生成结果整体漂移。
   const 自动生成缺少上下文子原型 = new Set(['复制', '时光回溯']);
   const 本轮排除子原型 = new Set(初始排除子原型);
+  if (要精神攻击 && main === '伤害类') 本轮排除子原型.add('持续伤害');
   const 本轮失败子原型 = new Set();
   const deliveryPool = SKILL_DELIVERY_FORM_BY_TYPE_V1[type] || ['直接生效'];
   let 最后子原型错误 = null;
   for (let 子原型尝试 = 0; 子原型尝试 < 6; 子原型尝试 += 1) {
     const 子原型开始毫秒 = 读取性能计时毫秒_V1();
-    let subModel = 是治疗系第一魂技 ? '生命恢复' : '';
+    let subModel = 是治疗系第一魂技 ? '生命恢复' : 要精神防护 && main === '防御类' && !本轮排除子原型.has('精神防护') ? '精神防护' : '';
     const subRoll = Math.floor(Math.random() * 100) + 1;
     try {
-      const 限定代表子原型 = 代表魂技要求 ? (系别代表限定子原型_V1[String(type || '').trim()]?.[main] || []) : [];
+      const 限定代表子原型 = 代表魂技要求 && !subModel ? (系别代表限定子原型_V1[String(type || '').trim()]?.[main] || []) : [];
       if (限定代表子原型.length) {
         const 子原型上下文 = { ...options, type, 系别: type, sourceName, ringIndex, 魂环位: ringIndex, age: options?.age, ringAge: options?.ringAge, sourceCategory: options?.sourceCategory, 预算门禁, 预算门禁优先: true, grade: normalizeSkillTableGrade(grade), 主机制大类: main };
         const 合法限定 = 限定代表子原型.filter(机制 => !本轮排除子原型.has(机制) && 机制是合法生成主机制_V1(机制, 子原型上下文) && 自动生成机制满足五环恢复增益约束_V1(机制, 子原型上下文) && 自动生成机制满足预算范围_V1(机制, 子原型上下文));
@@ -10224,7 +10293,7 @@ function rollSkillBlueprint(type, grade, ringIndex, preferredSecondary = [], opt
       }
     }
     const attrRoll = Math.floor(Math.random() * 100) + 1;
-    const attrHints = rollAttributeDirectionByType(type, subModel, attrRoll, {
+    let attrHints = rollAttributeDirectionByType(type, subModel, attrRoll, {
       ...options,
       type,
       系别: type,
@@ -10242,6 +10311,7 @@ function rollSkillBlueprint(type, grade, ringIndex, preferredSecondary = [], opt
       释放形态: delivery,
       造物使用效果: delivery === '造物承载',
     });
+    attrHints = 抽给别人的属性_V1(subModel, target, { ...options, type, 系别: type, ringIndex, 魂环位: ringIndex }) || attrHints;
     const 主机制估算上下文 = {
       ...options,
       type,
@@ -11113,7 +11183,7 @@ function 收口执行条件分支条件条目_V1(value = {}, recordViolation = (
   const 条件 = { 类型, 对象, 比较 };
   const 值源 = value.值 ?? value.数值 ?? '';
   if (值源 !== undefined && 值源 !== null && String(值源).trim()) {
-    const 值文本 = String(中文化技能机制参数值_V1(cloneJsonValue(值源)) || '').trim();
+    const 值文本 = String(中文化技能机制参数值_V1(cloneJsonValue(值源)) ?? '').trim(); // 值是 false、0 的也要留（12-30）：原来变成空串，「不是生命体」判成「是」
     条件.值 = 条件值别名[值文本] || 值文本;
   }
   const 状态 = String(value.状态 || '').trim();
@@ -14089,6 +14159,8 @@ function 格式化资源恢复封顶正式数值_V1(绝对值 = 0, 资源 = '', 
 }
 
 function 限制技能自身资源恢复不覆盖消耗_V1(技能 = {}, 上下文 = {}) {
+  // 消耗还是成长写法（固定 + N%，带 _锚定消耗）的先不判（12-30）：这里拿不到花多少，按 N% 折会把回复压低；读档收敛前会还原成锚定的绝对消耗、带着角色再判。
+  if (读取魂技消耗锚定_V1(技能) && 技能消耗是成长写法_V1(技能?.消耗)) return;
   const 消耗表 = 读取技能同资源消耗绝对值表_V1(技能?.消耗 || '无', 上下文);
   if (!Object.values(消耗表).some(值 => Number.isFinite(值) && 值 > 0)) return;
   const 自身目标 = new Set(['自身', '使用者', '施术者', '制作者']);
@@ -14139,11 +14211,14 @@ function 限制技能自身资源恢复不覆盖消耗_V1(技能 = {}, 上下文
       }
     }
   }
-  const 限制效果 = 效果 => {
+  // 造物（食物）里的「自身」是吃的人：队友吃的不封，只封「使用者 = 制作者」那条分支（用户 2026-12-29「食物系不是已经有生成上的限制了吗？自用效果变差」）
+  const 造物只封制作者自用_V1 = String(技能?.承载方式 || '').trim() === '造物承载';
+  const 限制效果 = (效果, 自用分支 = false) => {
     if (!效果 || typeof 效果 !== 'object' || Array.isArray(效果)) return;
     const 原型 = String(效果.原型 || '').trim();
     const 资源 = String(效果.资源 || '').trim();
     if (
+      (!造物只封制作者自用_V1 || 自用分支 === true) &&
       ['资源变化', '资源转移'].includes(原型) &&
       Object.prototype.hasOwnProperty.call(消耗表, 资源) &&
       自身目标.has(String(效果.目标 || '').trim())
@@ -14162,15 +14237,16 @@ function 限制技能自身资源恢复不覆盖消耗_V1(技能 = {}, 上下文
       }
     }
     技能执行嵌套效果数组字段表_V1.forEach(字段名 => {
-      (Array.isArray(效果?.[字段名]) ? 效果[字段名] : []).forEach(限制效果);
+      (Array.isArray(效果?.[字段名]) ? 效果[字段名] : []).forEach(项 => 限制效果(项, 自用分支));
     });
     (Array.isArray(效果.条件分支) ? 效果.条件分支 : []).forEach(分支 => {
+      const 制作者自用 = 自用分支 || (Array.isArray(分支?.条件) ? 分支.条件 : []).some(条件 => String(条件?.值 || '').trim() === '制作者' && ['', '=='].includes(String(条件?.比较 || '').trim()));
       技能条件分支效果数组字段表_V1.forEach(字段名 => {
-        (Array.isArray(分支?.[字段名]) ? 分支[字段名] : []).forEach(限制效果);
+        (Array.isArray(分支?.[字段名]) ? 分支[字段名] : []).forEach(项 => 限制效果(项, 制作者自用));
       });
     });
   };
-  (Array.isArray(技能?._效果数组) ? 技能._效果数组 : []).forEach(限制效果);
+  (Array.isArray(技能?._效果数组) ? 技能._效果数组 : []).forEach(项 => 限制效果(项));
 }
 
 // 无戳技能（gen1c）：缺数值的「标记」补回原默认值 −100%（读取状态施加默认数值_V1 现为 −10%，那是给带戳技能、标记有战斗效果之后用的）。
@@ -16060,7 +16136,8 @@ function 计算魂技消耗成长倍数_V1(skill = {}, 实际消耗表 = {}, 资
 }
 
 // 把倍数乘到效果数组的威力倍率/数值/副数值上（只动战斗结算类原型；持续回合、触发概率、攻击段数、次数不动）。
-var 魂技消耗成长放大原型_V1 = new Set(['伤害结算', '资源变化', '资源转移', '护盾变化', '属性修正', '判定修正', '结算修正', '状态施加']);
+// 伤害用写着的威力，不随消耗成长放大（用户 2026-12-27 目标表）；中毒、流血这类持续伤害也一样，治疗、护盾、增益照旧。
+var 魂技消耗成长放大原型_V1 = new Set(['资源变化', '资源转移', '护盾变化', '属性修正', '判定修正', '结算修正', '状态施加']);
 function 放大魂技消耗成长效果数组_V1(effects = [], multiplier = 1) {
   const 倍数 = Number(multiplier);
   if (!Number.isFinite(倍数) || 倍数 <= 1 + 1e-9) return effects;
@@ -16146,12 +16223,32 @@ function 解析消耗为绝对值_V1(消耗字段 = '无', 上下文 = {}) {
 // 预算口径的消耗：各资源按各自上限折成魂力当量再相加（技能模块审计：百分比先在资源间分摊，再按对应上限换算）。
 // 直接把魂力、精神力、体力的绝对值相加，精神力为主的技能（精神力上限远小于魂力上限）会被算成几乎不耗，
 // 消耗倍数约 0.32，收敛时再把消耗往上推，精神力可能超过上限。
+// 折算的上限必须和定价用同一把尺：魂环魂技、自创魂技的精神力 / 体力消耗按「该环获得等级的标准上限」定价（计算魂技资源消耗_V1），原来折回来却除以角色当前上限——
+// 自己的精神力越高，付的越不算数，COST 上限越低（用户 2026-12-29「为啥精神力会影响cost上限？？我什么时候定下这条的？」）。血脉、气血、装备等按角色面板定价的来源照旧按面板折。
+var 消耗折算同一把尺_V1 = true;
+// 已有存档的魂技（计价版本 3 以前、没有戳的）照旧按面板折，读档不改数值；关掉就连老魂技一起换尺。
+var 旧技能保留旧折算_V1 = true;
+function 消耗按获得等级折算_V1(上下文 = {}) {
+  if (!消耗折算同一把尺_V1) return false;
+  const 技能 = 上下文?.技能 && typeof 上下文.技能 === 'object' ? 上下文.技能 : {};
+  if (旧技能保留旧折算_V1) {
+    if (上下文?.沿用旧版授予壳与有效期计价 === true) return false;
+    const 版本 = Number(技能.计价版本);
+    if (版本 > 0 && 版本 < 3) return false;
+  }
+  const 判定 = 判定技能消耗来源_V1(技能, 上下文);
+  return ['魂技', '自创魂技'].includes(判定.有效来源 || 判定.来源) && !判定.武魂真身 && !判定.武魂融合技;
+}
 function 解析消耗为魂力当量_V1(消耗字段 = '无', 上下文 = {}) {
   const 解析结果 = 解析技能阶段消耗_V1(消耗字段, 上下文);
   const 魂力上限 = 读取直接结算预算资源上限_V1('魂力', 上下文);
+  const 按获得等级 = 解析结果.启动.some(项 => ['精神力', '体力'].includes(String(项.资源 || '').trim())) && 消耗按获得等级折算_V1(上下文);
+  const 获得等级基准 = 按获得等级 ? getBaseStats(获取魂技位对应等级_V1(上下文?.魂环位 ?? 上下文?.ringIndex ?? 1)) : null;
   return 解析结果.启动.reduce((总和, 项) => {
     const 资源上限 = 读取直接结算预算资源上限_V1(项.资源, 上下文);
     const 绝对值 = 项.百分比 ? 资源上限 * 项.数值 / 100 + (Number.isFinite(项.固定) ? 项.固定 : 0) : 项.数值;
+    const 标准上限 = 获得等级基准 && Number({ 精神力: 获得等级基准.men_max, 体力: 获得等级基准.vit_max }[String(项.资源 || '').trim()] || 0);
+    if (标准上限 > 0) return 总和 + 绝对值 / 标准上限 * Math.max(1, Number(获得等级基准.sp_max) || 1);
     return 总和 + (String(项.资源 || '').trim() === '魂力' ? 绝对值 : 绝对值 / 资源上限 * 魂力上限);
   }, 0);
 }
@@ -17136,7 +17233,7 @@ function 换算持续伤害每回合比例_V1(效果 = {}, 份额 = 持续伤害
   const COST = 百分点 * Number(SKILL_UNIT_COST_TABLE_V1.状态施加[状态].数值) * 读取技能效果持续系数_V1({ 持续回合: 持续 }) * 触发概率;
   const 威力 = 70 * Math.pow(COST / 10, Math.log(30) / Math.log(9));
   const 威力比 = 威力 <= 100 ? 威力 / 100 : Math.pow(威力 / 100, 0.25);
-  return 份额 * 威力比 * (持续伤害目标系数_V1[String(效果?.目标 || '').trim()] ?? 1) / 触发概率 / 持续;
+  return (typeof 份额 === 'function' ? Math.max(0, Number(份额(威力)) || 0) : 份额 * 威力比) * (持续伤害目标系数_V1[String(效果?.目标 || '').trim()] ?? 1) / 触发概率 / 持续;
 }
 // 持续恢复每回合回多少生命上限（用户 2026-11-30「持续恢复按你的推荐来」，同持续伤害的口径：同预算 ≈ 一次性恢复、可略高一点）：主数值按 COST 表计价
 // （单价 × 每回合 % × 持续系数），同价的一次性生命恢复（资源变化·生命）是 COST ÷ 单价，总量 = 它的 1.1 倍 ÷ 持续回合；不超过主数值本身。计价与生成不动。
@@ -17150,8 +17247,22 @@ function 换算持续恢复每回合比例_V1(效果 = {}, 主数值百分点 = 
   return Math.min(百分点, 持续恢复同价倍数_V1 * 百分点 * 单价比 * 读取技能效果持续系数_V1({ 持续回合: 持续 }) / 持续) / 100;
 }
 // 显示用：持续伤害、持续恢复写每回合实际的生命变化（预算数值换算后），其余状态照写主数值。
-function 读取持续状态显示数值_V1(效果 = {}, 兜底 = '') {
-  const 伤害 = 换算持续伤害每回合比例_V1(效果), 恢复 = 伤害 > 0 ? 0 : 换算持续恢复每回合比例_V1(效果);
+// 持续伤害在减法公式下随施放者等级变（BattlePreview dotTotalShare，12-30）：等级依次看效果自己写的、参数给的、调用方用 按施放等级转译_V1 设的；都没有就不写数，免得写出一个谁放都不对的。
+var 当前显示施放等级_V1 = 0;
+function 按施放等级转译_V1(等级, 执行) {
+  const 原等级 = 当前显示施放等级_V1;
+  当前显示施放等级_V1 = Math.max(0, Number(等级) || 0);
+  try { return 执行(); } finally { 当前显示施放等级_V1 = 原等级; }
+}
+function 读取持续状态显示数值_V1(效果 = {}, 兜底 = '', 施放等级 = 0) {
+  let 伤害 = 换算持续伤害每回合比例_V1(效果);
+  if (伤害 > 0) {
+    const 级 = Number(效果?.对应等级) || Number(效果?.__施放等级) || Number(施放等级) || 当前显示施放等级_V1;
+    const 算 = globalThis.__LWCS_BATTLE_PREVIEW__?.dotTotalShare;
+    if (!(级 > 0) || typeof 算 !== 'function') return '按施放者等级减少';
+    伤害 = Math.min(1, 换算持续伤害每回合比例_V1(效果, 威力 => 算(威力, 级)));
+  }
+  const 恢复 = 伤害 > 0 ? 0 : 换算持续恢复每回合比例_V1(效果);
   const 比例 = 伤害 || 恢复;
   return 比例 > 0 ? `${伤害 > 0 ? '-' : '+'}${Number((比例 * 100).toFixed(比例 < 0.01 ? 2 : 1))}%` : 兜底;
 }
@@ -17380,7 +17491,8 @@ function 计算单项效果COST_V1(效果 = {}, 上下文 = {}) {
         : 1;
   // 位移执行的数值是强度系数（±45%），不是百分点：按 计算位移效果倍率_V1 进价（11-15 排查：拉近 +30% 曾算成 24×30=720）。
   // 受到伤害 / 造成伤害 的负值按效果封顶计价，最多 100 个百分点（与生成补强上限同口径）。
-  const 伤害减免封顶 = 原型 === '结算修正' && ['受到伤害', '造成伤害'].includes(String(效果?.结算 || '').trim()) &&
+  // 消耗、前摇同理（12-27）：减到 100 就是不花、不用等，再往下没有效果。
+  const 伤害减免封顶 = 原型 === '结算修正' && 负值封百结算_V1.includes(String(效果?.结算 || '').trim()) &&
     Number.isFinite(百分点) && 百分点 < 0;
   const 数值倍率 = 原型 === '位移执行' ? 计算位移效果倍率_V1(效果) : 伤害减免封顶 ? Math.min(100, 基础数值倍率) : 基础数值倍率;
   const 数值类型 = 原型 === '位移执行' ? '位移效果倍率' : 资源绝对值
@@ -18076,7 +18188,7 @@ function 评估技能预算_V1(技能 = {}, 上下文或魂技位 = {}, 旧上�
   const 魂环年限COST修正 = 计算魂环年限COST修正_V1(角色, 实际魂环位, 上下文);
   const 天赋修正 = 计算天赋梯队COST修正_V1(角色);
 
-  const 资源上下文 = { ...上下文, 技能, 角色, 等级: 上下文?.等级 ?? 角色?.属性?.等级 };
+  const 资源上下文 = { ...上下文, 技能, 角色, 等级: 上下文?.等级 ?? 角色?.属性?.等级, 魂环位: 实际魂环位 }; // 魂环位：折消耗要知道是哪一环（同一把尺），调用方只给了魂技位时补上
   const 承载消耗比例 = 读取技能承载消耗比例_V1(技能, 资源上下文);
   const 实际消耗 = Number.isFinite(标准消耗) ? 读取技能实际消耗_V1(技能, 资源上下文, 标准消耗) : 0;
   // 魂导器技能没写消耗时，战斗按魂导等级的标准魂力消耗补上（BattleDecision soulToolSkillView），预算同样按标准消耗（倍数 1）。
@@ -18475,7 +18587,8 @@ function 读取生成补强数值通用上限_V1(效果 = {}, 字段名 = '数�
   if (字段名 === '数值' && 原型 === '结算修正' && ['反伤', '伤害转移', '伤害吸收', '伤害转治疗', '治疗转伤害', '伤害分摊', '消耗分摊',
     '防御穿透', '防御剥夺', '精神抗性剥夺', '反击', '持续伤害引爆'].includes(String(效果.结算 || '').trim())) return 100;
   // 受到伤害 / 造成伤害 的负值到 −100% 就是完全免伤 / 打不出伤害，再往下没有效果（11-15 用户「生成和计价都封 100」）。
-  if (字段名 === '数值' && 原型 === '结算修正' && ['受到伤害', '造成伤害'].includes(String(效果.结算 || '').trim()) &&
+  // 消耗、前摇的负值同样封 100（用户 12-27「没问题」）。
+  if (字段名 === '数值' && 原型 === '结算修正' && 负值封百结算_V1.includes(String(效果.结算 || '').trim()) &&
     /^-/.test(String(效果.数值 ?? '').trim())) return 100;
   if (原型 === '状态施加') {
     const 状态 = String(效果?.状态 || '').trim();
@@ -18582,6 +18695,13 @@ function 读取生成补强数字字段上限_V1(效果 = {}, 字段名 = '') {
   return Math.min(上限, 单体硬控 ? 武魂融合技单效果上限_V1.单体硬控持续回合 : 武魂融合技单效果上限_V1.持续回合);
 }
 
+// 补强把授予的次数、回合往上加时，加到壳不超过里面效果的一半为止
+function 授予壳够格上限_V1(效果 = {}, 字段名 = '', 上限 = 1) {
+  const 现在 = Math.max(1, Math.floor(Number(效果?.[字段名]) || 1));
+  for (let n = 上限; n > 现在; n -= 1) if (!授予壳过半_V1({ ...效果, [字段名]: n }, {})) return n;
+  return 现在;
+}
+
 function 读取生成补强数字字段通用上限_V1(效果 = {}, 字段名 = '') {
   const 原型 = String(效果?.原型 || '').trim();
   if (字段名 === '持续回合') {
@@ -18592,10 +18712,10 @@ function 读取生成补强数字字段通用上限_V1(效果 = {}, 字段名 = 
     // 本命召唤兽上场后待到倒下，回合数只在附体时有用，补强不动；其余召唤最多 6 回合。
     if (原型 === '召唤生成' && 召唤按价值曲线计价_V1(效果)) return 是上场本命召唤_V1(效果) ? 0 : 6;
     if (['资源变化', '资源转移', '护盾变化', '属性修正', '判定修正', '结算修正', '状态施加', '状态移除', '规则防御', '状态转移', '状态交换', '资源锁定', '规则改写', '机制抹消', '位移执行', '决策干扰', '召唤生成'].includes(原型)) return 10;
-    if (原型 === '机制授予' && 效果.持续回合 !== undefined) return 10;
+    if (原型 === '机制授予' && 效果.持续回合 !== undefined) return 授予壳够格上限_V1(效果, 字段名, 10);
     return 0;
   }
-  if (字段名 === '可用次数') return 原型 === '机制授予' && ['主动触发', '下次魂技成功释放'].includes(String(效果?.触发条件 || '').trim()) ? 5 : 0;
+  if (字段名 === '可用次数') return 原型 === '机制授予' && ['主动触发', '下次魂技成功释放'].includes(String(效果?.触发条件 || '').trim()) ? 授予壳够格上限_V1(效果, 字段名, 5) : 0;
   if (字段名 === '次数') return 原型 === '规则防御' ? 5 : 0;
   if (字段名 === '攻击段数') return 原型 === '伤害结算' ? 5 : 0;
   if (字段名 === '数量') {
@@ -18801,6 +18921,101 @@ function 包装技能预算路径错误_V1(错误, 上下文 = {}, 机制标签 
   return 新错误;
 }
 
+// 负值到 −100% 就到头的结算（受到伤害 / 造成伤害：用户 11-15；消耗、前摇：用户 12-27）。生成、补强、填满、计价都按它封。
+var 负值封百结算_V1 = Object.freeze(['受到伤害', '造成伤害', '消耗', '前摇']);
+// 武魂真身主放大是减受到伤害 / 减消耗 / 减前摇、按停点停下还花不完预算的，剩下的给第二样放大（用户 12-27「减受到伤害 这个算真问题了…… 因为这会浪费COST」「没问题」）。
+// 真身靠维持费续命，写几回合都一样，所以主放大回合固定 3，不拿回合花预算。第二样按本系真身专属权重抽，去掉这三样和保护类；不占随机数，同一个真身每次都抽到同一样。
+var 真身封顶主放大_V1 = Object.freeze(['受到伤害', '消耗', '前摇']);
+var 真身封顶回合_V1 = 3;
+// 都可以减满，但减满要少见（用户 12-27「补到50%后每10%都有5成概率终止，加到其他机制上」）：停在 50 的一半、60 的四分之一……减满三十二分之一。
+var 真身主放大停点_V1 = Object.freeze({ 起点: 50, 步长: 10, 终止概率: 0.5, 上限: 100 });
+function 真身散列比例_V1(种子 = '') {
+  let 散列 = 2166136261;
+  for (const 字 of String(种子)) 散列 = Math.imul(散列 ^ 字.charCodeAt(0), 16777619) >>> 0;
+  散列 = Math.imul(散列 ^ (散列 >>> 15), 2246822519) >>> 0;
+  散列 = Math.imul(散列 ^ (散列 >>> 13), 3266489917) >>> 0;
+  return ((散列 ^ (散列 >>> 16)) >>> 0) / 4294967296;
+}
+function 抽取真身主放大停点_V1(种子 = '') {
+  let 点 = 真身主放大停点_V1.起点;
+  while (点 < 真身主放大停点_V1.上限 && 真身散列比例_V1(`停${点}|${种子}`) >= 真身主放大停点_V1.终止概率) 点 += 真身主放大停点_V1.步长;
+  return 点;
+}
+var 真身第二样形状_V1 = Object.freeze({
+  全属性增益: () => ({ 原型: '属性修正', 属性: ['力量', '防御', '敏捷', '魂力上限', '精神力上限'] }),
+  多属性增益: 系别 => ({ 原型: '属性修正', 属性: 系别 === '敏攻系' ? ['力量', '敏捷'] : ['魂力上限', '精神力上限'] }),
+  单属性增益: 系别 => ({ 原型: '属性修正', 属性: 系别 === '敏攻系' ? '力量' : '精神力上限' }),
+  速度提升: () => ({ 原型: '属性修正', 属性: '敏捷' }),
+  威力增幅: () => ({ 原型: '结算修正', 结算: '造成伤害' }),
+  技能效果增幅: () => ({ 原型: '结算修正', 结算: '技能效果', 条件分支: [{ 条件: [{ 类型: '当前行动', 对象: '自身', 比较: '!=', 值: '常规攻击' }], 处理: '生效' }] }),
+  掌控提升: () => ({ 原型: '判定修正', 判定: '命中' }),
+});
+function 是真身封顶主放大_V1(效果 = {}) {
+  return String(效果?.原型 || '').trim() === '结算修正' && 真身封顶主放大_V1.includes(String(效果?.结算 || '').trim()) && /^-[\d.]+%$/.test(String(效果?.数值 ?? '').trim());
+}
+function 是真身第二样放大_V1(效果 = {}) {
+  const 原型 = String(效果?.原型 || '').trim(), 结算 = String(效果?.结算 || '').trim(), 正 = /^\+?[\d.]+%$/.test(String(效果?.数值 ?? '').trim());
+  return 正 && (原型 === '属性修正' || (原型 === '判定修正' && String(效果?.判定 || '').trim() === '命中') || (原型 === '结算修正' && ['造成伤害', '技能效果'].includes(结算)));
+}
+function 抽取真身第二样机制_V1(系别 = '', 种子 = '') {
+  const 权重表 = 武魂真身专属增幅权重_V1[系别] || {}, 候选 = Object.keys(权重表).filter(机制 => 真身第二样形状_V1[机制]);
+  if (!候选.length) return '';
+  let 点 = 真身散列比例_V1(`第二样|${种子}`) * 候选.reduce((和, 机制) => 和 + Number(权重表[机制] || 0), 0);
+  for (const 机制 of 候选) { 点 -= Number(权重表[机制] || 0); if (点 < 0) return 机制; }
+  return 候选[候选.length - 1];
+}
+function 真身封顶转第二样_V1(技能 = {}, 预算上下文 = {}) {
+  // 手写的、旧存档的（没有计价版本戳）读档时带「沿用旧版」标记，不动；生成当中的还没盖戳，不能拿戳来认。
+  if (!Array.isArray(技能?._效果数组) || 技能预算沿用旧版授予壳与有效期计价_V1(预算上下文)) return false;
+  // 食物真身的效果包在「使用效果」里。
+  const 造物 = 技能._效果数组.find(效果 => !String(效果?.原型 || '').trim() && Array.isArray(效果?.使用效果)), 取列表 = 目标技能 => {
+    const 壳 = 造物 ? 目标技能._效果数组.find(效果 => !String(效果?.原型 || '').trim() && Array.isArray(效果?.使用效果)) : null;
+    return 壳 ? 壳.使用效果 : 目标技能._效果数组;
+  };
+  if (!取列表(技能).some(是真身封顶主放大_V1)) return false;
+  const 现状 = 评估技能预算_V1(技能, 预算上下文);
+  if (现状?.特殊预算?.类型 !== '武魂真身') return false;
+  const 下限 = Math.max(0.5, Number(现状.最低有效COST || 0)), 上限 = Number(现状.实际门禁 || 0), 现价 = Number(现状.实际COST || 0);
+  const 主放大 = 取列表(技能).find(是真身封顶主放大_V1), 旧第二样 = 取列表(技能).find(效果 => 效果 !== 主放大 && 是真身第二样放大_V1(效果));
+  const 现数 = Math.abs(parseFloat(主放大.数值)), 回合对 = Number(主放大.持续回合) === 真身封顶回合_V1;
+  // 定过型的（回合 3、没写过一百、价钱在区间里）不再动：读几遍档都一样。
+  if (回合对 && 现数 <= 真身主放大停点_V1.上限 && 现价 >= 下限 - 技能预算超预算容差_V1 && !技能COST超预算_V1(现价, 上限)) return false;
+  const 试算 = (主数, 第二样) => {
+    const 副本 = cloneJsonValue(技能, {}), 列表 = 取列表(副本), 主 = 列表.find(是真身封顶主放大_V1);
+    主.数值 = `-${Number(主数.toFixed(2))}%`;
+    主.持续回合 = 真身封顶回合_V1;
+    for (let 序 = 列表.length - 1; 序 >= 0; 序 -= 1) if (列表[序] !== 主 && 是真身第二样放大_V1(列表[序])) 列表.splice(序, 1);
+    if (第二样) 列表.splice(列表.indexOf(主) + 1, 0, 第二样);
+    return { 副本, 价: Number(评估技能预算_V1(副本, 预算上下文)?.实际COST || 0) };
+  };
+  const 满价 = 试算(100, null).价, 主每点 = (满价 - 试算(50, null).价) / 50;
+  if (!(主每点 > 0)) return false;
+  const 进位 = 数 => Math.ceil(数 * 100 - 1e-6) / 100, 需要 = 进位(100 + (下限 - 满价) / 主每点);
+  // 不用补到 50 就够的，照常补强。
+  if (!旧第二样 && 需要 <= 真身主放大停点_V1.起点) return false;
+  const 系别 = String(预算上下文?.系别 || 预算上下文?.type || '').trim();
+  const 种子 = [系别, 技能.消耗, 主放大.结算, 主放大.数值, 读取魂环年限数值_V1(预算上下文?.角色 || {}, 7, 预算上下文)].join('|');
+  // 有第二样的是定过停点的，主放大留着原数，只重解第二样；没有的抽停点（预算涨了也不往回减）。
+  let 主数 = 旧第二样 ? Math.min(100, 现数) : Math.min(需要, Math.max(抽取真身主放大停点_V1(种子), 回合对 && 现数 > 真身主放大停点_V1.起点 ? Math.min(100, 现数) : 0));
+  if (!旧第二样 && 主数 >= 需要) {
+    技能._效果数组 = 试算(主数, null).副本._效果数组;
+    return true;
+  }
+  const 机制 = 旧第二样 ? '' : 抽取真身第二样机制_V1(系别, 种子);
+  if (!旧第二样 && !机制) return false;
+  const 造第二样 = 数 => 旧第二样 ? { ...cloneJsonValue(旧第二样, {}), 持续回合: 真身封顶回合_V1, 数值: `+${数}%` }
+    : { ...真身第二样形状_V1[机制](系别), 目标: '自身', 持续回合: 真身封顶回合_V1, 数值: `+${数}%`, 生效方式: '独立生效' };
+  const 单独 = 试算(主数, null).价, 每点 = (试算(主数, 造第二样(100)).价 - 单独) / 100;
+  if (!(每点 > 0)) return false;
+  let 数 = 进位((下限 - 单独) / 每点);
+  if (数 > 300) { // 第二样装不下，剩的再还给主放大
+    数 = 300;
+    主数 = Math.min(100, Math.max(主数, 进位(100 + (下限 - 300 * 每点 - 满价) / 主每点)));
+  }
+  const 定稿 = 试算(主数, 造第二样(Number(Math.max(生成百分比效果最低数值_V1, 数).toFixed(2)))).副本;
+  技能._效果数组 = 定稿._效果数组;
+  return true;
+}
 function 收敛技能到预算区间_V1(技能 = {}, 上下文 = {}, 候选档案 = null) {
   if (!技能 || typeof 技能 !== 'object' || !Array.isArray(技能._效果数组)) return { 技能, 改动: false, 评估: null, 诊断: null };
   const 预算上下文 = {
@@ -18818,6 +19033,8 @@ function 收敛技能到预算区间_V1(技能 = {}, 上下文 = {}, 候选档�
     if (Array.isArray(技能._效果数组) && 预算上下文.系别) 应用生成魂技系别驱动属性_V1(技能._效果数组, 预算上下文.系别, 预算上下文);
   };
   收口当前技能();
+  const 转过第二样 = 真身封顶转第二样_V1(技能, 预算上下文);
+  if (转过第二样) 收口当前技能();
   let 评估 = 评估技能预算_V1(技能, 预算上下文);
   const 初始评估 = { ...评估 };
   let 区间 = 读取技能预算合法区间_V1(评估, 预算上下文, 候选档案);
@@ -18836,7 +19053,7 @@ function 收敛技能到预算区间_V1(技能 = {}, 上下文 = {}, 候选档�
     前摇倍数变化: '',
     未参与原因: [],
   };
-  let 改动 = false;
+  let 改动 = 转过第二样;
   const 重新评估 = () => {
     收口当前技能();
     评估 = 评估技能预算_V1(技能, 预算上下文);
@@ -20194,7 +20411,8 @@ function 生成阶段按目标COST填充效果强度_V1(技能 = {}, 上下文 =
     if (!Number.isFinite(原值)) return;
     // 比例类结算修正的执行校验上限是100%：COST填充沿用补强对这些结算的上限，
     // 不被拉过校验后整槽失败。其余效果维持原有的无上限填充。
-    const 百分比上限 = 效果 => String(效果?.原型 || '').trim() === '结算修正' &&
+    const 百分比上限 = 效果 => String(效果?.原型 || '').trim() === '结算修正' && 负值封百结算_V1.includes(String(效果?.结算 || '').trim()) &&
+      /^-/.test(String(效果?.数值 ?? '').trim()) ? 读取生成补强数值上限_V1(效果, '数值') : String(效果?.原型 || '').trim() === '结算修正' &&
       ['反伤', '伤害转移', '伤害吸收', '伤害转治疗', '治疗转伤害', '伤害分摊', '消耗分摊', '防御穿透', '防御剥夺', '精神抗性剥夺', '反击', '持续伤害引爆']
         .includes(String(效果?.结算 || '').trim()) ? 读取生成补强数值上限_V1(效果, '数值') : Infinity;
     const 新值 = Number(Math.max(是百分比 ? 生成百分比效果最低数值_V1 : 5, Math.min(是百分比 ? 百分比上限(项.效果) : Infinity, Math.abs(原值) * 倍率)).toFixed(2));
@@ -20290,6 +20508,36 @@ function 最终同步生成预算承载_V1(技能 = {}, 上下文 = {}, 失败�
 
 var 最终收口自动生成技能预算_V1 = 最终同步生成预算承载_V1;
 
+// 大招要蓄（用户 2026-12-27「自动生成的角色 60～99 级没有一招前摇超过 40」，目标表「第九环四到五成要蓄力」）：写着的威力过线的主动伤害招，前摇 50、威力 × 1.5。
+// 前摇倍率上限 2（标准 20）让生成的招最多正好 40，跨不过一次行动（40）。前摇 50 要多蓄一个回合（和 60 一样久），运转代价折成威力大约够 1.4～1.7 倍，1.5 正好落在预算和利用率下限之间；
+// 落在外面的在 1.4～1.6 里挪进去，挪不进去就保持原样。利用率下限不能绕过：读档会再查一次，不够的随机往上补，威力就变了。
+// 放在一招全部定完之后做，不取随机数：同一个种子的别的招、面板都不变。
+var 大招蓄力参数_V1 = Object.freeze({ 威力线: 1800, 神级环比例: 0.85, 前摇: 50, 威力倍数: 1.5, 倍数范围: [1.4, 1.6], 倍数步长: 0.02 });
+function 大招改蓄力_V1(技能 = {}, 魂环位 = 1, 预算上下文 = {}, 生成上下文 = {}, 机制标签 = '') {
+  if (!技能 || typeof 技能 !== 'object' || !Array.isArray(技能._效果数组)) return 技能;
+  if (/被动/.test(String(技能.触发方式 || '')) || ['造物承载', '被动'].includes(String(技能.承载方式 || '').trim())) return 技能;
+  const 参数 = 大招蓄力参数_V1, 是对敌伤害 = 效果 => String(效果?.原型 || '').trim() === '伤害结算' && !/自身|友方/.test(String(效果?.目标 || ''));
+  const 威力 = 技能._效果数组.filter(是对敌伤害).reduce((和, 效果) => 和 + Math.max(0, Number(效果.威力倍率) || 0), 0);
+  const 环 = Math.max(1, Math.floor(Number(魂环位) || 1)), 线 = 环 <= 9 ? 参数.威力线 : 参数.神级环比例 * 70 * Math.pow(30, (环 - 1) / 8);
+  if (!(威力 >= 线) || Number(技能.前摇 || 0) >= 参数.前摇) return 技能;
+  let 倍数 = 参数.威力倍数, 方向 = 0;
+  while (倍数 >= 参数.倍数范围[0] - 1e-9 && 倍数 <= 参数.倍数范围[1] + 1e-9) {
+    const 新技能 = cloneJsonValue(技能, {});
+    新技能.前摇 = 参数.前摇;
+    新技能._效果数组.filter(是对敌伤害).forEach(效果 => { 效果.威力倍率 = Number((Number(效果.威力倍率) * 倍数).toFixed(2)); });
+    try {
+      断言并同步自动生成最终预算_V1(新技能, { ...预算上下文, 仅断言预算: true }, 机制标签);
+      断言直接结算收益预算_V1(新技能, '生成技能', 生成上下文);
+      return 新技能;
+    } catch (错误) {
+      const 文本 = String(错误?.message || ''), 往 = /利用率不达标/.test(文本) ? 1 : /COST仍超预算/.test(文本) ? -1 : 0;
+      if (!往 || (方向 && 往 !== 方向)) return 技能;
+      方向 = 往;
+      倍数 = Number((倍数 + 往 * 参数.倍数步长).toFixed(2));
+    }
+  }
+  return 技能;
+}
 function 断言并同步自动生成最终预算_V1(技能 = {}, 上下文 = {}, 机制标签 = '未命名机制') {
   const 结果 = 断言技能预算_V1(技能, 上下文, 机制标签);
   return { 改动: false, 评估: 结果?.评估 || null };
@@ -22696,7 +22944,7 @@ function 复核角色魂环魂技预算_V1(char = {}) {
             const 下限 = Math.max(0.5, Number(评估?.最低有效COST || 0) || 读取预算评估最低有效COST_V1(评估, 上下文));
             const 越界 = 技能COST超预算_V1(评估.实际COST, 评估.实际门禁) || Number(评估.实际COST || 0) < 下限 - 技能预算超预算容差_V1;
             if (!越界) return;
-            const 结果 = 收敛技能到预算区间_V1(锚定技能, { ...上下文, 机制标签: '魂技' }, null);
+            const 结果 = 收敛技能到预算区间_V1(锚定技能, { ...上下文, 机制标签: '魂技', 随机种子: 读档修正随机种子_V1(锚定技能, 魂环位) }, null);
             if (!结果?.改动) return;
             const 新技能 = 结果.技能 || 锚定技能;
             try { 规范化魂技成长消耗_V1(新技能, 成长上下文); } catch (错误) { /* 换算失败保持绝对值消耗 */ }
@@ -23925,6 +24173,7 @@ function 构建武魂真身消耗文本_V1(type = '强攻系', grade = 'B', ring
     附加常规体力: { 魂力: 0.85, 体力: 0.15 },
     附加大量体力: { 魂力: 0.75, 体力: 0.25 },
     魂神平摊: { 魂力: 0.5, 精神力: 0.5 },
+    七魂三精: { 魂力: 0.7, 精神力: 0.3 },
     纯耗魂力: { 魂力: 1 },
   };
   const 燃料模型 = 读取武魂真身燃料模型_V1(系别);
@@ -27034,6 +27283,7 @@ function 获取技能机制品质等级_V1(context = {}) {
 
 function 技能机制满足品质门槛_V1(机制名 = '', context = {}) {
   const 机制 = String(机制名 || '').trim();
+  if (机制 === '精神防护' && String(context?.type || context?.系别 || '').trim() === '防御系' && Number(context?.ringIndex ?? context?.魂环位) >= 4) return true; // 用户 2026-12-30：4 环起就给，不看年限
   const 门槛 = normalizeSkillGradeSymbol(技能机制最低品质_V1[机制] || 'F');
   const 当前 = 获取技能机制品质等级_V1(context);
   return (SKILL_GRADE_ORDER_V1[当前] || 1) >= (SKILL_GRADE_ORDER_V1[门槛] || 1);
@@ -27710,7 +27960,7 @@ function 直接自动生成技能结构_V1(skill = {}, context = {}) {
         仅断言预算: true,
       }, 候选机制标签);
       断言直接结算收益预算_V1(最终正式技能, '生成技能', context || {});
-      临时技能 = 最终正式技能;
+      临时技能 = 是武魂真身候选 ? 最终正式技能 : 大招改蓄力_V1(最终正式技能, 魂环位, 候选预算上下文, context || {}, 候选机制标签);
       接受候选序号 = 候选序号;
       接受候选主机制原型 = 当前候选机制原型;
       接受生成蓝图 = 生成结果?.生成蓝图 || null;
@@ -27805,15 +28055,23 @@ function 直接自动生成技能结构_V1(skill = {}, context = {}) {
   // 副机制保留（规格 1）：收敛后仍有低于 有意义百分点下限_V1 的百分比效果，去掉估算 COST 最低的副机制，按同一主机制、目标、
   // 承载重新生成（预算交还主效果）；直到都够格或没有副机制。只管随机抽出的蓝图——显式蓝图、机制决策、武魂真身、被动不动。
   const 副机制裁剪深度 = Math.max(0, Number(context?.副机制裁剪深度 || 0));
+  const 授予估算上下文 = { ...基础生成选项, 系别, 魂环位 };
+  const 过半授予 = (Array.isArray(临时技能?._效果数组) ? 临时技能._效果数组 : []).filter(效果 => 授予壳过半_V1(效果, 授予估算上下文));
+  const 过半副机制 = !过半授予.length ? [] : (Array.isArray(接受生成蓝图?.副机制) ? 接受生成蓝图.副机制 : []).filter(机制 => 自动生成机制需要运行授予壳预算_V1(机制, { ...基础生成选项, type: 系别, 系别, grade: 固定生成品质 || 'B', ringIndex: 魂环位, 魂环位, 释放形态: 接受生成蓝图.承载方式, 食物敌对形态: 接受生成蓝图.食物敌对形态, 副机制估算: true, 目标: 接受生成蓝图.目标 }));
+  if (!过半副机制.length) 过半授予.forEach(效果 => {
+    while (授予壳过半_V1(效果, 授予估算上下文) && (Number(效果.可用次数) > 1 || Number(效果.持续回合) > 1)) {
+      if (Number(效果.持续回合) > 1 && Number(效果.持续回合) >= Number(效果.可用次数 || 0)) 效果.持续回合 = Number(效果.持续回合) - 1; else if (Number(效果.可用次数) > 1) 效果.可用次数 = Number(效果.可用次数) - 1; else 效果.持续回合 = Number(效果.持续回合) - 1;
+    }
+  });
   const 接受副机制 = Array.isArray(接受生成蓝图?.副机制) ? [...接受生成蓝图.副机制] : [];
   if (接受副机制.length && (!指定蓝图 || 副机制裁剪深度 > 0) && context?.forceTrueBody !== true && context?.passiveMode !== true) {
     const 不够格效果 = 读取技能低于有意义下限的百分比效果_V1(临时技能);
-    if (不够格效果.length) {
+    if (不够格效果.length || 过半副机制.length) {
       const 裁剪估算上下文 = {
         ...基础生成选项, type: 系别, 系别, grade: 固定生成品质 || 'B', ringIndex: 魂环位, 魂环位,
         释放形态: 接受生成蓝图.承载方式, 食物敌对形态: 接受生成蓝图.食物敌对形态, 副机制估算: true,
       };
-      const 去掉副机制 = 接受副机制
+      const 去掉副机制 = (过半副机制.length ? 过半副机制 : 接受副机制)
         .map(机制 => ({ 机制, COST: Number(估算机制有意义下限COST_V1(机制, 裁剪估算上下文)) }))
         .sort((左, 右) => (Number.isFinite(左.COST) ? 左.COST : Infinity) - (Number.isFinite(右.COST) ? 右.COST : Infinity))[0].机制;
       const 剩余副机制 = 接受副机制.filter((_, 序号) => 序号 !== 接受副机制.indexOf(去掉副机制));
@@ -28052,6 +28310,22 @@ function ensureSkillStructGenerated(skill, context = {}) {
   }
 }
 
+function 技能消耗是成长写法_V1(消耗) {
+  return /\d\s*\+\s*\d+(?:\.\d+)?%/.test(typeof 消耗 === 'string' ? 消耗 : JSON.stringify(消耗 ?? ''));
+}
+// 读档修越界时的随机数按招的内容定（12-30）：同一份档读几次都修成一样。
+function 读档修正随机种子_V1(技能 = {}, 魂环位 = 1) {
+  return JSON.stringify([魂环位, 技能?.消耗 ?? null, 技能?.前摇 ?? null, 技能?._效果数组 ?? null]);
+}
+// 带计价版本戳的招，按原样估一次价：在 [最低有效COST, 门禁]（含容差）里就不用修（12-30「读档不改招」）。
+function 技能原样在预算区间内_V1(技能 = {}, 上下文 = {}) {
+  try {
+    const 预算上下文 = { ...构建自动生成预算上下文_V1(上下文 || {}), 启用位级硬上限: 上下文?.启用位级硬上限 ?? true };
+    const 评估 = 评估技能预算_V1(技能, 预算上下文), 区间 = 读取技能预算合法区间_V1(评估, 预算上下文, null), 价 = Number(评估?.实际COST);
+    return Number.isFinite(价) && 价 >= Number(区间.最低有效COST || 0) - 技能预算超预算容差_V1 && !技能COST超预算_V1(价, 区间.硬上限);
+  } catch (错误) { return false; }
+}
+
 function ensureSkillStructGeneratedCore_V1(skill, context = {}) {
   if (!skill || typeof skill !== 'object') return skill;
   const 魂技位 = Math.max(1, Math.floor(Number(context?.获得阶段魂环数 ?? context?.ringIndex ?? context?.魂环位 ?? 读取技能结构魂环位_V1(skill) ?? 1)) || 1);
@@ -28109,8 +28383,15 @@ function ensureSkillStructGeneratedCore_V1(skill, context = {}) {
   if (skill.画面描述 === SKILL_TEXT_UNKNOWN) skill.画面描述 = AI_TODO_SKILL_VISUAL;
   if (skill.效果描述 === SKILL_TEXT_UNKNOWN) skill.效果描述 = AI_TODO_SKILL_EFFECT;
   if (本次已自动生成) return hydrateSkillTextByPackedEffects(skill);
+  if (技能带当前计价版本_V1(skill) && context?.跳过预算门禁 !== true && !是血脉技能预算豁免上下文_V1(context, context?.path || '')
+    && 技能原样在预算区间内_V1(skill, { ...context, 读档只修越界: true, path: context?.path || '技能' })) {
+    syncConstructSkillMetadata(skill);
+    强制普通魂技固定启动消耗_V1(skill, context || {});
+    return hydrateSkillTextByPackedEffects(skill);
+  }
   const 临时技能 = cloneJsonValue(skill, {});
   收口技能执行结构_V1(临时技能, {
+    ...(context?.角色 ? { 角色: context.角色 } : {}), // 封回复要按他自己的上限算，不给角色就按 50 级标准算
     目标: String(临时技能.承载方式 || '').trim() === '造物承载' ? '自身' : '单体',
     技能: 临时技能,
     passiveMode: context?.passiveMode === true,
@@ -28131,6 +28412,7 @@ function ensureSkillStructGeneratedCore_V1(skill, context = {}) {
     收敛技能到预算区间_V1(临时技能, {
       ...context,
       ...旧版计价,
+      随机种子: 读档修正随机种子_V1(skill, 魂技位),
       path: context?.path || '技能',
       机制标签: context?.sourceCategory || context?.来源类别 || context?.来源 || '技能',
     }, context?.候选预算档案 || null);
@@ -39266,6 +39548,72 @@ try {
     };
   }
 
+  // 【newai-r2p07】PF9 ①：花费解析的快路。一个技能对象记最近几份（花费原文、上下文、技能自身各字段的值、修正、解析器都相同才用）；
+  //   签名会读的字段里有对象（融合参与者等，可能原地改）的不记。
+  const SKILL_COST_FAST_FIELDS = Object.freeze(["sourceCategory","来源类别","来源","category","source_category","sourceType","来源类型","来源明细","sourceDetail","source_detail","path","写入路径","writePath","路径","写入类型","技能类型","技能分类","技能名","魂技名","name","名称","类型","效果模式","effectMode","技能效果模式","释放形态","画面描述","效果描述","技能描述","描述","触发关键词","关键词","标签","附带属性","动作","动作类型","action","actionKind","actionType","action_kind","来源模块","sourceModule","外部动作","actionContext","forceTrueBody","强制真身","ringIndex","魂环位","ringSlot","需求魂环数","需求魂环槽位","魂技槽位","融合参与者","fusionParticipantIds","fusionPartnerIds","融合模式","fusionMode","fusionUsageMode","融合技","内容类型","__战斗来源类别","__战斗来源明细","keywords","__魂技槽位","skillType","技能类型名称","semantic_role","承载方式","deliveryMode"]);
+  const SKILL_COST_FAST_ROWS = 6;
+  const skillCostFastRows = new WeakMap();
+  function skillCostPlainSame(a, b) {
+    if (a === b) return true;
+    if (!a || !b || typeof a !== 'object' || typeof b !== 'object' || Array.isArray(a) !== Array.isArray(b)) return a !== a && b !== b;
+    const ka = Object.keys(a), kb = Object.keys(b);
+    if (ka.length !== kb.length) return false;
+    for (let i = 0; i < ka.length; i += 1) if (ka[i] !== kb[i] || a[ka[i]] !== b[kb[i]] && !skillCostPlainSame(a[ka[i]], b[kb[i]])) return false;
+    return true;
+  }
+  const skillCostPlainCopy = value => (!value || typeof value !== 'object' ? value : Array.isArray(value) ? value.map(skillCostPlainCopy)
+    : Object.fromEntries(Object.keys(value).map(key => [key, skillCostPlainCopy(value[key])])));
+  // 上下文跳过 costActor（它的作用只有修正，已单独比）和签名从不读的声明字段（每次出手都不同，不影响结果）
+  const SKILL_COST_FAST_SET = new Set(SKILL_COST_FAST_FIELDS), SKILL_COST_DEEP = Object.freeze({});
+  const SKILL_COST_FAST_IGNORED = new Set(['costActor', 'actionId', 'actorId', 'targetIds', 'resourceCosts', 'advanceWindup', '__castIdentity', 'skill']);
+  function skillCostPlainTree(value, depth) {
+    if (!value || typeof value !== 'object') return typeof value !== 'function' && typeof value !== 'symbol' && typeof value !== 'bigint';
+    if (depth > 6 || !Array.isArray(value) && !isPlainRecord(value) || typeof value.toJSON === 'function') return false;
+    for (const key of Object.keys(value)) if (!skillCostPlainTree(value[key], depth + 1)) return false;
+    return true;
+  }
+  function skillCostDeepSame(skill, context, deep) {
+    for (let index = 0; index < deep.length; index += 3) if (!skillCostPlainSame((deep[index] ? skill : context)[deep[index + 1]], deep[index + 2])) return false;
+    return true;
+  }
+  function skillCostFieldsSame(source, keys, values, skipActor) {
+    let at = 0;
+    for (const key in source) {
+      if (skipActor && SKILL_COST_FAST_IGNORED.has(key)) continue;
+      if (keys[at] !== key || values[at] !== source[key] && values[at] !== SKILL_COST_DEEP) return false;
+      at += 1;
+    }
+    return at === keys.length;
+  }
+  function skillCostFastHit(skill, rawCost, context, costDelta, parser) {
+    const rows = skillCostFastRows.get(skill);
+    if (rows) for (const row of rows) {
+      if (row.costDelta === costDelta && row.parser === parser && row.rawCost === rawCost && skillCostPlainSame(rawCost, row.rawCopy) &&
+        skillCostFieldsSame(context, row.contextKeys, row.contextValues, true) && skillCostFieldsSame(skill, row.skillKeys, row.skillValues, false) && skillCostDeepSame(skill, context, row.deep)) return row.result;
+    }
+    return null;
+  }
+  function skillCostFastKeep(skill, rawCost, context, costDelta, parser, result) {
+    // 【newai-r2p11】PF16 ⑦：签名会读的字段里有对象的，存一份原文、命中时逐项比（这些字段不按身份比）；不是普通数组 / 普通对象的仍不记
+    const deep = [], contextKeys = [], contextValues = [], skillKeys = [], skillValues = [];
+    for (const key in context) if (!SKILL_COST_FAST_IGNORED.has(key)) {
+      const value = context[key];
+      contextKeys.push(key);
+      if (value && typeof value === 'object' && SKILL_COST_FAST_SET.has(key)) { if (!skillCostPlainTree(value, 0)) return result; deep.push(false, key, skillCostPlainCopy(value)); contextValues.push(SKILL_COST_DEEP); }
+      else contextValues.push(value);
+    }
+    for (const key in skill) {
+      const value = skill[key];
+      skillKeys.push(key);
+      if (value && typeof value === 'object' && SKILL_COST_FAST_SET.has(key)) { if (!skillCostPlainTree(value, 0)) return result; deep.push(true, key, skillCostPlainCopy(value)); skillValues.push(SKILL_COST_DEEP); }
+      else skillValues.push(value);
+    }
+    const rows = skillCostFastRows.get(skill) || [];
+    if (rows.length >= SKILL_COST_FAST_ROWS) rows.shift();
+    rows.push({ rawCost, rawCopy: skillCostPlainCopy(rawCost), costDelta, parser, contextKeys, contextValues, skillKeys, skillValues, deep, result });
+    skillCostFastRows.set(skill, rows);
+    return result;
+  }
   function readSkillCostStages(skillOrCost = {}, context = {}) {
     const isSkill = skillOrCost && typeof skillOrCost === 'object' && !Array.isArray(skillOrCost) && (
       Object.prototype.hasOwnProperty.call(skillOrCost, '消耗') ||
@@ -39300,6 +39648,11 @@ try {
     // explicit absolute text and plain numeric resource maps need no source
     // classification or hundred-field context signature. Numeric maps are
     // still keyed by their current values, not mutable object identity.
+    const fast = isSkill && contextSkill === skill && context && typeof context === 'object'; // 【newai-r2p11】PF16 ⑦：带 actionId 的声明也走快路（签名不读它）
+    if (fast) {
+      const hit = skillCostFastHit(skill, rawCost, context, costDelta, parser);
+      if (hit) { metrics.skillCostStageCacheHits += 1; return hit; }
+    }
     const contextIndependentCost = isSkill && (
       (typeof rawCost === 'string' && !rawCost.includes('%')) ||
       (isPlainRecord(rawCost) && Object.entries(Object.getOwnPropertyDescriptors(rawCost)).every(([resource, descriptor]) =>
@@ -39339,7 +39692,7 @@ try {
       const cached = skillCostStagesCache.get(contextSkill)?.get(cacheSignature);
       if (cached) {
         metrics.skillCostStageCacheHits += 1;
-        return cached;
+        return fast ? skillCostFastKeep(skill, rawCost, context, costDelta, parser, cached) : cached;
       }
       const sharedCached = sharedSkillCostStagesCache.get(cacheSignature);
       if (sharedCached) {
@@ -39348,7 +39701,7 @@ try {
         const cachedByContext = skillCostStagesCache.get(contextSkill) || new Map();
         cachedByContext.set(cacheSignature, sharedCached);
         skillCostStagesCache.set(contextSkill, cachedByContext);
-        return sharedCached;
+        return fast ? skillCostFastKeep(skill, rawCost, context, costDelta, parser, sharedCached) : sharedCached;
       }
       metrics.skillCostStageCacheMisses += 1;
     }
@@ -39394,6 +39747,7 @@ try {
         sharedSkillCostStagesCache.delete(sharedSkillCostStagesCache.keys().next().value);
         metrics.skillCostStageSharedCacheEvictions += 1;
       }
+      if (fast) skillCostFastKeep(skill, rawCost, context, costDelta, parser, normalizedResult);
     }
     return normalizedResult;
   }
@@ -39718,9 +40072,39 @@ try {
     return maxNumber(min, minNumber(max, toNumber(value) || 0));
   }
 
+  // 【newai-r2p11】PF16 ⑩：同 structuredClone 对普通数据的结果（自有可枚举键、键序、空位、共用与环），少一趟逐键赋值
+  const PLAIN_CLONE_STOP = Object.freeze({});
+  const plainCloneProto = proto => proto === null || proto === Object.prototype || Object.getPrototypeOf(proto) === null;
+  function plainCloneObject(input, seen) {
+    const list = Array.isArray(input);
+    if (!list && !plainCloneProto(Object.getPrototypeOf(input))) throw PLAIN_CLONE_STOP;
+    const output = list ? input.slice() : { ...input };
+    seen.set(input, output);
+    if (list) {
+      for (let index = 0; index < output.length; index += 1) {
+        const child = output[index];
+        if (child !== null && typeof child === 'object') output[index] = seen.get(child) || plainCloneObject(child, seen);
+        else if (typeof child === 'function' || typeof child === 'symbol') throw PLAIN_CLONE_STOP;
+      }
+      return output;
+    }
+    for (const key in output) {
+      const child = output[key];
+      if (child !== null && typeof child === 'object') {
+        if (key === '__proto__') throw PLAIN_CLONE_STOP;
+        output[key] = seen.get(child) || plainCloneObject(child, seen);
+      } else if (typeof child === 'function' || typeof child === 'symbol') throw PLAIN_CLONE_STOP;
+    }
+    return output;
+  }
+  function plainClone(value) {
+    if (value === null || (typeof value !== 'object' && typeof value !== 'function' && typeof value !== 'symbol')) return value;
+    if (typeof value === 'object') { try { return plainCloneObject(value, new Map()); } catch (error) { if (error !== PLAIN_CLONE_STOP) throw error; } }
+    return typeof root.structuredClone === 'function' ? root.structuredClone(value) : JSON.parse(JSON.stringify(value));
+  }
   function cloneValue(value) {
     if (value === null || typeof value !== 'object') return value;
-    const copy = typeof structuredClone === 'function' ? structuredClone(value) : JSON.parse(JSON.stringify(value));
+    const copy = plainClone(value);
     return inheritProjectedResourceSupports(inheritProjectedStateSourceWindows(copy, value), value);
   }
 
@@ -40903,7 +41287,6 @@ try {
   // A decision may hold every unit's stamina panel scale at its decision-world value (BattleDecision runProvider with
   // searchBounds.frozenStaminaPanel): id → scale; a unit not listed (a summon created in the look-ahead) reads its own.
   // 伤害总系数（见伤害公式 calculateDamage 处注释）与它相对 0.4 的比例：按「一下占多少血」设的轻重线跟着等比走（防御轻重、压制、积蓄打断）。
-  const DAMAGE_FORMULA_SCALE = Number(root.__LWCS_TUNE__?.DAMAGE_SCALE ?? 0.15), DAMAGE_HIT_SCALE = DAMAGE_FORMULA_SCALE / 0.4;
   let frozenStaminaScales = null;
   // 身心疲劳 M4（V1.0 第二份表「身体属性」列，用户 12-09 夜定稿；取代 11-14「低于 3 成才降属性」）：身体系数按 当前体力 ÷ 实际上限 分段线性，
   // 80% = 1、满 1.1（充沛加成）、60% 0.98、30% 0.8、10% 0.5；0% 原表是「失能」（体力触底走精疲力尽），10% 以下按 10%～20% 的斜率接到 0.35。
@@ -40989,7 +41372,7 @@ try {
   //   闪避：带魂力闪避 +EVADE_SOUL_BONUS，普通版照旧；
   //   防御：带魂力照旧，普通版挡下的份额 ×GUARD_PLAIN_SHARE。
   // 起始值，实测校准。
-  const BASIC_SOUL_POWER = Number(root.__LWCS_TUNE__?.BASIC_SOUL_POWER ?? 53), EVADE_SOUL_BONUS = Number(root.__LWCS_TUNE__?.EVADE_SOUL_BONUS ?? 0.1),
+  const BASIC_SOUL_POWER = Number(root.__LWCS_TUNE__?.BASIC_SOUL_POWER ?? 50), EVADE_SOUL_BONUS = Number(root.__LWCS_TUNE__?.EVADE_SOUL_BONUS ?? 0.1),
     GUARD_PLAIN_SHARE = Number(root.__LWCS_TUNE__?.GUARD_PLAIN_SHARE ?? 0.6),
     BASIC_PLAIN_SHARE = Number(root.__LWCS_TUNE__?.BASIC_PLAIN_SHARE ?? 0.6), BASIC_SOUL_COST_SHARE = 0.5, BASIC_SOUL_MAX_SHARE = 0.005;
   function basicSoulCost(unit = {}, kind = 'BASIC_ATTACK') {
@@ -41299,8 +41682,26 @@ try {
     if (!unit || typeof unit !== 'object' || Object.isFrozen(unit)) return;
     unit.__battleRuntime = { ...(unit.__battleRuntime || {}), position: POSITION_BACK, pushedBack: true };
   }
+  // 站位按人缠斗（用户 2026-12-30「前排真没人了，无非就是后排被暴露出来了」）：挨近身的人不换排，只和打他的人缠上（两边的缠斗记录都在）；
+  // 缠着的两人之间算贴身、不用再冲，别的敌人要打他照样要冲。
+  const ROW_PAIR = true;
+  function pairHeld(left = {}, right = {}) {
+    const mine = left?.__battleRuntime?.engaged, theirs = right?.__battleRuntime?.engaged;
+    return !!mine && !!theirs && mine[String(unitId(right))] !== undefined && theirs[String(unitId(left))] !== undefined;
+  }
+  function dropEngagements(unit = {}) {
+    if (!unit || Object.isFrozen(unit) || !Object.keys(unit.__battleRuntime?.engaged || {}).length) return false;
+    const { engaged, ...rest } = unit.__battleRuntime; unit.__battleRuntime = rest;
+    return true;
+  }
+  // 分身乏术（用户 2026-12-30「实力相差不大的情况下想主动拖住对方多人，那对方想要摆脱也是很简单的」）：pursuer 手上还缠着 leaver 以外、还能动手的人，
+  // 就追不动走掉的 leaver（被控住、在蓄力的不算占手）。
+  function pursuitTied(world = {}, leaver = {}, pursuer = {}) {
+    const id = String(unitId(leaver));
+    return lockedOpponentsOf(world, pursuer).some(other => String(unitId(other)) !== id && !disengageIsSafe(world, pursuer, other));
+  }
   function unitsEngaged(left = {}, right = {}) {
-    return unitPosition(left) === POSITION_FRONT && unitPosition(right) === POSITION_FRONT;
+    return unitPosition(left) === POSITION_FRONT && unitPosition(right) === POSITION_FRONT || pairHeld(left, right);
   }
   // 近身攻击打 target 要多走的赶路时间；贴身、非近身、没有目标为 0。
   function advanceWindupFor(actor = {}, target = null, declaration = {}) {
@@ -41318,8 +41719,7 @@ try {
     if (!unit || !other || unit === other) return false;
     const last = Number(unit?.__battleRuntime?.engaged?.[String(unitId(other))]);
     if (!Number.isFinite(last) || last < Number(world?.回合 || 0) - 1) return false;
-    return isBattleCapable(unit) && isBattleCapable(other) && !hasLeftBattle(unit) && !hasLeftBattle(other) &&
-      unitPosition(unit) === POSITION_FRONT && unitPosition(other) === POSITION_FRONT;
+    return isBattleCapable(unit) && isBattleCapable(other) && !hasLeftBattle(unit) && !hasLeftBattle(other) && pairHeld(unit, other);
   }
   // 现在和 unit 缠在一起的敌人（单位）。
   function lockedOpponentsOf(world = {}, unit = {}) {
@@ -41341,7 +41741,7 @@ try {
     const parts = [];
     const hpMax = Math.max(1, readHpMax(unit));
     for (const opponent of lockedOpponentsOf(world, unit)) {
-      if (keep.has(String(unitId(opponent))) || disengageIsSafe(world, unit, opponent)) continue;
+      if (keep.has(String(unitId(opponent))) || disengageIsSafe(world, unit, opponent) || pursuitTied(world, unit, opponent)) continue;
       const estimate = estimateWithdrawal(unit, opponent);
       const strike = Math.max(0, Number(incomingMoveDamage(opponent, { actionKind: 'BASIC_ATTACK', targetIds: [unitId(unit)] }, unit, world)) || 0);
       const hit = estimate.failureProbability + 0.5 * estimate.partialProbability;
@@ -41410,8 +41810,16 @@ try {
   }
   // reactor 眼里这一击的前摇：绕后看不到的那段不算（flankHiddenWindup），被虚招晃了按 ×FEINT_STRIKE_WINDOW（期望）。虚招的作势和打完就走的
   // 退回都不是这一击的前摇（用户 11-18「看破了照常、虚招白花」；原先看破时对方反而多 5 的时间，没看破的减半也抵不过它，12-08 查出）。
+  // 蓄满放出来那一下（12-27，流程表第 2 步）：前摇超过一次行动的招只能先蓄。蓄的过程对方看得见、打得断；蓄满以后放出来就是一下，对方按标准前摇来应对，不再按整段前摇
+  // （此前同级的人对蓄满的招几乎必躲，蓄得越久越打不中）。赶路、虚招照旧另加；压制占时、破绽、要蓄多久仍按整段前摇。
+  const STORED_RELEASE_WINDUP = 20;
+  function storedWindupCut(attacker = {}, declaration = {}) {
+    if (String(declaration?.actionKind || '').trim().toUpperCase() !== 'RELEASE_SKILL') return 0;
+    const own = actionWindup(attacker, declaration, { travel: false, toHit: true });
+    return own > CONTINUOUS_ACTION_BUDGET ? own - STORED_RELEASE_WINDUP : 0;
+  }
   function answerWindup(attacker = {}, declaration = {}, reactor = {}) {
-    const windup = Math.max(0, actionWindup(attacker, declaration, { toHit: true, feint: false }) - flankHiddenWindup(declaration, reactor));
+    const windup = Math.max(0, actionWindup(attacker, declaration, { toHit: true, feint: false }) - storedWindupCut(attacker, declaration) - flankHiddenWindup(declaration, reactor));
     const fooled = feintStrikeFooled(declaration, reactor);
     return fooled > 0 ? windup * (1 - fooled * (1 - FEINT_STRIKE_WINDOW)) : windup;
   }
@@ -41460,10 +41868,10 @@ try {
   // 压制按威胁（用户 11-24「不可能不管对方能造成什么伤害，只要打过来我就只能匆忙应对吧？如果对方甚至都不破防呢？」，选「按威胁打折 + 硬吃不占」）：
   // 这一下不接会掉的生命份额（incomingHitShare，按双方眼下的攻防）÷ PRESS_THREAT_BASE，封顶 1——破不了防、几乎不掉血的一下几乎不占时间。
   // 不带伤害的来招（控制、减益）按 1。起始值，按原著压制份额与先手胜率实测校准。
-  // 跟着伤害总系数等比（DAMAGE_HIT_SCALE，11-30）：线是系数 0.4 时定的。
-  const PRESS_THREAT_BASE = Number(root.__LWCS_TUNE__?.PRESS_THREAT_BASE ?? 0.1 * DAMAGE_HIT_SCALE);
+  // 12-27：减法公式下同级普攻占血约 6%、第 1 环约 10%，线回到 10%（11-30 起乘过老系数 0.375，普攻也算占满）。
+  const PRESS_THREAT_BASE = Number(root.__LWCS_TUNE__?.PRESS_THREAT_BASE ?? 0.1);
   // 硬吃（不接、或硬吃还手）按威胁的这一份占时间（BattleRuntime 接招处）。
-  const PRESS_TAKE_SHARE = Number(root.__LWCS_TUNE__?.PRESS_TAKE_SHARE ?? 0.5);
+  const PRESS_TAKE_SHARE = Number(root.__LWCS_TUNE__?.PRESS_TAKE_SHARE ?? 0.25);
   function pressThreat(attacker = {}, declaration = {}, reactor = {}, worldSnapshot = null) {
     const share = incomingHitShare(attacker, declaration, reactor, worldSnapshot);
     return share === null ? 1 : clamp(share / PRESS_THREAT_BASE, 0, 1);
@@ -41481,8 +41889,11 @@ try {
   // 被压后的这次主动机会归谁（运行时与推演共用，11-24 第一阶段：此前推演按效率损失部分转给压制者，运行时只在整次丢掉时转，两份规则不一致）：
   // 剩下的时间不够一记普攻（remaining < basicWindup）就丢掉这次主动行动，整次转给按占用时间排序后第一个能接的敌方压制者（pressers：
   // [{ id, eligible }]，从多到少）；够的话照常行动，谁也不多得。返回 { lost, presserId }（presserId 为 null：丢了但没人能接）。
+  // 用户 12-26：丢掉的这次谁也不给（11-24 转给压制者是嫌仗长，现在高等级三四回合就打完，理由反了）。压制还在——对方照样少一次。
+  const PRESS_TRANSFER = false;
   function pressedOpportunityOutcome(remaining = CONTINUOUS_ACTION_BUDGET, basicWindup = 10, pressers = []) {
     if (!(Number(remaining) < Math.max(1, Number(basicWindup) || 10))) return { lost: false, presserId: null };
+    if (!PRESS_TRANSFER) return { lost: true, presserId: null };
     const presser = (Array.isArray(pressers) ? pressers : []).find(entry => entry && entry.eligible);
     return { lost: true, presserId: presser ? presser.id : null };
   }
@@ -41576,6 +41987,10 @@ try {
   function positionOptions(unit = {}) {
     if (!unit || isSummonUnit(unit)) return [];
     const back = unitPosition(unit) === POSITION_BACK;
+    // 在后排、但被人缠着：也能后撤，甩开缠着自己的人（人还在后排）。
+    if (back && Object.keys(unit?.__battleRuntime?.engaged || {}).length) return [...positionOptions({ ...unit, __battleRuntime: { ...unit.__battleRuntime, engaged: undefined } }),
+      { slot: '后撤', name: '后撤', windup: POSITION_MOVE_WINDUP, description: '甩开缠着自己的敌人：他们再要近身得重新突进；原来贴着你的可以趁转身追一下，手上还缠着别人的追不动。',
+        effect: { 原型: '状态施加', 目标: '自身', 状态: '后撤', 持续回合: 1, 触发方式: '立即触发', 生效方式: '独立生效' } }];
     return [back
       ? { slot: '前压', name: '前压', windup: POSITION_MOVE_WINDUP, description: '压到前排，与在前的敌人贴身：近身攻击不必再突进，也会被对方近身攻击直接打到。',
           effect: { 原型: '状态施加', 目标: '自身', 状态: '前压', 持续回合: 1, 触发方式: '立即触发', 生效方式: '独立生效' } }
@@ -41716,10 +42131,10 @@ try {
   }
   // 动作卡：actor 能砸的每件敌人装备一张（双方都在前、贴身才给）。
   function gearStrikeOptions(actor = {}, world = {}) {
-    if (!actor || isSummonUnit(actor) || unitPosition(actor) !== POSITION_FRONT) return [];
+    if (!actor || isSummonUnit(actor)) return [];
     const side = sideOf(world, actor);
     const windup = actionWindup(actor, { actionKind: 'BASIC_ATTACK' }, { travel: false });
-    return listUnits(world).filter(entry => entry.side && entry.side !== side && isBattleCapable(entry.unit) && unitPosition(entry.unit) === POSITION_FRONT)
+    return listUnits(world).filter(entry => entry.side && entry.side !== side && isBattleCapable(entry.unit) && unitsEngaged(actor, entry.unit))
       .flatMap(({ unit: holder }) => breakableGear(holder).map(gear => {
         const durability = gearDurabilityMax(holder, gear), left = gearHpLeft(holder, gear), damage = gearStrikeDamage(actor, holder);
         return { slot: `砸装备·${unitId(holder)}·${gear.key}`, name: `砸【${gear.name}】`, windup, holderId: unitId(holder),
@@ -41913,8 +42328,21 @@ try {
     }
     return multiplier;
   }
+  // 应对是一段时间（用户 2026-12-29「应该是一个行为区间，只要没占满都可以追加行为」）：做完一件、时间还有剩就接着做下一件（BattleRuntime 应对节点 state.span）。
+  // 防御、闪避、守护、对轰、抢先、换血、硬吃要撑到来招落下，选了就收尾；用道具、只作用于自己人的魂技做完还能接着做。hostile = 这一招打不打向对方。
+  function answerHoldsSpan(declaration = {}, hostile = false) {
+    const kind = String(declaration?.actionKind || '').trim().toUpperCase();
+    if (declaration?.engagement || declaration?.concede === true) return true;
+    return kind === 'USE_ITEM' ? false : kind === 'RELEASE_SKILL' ? hostile === true : true;
+  }
+  // 同一招、同一件在一次来招里只做一次（零前摇的招不许无限连放）。
+  function answerSpanKey(declaration = {}) {
+    const kind = String(declaration?.actionKind || '').trim().toUpperCase();
+    if (kind === 'USE_ITEM') return 'item:' + String(declaration?.irreversibleAsset?.assetId || declaration?.skill?.id || declaration?.skill?.name || '').trim();
+    return kind === 'RELEASE_SKILL' ? 'skill:' + String(declaration?.skill?.魂技名 || declaration?.skill?.name || '').trim() : '';
+  }
   function reactionWindupBudget(attacker = {}, declaration = {}, reactor = {}) {
-    return reactionBudgetAt(answerWindup(attacker, declaration, reactor), naturalActionOrderProfile(attacker).effectiveAgility, declarationIsRanged(declaration), reactor);
+    return reactionBudgetAt(answerWindup(attacker, declaration, reactor), naturalActionOrderProfile(attacker).effectiveAgility, declarationIsRanged(declaration), reactor) * counterReactShare(declaration);
   }
   function reactionBudgetAt(windup, attackerAgility, ranged, reactor) {
     // 身心疲劳 M3：应对窗口再乘应对方的精神反应（满 1.1、80% 1、见底 0.5）。
@@ -41931,7 +42359,7 @@ try {
   // （BattleDecision r20JointAllies 每一对单位、每一招都要把队友问一遍）。有绕后、虚招的返回 null，照旧现算。
   function movePace(attacker = {}, declaration = {}) {
     if (Number(declaration?.flankDetour) > 0 || declaration?.feintStrike) return null;
-    return { windup: Math.max(0, actionWindup(attacker, declaration, { toHit: true })), agility: naturalActionOrderProfile(attacker).effectiveAgility, ranged: declarationIsRanged(declaration) };
+    return { windup: Math.max(0, actionWindup(attacker, declaration, { toHit: true }) - storedWindupCut(attacker, declaration)), agility: naturalActionOrderProfile(attacker).effectiveAgility, ranged: declarationIsRanged(declaration) };
   }
   const interceptBudgetAt = (pace, interceptor, target) => reactionBudgetAt(pace.windup, pace.agility, pace.ranged, interceptor) - INTERCEPT_WINDUP - interceptRunUp(interceptor, target);
   const interceptClashAt = (pace, interceptor) => clashSpanAt(pace.windup, pace.agility, interceptor) - INTERCEPT_WINDUP;
@@ -41984,9 +42412,13 @@ try {
   // 应对时放魂技前摇打折（用户 11-20 按推荐：应对与反击窗口里魂技前摇按六成判断；BattleDecision REACTION_CAST_SHARE 同一常数）：
   // 拿魂技对轰、抢先也是应对时放魂技，计时按打折后的前摇（此前只有防御类应对打折，对轰、抢先按全前摇，原作复现里对轰缺口 20 步）。
   const REACTION_CAST_SHARE = Number(root.__LWCS_TUNE__?.REACTION_CAST_SHARE ?? 0.6);
+  // 12-27：前摇超过一次行动时间的招主动放要先蓄（chargeRelease），应对、反击时也不能当场放（六折定于 11-20，那时没有这种招；打折后 50 变 30，
+  // 还手时当场放出、出手的人又没机会再应对，第 1 回合最重的几下都是它）。减前摇减到一次行动时间以内的照旧打折。BattleDecision reactionCastTime 同一条。
+  const UNCHARGED_CAST = 1e9, answerCastTime = (windup, charged = false, written = windup, own = windup) => (charged ? windup * REACTION_CAST_SHARE : own > CONTINUOUS_ACTION_BUDGET ? UNCHARGED_CAST /* own = 招自己减后的前摇，不含赶路 */
+    : written > CONTINUOUS_ACTION_BUDGET ? windup /* 写着要蓄的招靠减前摇减到一次行动以内：主动能当回合放，应对时按减后的整段前摇比，不再打折（原来减两成就从 50 变 24） */ : windup * REACTION_CAST_SHARE);
   const answerOwnWindup = (reactor, declaration) => {
     const full = actionWindup(reactor, declaration);
-    return String(declaration?.actionKind || '').trim().toUpperCase() === 'RELEASE_SKILL' ? full * REACTION_CAST_SHARE : full;
+    return String(declaration?.actionKind || '').trim().toUpperCase() === 'RELEASE_SKILL' ? answerCastTime(full, declaration?.__chargeRelease === true || declaration?.__hastyRelease === true || declaration?.skill?.__chargeRelease === true || declaration?.skill?.__hastyRelease === true, Number(declaration?.skill?.__writtenWindup ?? declaration?.skill?.前摇 ?? declaration?.skill?.cast_time) || 0, Number(declaration?.skill?.前摇 ?? declaration?.skill?.cast_time) || 0) : full;
   };
   // 性能（11-21）：一对单位对同一来招的时机数据（来招前摇、双方有效敏捷、不插手的对轰窗口）与拿哪一招应对无关；
   // BattleDecision r20Engage 对每个应对技能都要判一次，先算好这一份传进 clashTiming / preemptTiming（pair），结果与现算相同。
@@ -42407,17 +42839,19 @@ try {
 
   function visitWorldUnits(worldSnapshot, visit) {
     const participants = worldSnapshot?.参战者 && typeof worldSnapshot.参战者 === 'object' ? worldSnapshot.参战者 : {};
-    const seen = new Set();
+    const seen = []; // 【newai-r2p11】PF16 ⑫：场上至多十几个人，数组逐个比就够
     const add = (unit, side) => {
       if (!unit) return false;
       const key = unitId(unit) || unitName(unit);
-      if (!key || seen.has(key)) return false;
-      seen.add(key);
+      if (!key || seen.includes(key)) return false;
+      seen.push(key);
       return visit(unit, side) === true;
     };
-    for (const [side, value] of Object.entries(participants)) {
-      const units = Array.isArray(value) ? value : value && typeof value === 'object' ? Object.values(value) : [];
-      for (const unit of units) if (add(unit, side)) return;
+    for (const side of Object.keys(participants)) {
+      const value = participants[side];
+      if (!value || typeof value !== 'object') continue;
+      if (Array.isArray(value)) { for (let index = 0; index < value.length; index += 1) if (add(value[index], side)) return; }
+      else for (const key of Object.keys(value)) if (add(value[key], side)) return;
     }
     if (worldSnapshot?.召唤单位表 && typeof worldSnapshot.召唤单位表 === 'object') {
       for (const unit of Object.values(worldSnapshot.召唤单位表)) {
@@ -43375,6 +43809,14 @@ try {
     const max = Math.max(1, Number(hpMax || 1)), lostBefore = 1 - clamp(Number(before || 0) / max, 0, 1), lostAfter = 1 - clamp(Number(after || 0) / max, 0, 1);
     const marks = Math.max(0, Math.floor(lostAfter / INJURY_STEP + 1e-9) - Math.floor(lostBefore / INJURY_STEP + 1e-9));
     return marks + ((Number(before || 0) - Number(after || 0)) / max > INJURY_BIG_HIT + 1e-9 ? 1 : 0);
+  }
+  // 一下挨多重（用户 12-26「维持原来判定的基础上加一个一次性受多重的伤害会增加哪些负面影响」「直接下场」）：同一招对同一个人合计掉血占生命上限几成 →
+  // 必定受的伤：≥ 30% 一级（轻伤，并断蓄力），≥ 50% 二级（重伤，并破防）；比赛里二级照 injuryConsequence 下场。INJURY_HEAVY false 关。
+  const INJURY_SURE_LIGHT = 0.3, INJURY_SURE_GRAVE = 0.5;
+  function injurySureLevel(lost = 0, hpMax = 1) {
+    if (root.__LWCS_TUNE__?.INJURY_HEAVY === false) return 0;
+    const share = Math.max(0, Number(lost || 0)) / Math.max(1, Number(hpMax || 1));
+    return share >= INJURY_SURE_GRAVE - 1e-9 ? 2 : share >= INJURY_SURE_LIGHT - 1e-9 ? 1 : 0;
   }
   // mental：精神攻击只伤头部（用户 11-30）；近身、远程照权重。
   function injuryPickPart(roll = 0, mental = false) {
@@ -44424,7 +44866,7 @@ try {
     const move = skill && typeof skill === 'object' ? { ...effect, 技能: skill } : effect;
     const raw = calculateBaseDamage(move, attacker, referee, null, options) * clamp(Number(share) || 0, 0, 1);
     const weight = incomingMove(declaration) ? incomingHitShare(attacker, declaration, referee, worldSnapshot) : null;
-    const guard = calculateDefenseDamageMultiplier(referee, attacker, false, weight);
+    const guard = calculateDefenseDamageMultiplier(referee, attacker, false, weight, null, effect);
     const damage = Math.max(0, Math.floor(raw * guard));
     const hp = readHp(referee), hpMax = Math.max(1, readHpMax(referee));
     return Object.freeze({ damage, guard, weight, hpBefore: hp, hpMax, hpAfter: Math.max(0, hp - damage),
@@ -46430,7 +46872,9 @@ try {
   const MELEE_SKILL_PHYSICAL_SHARE = clamp(Number(root.__LWCS_TUNE__?.MELEE_SKILL_PHYSICAL_SHARE ?? 0.3), 0, 1);
   // 近身魂技里近身那一份的敏捷占比（用户 11-29「敏攻是近身……伤害不够说明敏捷系数不够」「你自己测一下，数字合理就行」）：比普攻的 MELEE_AGILITY_SHARE 高，
   // 敏攻的普攻保持原样、魂技跟上强攻；各系同一公式。LWCS_TUNE MELEE_SKILL_AGILITY_SHARE 0.25 = 旧（同普攻）。
-  const MELEE_SKILL_AGILITY_SHARE = clamp(Number(root.__LWCS_TUNE__?.MELEE_SKILL_AGILITY_SHARE ?? 0.5), 0, 1);
+  // 12-27 0.5 → 0.4（用户「那是不是说明敏攻系的敏捷给的太高了？」「为什么要考虑不加增益？？」「嗯，可以这么调」）：真身、增益按百分比加，敏攻的敏捷是标准的
+  // 2.5～3.2 倍、强攻的力量 2.1 倍，同样加 280% 时敏攻一招重得多；四成时 60～99 级两边都差不多，不加时也差不多（lwcs-runs/sup-20261226/kit/agivs3-all.txt）。
+  const MELEE_SKILL_AGILITY_SHARE = clamp(Number(root.__LWCS_TUNE__?.MELEE_SKILL_AGILITY_SHARE ?? 0.4), 0, 1);
   function meleeAttackStat(actor = {}, strength = 0, agility = 0, agilityShare = MELEE_AGILITY_SHARE) {
     if (!(agilityShare > 0) || !(agility > 0)) return strength;
     const level = unitLevelOf(actor);
@@ -46491,9 +46935,11 @@ try {
   function periodicDamageEffect(effect = {}) {
     return String(effect?.原型 || '').trim() === '状态施加' && /中毒|流血|灼烧|冻伤|持续创伤/.test(String(effect?.状态 || ''));
   }
+  // 12-27：把人推走的（击退、击飞）是力气活，和物理硬控一样能闪、给应对；原来不在名单里、归成精神类，后排的人被推一下就出界，谁都应不了。
+  const PUSH_IS_PHYSICAL = effect => String(effect?.原型 || '').trim() === '位移执行' && /击退|击飞/.test(String(effect?.位移类型 || '')) && !/自身|自己|友/.test(String(effect?.位移对象 || effect?.目标 || ''));
   function controlMoveClass(effect = {}) {
     if (!effect || String(effect?.原型 || '').trim() === '伤害结算' || effectTargetsAllies(effect)) return null;
-    return (hardControlEffect(effect) || periodicDamageEffect(effect)) && String(effect?.驱动属性 || '').trim() !== '精神力上限' ? 'RANGED' : 'MENTAL';
+    return (hardControlEffect(effect) || periodicDamageEffect(effect) || PUSH_IS_PHYSICAL(effect)) && String(effect?.驱动属性 || '').trim() !== '精神力上限' ? 'RANGED' : 'MENTAL';
   }
   // 软控和减益的强度比双方精神力（Z62-2，用户 11-30「可以」，接 11-25「软控也直接按照精神驱动那套设定」：此前只有命中与应对按精神类，强度还比魂力上限，
   // 同级一样、精神力高也不少吃）。只改对敌、按精神类判、写着魂力上限驱动的控制与减益；吸取、驱散、击退这类照各自写的驱动属性。
@@ -46607,13 +47053,13 @@ try {
     return low + (high - low) * (level - lowLevel) / (highLevel - lowLevel);
   }
   // 精神力 → 攻击量的倍数（与自己的精神力高低无关）。
-  function mentalAttackScale(attacker = {}, grown = true) {
-    const level = unitLevelOf(attacker);
-    const base = typeof root.__LWCS_GET_BASE_STATS__ === 'function' ? levelBaseStats(level) : null;
-    if (!(MENTAL_ATTACK_SCALE > 0) || !(Number(base?.str) > 0) || !(Number(base?.men_max) > 0)) return 1;
-    const reference = attackReference(attacker, base, level);
-    return MENTAL_ATTACK_SCALE * reference.str * (grown && !isSummonUnit(attacker) ? soulAttackLevelRatio(reference.growthLevel) : 1) /
-      (Number(base.men_max) * typicalMentalRatio(level) + reference.men);
+  // 减法公式里攻、防要在同一把尺子上：精神力折成力量单位 = MENTAL_SCALE × 本级参考力量 × 成长 ×（精神力 ÷ 本级标准精神力）^MENTAL_EXP，打人的和挨打的同一条。
+  // 各天赋的精神力差四倍多（80 级精神系 2.5～11 倍标准），力量只差一倍半，0.3 次方把两边拉到一起；照比例折时 80 级顶级天才精神系一招是同威力强攻的三倍多（12-27 用户「精神攻击也得调」）。
+  function mentalAttackUnits(unit = {}, mental = 0, grown = true) {
+    const level = unitLevelOf(unit), base = typeof root.__LWCS_GET_BASE_STATS__ === 'function' ? levelBaseStats(level) : null, value = Math.max(0, Number(mental) || 0);
+    if (!(Number(base?.str) > 0) || !(Number(base?.men_max) > 0)) return value;
+    const reference = attackReference(unit, base, level);
+    return DAMAGE_SUB.MENTAL_SCALE * reference.str * (grown && !isSummonUnit(unit) ? soulAttackLevelRatio(reference.growthLevel) : 1) * Math.pow(value / Number(base.men_max), DAMAGE_SUB.MENTAL_EXP);
   }
   // 兼容入口（新核心 core-read / core-apply 读它，新核心同步版换成 actionMentalCost）：远程那一下的精神力——给了声明按 actionMentalCost 的主动档，
   // 没给按远程普攻档。身心疲劳 M1 前是本级标准精神力上限 × RANGED_MENTAL_RATE，只有远程付。
@@ -46796,25 +47242,83 @@ try {
     )
       ? Number(targetProfile.resourceMax[resource])
       : readResourceMax(target, resource);
-    return clamp(Math.pow(Math.max(0.01, actorMax / Math.max(1, targetMax)), 0.45), 0.35, RESOURCE_DRIVE_CAP);
+    return clamp(Math.pow(Math.max(0.01, actorMax / Math.max(1, targetMax)), DAMAGE_SUB.DRIVE_EXP), 0.35, RESOURCE_DRIVE_CAP);
   }
   // 跨等级（用户 2026-11-14「97 8对99不会是被99随手秒的那种」「不能去掉魂力驱动，这属于核心设定」「那就乙试一下吧」）：
   // 属性重做（12-08，外部意见、用户定按它做）：身体曲线改缓后物理不再压缩等级差，只看实际攻防。精神力百级后仍每十级十倍，精神的攻防项保留：
   // 两边等级标准精神力之比 L 在攻防比里按 L^MENTAL_GAP_EXPONENT 计；同级 L=1 原样。生命伤害的量级不带这层压缩（mentalAttackScale）。
   // 魂力驱动保留、上限 1.85 → 1.5（95 级后魂力每级翻倍，两级就顶格）。
-  const MENTAL_GAP_EXPONENT = 0.3, RESOURCE_DRIVE_CAP = 1.5;
+  const RESOURCE_DRIVE_CAP = 1.5;
   // 伤害总系数（Z46，11-28 用户「打 10～15 回合左右，拉锯战 20～30」）：攻防公式末尾的系数，默认 0.15（11-30 切，原 0.4）；LWCS_TUNE DAMAGE_SCALE 0.4 回旧。
   // 11-24 定：攻 ≥ 防用立方、攻 < 防不变（KA；trio-001 三对 96 局：敏攻挨打约强攻 2.9 倍，防御对强攻 41%）。
-  const DAMAGE_CURVE_EXP = Number(root.__LWCS_TUNE__?.DAMAGE_CURVE_EXP ?? 3), MENTAL_DAMAGE_CURVE_EXP = Number(root.__LWCS_TUNE__?.MENTAL_DAMAGE_CURVE_EXP ?? 1);
-  // 攻低于防（g < 1）那一侧另用 DAMAGE_CURVE_EXP_LOW（用户 11-24「防御系太强了……对强攻系胜率应该在4成左右」：对称立方让高防御一侧也受益）。默认同 DAMAGE_CURVE_EXP。
-  const DAMAGE_CURVE_EXP_LOW = Number(root.__LWCS_TUNE__?.DAMAGE_CURVE_EXP_LOW ?? 1);
-  function levelScaleRatio(actor = {}, target = {}) {
-    if (typeof root.__LWCS_GET_BASE_STATS__ !== 'function') return 1;
-    const levelOf = unit => Number(unit?.属性?.等级 ?? unit?.等级 ?? unit?.level ?? 0);
-    const own = levelOf(actor), their = levelOf(target);
-    if (!(own > 0) || !(their > 0) || own === their) return 1;
-    const mine = Number(levelBaseStats(own)?.men_max), theirs = Number(levelBaseStats(their)?.men_max);
-    return mine > 0 && theirs > 0 ? mine / theirs : 1;
+  // 减法伤害（用户 2026-12-27「比如可以用威力和对方的对抗属性做一种减法运算」「伤害公式需要通用」「进，试打」；取代四次方威力比、攻防比立方曲线）：
+  //   伤害 = SCALE × max(攻 × u − DEFENSE_SHARE × 防 × u^DEFENSE_EXP, FLOOR × 攻 × u) × k。u = 1 +（威力 × 魂力驱动 ÷ 基准）^POWER_EXP，招越重防御也多顶一部分；
+  //   基准 = BASE_SHARE × 70 × 30^((环 − 1) ÷ 8)，环 = 等级 ÷ 10（1～RING_CAP），谁都有等级，召唤物、魂兽、道具一样算；普攻 u = 1，k = 威力 ÷ PIVOT；
+  //   100 级起第 10 环往上每多一环基准再乘 30^(GOD_STEP ÷ 8)（用户 12-27「100级以上也得调」：封在第 9 环时 110、130 级强攻对强攻一招过半血）；99 级及以下不变。
+  //   别的招威力不到 PIVOT 的 k = 威力 ÷ PIVOT（附带的小伤害、仓促放出）。精神攻击两边都折成力量单位再减（mentalAttackScale）；真实伤害不减。
+  //   轻重、压制、积蓄打断几条占血线直接写占血几成（12-27 起），不跟 SCALE 走。
+  // 12-27（用户「各种加成很容易造成差额太大」）：魂力上限进了攻击值七成、又乘进威力，减法再放大一次，出手的人五样 +93% 就重 3 倍多。
+  //   攻击的绝对大小改按 R ×（攻 ÷ R）^ATTACK_EXP 计，R = 本级标准力量 × 成长（strikeReference）；减掉几成照旧只看攻、防和 u。面板自带和加成一视同仁，精神攻击已按 MENTAL_EXP 压过、这里不再压。
+  // 12-29（用户「加20%力敏防……分别相当于涨到多少级的属性了」「改一下力敏防的计算位置是不是更好？」）：力敏、魂力合成一个攻击值再压，力敏被稀释；压的是「÷ 本级标准」，升级时标准跟着涨、不压，增益只剩四分之一。
+  //   近身魂技、远程、真实伤害改成各归各位（strikeParts）：量级 = R × 魂力那份^ATTACK_EXP × 力敏那份^BODY_EXP（都 ÷ 本级标准 R，不含增益）× 两份增益各自的 boostGrow；对面的防只和威力减（防 ÷ R）。
+  const DAMAGE_SUB = Object.freeze({ BODY_EXP: 0.5, BOOST_FULL: 1.25, BOOST_OVER: 0.1, ATTACK_EXP: 0.25, DRIVE_EXP: 0.3, MENTAL_SCALE_ALL: 0.13, SCALE: 0.1366, DEFENSE_SHARE: 0.75, DEFENSE_EXP: 0.7, POWER_EXP: 0.7, BASE_SHARE: 0.2, FLOOR: 0.16, PIVOT: 50, RING_CAP: 9, GOD_CAP: 18, GOD_STEP: 0.5, DOT_SHARE: 0.11, DOT_GUARD: 0.89, MENTAL_SCALE: 0.6, MENTAL_EXP: 0.3 });
+  const damageBaseMemo = new Map();
+  function damagePowerBase(level = 1) {
+    let base = damageBaseMemo.get(level);
+    if (base === undefined) {
+      const lv = Number(level) || 1, over = lv >= 100 ? Math.min(DAMAGE_SUB.GOD_CAP, lv / 10) - DAMAGE_SUB.RING_CAP : 0;
+      damageBaseMemo.set(level, base = DAMAGE_SUB.BASE_SHARE * 70 * Math.pow(30, (clamp(lv / 10, 1, DAMAGE_SUB.RING_CAP) - 1 + over * DAMAGE_SUB.GOD_STEP) / 8));
+    }
+    return base;
+  }
+  function damagePowerShape(power = 0, level = 1, drive = 1, basic = false) {
+    const value = Math.max(0, Number(power) || 0), pivot = DAMAGE_SUB.PIVOT;
+    return basic ? { u: 1, k: value / pivot }
+      : { u: 1 + Math.pow(Math.max(pivot, value) * drive / damagePowerBase(level), DAMAGE_SUB.POWER_EXP), k: Math.min(1, value / pivot) };
+  }
+  function subtractiveDamage(attack = 0, defense = 0, u = 1) {
+    return Math.max(attack * u - DAMAGE_SUB.DEFENSE_SHARE * defense * Math.pow(u, DAMAGE_SUB.DEFENSE_EXP), DAMAGE_SUB.FLOOR * attack * u);
+  }
+  // 物理、真实伤害的本级基准：本级标准力量 × 成长；道具、召唤物没有成长（同 rangedAttackStat）
+  function strikeReference(unit = {}, grown = true) {
+    const level = unitLevelOf(unit), base = typeof root.__LWCS_GET_BASE_STATS__ === 'function' ? levelBaseStats(level) : null, str = Number(base?.str);
+    return str > 0 ? str * (grown && !isSummonUnit(unit) ? soulAttackLevelRatio(level) : 1) : 0;
+  }
+  // 攻击值 → 计入伤害的量级（R 读不出就原样）
+  function strikeWeight(attack = 0, reference = 0) { return reference > 0 && attack > 0 ? reference * Math.pow(attack / reference, DAMAGE_SUB.ATTACK_EXP) / attack : 1; }
+  // 增益把一样抬到 m 倍，伤害跟着抬几倍：BOOST_FULL 以内全额，再往上按 BOOST_OVER 次方（不低于原来的压法）
+  function boostGrow(m = 1) { return !(m > 1) ? 1 : m <= DAMAGE_SUB.BOOST_FULL ? m : Math.max(DAMAGE_SUB.BOOST_FULL * Math.pow(m / DAMAGE_SUB.BOOST_FULL, DAMAGE_SUB.BOOST_OVER), Math.pow(m, DAMAGE_SUB.ATTACK_EXP)); }
+  // 身上的加减合计把这一项抬到几倍（净加成）；净的是减，就不算增益，照面板算
+  function panelBoostOf(unit = {}, key = 'str') {
+    let up = 0, down = 0;
+    const states = unit?.状态效果;
+    for (const stateKey in states) { const ratio = Number(states[stateKey]?.面板修改比例?.[key] ?? 1) - 1; if (ratio > 0) up += ratio; else if (ratio < 0) down += ratio; }
+    return up > 0 ? Math.max(1, 1 + up + down) : 1;
+  }
+  const boostStr = unit => panelBoostOf(unit, 'str'), boostAgi = unit => panelBoostOf(unit, 'agi'), boostSoul = unit => panelBoostOf(unit, 'sp_max');
+  // 各归各位：{ gap 防和它减, weight 量级, bodyWeight(力量) 换一个力量时的量级 }；不走这条的返回 null
+  function strikeParts(attacker = {}, boosted = null, damageClass = '', basicStrike = false, strength = 0, agility = 0, soulMax = 0, reference = 0, grown = true) {
+    if (basicStrike || !(reference > 0) || !(soulMax > 0) || (damageClass !== 'RANGED' && damageClass !== 'TRUE' && !(damageClass === 'MELEE' && MELEE_SKILL_PHYSICAL_SHARE < 1))) return null;
+    const soul = rangedAttackStat(attacker, 0, soulMax, 0, grown);
+    if (!(soul > 0)) return null;
+    const soulUp = boosted ? unitOnce(boosted, 'boostSoul', boostSoul) : 1, soulWeight = reference * Math.pow(soul / soulUp / reference, DAMAGE_SUB.ATTACK_EXP) * boostGrow(soulUp);
+    if (damageClass !== 'MELEE') return { gap: reference, weight: soulWeight, bodyWeight: () => soulWeight };
+    const strUp = boosted ? unitOnce(boosted, 'boostStr', boostStr) : 1, agiUp = boosted ? unitOnce(boosted, 'boostAgi', boostAgi) : 1;
+    const bare = Math.max(1, meleeAttackStat(attacker, strength / strUp, agility / agiUp, MELEE_SKILL_AGILITY_SHARE)), bareWeight = soulWeight * Math.pow(bare / reference, DAMAGE_SUB.BODY_EXP);
+    const bodyWeight = str => bareWeight * boostGrow(meleeAttackStat(attacker, str, agility, MELEE_SKILL_AGILITY_SHARE) / bare);
+    return { gap: reference, weight: bodyWeight(strength), bodyWeight };
+  }
+  // 推演用：伤害随攻击值变成 几倍^ATTACK_EXP × damageCurve 之比；随防御只看 damageCurve。攻防比 g 时，攻 × u 里打得进去的那一份，和它随 g 变的快慢（攻多一成，这一份多「快慢」成）。AI 只调这两个，不再各抄一份公式。
+  function damageCurve(gap = 1, u = 1) { return gap > 0 ? subtractiveDamage(gap, 1, u) / (gap * u) : DAMAGE_SUB.FLOOR; }
+  function damageCurveSlope(gap = 1, u = 1) {
+    if (!(gap > 0)) return 0;
+    const blocked = DAMAGE_SUB.DEFENSE_SHARE * Math.pow(u, DAMAGE_SUB.DEFENSE_EXP - 1) / gap;
+    return 1 - blocked > DAMAGE_SUB.FLOOR ? blocked / (1 - blocked) : 0;
+  }
+  // 持续伤害同价总量（用户 2026-11-30「相同的预算，持续伤害应该和一次性伤害差不多，可以略高一点」）：同一条公式，防 ÷ 攻按同级强攻对强攻。
+  function dotTotalShare(power = 0, level = 0) {
+    const shape = damagePowerShape(power, Number(level) > 0 ? Number(level) : DAMAGE_SUB.RING_CAP * 10, 1, false);
+    return DAMAGE_SUB.DOT_SHARE * Number(root.__LWCS_TUNE__?.DOT_SCALE ?? 1) * shape.k * subtractiveDamage(1, DAMAGE_SUB.DOT_GUARD, shape.u);
   }
 
   function calculateDamageTargetCoverage(effect = {}, targetCount = 1) {
@@ -46922,10 +47426,16 @@ try {
     return [...groups.values()];
   }
 
+  // 攻击值里跟力量走的那一份的斜率（攻击值 = 斜率 × 力量 + 其余）：同 calculateDamageFormula 取攻击值的写法。
+  function attackStrengthWeight(damageClass = '', basicStrike = false) {
+    if (damageClass === 'RANGED') return RANGED_STRENGTH_SHARE;
+    if (damageClass !== 'MELEE') return 0;
+    return basicStrike || MELEE_SKILL_PHYSICAL_SHARE >= 1 ? 1 - MELEE_AGILITY_SHARE : MELEE_SKILL_PHYSICAL_SHARE * (1 - MELEE_SKILL_AGILITY_SHARE);
+  }
   function buildDamageModifierAttribution(input = {}) {
     const {
       actor, target, effect, damageClass, attackKey, defenseKey, attack, rawDefense,
-      penetration, powerRatio, resourceDrive, actorMultiplier, targetMultiplier,
+      penetration, powerShape, strikeRef, apart, strikeUnits, guardUnits, basicStrike, actorMultiplier, targetMultiplier,
       limitedOutgoingMultiplier, limitedIncomingMultiplier, actionDamageMultiplier,
       rawDamage,
     } = input;
@@ -46940,7 +47450,8 @@ try {
     );
     return Object.freeze(
       collectDamageStateModifierSources(actor, target, effect, attackKey, defenseKey).map(source => {
-        const attackWithout = statValueWithoutStateSource(actor, attackKey, source.sourceKey, attack);
+        const attackWithout = attackKey === 'men' ? statValueWithoutStateSource(actor, attackKey, source.sourceKey, attack)
+          : attack - attackStrengthWeight(damageClass, basicStrike) * (readCombatStat(actor, attackKey) - statValueWithoutStateSource(actor, attackKey, source.sourceKey, readCombatStat(actor, attackKey)));
         const rawDefenseWithout = statValueWithoutStateSource(target, defenseKey, source.sourceKey, rawDefense);
         const actorMultiplierWithout = productWithout(actorStates, actor, source.sourceKey, state => {
           const combatEffect = state?.战斗效果 || {};
@@ -46984,11 +47495,11 @@ try {
             rawDefenseWithout * armorPenRatioWithout -
             rawDefenseWithout * defenseStripWithout,
         );
-        const baseWithout = damageClass === 'TRUE'
-          ? attackWithout * powerRatio * DAMAGE_FORMULA_SCALE
-          : attackWithout * powerRatio *
-            (attackWithout / Math.max(1, attackWithout + defenseWithout)) *
-            DAMAGE_FORMULA_SCALE * resourceDrive;
+        const strengthWithout = apart && damageClass === 'MELEE' ? statValueWithoutStateSource(actor, attackKey, source.sourceKey, readCombatStat(actor, attackKey)) : 0;
+        const baseWithout = apart ? DAMAGE_SUB.SCALE * (damageClass === 'MELEE' ? apart.bodyWeight(strengthWithout) : apart.weight) * powerShape.k * (damageClass === 'TRUE' ? powerShape.u : subtractiveDamage(apart.gap, defenseWithout, powerShape.u) / apart.gap)
+          : (damageClass === 'MENTAL' ? DAMAGE_SUB.MENTAL_SCALE_ALL : DAMAGE_SUB.SCALE * strikeWeight(attackWithout, strikeRef)) * powerShape.k * (damageClass === 'TRUE'
+          ? attackWithout * powerShape.u
+          : subtractiveDamage(strikeUnits(attackWithout), guardUnits(defenseWithout), powerShape.u));
         const rawDamageWithout = Math.max(
           0,
           baseWithout * actorMultiplierWithout * limitedOutgoingWithout *
@@ -47136,7 +47647,6 @@ try {
       rawDefense - penetrationValue - rawDefense * defenseStripRatio,
     );
     const segments = Math.max(1, Math.floor(Number(effect?.攻击段数 ?? effect?.段数 ?? 1)));
-    const powerRatio = power <= 100 ? power / 100 : Math.pow(power / 100, 0.25);
     const resourceName = damageClass === 'MENTAL' ? '精神力' : '魂力';
     const actorResourceMax = itemBase
       ? (damageClass === 'MENTAL' ? itemMental : Number(itemBase.sp_max)) || 1
@@ -47150,25 +47660,26 @@ try {
     // 基础攻击的等级差已经由力量/防御面板承载；再按魂力上限比放大会对同一等级差重复计权。
     // 魂技仍保留资源驱动，只让无消耗的基础攻击回到纯攻防公式。
     // 按效果认普攻（basicStrike）：蓄力放出、估对手手里蓄着的普攻时调用方不知道它是普攻，也不能带驱动。
-    const resourceDriveApplied = !basicStrike;
-    const resourceDrive = resourceDriveApplied
-      ? clamp(Math.pow(resourceRatio, 0.45), 0.35, RESOURCE_DRIVE_CAP)
-      : 1;
-    let total = 0;
     const healStrikeShare = healStrikeDamageShare(effect);
+    const resourceDriveApplied = !basicStrike && damageClass !== 'TRUE' && !(healStrikeShare > 0);
+    const resourceDrive = resourceDriveApplied
+      ? clamp(Math.pow(resourceRatio, DAMAGE_SUB.DRIVE_EXP), 0.35, RESOURCE_DRIVE_CAP)
+      : 1;
+    // 魂力驱动乘在威力上（用户 11-14「不能去掉魂力驱动，这属于核心设定」、12-27「应该让属性去放大威力的效果」）
+    const powerShape = damagePowerShape(power, itemBase ? itemLevel : unitLevelOf(actor), resourceDrive, basicStrike), powerRatio = powerShape.u * powerShape.k;
+    const strikeUnits = damageClass === 'MENTAL' ? value => mentalAttackUnits(attacker, value, !itemBase) : value => value, guardUnits = damageClass === 'MENTAL' ? value => mentalAttackUnits(target, value) : value => value;
+    const strikeRef = damageClass === 'MENTAL' ? 0 : strikeReference(attacker, !itemBase);
+    const apart = damageClass === 'MENTAL' || healStrikeShare > 0 ? null : strikeParts(attacker, itemBase ? null : actor, damageClass, basicStrike, panelAttack, agilityOfAttack, soulMaxOfAttack, strikeRef, !itemBase);
+    let total = 0;
     if (healStrikeShare > 0) {
       // 治疗打敌 (healStrikeDamageShare): the heal's own measure, a share of the target's HP maximum, not 力量 against 防御.
       total = readHpMax(target) * healStrikeShare;
     } else if (damageClass === 'TRUE') {
-      total = attack * powerRatio * DAMAGE_FORMULA_SCALE;
+      total = (apart ? apart.weight : attack * strikeWeight(attack, strikeRef)) * powerRatio * DAMAGE_SUB.SCALE;
+    } else if (apart) {
+      total = DAMAGE_SUB.SCALE * apart.weight / apart.gap * powerShape.k * subtractiveDamage(apart.gap, defense, powerShape.u);
     } else {
-      const gapAttack = damageClass === 'MENTAL' ? attack * Math.pow(levelScaleRatio(attacker, target), MENTAL_GAP_EXPONENT - 1) : attack;
-      const gap = gapAttack / Math.max(1, defense);
-      // 减伤曲线（DAMAGE_CURVE_EXP，用户 2026-11-24「敏攻受到的伤害还是太低了……3 倍左右更合理」）：g/(g+1) 防御再低也只到同攻防的 2 倍，
-      // 改为 (g/(g+1))^k × 2^(k−1)——同攻防不变，防御的差别（含防御增益）放大。只作用于物理（防御）；精神伤害（精神力对精神力）另见 MENTAL_DAMAGE_CURVE_EXP。
-      const curve = damageClass === 'MENTAL' ? MENTAL_DAMAGE_CURVE_EXP : gap < 1 ? DAMAGE_CURVE_EXP_LOW : DAMAGE_CURVE_EXP;
-      const mitigation = curve === 1 ? gap / (gap + 1) : Math.pow(gap / (gap + 1), curve) * Math.pow(2, curve - 1);
-      total = attack * (damageClass === 'MENTAL' ? mentalAttackScale(attacker, !itemBase) : 1) * powerRatio * mitigation * DAMAGE_FORMULA_SCALE * resourceDrive;
+      total = (damageClass === 'MENTAL' ? DAMAGE_SUB.MENTAL_SCALE_ALL : DAMAGE_SUB.SCALE * strikeWeight(attack, strikeRef)) * powerShape.k * subtractiveDamage(strikeUnits(attack), guardUnits(defense), powerShape.u);
     }
     const actorMultiplier = actorProfile
       ? actorProfile.outgoingDamageMultiplier
@@ -47212,8 +47723,12 @@ try {
           attack,
           rawDefense,
           penetration,
-          powerRatio,
-          resourceDrive,
+          powerShape,
+          strikeRef,
+          apart,
+          strikeUnits,
+          guardUnits,
+          basicStrike,
           actorMultiplier,
           targetMultiplier,
           limitedOutgoingMultiplier,
@@ -47227,7 +47742,10 @@ try {
       damageType: String(effect?.伤害类型 || '').trim(),
       power,
       powerRatio,
+      powerUnits: powerShape.u,
+      powerShare: powerShape.k,
       attack,
+      ...(apart ? { gapAttack: apart.gap } : {}), // 推演用：防和它减（各归各位的招，出手人的力敏、魂力不进减法）
       rawDefense,
       penetration: Object.freeze({ ...penetration }),
       defense,
@@ -48099,7 +48617,8 @@ try {
       : strikeClass === 'MENTAL' ? clamp(1 - (1 - probability) * MENTAL_DODGE_MULT, 0.05, 0.99)
       : strikeClass === 'MELEE' ? clamp(1 - (1 - probability) * MELEE_DODGE_MULT, 0.05, 0.99) : probability;
     const areaProbability = /群体|全场/.test(String(effect?.目标 || '')) ? clamp(classed + AREA_HIT_BONUS, 0.05, 0.99) : classed;
-    const lockHit = mentalLockHitShift(actor, target);
+    // 选了闪避的那一下（options.evadeAnswered，结算传）：双方精神力之差、出手方精神疲劳在闪避里算过了，这里不再算（用户 2026-12-29「别……又影响命中率又影响闪避率」）
+    const lockHit = options?.evadeAnswered === true ? 0 : mentalLockHitShift(actor, target);
     const rangedProbability = lockHit ? clamp(areaProbability + lockHit, 0.05, 0.99) : areaProbability;
     const opened = hitAgainstAttackOpening(rangedProbability, targetProfile ? Number(targetProfile.incomingAttackOpening || 0) : attackOpeningOf(target));
     // 夹击（T30）：这回合已被对方另一人近身打过，近身来招的命中再 +PINCER_DODGE_CUT（它的闪避 −，同状态里的闪避减益）。
@@ -48107,7 +48626,7 @@ try {
       (strikeClass === 'MELEE' ? pincerCut(target, actor) : 0);
     const landed = bonus > 0 ? clamp(opened + bonus, 0.05, 0.99) : opened;
     // 身心疲劳 M3：攻方精神命中系数乘在命中上（近身 0.5 + 0.5F、远程 / 精神 F），再走原有上下限；写死命中概率的、对己友的（strikeClass 空）不吃。
-    const mentalHit = strikeClass ? unitOnce(actor, strikeClass === 'MELEE' ? 'mentalHitMelee' : 'mentalHitFar', unit => mentalHitFactor(unit, strikeClass)) : 1;
+    const mentalHit = strikeClass && options?.evadeAnswered !== true ? unitOnce(actor, strikeClass === 'MELEE' ? 'mentalHitMelee' : 'mentalHitFar', unit => mentalHitFactor(unit, strikeClass)) : 1;
     return mentalHit !== 1 ? clamp(landed * mentalHit, 0.05, 0.99) : landed;
   }
 
@@ -49399,6 +49918,10 @@ function conditionSubject(condition = {}, actor = {}, target = {}, context = {})
         : sideOf(worldSnapshot, subject) === sideOf(worldSnapshot, actor)
           ? 'ALLY'
           : 'ENEMY';
+      // 自己两样都算（12-30）：原来拿整串「SELF|ALLY」去比，写「目标 == 己方」的群体回复、增益施法者自己吃不到。
+      if (relation === 'SELF|ALLY' && String(expected ?? '').trim() && ['==', '!='].includes(comparison || '==')) {
+        return relation.split('|').includes(normalizeConditionToken(expected)) === (comparison !== '!=');
+      }
       return compareCondition(relation, expected, comparison, { present: true });
     }
     if (type === '当前行动') {
@@ -49456,7 +49979,7 @@ function conditionSubject(condition = {}, actor = {}, target = {}, context = {})
       const present = state === '任意状态'
         ? entries.length > 0
         : state === '任意负面'
-          ? entries.some(([, entry]) => statePolarity(entry) < 0)
+          ? entries.some(([, entry]) => heldPolarity(entry) < 0)
           : state === '任意正面'
             ? entries.some(([, entry]) => statePolarity(entry) > 0)
             : state === '任意持续伤害'
@@ -50178,7 +50701,7 @@ function conditionSubject(condition = {}, actor = {}, target = {}, context = {})
      每个自己的主动窗口开始时（BattleRuntime）：先扣维持，再按 C' 增长；E > C' 即失控——不能放出、中断，每窗口 ×1.3，满 1.5 C 或失控 2 窗口自爆。 */
   const ELEMENT_ACCUM_KEY = '__auto__:元素积蓄', ELEMENT_ACCUM_STATE = '元素积蓄', ELEMENT_ACCUM_END_STATE = '元素积蓄散去';
   const ELEMENT_ACCUM_OVERFLOW_GROWTH = 1.3, ELEMENT_ACCUM_BURST_RATIO = 1.5, ELEMENT_ACCUM_BURST_WINDOWS = 2;
-  const ELEMENT_ACCUM_INTERRUPT_KEEP = 0.5, ELEMENT_ACCUM_INTERRUPT_HIT = 0.3 * DAMAGE_HIT_SCALE;
+  const ELEMENT_ACCUM_INTERRUPT_KEEP = 0.5, ELEMENT_ACCUM_INTERRUPT_HIT = 0.2; // 12-27：不再乘老系数；第 6 环硬吃两成上下，挨实了才断
   const isElementAccumState = name => String(name || '').trim() === ELEMENT_ACCUM_END_STATE || String(name || '').trim().startsWith(ELEMENT_ACCUM_STATE + '·');
   const isElementAccumEffect = effect => String(effect?.原型 || '').trim() === '状态施加' && isElementAccumState(effect?.状态);
   const elementAccumElements = effect => String(effect?.状态 || '').trim().startsWith(ELEMENT_ACCUM_STATE + '·')
@@ -51049,6 +51572,9 @@ function conditionSubject(condition = {}, actor = {}, target = {}, context = {})
       const compression = /压缩|减少|缩短/.test(String(effect?.调整方式 || '').trim());
       if (selectors.includes('任意负面')) return compression;
       if (selectors.includes('任意正面')) return !compression;
+      // 点名「迟缓」「虚弱」这类的（12-30）：和任意负面一样，压缩是帮、延长是害；点名增益的反过来。认不出好坏的照旧看数值正负。
+      const poles = selectors.map(selector => statePolarity({ 状态: selector })).filter(pole => pole !== 0);
+      if (poles.length && poles.every(pole => pole === poles[0])) return poles[0] < 0 ? compression : !compression;
       return parseSignedValue(effect?.数值 ?? effect?.副数值, 1) >= 0;
     }
     if (prototype === '属性修正') {
@@ -51493,7 +52019,7 @@ function conditionSubject(condition = {}, actor = {}, target = {}, context = {})
   // 每个目标各算各的，__按目标），并烧精神力上限的 MENTAL_WEAR_BURN × |数值|，持续与触发概率同原状态。一招取数值最大的那条，只挂一份。
   // 元素调动（缚等）不算，本身就是掉血状态的不再挂。追加的都是独立生效（跟随主原型要命中结果组，状态施加没有）。LWCS_TUNE MENTAL_WEAR false 关。
   const MENTAL_WEAR = root.__LWCS_TUNE__?.MENTAL_WEAR !== false;
-  const MENTAL_WEAR_POWER = Number(root.__LWCS_TUNE__?.MENTAL_WEAR_POWER ?? 300), MENTAL_WEAR_DOT = Number(root.__LWCS_TUNE__?.MENTAL_WEAR_DOT ?? 120),
+  const MENTAL_WEAR_POWER = Number(root.__LWCS_TUNE__?.MENTAL_WEAR_POWER ?? 126), MENTAL_WEAR_DOT = Number(root.__LWCS_TUNE__?.MENTAL_WEAR_DOT ?? 60),
     MENTAL_WEAR_BURN = Number(root.__LWCS_TUNE__?.MENTAL_WEAR_BURN ?? 0.4), MENTAL_WEAR_STATE = '精神损耗';
   const mentalWearSources = (skill = {}, effects = []) => !MENTAL_WEAR || !skill || String(skill.来源类别 || '').trim() === '元素调动' ? [] : effects.filter(effect =>
     String(effect?.驱动属性 || '').trim() === '精神力上限' && String(effect?.原型 || '').trim() !== '伤害结算' && effect?.状态 !== MENTAL_WEAR_STATE && !effectTargetsAllies(effect));
@@ -51512,7 +52038,7 @@ function conditionSubject(condition = {}, actor = {}, target = {}, context = {})
     const main = effects.some(effect => String(effect?.原型 || '').trim() === '伤害结算' && !effectTargetsAllies(effect)) ? null : largest(sources);
     const lasting = largest(sources.filter(effect => ['状态施加', '判定修正', '属性修正', '结算修正', '资源锁定'].includes(String(effect?.原型 || '').trim()) &&
       Number(effect?.持续回合) >= 1 && !/中毒|流血|灼烧|冻伤|持续创伤/.test(String(effect?.状态 || ''))));
-    return { main, power: main ? Math.round(clamp(MENTAL_WEAR_POWER * size(main), 5, 50) * 100) / 100 : 0,
+    return { main, power: main ? Math.round(clamp(MENTAL_WEAR_POWER * size(main), 2, 21) /* 用户 12-30：不超过普攻（半成以内）；原来 300、封顶 50 是按旧伤害公式定的 */ * 100) / 100 : 0,
       lasting, dot: lasting ? MENTAL_WEAR_DOT * size(lasting) : 0, burn: lasting ? MENTAL_WEAR_BURN * size(lasting) : 0 };
   }
   // 技能卡上的一行（BattleUI）。
@@ -51575,7 +52101,6 @@ function conditionSubject(condition = {}, actor = {}, target = {}, context = {})
   }
   // 持续伤害每回合比例（用户 2026-11-30「相同的预算，持续伤害应该和一次性伤害差不多，可以略高一点」）：换算式在 MVU_Skill_Runtime
   // 换算持续伤害每回合比例_V1（COST 表在那边），份额跟伤害总系数走；DOT_SCALE 总倍数，默认 1（2026-11-30）。
-  const DOT_BUDGET_SHARE = 0.64 * DAMAGE_FORMULA_SCALE * Number(root.__LWCS_TUNE__?.DOT_SCALE ?? 1);
   function hotTickRatio(effect, magnitude) {
     const convert = root.__LWCS_SKILL_COST_HELPERS_V1__?.换算持续恢复每回合比例_V1;
     if (typeof convert !== 'function') throw new Error('battle_preview_skill_semantic_helpers_missing');
@@ -51584,7 +52109,8 @@ function conditionSubject(condition = {}, actor = {}, target = {}, context = {})
   function dotTickRatio(effect, magnitude) {
     const convert = root.__LWCS_SKILL_COST_HELPERS_V1__?.换算持续伤害每回合比例_V1;
     if (typeof convert !== 'function') throw new Error('battle_preview_skill_semantic_helpers_missing');
-    return convert(effect, DOT_BUDGET_SHARE, magnitude * 100);
+    const level = Number(effect?.对应等级) || Number(effect?.__施放等级) || 0;
+    return convert(effect, power => dotTotalShare(power, level), magnitude * 100);
   }
   function deriveStateCombatEffect(effect = {}) {
     const state = String(effect?.状态 || effect?.状态名称 || '').trim();
@@ -52115,14 +52641,22 @@ function conditionSubject(condition = {}, actor = {}, target = {}, context = {})
   const ruleStateName = root.__LWCS_SKILL_COST_HELPERS_V1__?.读取技能规则运行状态名_V1;
   if (typeof effectStateName !== 'function' || typeof ruleStateName !== 'function') throw new Error('battle_preview_effect_state_name_contract_missing');
 
+  // 【newai-r2p11】PF16 ⑪：同一段文字怎么拆只算一次；每次仍给调用方一份新数组
+  const elementTokenTexts = new Map();
+  function elementTokensOfText(text) {
+    let list = elementTokenTexts.get(text);
+    if (!list) {
+      list = [...new Set(text.split(/[、,，/|+\s]+/).map(token => token.trim()).filter(Boolean))];
+      if (elementTokenTexts.size >= 4096) elementTokenTexts.clear();
+      elementTokenTexts.set(text, list);
+    }
+    return list;
+  }
   function normalizedElementTokens(value) {
-    const source = Array.isArray(value) ? value : [value];
-    return [...new Set(source.flatMap(entry =>
-      String(entry || '')
-        .split(/[、,，/|+\s]+/)
-        .map(token => token.trim())
-        .filter(Boolean)
-      ))];
+    if (!Array.isArray(value)) return elementTokensOfText(String(value || '')).slice();
+    const out = [];
+    for (const entry of value) for (const token of elementTokensOfText(String(entry || ''))) if (!out.includes(token)) out.push(token);
+    return out;
   }
 
   /* 属性相生相克（T28，用户 11-18/19；新机制方案 六（续）第二版）。招式的元素读「附带属性」（库与生成都写了），归并：雪→冰、黑暗→暗、
@@ -52785,6 +53319,13 @@ function conditionSubject(condition = {}, actor = {}, target = {}, context = {})
   const settledSkills = new WeakMap();
   function applySkillSettlementModifiers(unit = {}, skill = {}, options = {}) {
     const modifiers = stateEntries(unit)
+      .filter(entry => { // 【newai-r2p11】PF16 ⑬
+        const state = entry[1];
+        if (!state || typeof state !== 'object') return false;
+        if (state.原型 === '结算修正') return true;
+        const effects = state.战斗效果;
+        return effects && (effects.cost_delta_ratio > 0 || effects.cast_backlash_ratio > 0) || typeof state.原型 !== 'string' || state.原型.trim() === '结算修正';
+      })
       .filter(([, state]) =>
         state &&
         typeof state === 'object' &&
@@ -52945,6 +53486,8 @@ function conditionSubject(condition = {}, actor = {}, target = {}, context = {})
         costMultiplier,
       );
     }
+    // 写着的前摇留一份：减前摇以后还要认得出这是要蓄的招（answerCastTime）
+    if ((Math.abs(windupMultiplier - 1) > 1e-12 || windupDelta !== 0) && effectiveSkill.__writtenWindup === undefined) effectiveSkill.__writtenWindup = Number(effectiveSkill.前摇 ?? effectiveSkill.cast_time) || 0;
     [
       ['魂力消耗', costMultiplier, costDelta],
       ['精神力消耗', costMultiplier, costDelta],
@@ -53252,7 +53795,7 @@ function conditionSubject(condition = {}, actor = {}, target = {}, context = {})
     unit.状态效果 = unit.状态效果 && typeof unit.状态效果 === 'object' ? unit.状态效果 : {};
     // 两档距离（T25）: 前压 / 后撤 only move the unit; a 位移执行 moves its recipient besides what it leaves on it.
     const positionMove = positionMoveOf(effect);
-    if (positionMove) return setUnitPosition(unit, positionMove) || unitPosition(unit) === positionMove;
+    if (positionMove) { if (positionMove === POSITION_BACK) dropEngagements(unit); return setUnitPosition(unit, positionMove) || unitPosition(unit) === positionMove; }
     // 破坏控制物（T29）: 砸 only wears the control down (or breaks it); no state is left.
     const controlStrike = controlStrikeOf(effect);
     if (controlStrike) {
@@ -53290,6 +53833,7 @@ function conditionSubject(condition = {}, actor = {}, target = {}, context = {})
       const shift = positionShiftOf(effect);
       if (shift === POSITION_BACK && ringOutShift(unit, effect)) markRingOut(unit, sourceActionId);
       if (shift) setUnitPosition(unit, shift);
+      if (shift === POSITION_BACK || String(effect?.__位移接收者 || '').trim() === 'self') dropEngagements(unit); // 走开、被打退就散
       if (shift === POSITION_BACK && pushedByEnemy(effect)) markPushedBack(unit);
       const derived = deriveStateCombatEffect(effect);
       if (!derived.position_once && derived.counter_window_closed !== true && derived.no_cover !== true) return false;
@@ -53758,7 +54302,7 @@ function conditionSubject(condition = {}, actor = {}, target = {}, context = {})
     return selectors.some(selector => {
       if (selector === '任意状态') return true;
       if (selector === '任意持续伤害') return stateIsDamageOverTime(state);
-      if (selector === '任意负面') return statePolarity(state) < 0;
+      if (selector === '任意负面') return heldPolarity(state) < 0;
       if (selector === '任意正面') return statePolarity(state) > 0;
       return [stateKey, stateName(state)].some(value =>
         normalizeConditionToken(value) === normalizeConditionToken(selector)
@@ -53860,8 +54404,14 @@ function conditionSubject(condition = {}, actor = {}, target = {}, context = {})
     return 0;
   }
 
+  // 身上的状态算正面还是负面（挑「任意负面 / 任意增益」时用）：决策干扰只会是对方挂的，但结算时没写类型、上面算成 0，净化碰不到它（12-30）。
+  // 效果本身的正负（免疫、驱动、几率）仍用 statePolarity。
+  function heldPolarity(state = {}) {
+    return statePolarity(state) || (String(state?.原型 || '').trim() === '决策干扰' ? -1 : 0);
+  }
+
   function isNegativeState(state = {}) {
-    return statePolarity(state) < 0;
+    return heldPolarity(state) < 0;
   }
 
   function replaceStates(unit, entries) {
@@ -53879,7 +54429,7 @@ function conditionSubject(condition = {}, actor = {}, target = {}, context = {})
     return stateEntries(unit).filter(([, state]) => {
       if (isInjuryState(state)) return false;
       if (!wanted || wanted === '任意状态') return true;
-      if (wanted === '任意负面') return statePolarity(state) < 0;
+      if (wanted === '任意负面') return heldPolarity(state) < 0;
       if (wanted === '任意增益') return statePolarity(state) > 0;
       return stateName(state) === wanted;
     });
@@ -53893,7 +54443,7 @@ function conditionSubject(condition = {}, actor = {}, target = {}, context = {})
     const selector = String(effect.状态 ?? effect.selector ?? '').trim();
     const cureLevel = injuryCureLevel(selector);
     if (cureLevel || isInjuryState(condition)) return cureLevel > 0 && isInjuryState(condition) && Number(condition.伤势等级) <= cureLevel;
-    if (selector === '任意负面' && statePolarity(condition) >= 0 || selector === '任意增益' && statePolarity(condition) <= 0) return false;
+    if (selector === '任意负面' && heldPolarity(condition) >= 0 || selector === '任意增益' && statePolarity(condition) <= 0) return false;
     if (selector && !['任意状态', '任意负面', '任意增益'].includes(selector) && key !== selector && stateName(condition) !== selector) return false;
     const prototype = String(effect.匹配原型 || '').trim(), effects = condition.战斗效果 || {};
     if (!prototype || prototype === '无') return true;
@@ -54226,14 +54776,43 @@ function conditionSubject(condition = {}, actor = {}, target = {}, context = {})
       .some(sourceTag => restrictions.includes(sourceTag));
   }
 
-  function pendingGrantedEffects(unit = {}, actionKind = '') {
+  // 授予随行（用户 2026-12-29）：给队友的授予附在他下一次普攻 / 魂技上带出去，不另占一手。'对敌' = 打向敌人时才带走，'自用' = 给拿的人自己加成；'' = 照旧是一招（位移类、召唤、复制、伤害、反击加成）。
+  const rideBlockedPrototypes = new Set(['位移执行', '召唤生成', '群体撤离', '复制执行', '时光回溯', '机制授予', '伤害结算', '炸环', '状态交换']);
+  function grantRideKind(effects = []) {
+    let hostile = false;
+    for (const effect of effects) {
+      const prototype = String(effect?.原型 || '').trim();
+      if (!battlePrototypes.has(prototype) || rideBlockedPrototypes.has(prototype) || (prototype === '结算修正' && String(effect?.结算 || effect?.结算类型 || '').trim() === '反击')) return '';
+      if (!effectTargetsAllies(effect)) hostile = true;
+    }
+    return effects.length ? (hostile ? '对敌' : '自用') : '';
+  }
+  // 这一手打不打向敌人（普攻、带对敌效果的魂技，点名的人里有敌人）。
+  function declarationStrikes(worldSnapshot = {}, actor = {}, declaration = {}) {
+    const kind = String(declaration?.actionKind || '').trim().toUpperCase();
+    if (kind !== 'BASIC_ATTACK' && kind !== 'RELEASE_SKILL') return false;
+    const side = sideOf(worldSnapshot, actor);
+    if (!(Array.isArray(declaration?.targetIds) ? declaration.targetIds : []).some(id => { const unit = findUnit(worldSnapshot, id); return !!unit && sideOf(worldSnapshot, unit) !== side; })) return false;
+    return kind === 'BASIC_ATTACK' || collectEffects(declaration?.skill || {}).some(effect => !effectTargetsAllies(effect));
+  }
+  function pendingGrantedEffects(unit = {}, actionKind = '', strikes = false) {
     const normalizedActionKind = String(actionKind || '').trim().toUpperCase();
+    let ridden = false; // 随行的一手最多带一份，先挂上的先走
     return stateEntries(unit, 'GRANTED_EFFECTS').flatMap(([key, state]) => {
       const trigger = String(state?.授予触发条件 || state?.触发条件 || '').trim();
       const isNextSkill = trigger === '下次魂技成功释放';
       const isNextAction = trigger === '随下次行动触发';
       const uses = Math.max(0, Math.floor(Number(state?.可用次数 ?? 1) || 0));
       if (uses <= 0 || (!isNextAction && !(isNextSkill && normalizedActionKind === 'RELEASE_SKILL')) || !Array.isArray(state?.授予效果)) return [];
+      const ride = String(state?.授予随行 || '');
+      if (ride) {
+        if (ridden || (normalizedActionKind !== 'BASIC_ATTACK' && normalizedActionKind !== 'RELEASE_SKILL') || (ride === '对敌' && strikes !== true)) return [];
+        ridden = true;
+        // 对自己人好的那几条写「单体」的，给拿的人自己（这一手点名的是敌人）。
+        return state.授予效果.map((effect, index) => ({ stateKey: key, trigger, uses, tail: !effectTargetsAllies(effect),
+          effect: { ...cloneValue(effect), ...(effectTargetsAllies(effect) && !/群体|全体|友方|己方/.test(String(effect?.目标 || '')) ? { 目标: '自身' } : {}) },
+          effectId: String(effect?.effectId || effect?.效果ID || `${key}:grant:${index}`).trim() }));
+      }
       return state.授予效果.map((effect, index) => ({
         stateKey: key,
         trigger,
@@ -54425,7 +55004,7 @@ function conditionSubject(condition = {}, actor = {}, target = {}, context = {})
       }
     } else {
       if (unitId(actor) === unitId(target)) return 0;
-      const negative = matchingStates(overlay.readUnit(unitId(actor)), effect.状态 || '任意负面').filter(([, state]) => statePolarity(state) < 0).filter(movable);
+      const negative = matchingStates(overlay.readUnit(unitId(actor)), effect.状态 || '任意负面').filter(([, state]) => heldPolarity(state) < 0).filter(movable);
       const positive = matchingStates(overlay.readUnit(unitId(target)), '任意增益').filter(movable);
       if (negative.length && positive.length) moves.push({ sourceId: unitId(actor), destinationId: unitId(target), key: negative[0][0], state: negative[0][1] },
         { sourceId: unitId(target), destinationId: unitId(actor), key: positive[0][0], state: positive[0][1] });
@@ -54873,6 +55452,17 @@ function conditionSubject(condition = {}, actor = {}, target = {}, context = {})
     return [...new Map([actor, ...targets].map(target => [unitId(target), target])).values()];
   }
 
+  // 写了持续回合 D（≥ 2）的资源变化：当场那次由出手结算，剩下 D − 1 次挂成状态、每个回合末结算一次（同冥想留下的状态，BattleRuntime settleExplicitResourceValues）。结算与预演共用这一份。
+  function remainingRestoreState(effect = {}, meta = {}) {
+    const turns = Math.floor(Number(effect?.持续回合 || 0)) - 1;
+    if (String(effect?.原型 || '').trim() !== '资源变化' || !(turns >= 1) || String(effect?.触发方式 || '').trim() || effect?.__造物反噬 === true) return null;
+    const value = parseSignedValue(effect?.数值, 1);
+    if (!Number.isFinite(value) || Math.abs(value) <= 1e-12) return null;
+    const name = String(meta.skillName || '持续回复').trim() + '·持续', id = '持续资源:' + stableHash([String(meta.actionId || ''), String(meta.effectId || ''), String(meta.targetId || '')]).slice(0, 20);
+    return { key: id, record: { 状态ID: id, 状态: name, 状态名称: name, 原型: '资源变化', 类型: value > 0 ? 'buff' : 'debuff', 资源: cloneValue(effect.资源 || '魂力'), 数值: effect.数值,
+      duration: turns, 持续回合: turns, __本回合新附加: true, 来源角色: String(meta.actorName || ''), 来源动作ID: String(meta.actionId || ''), 来源效果ID: String(meta.effectId || ''), 来源技能: String(meta.skillName || ''),
+      战斗效果: {}, 面板修改比例: {}, 面板固定修正: {} } };
+  }
   function resourceOutcome(effect, target, overlay, ledger, context) {
     let currentTarget = overlay.readUnit(unitId(target));
     const selectedResourceKeys = normalizedResourceKeys(effect?.资源 || '魂力');
@@ -56322,7 +56912,18 @@ function conditionSubject(condition = {}, actor = {}, target = {}, context = {})
         // 治疗反转: a heal landing on a unit under it is settled as the damage it turns into (healInversionEffect).
         targets.forEach(target => {
           const current = overlay.readUnit(unitId(target)) || target;
-          resourceOutcome(healInversionEffect(effect, current) || healToDamageEffect(effect, current) || effect, target, overlay, ledger, context);
+          const turned = healInversionEffect(effect, current) || healToDamageEffect(effect, current);
+          resourceOutcome(turned || effect, target, overlay, ledger, context);
+          const targetId = unitId(target), later = turned ? null : remainingRestoreState(effect, { skillName: context.declaration?.skill?.魂技名 || context.declaration?.skill?.name, actionId: context.declaration?.__structuredSourceActionId || context.rootActionId, effectId: context.declaration?.__structuredSourceEffectId || context.effectInstanceId, targetId, actorName: unitName(actor) });
+          if (later) {
+            const chance = effectProbabilityProfile(context, targetId, effect), key = 'preview:' + context.effectInstanceId + ':' + later.key;
+            if (chance.applicationProbability > 1e-12) {
+              if (chance.applicationProbability < 1) later.record.__previewApplicationProbability = chance.applicationProbability;
+              overlay.changeUnit(targetId, unit => { unit.状态效果 = { ...(unit.状态效果 || {}), [key]: later.record }; });
+              ledger.addOutcome({ ...context, targetId, effectInstanceId: context.effectInstanceId + ':later:' + targetId, outcomeKind: 'STATE_CHANGED', threatValue: 0, evidence: { prototype, state: later.record.状态, stateEntries: { [key]: cloneValue(later.record) }, duration: later.record.duration, marginal: true,
+                applicationProbability: chance.applicationProbability, ownApplicationProbability: chance.ownApplicationProbability, ...outcomeDependencyEvidence(context, targetId) } });
+            }
+          }
         });
         return;
       }
@@ -57705,7 +58306,10 @@ function conditionSubject(condition = {}, actor = {}, target = {}, context = {})
               context?.declaration?.skill?.name ||
               '机制授予'
             ).trim();
+            const ride = trigger === '主动触发' && effect?.__复制技能 !== true && (targetId !== unitId(actor) || !!String(context?.declaration?.skill?.制作者ID || '').trim()) ? grantRideKind(granted) : '';
+            const heldTrigger = ride ? '随下次行动触发' : trigger;
             const record = {
+              ...(ride ? { 授予随行: ride } : {}),
               状态ID: stateId,
               状态: '机制授予',
               状态名称: '机制授予',
@@ -57717,10 +58321,10 @@ function conditionSubject(condition = {}, actor = {}, target = {}, context = {})
               来源效果ID: sourceEffectId,
               授予技能名: `${sourceSkillName}·授予技`,
               ...(effect?.__复制技能 === true ? { __复制技能: true } : {}),
-              授予触发条件: trigger,
-              触发条件: trigger,
+              授予触发条件: heldTrigger,
+              触发条件: heldTrigger,
               授予效果: cloneValue(granted),
-              可用次数: trigger === '随下次行动触发'
+              可用次数: heldTrigger === '随下次行动触发'
                 ? 1
                 : Math.max(1, Math.floor(Number(effect?.可用次数 || 1))),
               战斗效果: {},
@@ -59645,7 +60249,7 @@ function conditionSubject(condition = {}, actor = {}, target = {}, context = {})
       (
         actorProfile
           ? actorProfile.hasPendingGrantedEffects || (String(basis.declaration.actionKind || '').trim().toUpperCase() === 'RELEASE_SKILL' && actorProfile.hasPendingSkillGrantedEffects)
-          : pendingGrantedEffects(actor, basis.declaration.actionKind).length > 0
+          : pendingGrantedEffects(actor, basis.declaration.actionKind, declarationStrikes(worldSnapshot, actor, basis.declaration)).length > 0
       ))
     ) {
       const projected = projectConditionedAction({ ...input, worldSnapshot, actorId, declaration: basis.declaration,
@@ -60559,6 +61163,29 @@ function conditionSubject(condition = {}, actor = {}, target = {}, context = {})
     return matches.length === 1 ? matches[0] : null;
   }
 
+  // 一次翻完背包建索引：编号 → 唯一那件（同编号不止一件的记 null），和逐件调 findInventoryEntry({ irreversibleAsset: { assetId } }) 同结果。
+  function inventoryEntryIndex(unit = {}) {
+    const index = new Map(), visited = new Set(), open = [];
+    const visit = (value, key = '') => {
+      if (!value || typeof value !== 'object' || visited.has(value)) return;
+      visited.add(value);
+      let mark = 0;
+      if (!Array.isArray(value) && (value.数量 !== undefined || value.quantity !== undefined)) {
+        const identity = String(value.id || value.物品ID || value.名称 || value.name || key).trim();
+        for (const id of identity === key ? [identity] : [identity, key]) {
+          if (!id || open.includes(id)) continue; // 外层那件已经按这个编号认下，里面的不再算
+          index.set(id, index.has(id) ? null : value);
+          open.push(id); mark += 1;
+        }
+      }
+      if (Array.isArray(value)) value.forEach((item, at) => visit(item, `${key}:${at}`));
+      else for (const childKey of Object.keys(value)) visit(value[childKey], childKey);
+      open.length -= mark;
+    };
+    ['背包', '库存', '物品', '战斗物品'].forEach(key => visit(unit?.[key], key));
+    return index;
+  }
+
   function itemConsumesOnUse(skill = {}) {
     const readRule = root.__LWCS_C2_CONSUMER_RULES_V1__?.读取正式物品消费规则_V1;
     return typeof readRule === 'function' ? readRule(skill).consume !== false : true;
@@ -60789,8 +61416,8 @@ function conditionSubject(condition = {}, actor = {}, target = {}, context = {})
       ? itemId && String(state.sourceSkillId) === itemId
       : itemName && (String(state?.来源技能 || '') === itemName || String(state?.来源技能键 || '').endsWith('|' + itemName))));
   }
-  function creationSecondPortionEffects(actor, declaration, worldSnapshot, effects) {
-    const item = findInventoryEntry(actor, declaration);
+  function creationSecondPortionEffects(actor, declaration, worldSnapshot, effects, known) {
+    const item = known === undefined ? findInventoryEntry(actor, declaration) : known;
     if (!item?.制作者ID || !Array.isArray(effects) || !effects.length) return effects;
     if (effects.some(effect => effect?.__第二份 || effect?.__造物反噬)) return effects;
     const targetIds = Array.isArray(declaration?.targetIds) ? declaration.targetIds : [];
@@ -60823,13 +61450,14 @@ function conditionSubject(condition = {}, actor = {}, target = {}, context = {})
     return [...halved, ...Object.entries(costByResource).flatMap(([resource, cost]) => backlash(resource, cost)), ...backlash('体力', totalCost)];
   }
 
-  function inventoryUseEffects(actor, declaration, worldSnapshot, effects) {
+  // known：调用的人已经从 inventoryEntryIndex 查到的那件（null = 查过、没有唯一的一件），不给就自己翻背包。
+  function inventoryUseEffects(actor, declaration, worldSnapshot, effects, known) {
     if (String(declaration?.actionKind || '').trim().toUpperCase() !== 'USE_ITEM' || declaration.__skipInventoryConsume === true) return effects;
-    return creationSecondPortionEffects(actor, declaration, worldSnapshot, inventoryQualityEffects(actor, declaration, worldSnapshot, effects));
+    return creationSecondPortionEffects(actor, declaration, worldSnapshot, inventoryQualityEffects(actor, declaration, worldSnapshot, effects, known), known);
   }
 
-  function inventoryQualityEffects(actor, declaration, worldSnapshot, effects) {
-    const item = findInventoryEntry(actor, declaration);
+  function inventoryQualityEffects(actor, declaration, worldSnapshot, effects, known) {
+    const item = known === undefined ? findInventoryEntry(actor, declaration) : known;
     const category = String(item?.物品分类 || item?.分类 || '').trim();
     if (!['丹药', '天然灵物', '近战武器', '远程武器', '战术装备', '功能道具', '一次性道具'].includes(category)) return effects;
     const usage = inventoryItemUsage(item, worldSnapshot);
@@ -63391,10 +64019,11 @@ function conditionSubject(condition = {}, actor = {}, target = {}, context = {})
       if (String(input?.actionRole || declaration?.actionRole || '').trim().toUpperCase() !== 'STATE_TICK') baseEffects = withMentalWear(actor, declaration, baseEffects, worldSnapshot);
     }
     const grants = declaration?.__includeGrantedEffects === false || String(input?.actionRole || declaration?.actionRole || '').trim().toUpperCase() === 'STATE_TICK'
-      ? [] : pendingGrantedEffects(actor, declaration?.actionKind);
+      ? [] : pendingGrantedEffects(actor, declaration?.actionKind, declarationStrikes(worldSnapshot, actor, declaration));
     const effects = [
-      ...grants.map(entry => ({ ...entry.effect, effectId: entry.effectId })),
+      ...grants.filter(entry => !entry.tail).map(entry => ({ ...entry.effect, effectId: entry.effectId })),
       ...baseEffects,
+      ...grants.filter(entry => entry.tail).map(entry => ({ ...entry.effect, effectId: entry.effectId })), // 随行·对敌：伤害之后才挂
     ];
     if (!effects.length && !deliveredUse && !['PASS_OPPORTUNITY', 'DEFEND', 'EVADE', 'WITHDRAW', 'EQUIP', 'OBSERVE', 'GUARD', 'TRUCE', 'FEINT'].includes(String(declaration?.actionKind || '').trim())) {
       throw new Error('battle_preview_action_effects_missing');
@@ -63432,7 +64061,7 @@ function conditionSubject(condition = {}, actor = {}, target = {}, context = {})
     // 应对时认输：预演按认输离场算（这一击落不落下由估值按 concedeHoldsBack 另算）。
     if (declaration?.concede === true) overlay.changeUnit(unitId(actor), unit => { unit.__战斗失能原因 = LEFT_BATTLE_REASONS.CONCEDE; });
     if (String(declaration?.actionKind || '').trim().toUpperCase() === 'EVADE' && declaration?.retreat === true) {
-      overlay.changeUnit(unitId(actor), unit => { setUnitPosition(unit, POSITION_BACK); });
+      overlay.changeUnit(unitId(actor), unit => { dropEngagements(unit); setUnitPosition(unit, POSITION_BACK); });
     }
     // 接战链 阶段二: a move that came to nothing in a clash brings no effect (its costs are paid above); a unit the move
     // came to nothing on (`nullifiedTargetIds`: it won or evened a clash against it, or a preemption held) takes none of it.
@@ -65770,6 +66399,28 @@ function conditionSubject(condition = {}, actor = {}, target = {}, context = {})
       ...(overlay.resourcePoolMemberships?.size ? { resourcePoolMemberships: overlay.resourcePoolMemberships } : {}) }));
   }
 
+  // 【newai-r2p11】PF16 ②：各分支局面逐层对着看，同一位置都是同一个对象 / 同一个值的跳过，其余位置照原来的内容编号；返回 局面 → 键
+  function branchWorldIds(worlds, contentId) {
+    const rows = worlds.map(() => []), MISSING = {};
+    const plain = value => value !== null && typeof value === 'object' && !Array.isArray(value) && value !== MISSING;
+    const walk = (values, path) => {
+      const first = values[0];
+      if (values.every(value => value === first)) return;
+      if (Array.isArray(first) && values.every(value => Array.isArray(value) && value.length === first.length)) {
+        for (let index = 0; index < first.length; index += 1) walk(values.map(value => value[index]), path + '/' + index);
+        return;
+      }
+      if (values.every(plain)) {
+        const keys = new Set(); for (const value of values) for (const key of Object.keys(value)) keys.add(key);
+        for (const key of keys) walk(values.map(value => (Object.hasOwn(value, key) ? value[key] : MISSING)), path + '/' + key);
+        return;
+      }
+      values.forEach((value, index) => { rows[index].push(path, value === MISSING ? 'missing' : contentId(value)); });
+    };
+    let ids = null; // 只按资源合并的键不读局面，用到才算
+    return world => { if (!ids) { walk(worlds, ''); ids = new Map(); worlds.forEach((row, index) => ids.set(row, rows[index])); } return ids.get(world); };
+  }
+
   function operationGraphSufficientStateKey(
     state,
     projectionContract = {},
@@ -66117,6 +66768,7 @@ function conditionSubject(condition = {}, actor = {}, target = {}, context = {})
         continue;
       }
       const merged = new Map();
+      const branchWorldId = activePreviewDependencyCapture ? worldContentId : branchWorldIds(expanded.map(state => state.world), worldContentId); // 【newai-r2p11】PF16 ②
       expanded.forEach(state => {
         const pendingEvents = orderedEvents.filter(
           event => !state.consumedEventIds.has(event.eventId),
@@ -66125,7 +66777,7 @@ function conditionSubject(condition = {}, actor = {}, target = {}, context = {})
           state,
           projectionContract,
           pendingEvents,
-          worldContentId,
+          branchWorldId,
         );
         const existing = merged.get(key);
         if (!existing) {
@@ -66733,17 +67385,19 @@ function conditionSubject(condition = {}, actor = {}, target = {}, context = {})
   // 精神力锁定（用户 2026-11-24「加强一点精神力锁定的作用」）：双方精神力之比的次方 MENTAL_LOCK_EXP（提议 0.6）、夹 MENTAL_LOCK_FLOOR～CAP（提议 0.25～2）。
   const pressureLock = (own, theirs) => clamp(Math.pow(own.effectiveSpirit / theirs.effectiveSpirit, MENTAL_LOCK_EXP), MENTAL_LOCK_FLOOR, MENTAL_LOCK_CAP);
   const pressureStance = stance => (stance === 'PURSUIT' ? 1.08 : 1);
+  // LOCK_ONCE（用户 2026-12-29「注意不要算重了」）：双方精神力之比只算在躲的（撤离的）人那边；追的人再乘倒数，等于同一个比算两回。
+  const pressureLockAt = (own, theirs, stance) => (stance === 'PURSUIT' ? 1 : pressureLock(own, theirs));
   const pressureValue = (own, resourcePressure, stanceMultiplier) =>
     Math.max(0, own.base * own.conditionFactor * resourcePressure * stanceMultiplier * own.reactionScale + own.dodgeModifier + own.reactionModifier - own.hardControlPenalty);
   // 只要值（应对、闪避）：不建明细。
   function withdrawalPressureValue(unit, opponent, stance) {
     const own = unitOnce(unit, 'pressParts', pressurePartsOf), theirs = unitOnce(opponent, 'pressParts', pressurePartsOf);
-    return pressureValue(own, pressureLock(own, theirs), pressureStance(stance));
+    return pressureValue(own, pressureLockAt(own, theirs, stance), pressureStance(stance));
   }
   function calculateWithdrawalPressureDetailsUncached(unit, opponent, stance) {
     const own = unitOnce(unit, 'pressParts', pressurePartsOf), theirs = unitOnce(opponent, 'pressParts', pressurePartsOf);
     const opposingSpirit = readResource(opponent, '精神力');
-    const resourcePressure = pressureLock(own, theirs), stanceMultiplier = pressureStance(stance), value = pressureValue(own, resourcePressure, stanceMultiplier);
+    const resourcePressure = pressureLockAt(own, theirs, stance), stanceMultiplier = pressureStance(stance), value = pressureValue(own, resourcePressure, stanceMultiplier);
     return Object.freeze({
       value,
       reactionScale: own.reactionScale,
@@ -66859,7 +67513,7 @@ function conditionSubject(condition = {}, actor = {}, target = {}, context = {})
   // 断后：离场者的队友里，正缠着这个敌人、能打的（不含离场者本人、召唤物）。
   function withdrawalHolders(worldSnapshot = {}, leaverId = '', leaverSide = '', pursuer = {}) {
     return listUnits(worldSnapshot).filter(entry => entry?.unit && entry.side === leaverSide && unitId(entry.unit) !== leaverId && isBattleCapable(entry.unit) &&
-      unitsLocked(worldSnapshot, pursuer, entry.unit) && !disengageIsSafe(worldSnapshot, pursuer, entry.unit)).map(entry => entry.unit);
+      unitsLocked(worldSnapshot, pursuer, entry.unit) && !disengageIsSafe(worldSnapshot, pursuer, entry.unit) && !pursuitTied(worldSnapshot, pursuer, entry.unit)).map(entry => entry.unit);
   }
   function buildWithdrawalContest(worldSnapshot = {}, actor = {}) {
     const actorId = unitId(actor);
@@ -67037,13 +67691,21 @@ function conditionSubject(condition = {}, actor = {}, target = {}, context = {})
   // The weight factor on what a guard lets through, by the hit's share w of the HP maximum: GUARD_LIGHT up to
   // GUARD_LIGHT_SHARE, rising linearly to 1 at GUARD_EVEN_SHARE and to GUARD_HEAVY at GUARD_HEAVY_SHARE, flat after;
   // GUARD_TYPICAL when the hit is not known (table valuations). What gets through never exceeds GUARD_CAP.
-  const GUARD_DEFENSE_MID = 0.12, GUARD_DEFENSE_SLOPE = 1.0, GUARD_DEFENSE_CAP = 0.3;
   // 轻重线跟着伤害总系数走（用户 11-30「防御就按你推荐来吧」）：线是系数 0.4 时定的，系数改了同一招占血等比变，线也等比（0.15 时
   // 0.019 / 0.075 / 0.13），轻重的相对划分不变。此前 0.15 下 93% 的普攻都算最轻，防御几乎白挡。GUARD_SHARE_SCALE 给数覆盖（1 = 不缩）。
-  const GUARD_SHARE_SCALE = Number(root.__LWCS_TUNE__?.GUARD_SHARE_SCALE ?? DAMAGE_HIT_SCALE);
-  const GUARD_LIGHT = 0.4, GUARD_HEAVY = 1.2, GUARD_TYPICAL = 0.7, GUARD_LIGHT_SHARE = 0.05 * GUARD_SHARE_SCALE, GUARD_EVEN_SHARE = 0.2 * GUARD_SHARE_SCALE,
-    GUARD_HEAVY_SHARE = 0.35 * GUARD_SHARE_SCALE, GUARD_CAP = 0.95;
-  const COUNTER_GUARD_HELD = 0.15, COUNTER_BASE = 0.5, COUNTER_WINDUP_SWING = 0.3, COUNTER_FLOOR = 0.1, COUNTER_CAP = 0.9;
+  // 12-27：伤害公式换成减法以后硬吃的几成变了（普攻半成以内、第 6 环两成、第 9 环四到五成，用户认可），线直接对着这三个数，不再乘老系数。
+  const GUARD_SHARE_SCALE = Number(root.__LWCS_TUNE__?.GUARD_SHARE_SCALE ?? 1);
+  const GUARD_LIGHT = 0.6, GUARD_HEAVY = 1.2, GUARD_TYPICAL = 0.7, GUARD_LIGHT_SHARE = 0.05 * GUARD_SHARE_SCALE, GUARD_EVEN_SHARE = 0.2 * GUARD_SHARE_SCALE,
+    GUARD_HEAVY_SHARE = 0.45 * GUARD_SHARE_SCALE, GUARD_CAP = 0.95;
+  // 格挡看力量（用户 12-27「就好比两个用剑的，格挡不也得看自己力量强不强，而且攻击和防御某种程度也是对等的」）：
+  //   守力 =（自己出同类招的攻击值 + 自己的防御）÷ 2，来力 = 这一招的攻击值（strikeAttackOf，和伤害公式同一个数），漏过去 PAR ÷（守力 ÷ 来力）^EXP；精神来招两边都用精神力折算。
+  //   指数取小：伤害公式已经按攻防差放大过一次，格挡再按原样放大，加成又会重几倍（子代理核出）。
+  const GUARD_FORCE = Object.freeze({ PAR: 0.5, EXP: 0.25, MIN: 0.3, MAX: 0.75 });
+  // 应对后反击（用户 2026-12-26：闪避、防御、换血都能反击，闪避后对方反应时间最长、防御其次；防御要没被打得失去还手能力，如被破防）：防住的资格不再看掉了几成血，
+  // 破防由结算另判（guardBrokenOf）；对方对防御后那一下反击的反应打 COUNTER_REACT_GUARD 折。起始值，实测再定。
+  const COUNTER_REACT_GUARD = Number(root.__LWCS_TUNE__?.COUNTER_REACT_GUARD ?? 0.6);
+  const counterReactShare = declaration => (declaration?.counterFrom === 'DEFEND' ? COUNTER_REACT_GUARD : 1);
+  const COUNTER_GUARD_HELD = Infinity, COUNTER_BASE = 0.5, COUNTER_WINDUP_SWING = 0.3, COUNTER_FLOOR = 0.1, COUNTER_CAP = 0.9;
   const COUNTER_STAMINA_FACTOR = 1.5, COUNTER_STAMINA_STEP = 0.5, COUNTER_FADE = 0.7, COUNTER_STANCE_BONUS = 0.25;
 
   // The move coming, when the answer knows it: an attack, a skill or an item (anything else is not a move to answer).
@@ -67238,6 +67900,18 @@ function conditionSubject(condition = {}, actor = {}, target = {}, context = {})
     walk(skill?._效果数组, 0);
     return instant && !damage;
   }
+  // 入战时把持有人等级盖在中毒、流血这类效果上（持续伤害按施放者等级折算，挂上以后只剩效果本身）。只改入战的克隆。
+  function stampDotLevel(unit = {}) {
+    const level = unitLevelOf(unit), seen = new WeakSet();
+    const visit = (value, depth) => {
+      if (!value || typeof value !== 'object' || depth > 10 || seen.has(value)) return;
+      seen.add(value);
+      if (Array.isArray(value)) { value.forEach(item => visit(item, depth + 1)); return; }
+      if (String(value.原型 || '').trim() === '状态施加' && /中毒|流血|灼烧|冻伤|持续创伤/.test(String(value.状态 || value.状态名称 || '')) && !(Number(value.对应等级) > 0) && !Object.isFrozen(value)) value.__施放等级 = level;
+      Object.entries(value).forEach(([key, child]) => { if (!/状态效果|战斗历史|历史快照|参战者|__battleRuntime|^final$/.test(key)) visit(child, depth + 1); });
+    };
+    visit(unit, 0);
+  }
   function normalizeInstantPositionWindup(unit = {}) {
     const seen = new WeakSet();
     let changed = 0;
@@ -67274,26 +67948,42 @@ function conditionSubject(condition = {}, actor = {}, target = {}, context = {})
     return PASSIVE_STREAK_DECAY ** Math.max(0, streak - 1);
   }
 
-  function calculateGuardBaseMultiplier(reactor = {}, sourceActor = {}, prepared = false) {
-    const defense = Math.max(1, readCombatStat(reactor, 'def'));
-    const attack = Math.max(1, readCombatStat(sourceActor, 'str'));
-    // 防御值决定硬接（用户 2026-11-17 选甲，行为检查目录第 26 题）: the guard keeps GUARD_DEFENSE_MID of the hit off at an even
-    // 防御/(防御+力量), GUARD_DEFENSE_SLOPE more or less per unit of that share away from 0.5, within [0, GUARD_DEFENSE_CAP].
-    // Until 11-17 it was 0.24 × the share (at most 0.2): a 防御系 of 防御 5080 kept 0.391 of a hit, a 敏攻系 of 2543 0.419,
-    // so evasion (0.43–0.54 for a 敏攻系) never beat guarding.
-    const ordinary = clamp(
-      0.78 -
-      clamp(GUARD_DEFENSE_MID + (defense / (defense + attack) - 0.5) * GUARD_DEFENSE_SLOPE, 0, GUARD_DEFENSE_CAP) -
-      0.08, // 身心疲劳 M4（对照表第五节第 2 条）：原 min(0.08, 体力比 × 0.08)，换成满体力时的值——体力经身体曲线降防御体现
-      0.45,
-      0.82,
-    );
-    const multiplier = prepared ? ordinary - (ordinary - Math.max(0.35, ordinary * 0.8)) * passiveStreakFactor(reactor) : ordinary;
+  // 摆好的姿态（activeDefenseStance.soul，BattleRuntime 摆的时候记）：带不带魂力在付魂那一刻就定了，挨打时按付完的余额再判会把刚够的算成不够
+  // （同普攻的 context.__basicSoul，12-25 外审）。prepared 可以给姿态本身，给 true 就读单位身上的；没记、种类对不上（假如他摆另一种）照旧按余额。
+  function stanceSoulReady(reactor = {}, prepared = false, kind = 'DEFEND') {
+    const stance = prepared && typeof prepared === 'object' ? prepared : prepared === true ? reactor?.__battleRuntime?.activeDefenseStance : null;
+    return stance && typeof stance.soul === 'boolean' && String(stance.actionKind || '').toUpperCase() === kind ? stance.soul : basicSoulReady(reactor, kind);
+  }
+  // 一个人照这条伤害出手的攻击值（同 calculateDamageFormula 的 attack，不带推演投影）；effect 空 = 近身魂技。physical：其中力量、敏捷那份（随体力走）。
+  function strikeAttackOf(unit = {}, effect = null) {
+    const kind = effect?.伤害类型 ? classifyDamageType(effect.伤害类型) : 'MELEE';
+    const itemLevel = Number(effect?.对应等级) > 0 && typeof root.__LWCS_GET_BASE_STATS__ === 'function' ? Number(effect.对应等级) : 0;
+    const base = itemLevel > 0 ? root.__LWCS_GET_BASE_STATS__(itemLevel) : null, who = base ? { 属性: { 等级: itemLevel } } : unit;
+    if (kind === 'MENTAL') return { attack: Math.max(1, mentalAttackUnits(who, base ? (Number(base.men_max) || 0) * typicalMentalRatio(itemLevel) : readCombatStat(unit, 'men'), !base)), physical: 0 };
+    const strength = base ? Number(base.str) || 0 : readCombatStat(unit, 'str'), soul = base ? Number(base.sp_max) || 0 : readResourceMax(unit, '魂力');
+    if (kind === 'RANGED' || kind === 'TRUE') return { attack: Math.max(1, rangedAttackStat(who, strength, soul, kind === 'TRUE' ? 0 : RANGED_STRENGTH_SHARE, !base)), physical: kind === 'TRUE' ? 0 : RANGED_STRENGTH_SHARE * strength };
+    const agility = base ? Number(base.agi) || 0 : readCombatStat(unit, 'agi');
+    if (effect?.基础动作 === '普攻' || MELEE_SKILL_PHYSICAL_SHARE >= 1) { const body = Math.max(1, meleeAttackStat(who, strength, agility)); return { attack: body, physical: body }; }
+    const body = meleeAttackStat(who, strength, agility, MELEE_SKILL_AGILITY_SHARE), attack = Math.max(1, rangedAttackStat(who, body, soul, MELEE_SKILL_PHYSICAL_SHARE, !base));
+    return { attack, physical: Math.min(attack, attack === body ? body : MELEE_SKILL_PHYSICAL_SHARE * body) };
+  }
+  // 推演用：近身魂技的攻击值、其中随体力走的那份、防御。
+  function guardForceOf(unit = {}) { return { ...strikeAttackOf(unit), defense: Math.max(1, readCombatStat(unit, 'def')) }; }
+  // 守力 ÷ 来力（GUARD_FORCE）。
+  function guardForceRatio(reactor = {}, sourceActor = {}, effect = null) {
+    const force = strikeAttackOf(sourceActor, effect).attack;
+    if (effect?.伤害类型 && classifyDamageType(effect.伤害类型) === 'MENTAL') return strikeAttackOf(reactor, { 伤害类型: effect.伤害类型 }).attack / force;
+    return (strikeAttackOf(reactor, effect?.基础动作 === '普攻' ? { 基础动作: '普攻' } : null).attack + Math.max(1, readCombatStat(reactor, 'def'))) / 2 / force;
+  }
+  function calculateGuardBaseMultiplier(reactor = {}, sourceActor = {}, prepared = false, effect = null) {
+    // 两边的力（GUARD_FORCE，12-27；取代 11-17 只看防御 ÷（防御 + 对方力量）的那条）。
+    const ordinary = clamp(GUARD_FORCE.PAR / Math.pow(Math.max(1e-6, guardForceRatio(reactor, sourceActor, effect)), GUARD_FORCE.EXP), GUARD_FORCE.MIN, GUARD_FORCE.MAX);
+    const multiplier = prepared ? ordinary - ordinary * 0.2 * passiveStreakFactor(reactor) : ordinary;
     const opening = attackOpeningOf(reactor), slow = slowGuardCut(reactor);
     const opened = opening > 0 ? 1 - (1 - multiplier) * (1 - ATTACK_OPENING_DEFENSE_CUT * opening) : multiplier;
     const guardedFull = slow > 0 ? 1 - (1 - opened) * (1 - slow) : opened;
     // 没魂力的防御（basicSoulReady false）：挡下的份额 ×GUARD_PLAIN_SHARE。
-    const guarded = basicSoulReady(reactor, 'DEFEND') === false ? 1 - (1 - guardedFull) * GUARD_PLAIN_SHARE : guardedFull;
+    const guarded = stanceSoulReady(reactor, prepared, 'DEFEND') === false ? 1 - (1 - guardedFull) * GUARD_PLAIN_SHARE : guardedFull;
     // 围攻：挡下的那份 ×besiegeFactor。
     const besieged = besiegeFactor(reactor, sourceActor);
     return besieged < 1 ? 1 - (1 - guarded) * besieged : guarded;
@@ -67335,7 +68025,7 @@ function conditionSubject(condition = {}, actor = {}, target = {}, context = {})
     }
     const hitShare = typeof incoming === 'number' ? incoming
       : incomingMove(incoming) ? incomingHitShare(sourceActor, incoming, reactor, worldSnapshot) : null;
-    return applyGuardWeight(calculateGuardBaseMultiplier(reactor, sourceActor, prepared), hitShare, reactor);
+    return applyGuardWeight(calculateGuardBaseMultiplier(reactor, sourceActor, prepared, breakEffect || incomingDamageEffects(incoming)[0] || null), hitShare, reactor);
   }
   /* 卸力（T31，用户 11-18；新机制方案 三）：顺着来招拨开，格挡、闪避、对轰之外的一种应对（DEFEND 带 deflect）。
      偏开的份额 = DEFLECT_SHARE_AT_PAR × 自己力量 ÷ 这一招的力（近身取对方力量，远程取对方魂力按基础表折成力量），至多 DEFLECT_CAP；
@@ -67410,6 +68100,16 @@ function conditionSubject(condition = {}, actor = {}, target = {}, context = {})
     return !Number.isFinite(weight) || weight * Math.max(0, Number(multiplier) || 0) < COUNTER_GUARD_HELD - 1e-12;
   }
 
+  // 擦伤（用户 2026-12-26「闪避加擦伤这档」）：没躲开、但掷骰只差一点（超出躲开几率不到 GRAZE_SPAN 倍）→ 擦着，挨 GRAZE_SHARE。结算（BattleRuntime 闪避掷骰）与
+  // 期望共用。graze = 擦伤几率；rest = 没全躲开的那些里平均挨几成（给 damageMultiplierByTarget）；taken = 连全躲一起平均挨几成。起始值，实测再定。
+  const GRAZE_SHARE = Number(root.__LWCS_TUNE__?.GRAZE_SHARE ?? 0.5);
+  // 不掷骰（用户 2026-12-26「现在似乎没有确定可以闪避的情况」→「就这么改」）：dodge = 来不来得及的余量（calculateDodgeProbability：身法、来招前摇、群体、围攻、夹击、绕后、
+  // 锁定、破绽都在里面）。≥ DODGE_SURE 来得及，必定躲开；≥ DODGE_GRAZE 差一点，必定擦伤；再低来不及，吃满。起始值，实测再定。
+  const DODGE_SURE = Number(root.__LWCS_TUNE__?.DODGE_SURE ?? 0.5), DODGE_GRAZE = Number(root.__LWCS_TUNE__?.DODGE_GRAZE ?? 0.3);
+  function grazeExpectation(dodge = 0) {
+    const margin = Number(dodge) || 0, sure = margin >= DODGE_SURE ? 1 : 0, touch = !sure && margin >= DODGE_GRAZE ? 1 : 0, left = sure ? 0 : touch ? GRAZE_SHARE : 1;
+    return { evade: sure, graze: touch, share: GRAZE_SHARE, rest: sure ? 1 : left, taken: left };
+  }
   function calculateDodgeProbability(reactor = {}, sourceActor = {}, prepared = false, declaration = null) {
     const ordinary = calculateReactionContest(reactor, sourceActor, declaration, true);
     const dodge = prepared ? clamp(ordinary + (1 - ordinary) * 0.25 * passiveStreakFactor(reactor), 0.03, 0.92) : ordinary;
@@ -67417,7 +68117,7 @@ function conditionSubject(condition = {}, actor = {}, target = {}, context = {})
     const ranged = strikeClass === 'RANGED' ? clamp(dodge * RANGED_DODGE_MULT, 0, 0.95) : strikeClass === 'MENTAL' ? dodge * MENTAL_DODGE_MULT
       : strikeClass === 'MELEE' ? dodge * MELEE_REACT_DODGE_MULT : dodge;
     // 带魂力的闪避（basicSoulReady）：+EVADE_SOUL_BONUS。
-    const opened = clamp(ranged * (1 - ATTACK_OPENING_DODGE_CUT * attackOpeningOf(reactor)) + (basicSoulReady(reactor, 'EVADE') === true ? EVADE_SOUL_BONUS : 0), 0, 0.95);
+    const opened = clamp(ranged * (1 - ATTACK_OPENING_DODGE_CUT * attackOpeningOf(reactor)) + (stanceSoulReady(reactor, prepared, 'EVADE') === true ? EVADE_SOUL_BONUS : 0), 0, 0.95);
     // 状态修正也进反应闪避（用户 2026-11-17「计入，直接加减」）：与命中判定（estimateHitProbability）同一套——
     // 闪避方 dodge_bonus − max(dodge_penalty, lock_level)，攻击方 − (hit_bonus − hit_penalty)。没有这些状态时不变。
     // 夹击（T30）：同一回合里挨过对方另一人的近身攻击，这一击闪避 −PINCER_DODGE_CUT（近身来招才算）。
@@ -67427,7 +68127,7 @@ function conditionSubject(condition = {}, actor = {}, target = {}, context = {})
     // 身心疲劳 M3：来招者的精神命中折进「被命中的那份」——闪避 → 1 − (1 − 闪避) × K（来招近身 0.5 + 0.5F，其余 F）；应对方自己的精神已在压力里按 R 读（M1）。
     const hitClass = strikeClass === 'MELEE' || !strikeClass ? 'MELEE' : strikeClass;
     const mentalHit = unitOnce(sourceActor, hitClass === 'MELEE' ? 'mentalHitMelee' : 'mentalHitFar', unit => mentalHitFactor(unit, hitClass));
-    return mentalHit !== 1 ? clamp(1 - (1 - dodged) * mentalHit, 0, 0.95) : dodged;
+    return (mentalHit !== 1 ? clamp(1 - (1 - dodged) * mentalHit, 0, 0.95) : dodged) * counterReactShare(declaration);
   }
 
   function reactionDodgeStateAdjustment(reactor = {}, sourceActor = {}) {
@@ -67439,15 +68139,8 @@ function conditionSubject(condition = {}, actor = {}, target = {}, context = {})
   // states, as in reactionWindupBudget) and the windup of the move answered (not knowing it: no correction), more out of a
   // prepared stance, and COUNTER_FADE less for every strike back the unit already made in this exchange (`prior`).
   function counterOpeningProbability(reactor = {}, sourceActor = {}, declaration = null, options = {}) {
-    const own = Math.max(0, Number(naturalActionOrderProfile(reactor).effectiveAgility) || 0);
-    const theirs = Math.max(0, Number(naturalActionOrderProfile(sourceActor).effectiveAgility) || 0);
-    const speed = own + theirs > 0 ? (own - theirs) / (own + theirs) : 0;
     // 卸力（T31）：对方被卸得失衡，这回合抓它空当 +DEFLECT_CATCH_BONUS（options.unbalanced：推演里刚卸开的那一下）。
-    const unbalanced = options?.unbalanced === true || sourceActor?.__battleRuntime?.attackOpening?.unbalanced === true ? DEFLECT_CATCH_BONUS : 0;
-    const base = clamp(COUNTER_BASE + speed + incomingWindupSwing(sourceActor, declaration, reactor) * COUNTER_WINDUP_SWING +
-      (options?.prepared === true ? COUNTER_STANCE_BONUS : 0) + unbalanced, COUNTER_FLOOR, COUNTER_CAP);
     // 战斗经验抓空当：× (1 + (经验 − 0.5) × EXPERIENCE_COUNTER_SLOPE)。
-    const seasoned = 1 + (battleExperience(reactor) - 0.5) * EXPERIENCE_COUNTER_SLOPE;
     // 压制到位就没有反击空当（用户 11-24「不能每次都吃反击，本质上是压制不到位，给了反击机会导致的」）：× (1 − 自上次主动行动以来接招占掉的
     // 时间 ÷ 一次行动的时间)——压满了只能接、抓不到空当，压得松才会被抓住反打。
     // 只算这一招之前累积的压制（recent：这次接招里刚记上的，BattleRuntime 接招开头清零）——挨一下不叫被压住。
@@ -67455,10 +68148,27 @@ function conditionSubject(condition = {}, actor = {}, target = {}, context = {})
     const pressFill = clamp((Math.max(0, Number(pressure?.used) || 0) - Math.max(0, Number(pressure?.recent) || 0)) / CONTINUOUS_ACTION_BUDGET, 0, 1);
     // 打完就走：出手的人一击就退开，抓空当反击更难。
     const leaving = declaration?.hitAndRun === true ? HIT_RUN_COUNTER_MULT : 1;
-    return clamp(base * seasoned, 0, COUNTER_CAP) * (1 - pressFill) * leaving * passiveStreakFactor(reactor) * COUNTER_FADE ** Math.max(0, Math.floor(Number(options?.prior) || 0)) * besiegeFactor(reactor, sourceActor) *
-      // 远程来招打折，但还手本身不靠近身的（元素系还手按远程、精神系按精神攻击，同 BattleRuntime 行为防反）不打折（11-15）。
-      (!declaration ? 1 : declarationDamageClass(declaration) === 'RANGED' && !/元素系|精神系/.test(String(reactor?.type || reactor?.系别 || '')) ? RANGED_COUNTER_MULT
+    // 用户 2026-12-26：应对成了就能反击，只有被压着才没有（「主动进攻确实可以压得防守方没有反击的机会」）——抓空当那一掷（base × seasoned）不再乘。
+    return (1 - pressFill) * leaving * passiveStreakFactor(reactor) * COUNTER_FADE ** Math.max(0, Math.floor(Number(options?.prior) || 0)) * besiegeFactor(reactor, sourceActor) *
+      // 远程来招打折，但还手本身不靠近身的不打折（11-15）：手里有够得着的远程 / 精神伤害招就算（12-26 起看招，不看系别）。
+      (!declaration ? 1 : declarationDamageClass(declaration) === 'RANGED' && !strikesFromAfar(reactor) ? RANGED_COUNTER_MULT
         : declarationDamageClass(declaration) === 'MENTAL' ? MENTAL_COUNTER_MULT : 1);
+  }
+  // 手里有没有够得着的远程 / 精神伤害招（行为全系通用，用户 2026-12-26）：有的反击不用靠近身，来远程招时不打折。看招，不看系别。
+  const strikesFromAfarCache = new WeakMap();
+  function strikesFromAfar(unit = {}) {
+    if (!unit || typeof unit !== 'object') return false;
+    if (strikesFromAfarCache.has(unit)) return strikesFromAfarCache.get(unit);
+    let found = false; const seen = new Set();
+    const visit = (value, depth) => {
+      if (found || !value || typeof value !== 'object' || seen.has(value) || depth > 8) return;
+      seen.add(value);
+      if (Array.isArray(value._效果数组)) { if (['RANGED', 'MENTAL'].includes(declarationDamageClass({ actionKind: 'RELEASE_SKILL', skill: value }))) found = true; return; }
+      Object.values(value).forEach(child => visit(child, depth + 1));
+    };
+    for (const [key, value] of Object.entries(unit)) if (/^(?:第\d+)?武魂$|血脉之力|魂骨|自创魂技|技能列表/.test(key)) visit(value, 0);
+    strikesFromAfarCache.set(unit, found);
+    return found;
   }
   // 战斗经验（用户 2026-11-14「不另加战斗经验，就用年龄+天赋推算战斗经验，也就是说只是个中间结果」「绝世妖孽就用3试试」
   // 「能达到封顶的只应该是天赋最高的」）: 0.2 + (该天赋的上限 − 0.2) × (1 − e^(−(年龄 − 6) × 倍率 ÷ 30))——六岁觉醒后逐年
@@ -67469,7 +68179,7 @@ function conditionSubject(condition = {}, actor = {}, target = {}, context = {})
     优秀: Object.freeze({ rate: 1.1, cap: 0.7 }), 正常: Object.freeze({ rate: 1.0, cap: 0.64 }), 劣等: Object.freeze({ rate: 0.8, cap: 0.55 }),
     天赋极差: Object.freeze({ rate: 0.6, cap: 0.2 }),
   });
-  const EXPERIENCE_FLOOR = 0.2, EXPERIENCE_YEARS = 30, EXPERIENCE_DODGE_SLOPE = 0.3, EXPERIENCE_COUNTER_SLOPE = 0.5;
+  const EXPERIENCE_FLOOR = 0.2, EXPERIENCE_YEARS = 30, EXPERIENCE_DODGE_SLOPE = 0.3;
   const battleExperienceCache = new WeakMap();
   function battleExperience(unit = {}) {
     if (!unit || typeof unit !== 'object') return 0.5;
@@ -67619,8 +68329,11 @@ function conditionSubject(condition = {}, actor = {}, target = {}, context = {})
     const loss = mentalClash ? MENTAL_CLASH_LOSS_MULT : 1, shock = mentalClash ? MENTAL_CLASH_SHOCK : rangedClash ? RANGED_CLASH_SHOCK : CLASH_SHOCK;
     return Object.freeze({
       mine, theirs, ratio, result, threshold: CLASH_WIN, shock: result === 'EVEN', mentalClash, rangedClash, late,
-      outScale: result === 'WIN' && mine > 0 ? (mine - theirs) / mine * loss : result === 'EVEN' ? shock : 0,
-      inScale: result === 'LOSE' && theirs > 0 ? (theirs - mine) / theirs * loss : result === 'EVEN' ? shock : 0,
+      // outScale 对「计入的伤害」mine 说；landScale 对没打折的整招说（正式结算乘的是整招，晚出手赢了要按晚了的比例折回来，12-25 外审）。
+      // 精神相撞的倍率可能大于 1，结算只认到 1，这里就截住，免得估的和打的不一样。
+      outScale: result === 'WIN' && mine > 0 ? Math.min(1, (mine - theirs) / mine * loss) : result === 'EVEN' ? shock : 0,
+      landScale: result === 'WIN' && whole > 0 ? Math.min(1, (mine - theirs) / mine * loss) * mine / whole : result === 'EVEN' ? shock : 0,
+      inScale: result === 'LOSE' && theirs > 0 ? Math.min(1, (theirs - mine) / theirs * loss) : result === 'EVEN' ? shock : 0,
       answered: result !== 'LOSE',
     });
   }
@@ -67664,13 +68377,15 @@ function conditionSubject(condition = {}, actor = {}, target = {}, context = {})
     const result = ratio >= CLASH_WIN - 1e-12 ? 'WIN' : ratio <= 1 / CLASH_WIN + 1e-12 ? 'LOSE' : 'EVEN';
     const own = shockOf(reactor, reactorDeclaration);
     const win = result === 'WIN' && total > 0 ? (total - theirs) / total : 0;
-    const outScaleOf = row => result === 'WIN' ? win * row.loss : result === 'EVEN' ? row.shock : 0;
+    const outScaleOf = row => result === 'WIN' ? Math.min(1, win * row.loss) : result === 'EVEN' ? row.shock : 0;
+    // 正式结算用：赢的时候各人按自己晚了多少折回（见 clashOutcome landScale）
+    const landScaleOf = (row, late) => result === 'WIN' ? outScaleOf(row) * (1 - clamp(late || 0, 0, CLASH_LATE_LIMIT)) : outScaleOf(row);
     return Object.freeze({
       theirs, total, ratio, result, threshold: CLASH_WIN, n, slots, single,
-      reactor: Object.freeze({ mine: single.mine, shock: own.shock, outScale: outScaleOf(own),
-        inScale: result === 'LOSE' && theirs > 0 ? (theirs - total) / theirs * own.loss : result === 'EVEN' ? own.shock / n : 0 }),
+      reactor: Object.freeze({ mine: single.mine, shock: own.shock, outScale: outScaleOf(own), landScale: landScaleOf(own, single.late),
+        inScale: result === 'LOSE' && theirs > 0 ? Math.min(1, (theirs - total) / theirs * own.loss) : result === 'EVEN' ? own.shock / n : 0 }),
       joiners: Object.freeze(rows.map(row => Object.freeze({ unitId: row.unitId, mine: row.mine, counted: row.counted, why: row.why, late: row.late, shock: row.shock,
-        outScale: row.counted ? outScaleOf(row) : 0, shockIn: row.counted && result !== 'WIN' ? row.shock / n : 0 }))),
+        outScale: row.counted ? outScaleOf(row) : 0, landScale: row.counted ? landScaleOf(row, row.late) : 0, shockIn: row.counted && result !== 'WIN' ? row.shock / n : 0 }))),
       answered: result !== 'LOSE',
     });
   }
@@ -67742,6 +68457,18 @@ function conditionSubject(condition = {}, actor = {}, target = {}, context = {})
   }
   // A state on a unit that stops `incoming` (null: stops it acting).
   function unitStateBlocksMove(state = {}, incoming = null) {
+    // 【newai-r2p11】PF16 ①：只读会用到的几项（后一张表的同名项盖前一张，同下面的合并）；可能停行动的仍走原路
+    const quickName = String(state?.状态 || state?.状态名称 || state?.name || '').trim(), battleMap = state?.战斗效果, calcMap = state?.计算层效果;
+    if ((!battleMap || typeof battleMap === 'object') && (!calcMap || typeof calcMap === 'object') && !FULL_STOP_STATES.includes(quickName)) {
+      const pick = key => (battleMap && Object.hasOwn(battleMap, key) ? battleMap[key] : calcMap && Object.hasOwn(calcMap, key) ? calcMap[key] : undefined);
+      if (pick('skip_turn') !== true && pick('cannot_act') !== true) {
+        if (pick('interrupt_action') === true) return true;
+        const kind = String(incoming?.actionKind || '').trim().toUpperCase();
+        if (kind === 'RELEASE_SKILL') return pick('silence') === true || PREEMPT_SILENCE_NAMES.test(quickName);
+        if (kind === 'BASIC_ATTACK') return pick('disarm') === true || PREEMPT_DISARM_NAMES.test(quickName);
+        return false;
+      }
+    }
     return stateBlocksMove(String(state?.状态 || state?.状态名称 || state?.name || '').trim(),
       { ...(state?.计算层效果 || {}), ...(state?.战斗效果 || {}) }, incoming);
   }
@@ -67883,7 +68610,7 @@ function conditionSubject(condition = {}, actor = {}, target = {}, context = {})
     isBondedSummon, summonUpkeepCost,
     isSummonSkillDisabled,
     shouldTriggerTraumaUnconscious,
-    INJURY_PARTS, INJURY_LEVEL_NAMES, INJURY_STEP, DAMAGE_CURVE_EXP, DAMAGE_CURVE_EXP_LOW, injuryLossPerCheck, injuryOutPerCheck, injuryAfterPerCheck, injuryEnabled, injuryChance, injuryCheckCount, injuryPickPart, injuryPartShares, injuryPanelRatios, injuryStateKey, injuryLevelOf, injuryConsequence, INJURY_HEAL_ORDER, injuryCureLevel, injuryCureParts, injuryCurePrice, isInjuryState, archivedInjuryStates, archivedInjuriesAfter, cureArchivedInjuries,
+    INJURY_PARTS, INJURY_LEVEL_NAMES, INJURY_STEP, DAMAGE_SUB, BASIC_SOUL_POWER, BASIC_PLAIN_SHARE, damagePowerShape, damageCurve, damageCurveSlope, dotTotalShare, mentalAttackUnits, damagePowerBase, injuryLossPerCheck, injuryOutPerCheck, injuryAfterPerCheck, injuryEnabled, injuryChance, injuryCheckCount, injuryPickPart, injuryPartShares, injuryPanelRatios, injuryStateKey, injuryLevelOf, injuryConsequence, INJURY_HEAL_ORDER, injuryCureLevel, injuryCureParts, injuryCurePrice, isInjuryState, archivedInjuryStates, archivedInjuriesAfter, cureArchivedInjuries,
     naturalActionOrderProfile,
     compareNaturalActionOrder,
     triggerLimitAllowed,
@@ -67953,6 +68680,7 @@ function conditionSubject(condition = {}, actor = {}, target = {}, context = {})
     guardBreakJudgement,
     guardBrokenOf,
     setGuardBroken,
+    injurySureLevel,
     battleIntensity,
     skillPermittedAtIntensity,
     GRAVE_SIDE_EFFECT_TYPES,
@@ -68025,7 +68753,7 @@ function conditionSubject(condition = {}, actor = {}, target = {}, context = {})
     isAbyssUnit,
     abyssKillingBlow,
     engagementAgilityBounds,
-    basicAttackWindup, enterReadMemo, registerReadMemo, clashWindupBudget, answerOwnWindup, CLASH_LATE_LIMIT,
+    basicAttackWindup, enterReadMemo, registerReadMemo, clashWindupBudget, answerOwnWindup, answerCastTime, CLASH_LATE_LIMIT,
     CONTINUOUS_ACTION_BUDGET,
     refreshStaminaAdjustedFinal,
     readCombatStat,
@@ -68105,14 +68833,25 @@ function conditionSubject(condition = {}, actor = {}, target = {}, context = {})
     positionSwapSuccessMultiplier,
     isInstantPositionSkill,
     normalizeInstantPositionWindup,
+    stampDotLevel,
     calculateDefenseDamageMultiplier,
     calculateDodgeProbability,
+    grazeExpectation,
+    DODGE_SURE,
+    STORED_RELEASE_WINDUP,
+    ANYONE_COVERS: true, // 替队友挡不看系别（12-26）
+    PRESS_TRANSFER, // 被压满丢掉的出手转不转给压他的人（12-27 起不转）
+    RUN_CLEARS_OPENING: true, // 打完就走真退掉了，破绽清掉（12-26）
+    strikesFromAfar,
+    GROUP_TRADE_ANSWERED: true, // 换血放群体招，旁边没出手的人照常能应对（12-26）
+    DODGE_GRAZE,
+    COUNTER_REACT_GUARD,
     // 接战链 阶段一 (2026-11-12): the weight of a hit, the guard before and after it, striking back.
     incomingMove,
     incomingWindupSwing,
     incomingIsArea,
     incomingHitShare,
-    calculateGuardBaseMultiplier,
+    calculateGuardBaseMultiplier, guardForceOf, guardForceRatio, strikeAttackOf, GUARD_FORCE,
     guardWeightFactor,
     applyGuardWeight,
     guardHolds,
@@ -68139,7 +68878,7 @@ function conditionSubject(condition = {}, actor = {}, target = {}, context = {})
     preemptHoldProbability,
     ENGAGEMENT_RULES: Object.freeze({ DODGE_BASE, DODGE_SHARE_SLOPE, DODGE_BASE_FLOOR, DODGE_BASE_CAP, DODGE_WINDUP_SWING, DODGE_AREA_PENALTY,
       DODGE_FLOOR, DODGE_CAP, WINDUP_PIVOT, WINDUP_SPAN, GUARD_LIGHT, GUARD_HEAVY, GUARD_TYPICAL, GUARD_LIGHT_SHARE, GUARD_EVEN_SHARE,
-      GUARD_HEAVY_SHARE, GUARD_CAP, COUNTER_GUARD_HELD, COUNTER_BASE, COUNTER_WINDUP_SWING, COUNTER_FLOOR, COUNTER_CAP,
+      GUARD_HEAVY_SHARE, GUARD_CAP, COUNTER_REACT_GUARD, COUNTER_GUARD_HELD, COUNTER_BASE, COUNTER_WINDUP_SWING, COUNTER_FLOOR, COUNTER_CAP,
       COUNTER_STAMINA_FACTOR, COUNTER_STAMINA_STEP, COUNTER_FADE, COUNTER_STANCE_BONUS, CLASH_WIN, CLASH_SHOCK, RANGED_CLASH_SHOCK, PREEMPT_SURE_MARGIN, CLASH_READ_MARGIN,
       // 接战链 阶段三: the referee (INTERCEPT_WINDUP is also its step per fighter saved in a round).
       REFEREE_SAFE, INTERCEPT_WINDUP }),
@@ -68243,6 +68982,10 @@ function conditionSubject(condition = {}, actor = {}, target = {}, context = {})
     indirectHpFloor,
     battleRules,
     KNOCKDOWN_HP_FLOOR,
+    inventoryEntryIndex, grantRideKind, declarationStrikes, GRANT_RIDES: true,
+    REACTION_SPAN: true, answerSpanKey, answerHoldsSpan, // 应对是一段时间（用户 2026-12-29），见 answerHoldsSpan
+    COVER_CONTINUED: true, // 接着动的单体来招也问援护（BattleRuntime 同名注释）
+    remainingRestoreState,
     // 认输与撤离.
     LEFT_BATTLE_REASONS,
     hasLeftBattle,
@@ -68277,7 +69020,7 @@ function conditionSubject(condition = {}, actor = {}, target = {}, context = {})
     suppressionBlocksSkill,
     meditationOptions, meditationSafe, MEDITATION_KEY, guardHoldFor,
     // 两档距离（T25）
-    POSITION_FRONT, POSITION_BACK, ADVANCE_WINDUP_BASE, bodyCondensation, elementDamageProfile, attackElementsOf, bodyElementOf, elementPair, humanShieldOptions, BAIT_OPENING, BAIT_COUNTER_BONUS, FEINT_STRIKE_STAMINA, FEINT_STRIKE_WINDOW, feintStrikeFooled, answerWindup, canFeintStrike, canDeflect, deflectForce, deflectOutcome, deflectedShare, applyDeflectUnbalance, DEFLECT_UNBALANCE, DEFLECT_CATCH_BONUS, isEntityControl, entityControls, controlDurability, controlHpLeft, controlStrikeDamage, controlStrikeOptions, controlStrikeOf, applyControlStrike, CONTROL_STRIKE_STATE, advanceStaminaCost, advanceStaminaShares, chaseStaminaCost, retreatShares, declarationDisengages, classifyDamageType, canFlank, flankDetourFor, pincerCut, besiegeFactor, pressTime, pressThreat, basicAttackEffect, PRESS_THREAT_BASE, PRESS_TAKE_SHARE, HIT_RUN_WINDUP, HIT_RUN_COUNTER_MULT, PRESS_SPEED_MIN, PRESS_SPEED_MAX, pressedBudget, isPressedOut, pressedOpportunityOutcome, BESIEGE_KEEP, PRESS_SHARE, FLANK_SURPRISE, unitPosition, setUnitPosition, unitsEngaged, unitsLocked, lockedOpponentsOf, disengageIsSafe, disengageCost, advanceWindupFor, withAdvanceWindup, positionOptions,
+    ROW_PAIR, pursuitTied, unitsEngaged, POSITION_FRONT, POSITION_BACK, ADVANCE_WINDUP_BASE, bodyCondensation, elementDamageProfile, attackElementsOf, bodyElementOf, elementPair, humanShieldOptions, BAIT_OPENING, BAIT_COUNTER_BONUS, FEINT_STRIKE_STAMINA, FEINT_STRIKE_WINDOW, feintStrikeFooled, answerWindup, canFeintStrike, canDeflect, deflectForce, deflectOutcome, deflectedShare, applyDeflectUnbalance, DEFLECT_UNBALANCE, DEFLECT_CATCH_BONUS, isEntityControl, entityControls, controlDurability, controlHpLeft, controlStrikeDamage, controlStrikeOptions, controlStrikeOf, applyControlStrike, CONTROL_STRIKE_STATE, advanceStaminaCost, advanceStaminaShares, chaseStaminaCost, retreatShares, declarationDisengages, classifyDamageType, canFlank, flankDetourFor, pincerCut, besiegeFactor, pressTime, pressThreat, basicAttackEffect, PRESS_THREAT_BASE, PRESS_TAKE_SHARE, HIT_RUN_WINDUP, HIT_RUN_COUNTER_MULT, PRESS_SPEED_MIN, PRESS_SPEED_MAX, pressedBudget, isPressedOut, pressedOpportunityOutcome, BESIEGE_KEEP, PRESS_SHARE, FLANK_SURPRISE, unitPosition, setUnitPosition, unitsEngaged, unitsLocked, lockedOpponentsOf, disengageIsSafe, disengageCost, advanceWindupFor, withAdvanceWindup, positionOptions,
     positionMoveOf, positionShiftOf,
     isFeint,
     feintRecord,
@@ -77383,8 +78126,38 @@ function conditionSubject(condition = {}, actor = {}, target = {}, context = {})
     return Math.max(min, Math.min(max, Number(value) || 0));
   }
 
+  // 【newai-r2p11】PF16 ⑩：同 structuredClone 对普通数据的结果（自有可枚举键、键序、空位、共用与环），少一趟逐键赋值
+  const PLAIN_CLONE_STOP = Object.freeze({});
+  const plainCloneProto = proto => proto === null || proto === Object.prototype || Object.getPrototypeOf(proto) === null;
+  function plainCloneObject(input, seen) {
+    const list = Array.isArray(input);
+    if (!list && !plainCloneProto(Object.getPrototypeOf(input))) throw PLAIN_CLONE_STOP;
+    const output = list ? input.slice() : { ...input };
+    seen.set(input, output);
+    if (list) {
+      for (let index = 0; index < output.length; index += 1) {
+        const child = output[index];
+        if (child !== null && typeof child === 'object') output[index] = seen.get(child) || plainCloneObject(child, seen);
+        else if (typeof child === 'function' || typeof child === 'symbol') throw PLAIN_CLONE_STOP;
+      }
+      return output;
+    }
+    for (const key in output) {
+      const child = output[key];
+      if (child !== null && typeof child === 'object') {
+        if (key === '__proto__') throw PLAIN_CLONE_STOP;
+        output[key] = seen.get(child) || plainCloneObject(child, seen);
+      } else if (typeof child === 'function' || typeof child === 'symbol') throw PLAIN_CLONE_STOP;
+    }
+    return output;
+  }
+  function plainClone(value) {
+    if (value === null || (typeof value !== 'object' && typeof value !== 'function' && typeof value !== 'symbol')) return value;
+    if (typeof value === 'object') { try { return plainCloneObject(value, new Map()); } catch (error) { if (error !== PLAIN_CLONE_STOP) throw error; } }
+    return typeof root.structuredClone === 'function' ? root.structuredClone(value) : JSON.parse(JSON.stringify(value));
+  }
   function cloneValue(value) {
-    const copy = typeof root.structuredClone === 'function' ? root.structuredClone(value) : JSON.parse(JSON.stringify(value));
+    const copy = plainClone(value);
     return preview.inheritProjectedResourceSupports(preview.inheritProjectedStateSourceWindows(copy, value), value);
   }
 
@@ -77396,8 +78169,7 @@ function conditionSubject(condition = {}, actor = {}, target = {}, context = {})
     decisionMetrics.r10UnitCopies += 1;
     const copy = { ...unit };
     for (const key of ROUTINE_BRANCH_OWNED_FIELDS) {
-      if (copy[key] && typeof copy[key] === 'object') copy[key] = typeof root.structuredClone === 'function'
-        ? root.structuredClone(copy[key]) : JSON.parse(JSON.stringify(copy[key]));
+      if (copy[key] && typeof copy[key] === 'object') copy[key] = plainClone(copy[key]);
     }
     return preview.inheritProjectedResourceSupports(preview.inheritProjectedStateSourceWindows(copy, unit), unit);
   }
@@ -77411,8 +78183,72 @@ function conditionSubject(condition = {}, actor = {}, target = {}, context = {})
     decisionMetrics.r10UnitCopies += 1;
     const shared = new Set(Object.keys(unit).filter(key => SETTLEMENT_SHARED_FIELD.test(key) && unit[key] && typeof unit[key] === 'object'));
     const owned = Object.fromEntries(Object.keys(unit).filter(key => !shared.has(key)).map(key => [key, unit[key]]));
-    const copied = typeof root.structuredClone === 'function' ? root.structuredClone(owned) : JSON.parse(JSON.stringify(owned));
+    const copied = plainClone(owned);
     const copy = Object.fromEntries(Object.keys(unit).map(key => [key, shared.has(key) ? unit[key] : copied[key]]));
+    return preview.inheritProjectedResourceSupports(preview.inheritProjectedStateSourceWindows(copy, unit), unit);
+  }
+
+  // 【r2c】新链路常驻层：己方 / 熟人推测的拷贝（见 hook-r2c.cjs ①）。
+  const r2SharedClones = new WeakMap(), r2Stat = { sharedHit: 0, sharedMiss: 0, sharedStale: 0, ownHit: 0, ownMiss: 0, ownChanged: 0, crossShare: 0, crossExample: '' };
+  const R2_FRESH_FIELD = /^(?:状态效果|持续效果|__宿主|__来源状态)$/; // 【r2d】每次整组现拷的字段：状态效果 / 持续效果挂着来源窗口与资源支撑登记；召唤物的 __宿主 与 __来源状态 引用同一对象（测试期 crossShare 实测只有这一对），同组拷才保留共享
+  function r2CrossShare(unit) { // 【r2d】测试期：同一单位两个顶层字段引用同一对象？
+    const owner = new Map();
+    const walk = (value, field) => {
+      if (!value || typeof value !== 'object') return '';
+      if (owner.has(value)) return owner.get(value) !== field ? owner.get(value) + ' / ' + field : '';
+      owner.set(value, field);
+      for (const child of Object.values(value)) { const hit = walk(child, field); if (hit) return hit; }
+      return '';
+    };
+    const pairs = new Set();
+    for (const key of Object.keys(unit)) { const hit = walk(unit[key], key); if (hit) pairs.add(hit); }
+    return [...pairs].join('、');
+  }
+  root.__LWCS_R2_STAT__ = r2Stat;
+  function r2SameValue(a, b) {
+    if (a === b) return true;
+    if (typeof a !== 'object' || typeof b !== 'object' || a === null || b === null) return a !== a && b !== b;
+    if (Array.isArray(a)) { if (!Array.isArray(b) || a.length !== b.length) return false; for (let i = 0; i < a.length; i += 1) if (!r2SameValue(a[i], b[i])) return false; return true; }
+    if (Array.isArray(b) || Object.getPrototypeOf(a) !== Object.getPrototypeOf(b) && !(plainProto(a) && plainProto(b))) return false;
+    const ka = Object.keys(a), kb = Object.keys(b); if (ka.length !== kb.length) return false;
+    for (let i = 0; i < ka.length; i += 1) { const k = ka[i]; if (k !== kb[i] && !Object.hasOwn(b, k)) return false; const x = a[k], y = b[k]; if (x !== y && !r2SameValue(x, y)) return false; } // 【newai-r2p07】PF9 ③：相同的原始值不再递归
+    return true;
+  }
+  function plainProto(v) { const proto = Object.getPrototypeOf(v); return proto === null || proto === Object.prototype || Object.getPrototypeOf(proto) === null; }
+  // 【newai-r2p11】PF16 ⑤：照 live 拷一份，和上一份拷贝内容相同的子树直接用上一份的
+  const R2_PATCH_FIELD = new Set(['__battleRuntime', 'final', '属性']);
+  function r2PatchClone(live, old) {
+    if (live === null || typeof live !== 'object') return live;
+    if (r2SameValue(live, old)) return old;
+    const list = Array.isArray(live);
+    if (old === null || typeof old !== 'object' || Array.isArray(old) !== list || !list && !plainProto(live)) return plainClone(live);
+    if (list) return live.map((value, index) => r2PatchClone(value, old[index]));
+    const out = {};
+    for (const key of Object.keys(live)) out[key] = r2PatchClone(live[key], old[key]);
+    return out;
+  }
+  function r2ProjectionClone(unit, worldRoot) {
+    let byField = r2SharedClones.get(worldRoot);
+    if (!byField) r2SharedClones.set(worldRoot, byField = new WeakMap());
+    const keys = Object.keys(unit), shared = new Set(), owned = {};
+    for (const key of keys) { const value = unit[key]; if (value && typeof value === 'object' && !R2_FRESH_FIELD.test(key)) shared.add(key); else owned[key] = value; } // 【r2d】
+    if (root.__LWCS_R2_FREEZE__ === true) { const hit = r2CrossShare(unit); if (hit) { r2Stat.crossShare += 1; r2Stat.crossPairs = r2Stat.crossPairs || {}; r2Stat.crossPairs[hit] = (r2Stat.crossPairs[hit] || 0) + 1; if (!r2Stat.crossExample) r2Stat.crossExample = hit; } }
+    const copied = plainClone(owned);
+    const copy = {};
+    for (const key of keys) {
+      if (!shared.has(key)) { copy[key] = copied[key]; continue; }
+      const live = unit[key];
+      let entry = byField.get(live);
+      const settled = SETTLEMENT_SHARED_FIELD.test(key); // 【r2d】分开计：一回合改不了的字段 / 其余会变的字段
+      let r2Stale;
+      if (entry && !r2SameValue(live, entry.clone)) { if (R2_PATCH_FIELD.has(key)) r2Stale = entry.clone; entry = null; if (settled) r2Stat.sharedStale += 1; else r2Stat.ownChanged += 1; }
+      if (!entry) {
+        entry = { clone: r2Stale !== undefined ? r2PatchClone(live, r2Stale) : plainClone(live) }; // 【newai-r2p11】PF16 ⑤
+        if (root.__LWCS_R2_FREEZE__ === true) deepFreeze(entry.clone);
+        byField.set(live, entry); if (settled) r2Stat.sharedMiss += 1; else r2Stat.ownMiss += 1;
+      } else if (settled) r2Stat.sharedHit += 1; else r2Stat.ownHit += 1;
+      copy[key] = entry.clone;
+    }
     return preview.inheritProjectedResourceSupports(preview.inheritProjectedStateSourceWindows(copy, unit), unit);
   }
 
@@ -77429,7 +78265,7 @@ function conditionSubject(condition = {}, actor = {}, target = {}, context = {})
     const copyRoster = roster => !roster || typeof roster !== 'object' ? roster : Array.isArray(roster) ? roster.map(copyUnit)
       : Object.fromEntries(Object.entries(roster).map(([key, unit]) => [key, copyUnit(unit)]));
     const shell = Object.fromEntries(Object.keys(world).map(key => [key, key === '参战者' || key === '召唤单位表' ? null : world[key]]));
-    const copy = typeof root.structuredClone === 'function' ? root.structuredClone(shell) : JSON.parse(JSON.stringify(shell));
+    const copy = plainClone(shell);
     if (Object.hasOwn(copy, '参战者')) copy.参战者 = world.参战者 && typeof world.参战者 === 'object'
       ? Object.fromEntries(Object.entries(world.参战者).map(([side, roster]) => [side, copyRoster(roster)])) : world.参战者;
     if (Object.hasOwn(copy, '召唤单位表')) copy.召唤单位表 = copyRoster(world.召唤单位表);
@@ -77637,7 +78473,10 @@ function conditionSubject(condition = {}, actor = {}, target = {}, context = {})
     }
     return buildFreshBelief(worldSnapshot, actorId, existing);
   }
+  let r2LiteBeliefCount = 0; // 【newai-r2p07】PF9 ②
+  function r2PriorRow(prior) { const out = {}; for (const key of Object.keys(prior)) if (key !== 'visibleStates') out[key] = prior[key]; return out; } // 【newai-r2p10】
   function buildFreshBelief(worldSnapshot = {}, actorId = '', existing = {}) {
+    const lite = root.__LWCS_R2_LITE_BELIEF__ === true;
     const actor = findUnitInWorld(worldSnapshot, actorId);
     if (!actor) throw new Error('battle_decision_belief_actor_missing');
     const actorSide = sideOf(worldSnapshot, actor);
@@ -77654,8 +78493,8 @@ function conditionSubject(condition = {}, actor = {}, target = {}, context = {})
       const publicUnitRole = preview.isSummonUnit(unit) ? 'SUMMON' : 'PRIMARY';
       const armour = allied ? null : armourSeenBy(worldSnapshot, actor, unit);
       const range = allied ? [level, level] : prior.strengthRange || [Math.max(1, level - strengthHalfWidth), level + strengthHalfWidth];
-      return [id, {
-        ...prior,
+      const row = {
+        ...(lite ? r2PriorRow(prior) : prior), // 【newai-r2p10】不触发旧信念里还没算的 visibleStates
         id,
         side: entry.side,
         allied,
@@ -77664,13 +78503,16 @@ function conditionSubject(condition = {}, actor = {}, target = {}, context = {})
         publicUnitRole,
         strengthRange: armour?.floor > range[0] ? [armour.floor, Math.max(armour.floor, range[1])] : range,
         visibleSystem: String(unit?.系别 || unit?.type || unit?.第1武魂?.系别 || unit?.属性?.系别 || prior.visibleSystem || '').trim(),
-        visibleStates: visibleStates(unit, armour?.hidden, worldSnapshot),
+        visibleStates: lite && allied ? null : visibleStates(unit, armour?.hidden, worldSnapshot),
         resources: allied ? {
           soul: ratio(unit, 'sp'),
           spirit: ratio(unit, 'men'),
           stamina: ratio(unit, 'vit'),
         } : prior.resources,
-      }];
+      };
+      // 【newai-r2p07】PF9 ②：本方单位按真实状态投影，信念里这份多半没人读；新链路准备段开口子时等有人读再算
+      if (lite && allied) { let seen; Object.defineProperty(row, 'visibleStates', { enumerable: true, configurable: true, get() { return seen ||= visibleStates(unit, armour?.hidden, worldSnapshot); } }); }
+      return [id, row];
     }));
     const confidence = clamp(existing?.confidence ?? experience, 0, 1);
     const mechanics = existing?.mechanics && typeof existing.mechanics === 'object' ? existing.mechanics : {};
@@ -77680,7 +78522,7 @@ function conditionSubject(condition = {}, actor = {}, target = {}, context = {})
       : {};
     const targetInterferenceRate =
       visibleTargetInterferenceRate(actor);
-    const visibleRevision = Object.values(units).map(unit => [
+    const visibleRevision = () => Object.values(units).map(unit => [
       unit.id,
       unit.side,
       unit.allied,
@@ -77694,11 +78536,11 @@ function conditionSubject(condition = {}, actor = {}, target = {}, context = {})
     ]);
     return {
       ...existing,
-      revision: preview.stableHash([
+      revision: lite ? 'lite:' + (r2LiteBeliefCount += 1) : preview.stableHash([ // 【newai-r2p07】只当缓存键用；新链路每次准备一份，不重复即可
         String(existing?.revision || ''),
         actorId,
         confidence,
-        visibleRevision,
+        visibleRevision(),
       ]),
       confidence,
       units,
@@ -77801,7 +78643,15 @@ function conditionSubject(condition = {}, actor = {}, target = {}, context = {})
     [99, {强攻系: [2.195, 1.997, 0.902, 6.73, 1.002, 1.712, 1.712], 敏攻系: [1.004, 1.344, 1.596, 6.73, 1.002, 1.712, 1.712], 防御系: [1.972, 2.759, 0.657, 6.73, 1.002, 1.712, 1.712], 控制系: [1.441, 1.784, 0.981, 7.764, 1.002, 1.712, 1.712], 元素系: [1.495, 1.344, 0.902, 9.258, 1.002, 1.712, 1.712], 精神系: [1.121, 1.344, 0.822, 10.234, 1.002, 1.712, 1.712], 辅助系: [1.004, 1.344, 0.657, 7.764, 1.002, 1.712, 1.712], 治疗系: [1.004, 1.344, 0.657, 7.764, 1.002, 1.712, 1.712], 召唤系: [1.121, 1.344, 0.822, 8.516, 1.002, 1.712, 1.712], 食物系: [1.004, 1.344, 0.657, 7.764, 1.002, 1.712, 1.712]}],
     [105, {强攻系: [2.297, 2.09, 0.959, 6.845, 1.025, 1.76, 1.76], 敏攻系: [1.103, 1.438, 1.659, 6.845, 1.025, 1.76, 1.76], 防御系: [2.075, 2.85, 0.711, 6.845, 1.025, 1.76, 1.76], 控制系: [1.542, 1.877, 1.039, 7.904, 1.025, 1.76, 1.76], 元素系: [1.597, 1.438, 0.959, 9.45, 1.025, 1.76, 1.76], 精神系: [1.221, 1.438, 0.877, 10.461, 1.025, 1.76, 1.76], 辅助系: [1.103, 1.438, 0.711, 7.904, 1.025, 1.76, 1.76], 治疗系: [1.103, 1.438, 0.711, 7.904, 1.025, 1.76, 1.76], 召唤系: [1.221, 1.438, 0.877, 8.682, 1.025, 1.76, 1.76], 食物系: [1.103, 1.438, 0.711, 7.904, 1.025, 1.76, 1.76]}],
   ]);
+  const r2TypicalMemo = new Map(); // 【r2c】
   function typicalSystemStat(level = 1, system = '') {
+    if (root.__LWCS_R2_FAST__ !== true) return typicalSystemStatRaw(level, system);
+    const key = level + '\u0000' + system;
+    let hit = r2TypicalMemo.get(key);
+    if (hit === undefined) { hit = typicalSystemStatRaw(level, system); if (r2TypicalMemo.size > 50000) r2TypicalMemo.clear(); r2TypicalMemo.set(key, hit && Object.freeze(hit)); }
+    return hit;
+  }
+  function typicalSystemStatRaw(level = 1, system = '') {
     const rows = TYPICAL_SYSTEM_STAT_BY_LEVEL, index = rows.findIndex(([at]) => at >= level);
     const pick = row => row[system] || null;
     const at = index < 0 ? rows.length - 1 : index;
@@ -77825,21 +78675,22 @@ function conditionSubject(condition = {}, actor = {}, target = {}, context = {})
   // 公式变了就重跑；看不出系别用「全部」，召唤物按普攻）；己方单位按自己的魂技同口径计（knownRoutineAttackRatio），
   // 两边在同一尺度上。9 级以下没有魂环。
   // 12-01 重跑（Z75：按放出来的效果，含魂技消耗成长；tools/battle-analytics/typical-attack-calibration.mjs，每格 72 个，LWCS_SPIRIT_TENDENCY=0，结果 lwcs-runs/calib-165）。
+  // 12-27 重跑（减法公式，同一工具口径，每格 72 个）：倍数是对着自己量的，普攻在新公式里跟威力成正比，50 × 倍数就是那一下。
   const TYPICAL_ATTACK_RATIO_BY_LEVEL = Object.freeze([
     [9, {全部: 1}],
-    [10, {全部: 1.12, 强攻系: 1, 敏攻系: 1, 防御系: 1, 控制系: 1, 元素系: 2.21, 精神系: 1, 辅助系: 1, 治疗系: 1, 召唤系: 1, 食物系: 1}],
-    [20, {全部: 1.51, 强攻系: 1.55, 敏攻系: 2.84, 防御系: 1, 控制系: 1, 元素系: 3.02, 精神系: 1.48, 辅助系: 1, 治疗系: 1, 召唤系: 1.17, 食物系: 1}],
-    [30, {全部: 2.18, 强攻系: 2.13, 敏攻系: 3.93, 防御系: 1.32, 控制系: 1.6, 元素系: 3.16, 精神系: 2.03, 辅助系: 1.91, 治疗系: 2.12, 召唤系: 1.75, 食物系: 1.81}],
-    [40, {全部: 2.3, 强攻系: 2.28, 敏攻系: 4.5, 防御系: 1.48, 控制系: 1.69, 元素系: 3.48, 精神系: 2.03, 辅助系: 1.92, 治疗系: 2.28, 召唤系: 1.73, 食物系: 1.64}],
-    [50, {全部: 2.7, 强攻系: 2.83, 敏攻系: 5.8, 防御系: 1.78, 控制系: 1.6, 元素系: 4.39, 精神系: 2.41, 辅助系: 1.99, 治疗系: 2.48, 召唤系: 1.87, 食物系: 1.87}],
-    [60, {全部: 2.79, 强攻系: 2.96, 敏攻系: 6.4, 防御系: 2, 控制系: 2.03, 元素系: 4.89, 精神系: 2.75, 辅助系: 1.59, 治疗系: 2.51, 召唤系: 1.31, 食物系: 1.43}],
-    [70, {全部: 3.2, 强攻系: 3.14, 敏攻系: 6.77, 防御系: 2.08, 控制系: 2.27, 元素系: 5.27, 精神系: 3.87, 辅助系: 1.81, 治疗系: 3.28, 召唤系: 2.05, 食物系: 1.47}],
-    [80, {全部: 3.23, 强攻系: 3.32, 敏攻系: 6.86, 防御系: 2.41, 控制系: 2.12, 元素系: 5.5, 精神系: 3.79, 辅助系: 1.69, 治疗系: 3.28, 召唤系: 1.79, 食物系: 1.5}],
-    [90, {全部: 3.29, 强攻系: 3.71, 敏攻系: 7.43, 防御系: 2.65, 控制系: 2.04, 元素系: 5.48, 精神系: 3.67, 辅助系: 1.76, 治疗系: 3.12, 召唤系: 1.43, 食物系: 1.58}],
-    [95, {全部: 3.56, 强攻系: 4.19, 敏攻系: 8.16, 防御系: 2.62, 控制系: 2.84, 元素系: 6.36, 精神系: 3.58, 辅助系: 1.8, 治疗系: 3.14, 召唤系: 1.58, 食物系: 1.35}],
-    [98, {全部: 4.14, 强攻系: 5.2, 敏攻系: 9.41, 防御系: 3.14, 控制系: 2.19, 元素系: 7.71, 精神系: 5.3, 辅助系: 1.6, 治疗系: 3.91, 召唤系: 1.66, 食物系: 1.3}],
-    [100, {全部: 4.19, 强攻系: 4.71, 敏攻系: 8.29, 防御系: 3.25, 控制系: 2.72, 元素系: 6.33, 精神系: 5.33, 辅助系: 2.14, 治疗系: 5.45, 召唤系: 1.95, 食物系: 1.69}],
-    [110, {全部: 4.21, 强攻系: 5.15, 敏攻系: 8.84, 防御系: 2.8, 控制系: 3.1, 元素系: 7.2, 精神系: 5.26, 辅助系: 1.38, 治疗系: 5.11, 召唤系: 1.95, 食物系: 1.34}],
+    [10, {全部: 1.59, 强攻系: 1, 敏攻系: 1, 防御系: 1, 控制系: 1, 元素系: 6.86, 精神系: 1, 辅助系: 1, 治疗系: 1, 召唤系: 1, 食物系: 1}],
+    [20, {全部: 2.81, 强攻系: 5.73, 敏攻系: 5.33, 防御系: 1, 控制系: 1, 元素系: 7, 精神系: 3.39, 辅助系: 1, 治疗系: 1, 召唤系: 1.67, 食物系: 1}],
+    [30, {全部: 5.62, 强攻系: 7.4, 敏攻系: 6.35, 防御系: 3.95, 控制系: 7.36, 元素系: 5.8, 精神系: 5.85, 辅助系: 5.01, 治疗系: 5.42, 召唤系: 4.63, 食物系: 4.4}],
+    [40, {全部: 4.94, 强攻系: 5.96, 敏攻系: 6.28, 防御系: 4.18, 控制系: 7.7, 元素系: 4.96, 精神系: 4.83, 辅助系: 3.73, 治疗系: 4.73, 召唤系: 3.56, 食物系: 3.51}],
+    [50, {全部: 4.77, 强攻系: 7.16, 敏攻系: 7.14, 防御系: 3.75, 控制系: 5.51, 元素系: 5.47, 精神系: 5.14, 辅助系: 3.27, 治疗系: 3.9, 召唤系: 3.15, 食物系: 3.22}],
+    [60, {全部: 4.39, 强攻系: 7, 敏攻系: 8.11, 防御系: 3.44, 控制系: 6.44, 元素系: 5.48, 精神系: 4.59, 辅助系: 2.14, 治疗系: 3.31, 召唤系: 1.63, 食物系: 1.71}],
+    [70, {全部: 4.45, 强攻系: 6.19, 敏攻系: 7.47, 防御系: 3.69, 控制系: 6.06, 元素系: 5.39, 精神系: 5.08, 辅助系: 2.05, 治疗系: 4.29, 召唤系: 2.67, 食物系: 1.63}],
+    [80, {全部: 3.7, 强攻系: 4.68, 敏攻系: 5.89, 防御系: 2.79, 控制系: 5.59, 元素系: 4.64, 精神系: 4.74, 辅助系: 1.87, 治疗系: 3.14, 召唤系: 2.03, 食物系: 1.61}],
+    [90, {全部: 3.26, 强攻系: 4.31, 敏攻系: 5.95, 防御系: 2.71, 控制系: 4.63, 元素系: 3.78, 精神系: 3.62, 辅助系: 1.73, 治疗系: 3.02, 召唤系: 1.37, 食物系: 1.52}],
+    [95, {全部: 3.57, 强攻系: 4.5, 敏攻系: 6.22, 防御系: 3.59, 控制系: 5.28, 元素系: 4.18, 精神系: 4.57, 辅助系: 1.74, 治疗系: 2.72, 召唤系: 1.6, 食物系: 1.34}],
+    [98, {全部: 4.36, 强攻系: 5.35, 敏攻系: 6.54, 防御系: 4.68, 控制系: 5.47, 元素系: 5.6, 精神系: 8.15, 辅助系: 1.66, 治疗系: 3.22, 召唤系: 1.6, 食物系: 1.31}],
+    [100, {全部: 4.45, 强攻系: 5.17, 敏攻系: 6.25, 防御系: 4.27, 控制系: 5.84, 元素系: 6.02, 精神系: 7.72, 辅助系: 1.82, 治疗系: 4.23, 召唤系: 1.74, 食物系: 1.4}],
+    [110, {全部: 4.33, 强攻系: 4.84, 敏攻系: 6.22, 防御系: 4.48, 控制系: 5.53, 元素系: 5.61, 精神系: 7.39, 辅助系: 1.42, 治疗系: 4.39, 召唤系: 2.11, 食物系: 1.3}],
   ]);
   const TYPICAL_ATTACK_SYSTEMS = Object.freeze(['强攻', '敏攻', '防御', '控制', '元素', '精神', '辅助', '治疗', '召唤', '食物']);
 
@@ -77877,16 +78728,15 @@ function conditionSubject(condition = {}, actor = {}, target = {}, context = {})
   }
 
   // The routine attack as an attack of the basic attack's shape whose expected damage is routine_attack_ratio times the
-  // basic attack's: calculateDamageFormula scales by power / 100 up to 100 and by (power / 100)^0.25 beyond, and the
-  // basic attack's 50 is 0.5. Without a ratio (units outside a decision world) it is the basic attack.
+  // basic attack's: a basic attack's damage goes with its power (BattlePreview damagePowerShape), 50 being one basic
+  // attack. Without a ratio (units outside a decision world) it is the basic attack.
   const routineAttackEffects = new Map();
   function routineAttackEffect(source = {}) {
     const ratio = Math.round(Number(source?.routine_attack_ratio) * 100) / 100;
     if (!(ratio > 1)) return ROUTINE_BASIC_ATTACK;
     let effect = routineAttackEffects.get(ratio);
     if (!effect) {
-      const powerRatio = 0.5 * ratio;
-      routineAttackEffects.set(ratio, effect = Object.freeze({ ...ROUTINE_BASIC_ATTACK, 威力倍率: powerRatio <= 1 ? 100 * powerRatio : 100 * powerRatio ** 4 }));
+      routineAttackEffects.set(ratio, effect = Object.freeze({ ...ROUTINE_BASIC_ATTACK, 威力倍率: 50 * ratio }));
     }
     return effect;
   }
@@ -78234,7 +79084,7 @@ function conditionSubject(condition = {}, actor = {}, target = {}, context = {})
 
   // 看见的消耗：一个单位这一战放过的魂技（事件账本 action_start / RELEASE_SKILL，看得见）的启动消耗，按它的上限折成份额累加
   // { 魂力, 精神力 }；没有账本时 null。
-  const observedSpendCache = new WeakMap();
+  const observedSpendCache = new WeakMap(), observedReleaseLog = new WeakMap(); // 【r2b】
   function observedSpentShares(world = {}, unit = {}) {
     const ledger = Array.isArray(world?.__battleEventLedger) ? world.__battleEventLedger : null;
     if (!ledger) return null;
@@ -78242,19 +79092,68 @@ function conditionSubject(condition = {}, actor = {}, target = {}, context = {})
     if (!cached || cached.length !== ledger.length) { cached = { length: ledger.length, byActor: new Map() }; observedSpendCache.set(ledger, cached); }
     const id = String(preview.unitId(unit) || '').trim();
     if (cached.byActor.has(id)) return cached.byActor.get(id);
-    const skills = new Map(preparedSkillProfiles(unit).map(profile => [String(profile.skill?.魂技名 || profile.skill?.name || '').trim(), profile.skill]));
+    const r2Fast = root.__LWCS_R2_FAST__ === true; // 【r2d】技能表按需建；FAST 时用轻量版
+    let r2SkillMap = null;
+    const skillsOf = () => r2SkillMap || (r2SkillMap = r2Fast ? r2SkillsByName(unit) : new Map(preparedSkillProfiles(unit).map(profile => [String(profile.skill?.魂技名 || profile.skill?.name || '').trim(), profile.skill])));
+    if (!r2Fast) skillsOf();
     const spent = { 魂力: 0, 精神力: 0 };
-    for (const event of ledger) {
-      if (event?.eventKind !== 'action_start' || String(event.actionType || '').toUpperCase() !== 'RELEASE_SKILL' || String(event.actorId || '').trim() !== id) continue;
-      const skill = skills.get(String(event.actionName || '').trim());
+    // 【r2b】增量：谁依次放了哪些招（与原来逐事件同序）。
+    let releaseLog = observedReleaseLog.get(ledger);
+    if (!releaseLog || releaseLog.scanned > ledger.length) { releaseLog = { scanned: 0, byActor: new Map() }; observedReleaseLog.set(ledger, releaseLog); }
+    for (; releaseLog.scanned < ledger.length; releaseLog.scanned += 1) {
+      const event = ledger[releaseLog.scanned];
+      if (event?.eventKind !== 'action_start' || String(event.actionType || '').toUpperCase() !== 'RELEASE_SKILL') continue;
+      const who = String(event.actorId || '').trim(); if (!releaseLog.byActor.has(who)) releaseLog.byActor.set(who, []);
+      releaseLog.byActor.get(who).push(String(event.actionName || '').trim());
+    }
+    const r2Shares = root.__LWCS_R2_FAST__ === true ? new Map() : null; // 【r2c】同名招的份额只算一次
+    for (const actionName of (releaseLog.byActor.get(id) || [])) {
+      const known = r2Shares?.get(actionName);
+      if (known) { for (const [resource, share] of known) spent[resource] += share; continue; }
+      const skill = skillsOf().get(actionName);
       const start = skill ? preview.readSkillCostStages?.(skill, { costActor: unit })?.启动 || {} : {};
+      const shares = r2Shares ? [] : null;
       for (const resource of Object.keys(spent)) {
         const maximum = preview.readResourceMax(unit, resource);
-        if (maximum > 0 && start[resource] !== undefined) spent[resource] += Math.max(0, Number(preview.resolveSkillResourceCost(unit, resource, start[resource])) || 0) / maximum;
+        if (maximum > 0 && start[resource] !== undefined) { const share = Math.max(0, Number(preview.resolveSkillResourceCost(unit, resource, start[resource])) || 0) / maximum; spent[resource] += share; shares?.push([resource, share]); }
+      }
+      if (r2Shares) r2Shares.set(actionName, shares);
+    }
+    if (root.__LWCS_R2_SPENT_CHECK__ === true) { // 【r2b】逐位校验：用原来从头扫的办法再算一遍
+      const old = { 魂力: 0, 精神力: 0 };
+      for (const event of ledger) {
+        if (event?.eventKind !== 'action_start' || String(event.actionType || '').toUpperCase() !== 'RELEASE_SKILL' || String(event.actorId || '').trim() !== id) continue;
+        const skill = skillsOf().get(String(event.actionName || '').trim()), start = skill ? preview.readSkillCostStages?.(skill, { costActor: unit })?.启动 || {} : {};
+        for (const resource of Object.keys(old)) { const maximum = preview.readResourceMax(unit, resource); if (maximum > 0 && start[resource] !== undefined) old[resource] += Math.max(0, Number(preview.resolveSkillResourceCost(unit, resource, start[resource])) || 0) / maximum; }
+      }
+      root.__LWCS_R2_SPENT_STAT__ = root.__LWCS_R2_SPENT_STAT__ || { n: 0, bad: 0 }; root.__LWCS_R2_SPENT_STAT__.n += 1;
+      if (old.魂力 !== spent.魂力 || old.精神力 !== spent.精神力) root.__LWCS_R2_SPENT_STAT__.bad += 1;
+      if (r2Fast && r2SkillMap) { // 【r2d】轻量技能表与原函数的逐项相同
+        const st = root.__LWCS_R2_SPENT_STAT__, a = [...r2SkillMap], b = [...new Map(preparedSkillProfiles(unit).map(profile => [String(profile.skill?.魂技名 || profile.skill?.name || '').trim(), profile.skill]))];
+        st.mapN = (st.mapN || 0) + 1;
+        if (a.length !== b.length || !a.every(([name, skill], i) => name === b[i][0] && r2SameValue(skill, b[i][1]))) st.mapBad = (st.mapBad || 0) + 1;
       }
     }
     cached.byActor.set(id, spent);
     return spent;
+  }
+  // 【r2d】「招名 → 技能」：与 preparedSkillProfiles 的技能取法逐行相同，不解析消耗阶段、不算融合元数据。
+  function r2SkillsByName(unit = {}) {
+    if (preview.overlayOriginUnit(unit)) return new Map(preparedSkillProfiles(unit).map(profile => [String(profile.skill?.魂技名 || profile.skill?.name || '').trim(), profile.skill]));
+    const equipmentEffects = equipmentPassivePreviewEffects(unit), hasSettlementModifiers = hasActiveSettlementModifier(unit), map = new Map();
+    for (const sourceSkill of collectSkills(unit)) {
+      const hasEquipmentRequirement = sourceSkill?.装备要求 !== undefined ||
+        (sourceSkill?._效果数组 || []).some(effect => effect?.装备要求 !== undefined);
+      const skill = !equipmentEffects.length && !hasSettlementModifiers && !hasEquipmentRequirement
+        ? sourceSkill
+        : preview.applySkillSettlementModifiers(
+            unit,
+            applyEquipmentPassivesToSkill(unit, sourceSkill),
+          ).skill;
+      if (nonExecutableBattlePrototype(skill)) continue;
+      map.set(String(skill?.魂技名 || skill?.name || '').trim(), skill);
+    }
+    return map;
   }
   // 投影分层（性能重构 1A-F F3 / F4）：projection.levelOf(单位 id, 真实单位) 说这个单位在看到的局面里画到哪一层——'FULL' 现行完整投影（缺省；
   // 不给 projection 就全走这层，和 F3 前逐位一样）｜'ALERT' 告警简略层（F4：同一处观察权限 seesAsIs，只画身份、存活、生命 / 体力比例、看得见
@@ -78300,6 +79199,8 @@ function conditionSubject(condition = {}, actor = {}, target = {}, context = {})
       windows: preview.isSummonUnit(unit) ? Math.max(0, Number(unit?.剩余窗口 ?? 0) || 0) : null,
     };
   }
+  // 架势是看得见的，付没付魂力（soul）看不见：给别人看的那份去掉，自己的照留（BattlePreview stanceSoulReady 没读到就按看到的余额估）
+  const stanceSeenBy = (viewerId, unit, stance) => { const seen = cloneValue(stance); if (String(preview.unitId(unit)) !== String(viewerId)) delete seen.soul; return seen; };
   function buildDecisionWorldOutcomes(worldSnapshot = {}, actorId = '', beliefState = {}, alreadyPublic = false, projection = null) {
     const sourceActor = findUnitInWorld(worldSnapshot, actorId);
     if (!sourceActor) throw new Error('battle_decision_projection_actor_missing');
@@ -78394,7 +79295,7 @@ function conditionSubject(condition = {}, actor = {}, target = {}, context = {})
         ...(source.engaged ? { engaged: { ...source.engaged } } : {}),
         ...(source.activeDefenseStance?.bait === true && !seenThroughBy(worldSnapshot, actorId, source.activeDefenseStance.seenBy, source.activeDefenseStance.seenRound)
           ? { attackOpening: { strength: Number(preview.BAIT_OPENING) || 1 } }
-          : source.activeDefenseStance ? { activeDefenseStance: cloneValue(source.activeDefenseStance) } : {}),
+          : source.activeDefenseStance ? { activeDefenseStance: stanceSeenBy(actorId, sourceUnit, source.activeDefenseStance) } : {}),
         ...(Number(source.passiveStreak) > 0 ? { passiveStreak: Number(source.passiveStreak) } : {}),
         ...(source.lowResourceStaminaCut ? { lowResourceStaminaCut: { ...source.lowResourceStaminaCut } } : {}),
       };
@@ -78402,12 +79303,12 @@ function conditionSubject(condition = {}, actor = {}, target = {}, context = {})
     };
     const projectUnit = (sourceUnit, publicSide = '', lite = false) => {
       if (seesAsIs(sourceUnit)) {
-        const unit = preview.inheritProjectedStateSourceWindows(cloneValue(sourceUnit), sourceUnit, worldSnapshot);
+        const unit = preview.inheritProjectedStateSourceWindows(root.__LWCS_R2_FAST__ === true ? r2ProjectionClone(sourceUnit, worldSnapshot) : cloneValue(sourceUnit), sourceUnit, worldSnapshot); // 【r2c】
         // 佯装蓄力 of an enemy known well: still a feint it may or may not have seen through (BattlePreview feintShown).
         if (sideOf(worldSnapshot, sourceUnit) !== actorSide && preview.isFeint(unit.蓄力技能)) {
           unit.蓄力技能 = seenThroughBy(worldSnapshot, actorId, unit.蓄力技能.__佯装.看破, unit.蓄力技能.__佯装.看破回合) ? null : preview.feintShown(unit.蓄力技能);
         }
-        if (sideOf(worldSnapshot, sourceUnit) === actorSide && !Number.isFinite(Number(unit?.routine_attack_ratio))) unit.routine_attack_ratio = knownRoutineAttackRatio(unit);
+        if (root.__LWCS_R2_SKIP_ROUTINE__ !== true && sideOf(worldSnapshot, sourceUnit) === actorSide && !Number.isFinite(Number(unit?.routine_attack_ratio))) unit.routine_attack_ratio = knownRoutineAttackRatio(unit); // 【r2b】
         // 队友开武魂（T24 11-18）: a teammate with its 武魂 unreleased and not hidden releases it at its first action (开武魂 takes
         // no action of its turn: BattleRuntime 开武魂 is followed by the turn's own action), so the decision pictures it released as
         // it pictures an enemy (spiritOpensOnAnswer). Read unreleased, a teammate fought at half panel with no 武魂 skills all the
@@ -78446,7 +79347,10 @@ function conditionSubject(condition = {}, actor = {}, target = {}, context = {})
       // outreaches it (strengthClarity, beliefSenses).
       const fullClarity = root.__LWCS_TUNE__?.MEASURE_FULL_CLARITY === true;   // 测量专用（11-25 推演对账：拆开信息模型与规则的误差），不是玩法开关
       const familiar = sideFamiliarExchanges(worldSnapshot, sourceActor, sourceUnit);
-      const seen = Number(exchanges.get(id) || 0) + familiar, clarity = fullClarity ? 1 : seen / (seen + BELIEF_EXCHANGE_PRIOR);
+      // 【newai-r2p03】12-19 补 64 清单 P6：研究开关 __LWCS_R2_EVIDENCE__ 开时交手次数按台阶取（1 / 2 / 4 / 8 / 16 是重估点，台阶之间认识不动），
+      //   不再每交手一次就往真值挪一点；关时同 r2p02。
+      const r2EvidenceSeen = value => root.__LWCS_R2_EVIDENCE__ === true ? (value >= 16 ? 16 : value >= 8 ? 8 : value >= 4 ? 4 : value >= 2 ? 2 : value >= 1 ? 1 : 0) : value;
+      const seen = r2EvidenceSeen(Number(exchanges.get(id) || 0) + familiar), clarity = fullClarity ? 1 : seen / (seen + BELIEF_EXCHANGE_PRIOR);
       const senses = sideSenses(worldSnapshot, sourceActor, sourceUnit);
       // 名人互知（sideRenowned，11-27）：实力看清取 1，系别直接知道（见下 systemBelief）。
       const renowned = sideRenowned(worldSnapshot, sourceActor, sourceUnit);
@@ -78493,7 +79397,9 @@ function conditionSubject(condition = {}, actor = {}, target = {}, context = {})
       // 看见的消耗（用户 11-22「就这样改吧」）：魂力、精神力从满额起算，扣掉看见它放过的魂技的启动消耗（observedSpentShares），加上回合末
       // 的自然回复；原先取「自己的占比」，满资源的一方便以为对面也满——35 级控制对元素系，元素系前 5 回合连放魂技只剩 18%，控制系仍当它满、
       // 不敢上前，对峙 75 回合（cp7|35|控制系|元素系|1|ENEMY 102 回合）。体力照旧（交手的体力消耗看不全）。
-      const observed = observedSpentShares(worldSnapshot, sourceUnit), natural = preview.naturalRecoveryRatios?.(sourceUnit) || {};
+      // 【newai-r2p04】12-19 补 74 清单 P2：研究侧观察记录给了「看得出的消耗」就用它（按账本游标增量、按程度分级），否则照旧逐招精确累计。
+      const r2SeenSpent = typeof root.__LWCS_R2_SEEN_SPENT__ === 'function' ? root.__LWCS_R2_SEEN_SPENT__(String(id), sourceUnit) : undefined;
+      const observed = r2SeenSpent !== undefined ? r2SeenSpent : observedSpentShares(worldSnapshot, sourceUnit), natural = preview.naturalRecoveryRatios?.(sourceUnit) || {};
       const elapsed = Math.max(0, Number(worldSnapshot?.回合 || 1) - 1);
       const seenShare = { sp: observed ? clamp(1 - observed.魂力 + (Number(natural.魂力) || 0) * elapsed, 0, 1) : null,
         men: observed ? clamp(1 - observed.精神力 + (Number(natural.精神力) || 0) * elapsed, 0, 1) : null };
@@ -78523,6 +79429,7 @@ function conditionSubject(condition = {}, actor = {}, target = {}, context = {})
       const poolOf = (resource, share) => preview.readResourceMax(picturedPools, resource) * clamp(share, 0, 1);
       // 生命同样按有效上限摆（看得见的装备被压住时，按扣之前的上限摆会把血读高）。
       const hp = preview.readHpMax(picturedPools) * clamp(beliefUnit.hpRatio ?? 1, 0, 1);
+      let r2Routine; const r2KnownRoutine = () => root.__LWCS_R2_FAST__ === true ? (r2Routine === undefined ? (r2Routine = knownRoutineAttackRatio(routineSource)) : r2Routine) : knownRoutineAttackRatio(routineSource); // 【r2c】
       const projected = {
         id,
         name: preview.unitName(sourceUnit),
@@ -78619,7 +79526,7 @@ function conditionSubject(condition = {}, actor = {}, target = {}, context = {})
           // 卖破绽（T32）: one that has not seen through it sees no stance, only the opening shown (BattlePreview BAIT_OPENING).
           ...(sourceUnit.__battleRuntime.activeDefenseStance?.bait === true && !seenThroughBy(worldSnapshot, actorId, sourceUnit.__battleRuntime.activeDefenseStance.seenBy, sourceUnit.__battleRuntime.activeDefenseStance.seenRound)
             ? { attackOpening: { strength: Number(preview.BAIT_OPENING) || 1 } }
-            : sourceUnit.__battleRuntime.activeDefenseStance ? { activeDefenseStance: cloneValue(sourceUnit.__battleRuntime.activeDefenseStance) } : {}),
+            : sourceUnit.__battleRuntime.activeDefenseStance ? { activeDefenseStance: stanceSeenBy(actorId, sourceUnit, sourceUnit.__battleRuntime.activeDefenseStance) } : {}),
           ...(sourceUnit.__battleRuntime.lastReleasedSkill ? { lastReleasedSkill: cloneValue(sourceUnit.__battleRuntime.lastReleasedSkill) } : {}),
           ...(Number(sourceUnit.__battleRuntime.passiveStreak) > 0 ? { passiveStreak: Number(sourceUnit.__battleRuntime.passiveStreak) } : {}),
           ...(sourceUnit.__battleRuntime.lowResourceStaminaCut ? { lowResourceStaminaCut: { ...sourceUnit.__battleRuntime.lowResourceStaminaCut } } : {}) } } : {})),
@@ -78630,11 +79537,11 @@ function conditionSubject(condition = {}, actor = {}, target = {}, context = {})
         // skill — the routine attack is drawn toward the basic attack by the same reveal share, fading with the exchanges.
         ...(lite ? {} : {
         routine_attack_ratio: publicUnitRole === 'SUMMON' ? 1 : 1 + (Math.max(1, clarity > 0
-          ? toward(typicalAttack, knownRoutineAttackRatio(routineSource))
+          ? toward(typicalAttack, r2KnownRoutine())
           : typicalAttack) - 1) * (1 - BELIEF_PROBE_SHARE * (1 - clarity) ** 2),
         // 不打试探折扣的常规攻击：R20 推演的格子用它（r20FullStrength）——试探只是开头几次交手的样子。
         __routine_full_ratio: publicUnitRole === 'SUMMON' ? 1 : Math.max(1, clarity > 0
-          ? toward(typicalAttack, knownRoutineAttackRatio(routineSource))
+          ? toward(typicalAttack, r2KnownRoutine())
           : typicalAttack),
         }),
         // S84 (11-14 推演—实际对账): an unseen 控制系 meets 16% of hits with a skill (38 of 242) — mostly a control thrown first —
@@ -78812,7 +79719,7 @@ function conditionSubject(condition = {}, actor = {}, target = {}, context = {})
         if (source.naturalOpportunity && typeof source.naturalOpportunity === 'object') runtime.naturalOpportunity = { round: source.naturalOpportunity.round, status: source.naturalOpportunity.status };
         if (source.activeDefenseStance?.bait === true && !seenThroughBy(worldSnapshot, actorId, source.activeDefenseStance.seenBy, source.activeDefenseStance.seenRound)) {
           runtime.attackOpening = { strength: Number(preview.BAIT_OPENING) || 1 };
-        } else if (source.activeDefenseStance) runtime.activeDefenseStance = cloneValue(source.activeDefenseStance);
+        } else if (source.activeDefenseStance) runtime.activeDefenseStance = stanceSeenBy(actorId, sourceUnit, source.activeDefenseStance);
         for (const stance of ['attackOpening', 'guardBroken']) if (source[stance] && typeof source[stance] === 'object') runtime[stance] = { ...source[stance] };
         if (source.blockOnly === true) runtime.blockOnly = true;
         if (publicUnitRole === 'SUMMON') {
@@ -81316,6 +82223,103 @@ function conditionSubject(condition = {}, actor = {}, target = {}, context = {})
     return Math.max(0, futureMaximumValue - currentValue) * scarcity * 0.35;
   }
 
+  // 背包里能用的多于 BAG_SHORTLIST 件时，列备选之前先按用处归类、每类挑一两件（用户 2026-12-29「道具可以有几百个，一旦做不好很可能拖累性能或决策质量」）。
+  // 先每种用处留最好的一件（不珍贵的伤害道具四件：打不打得中、收不收得掉要细估才分得出），剩下的位置给不算伤害、几种用处加起来最值的（一件带好几样的不会漏）。补东西的另留「刚好补得满的最小那件」，此刻不缺就不挑；伤害按打在对面一个人身上算，持续伤害按总共掉几成血算；其余按写的幅度 × 回合、同一用处加起来比。
+  // 能反复用的、用掉就没的、用掉就没又珍贵的（多半先收着）分开挑，珍贵的不占「剩下的位置」。返回要留的编号；件数不多返回 null（全列）。
+  const BAG_SHORTLIST = 48;
+  const shortlistWorth = new WeakMap(); // 效果数组 → 这件归哪几类、各值多少（同一个人、同一个对手；缺口每次现算）
+  const shortlistOrder = ['补生命', '毒单体', '控单体', '伤单体', '毒群体', '控群体', '伤群体', '护', '护群', '补魂力', '增攻', '补体力', '补精神力', '增防', '增敏', '授予', '解', '弱', '召唤', '撤离', '冥想'];
+  // 只用来排谁先看：一份大概顶几成血
+  const shortlistWeight = { 补生命: 1, 补魂力: 0.5, 补体力: 0.3, 补精神力: 0.3, 毒单体: 1, 毒群体: 1, 伤单体: 1, 伤群体: 1, 控单体: 0.25, 控群体: 0.25, 护: 0.5, 护群: 0.5, 增攻: 0.3, 增防: 0.3, 增敏: 0.3, 授予: 0.3, 召唤: 0.3, 弱: 0.15, 解: 0.1 };
+  const shortlistHardStates = /眩晕|沉睡|冻结|僵直|束缚|封技|沉默|麻痹|石化|定身|缴械|混乱|魅惑|催眠|幻境/;
+  const shortlistShare = (value, max) => { const n = Number.parseFloat(String(value ?? '')); return !Number.isFinite(n) ? 1 : /%/.test(String(value)) ? n / 100 : max > 0 ? n / max : n; };
+  function shortlistInventory(stocked, actor, worldSnapshot, entryIndex, withEquipment = true) {
+    const limit = Number(root.__LWCS_TUNE__?.BAG_SHORTLIST ?? BAG_SHORTLIST);
+    if (stocked.length <= limit) return null;
+    const groups = new Map(), gear = new Map(), seen = new Set(), total = [], level = Math.max(1, Number(actor?.属性?.等级 ?? actor?.level ?? actor?.等级 ?? 1) || 1);
+    const foe = aliveEntries(worldSnapshot).find(entry => entry.side !== sideOf(worldSnapshot, actor))?.unit || null, ailing = Object.keys(actor?.状态效果 || {}).length > 0;
+    const lacks = new Map(), lackOf = resource => { if (!lacks.has(resource)) lacks.set(resource, Math.max(0, 1 - (Number(preview.readResource(actor, resource)) || 0) / Math.max(1, Number(preview.readResourceMax(actor, resource)) || 1))); return lacks.get(resource); };
+    let usable = 0;
+    for (const entry of stocked) {
+      const item = entry.item;
+      if (isEquipment(item)) {
+        if (!withEquipment) continue;
+        const slot = String(item?.部位 || item?.类型 || item?.分类 || '').trim(), list = gear.get(slot) || [];
+        if (!gear.has(slot)) gear.set(slot, list);
+        usable += 1; list.push({ id: entry.id, score: equipmentEffects(item).reduce((sum, effect) => sum + shortlistShare(effect?.数值, 1000), 0) });
+        continue;
+      }
+      let effects = Array.isArray(item?._效果数组) && item._效果数组.length ? item._效果数组 : Array.isArray(item?.使用效果) ? item.使用效果 : [];
+      if (!effects.length || !preview.inventoryItemAvailable(item, worldSnapshot, actor) || effects.some(effect => !preview.battlePrototypes.includes(String(effect?.原型 || '').trim()))) continue;
+      usable += 1;
+      const raw = effects, foeKey = foe ? preview.unitId(foe) : '', known = shortlistWorth.get(raw);
+      let worth = known && known.level === level && known.foe === foeKey && known.quality === item.品质 ? known.worth : null, twin = worth ? known.twin : '';
+      if (!worth) twin = JSON.stringify([effects, item.品质 || '', item.物品分类 || item.分类 || '', item.制作者ID || '', item.魂导等级 || 0]);
+      if (seen.has(twin)) continue; // 写得一模一样的只留一件
+      seen.add(twin);
+      if (!worth) {
+      effects = preview.inventoryUseEffects(actor, { actionKind: 'USE_ITEM', skill: item, irreversibleAsset: { assetId: entry.id } }, worldSnapshot, effects, entryIndex.get(entry.id) || null);
+      worth = new Map();
+      const add = (use, score) => worth.set(use, { score: (worth.get(use)?.score || 0) + score });
+      let hit = null;
+      for (const effect of effects) {
+        const prototype = String(effect?.原型 || '').trim(), scope = String(effect?.目标 || '').trim(), wide = /群体|全场/.test(scope), rounds = Math.max(1, Math.min(3, Number(effect?.持续回合) || 1));
+        const itemLevel = Number(effect?.对应等级), minus = /^\s*-/.test(String(effect?.数值 ?? '')), own = !/^(单体|群体|全场)$/.test(scope), share = Math.abs(shortlistShare(effect?.数值, 1)) * (itemLevel > 0 ? Math.min(1, itemLevel / level) : 1);
+        if (prototype === '资源变化' && !minus) {
+          for (const resource of [].concat(effect?.资源 || [])) {
+            add('补' + String(resource).trim(), /%/.test(String(effect?.数值)) ? share : shortlistShare(effect?.数值, Math.max(1, Number(preview.readResourceMax(actor, resource)) || 1)));
+          }
+        } else if (prototype === '伤害结算') {
+          // 打得掉对面现有的血几成 × 打中的机会：收得掉的分高低看打不打得中
+          if (hit === null) {
+            hit = 0; let land = 1;
+            for (const blow of foe ? effects.filter(entry => entry?.原型 === '伤害结算') : []) { hit += preview.calculateBaseDamage(blow, actor, foe) / Math.max(1, preview.readHp(foe)); land = Math.min(land, preview.estimateHitProbability(actor, foe, blow)); }
+            hit = Math.min(1, hit) * land;
+          }
+          worth.set(wide ? '伤群体' : '伤单体', { score: hit });
+        } else if (prototype === '护盾变化') add(minus ? '弱' : wide ? '护群' : '护', share);
+        else if (prototype === '状态移除') { add('解', /任意/.test(String(effect?.状态 || '')) ? 2 : 1); }
+        else if (prototype === '规则防御') add(wide ? '护群' : '护', 1);
+        else if (prototype === '机制授予') add('授予', 1);
+        else if (prototype === '召唤生成') add('召唤', 1);
+        else if (prototype === '属性修正' || prototype === '判定修正' || prototype === '结算修正') {
+          for (const raw of [].concat(effect?.属性 || effect?.判定 || effect?.结算 || '')) {
+            const name = String(raw).trim(), gain = share * rounds;
+            if (name === '受到伤害') add(minus ? '护' : '弱', gain);
+            else if (minus || (!own && scope === '单体')) add('弱', gain);
+            else if (/^(体力|精神力)上限$/.test(name)) add('增上限', gain);
+            else add(/防御$|^防御/.test(name) && name !== '防御穿透' ? '增防' : /敏捷|闪避|反应/.test(name) ? '增敏' : '增攻', name === '魂力上限' ? gain * 0.5 : gain);
+          }
+        } else if (prototype === '状态施加') {
+          const dot = Number(preview.deriveStateCombatEffect(effect)?.dot_damage_ratio || 0);
+          if (dot > 0) add('毒' + (wide ? '群体' : '单体'), Math.min(1, dot * rounds));
+          else if (own) add(/^冥想/.test(String(effect?.状态 || '').trim()) ? '冥想' : '杂', rounds);
+          else if (shortlistHardStates.test(String(effect?.状态 || ''))) add('控' + (wide ? '群体' : '单体'), rounds * Math.min(1, effect?.数值 === undefined ? 1 : Math.max(0.5, share)));
+          else add('弱', rounds * share);
+        } else add(prototype === '群体撤离' ? '撤离' : '杂', rounds);
+      }
+      shortlistWorth.set(raw, { level, foe: foeKey, quality: item.品质, worth, twin });
+      }
+      const spent = item.制作者ID || !preview.itemConsumesOnUse(item) ? '' : /史诗|传说|神器/.test(String(item.品质 || '')) ? '·珍' : '·耗', live = [...worth].filter(([use]) => use === '解' ? ailing : !use.startsWith('补') || lackOf(use.slice(1)) >= 0.03).map(([use, row]) => [use, use.startsWith('补') ? { score: row.score, lack: lackOf(use.slice(1)) } : row]);
+      if (!live.length) continue;
+      const whole = live.reduce((sum, [use, row]) => sum + (/^伤/.test(use) ? 0 : shortlistWeight[use] || 0.05) * (row.lack > 0 ? Math.min(row.score, row.lack) : row.score), 0);
+      if (spent !== '·珍') total.push({ id: entry.id, score: whole });
+      for (const [use, row] of live) { const key = use + spent; if (!groups.has(key)) groups.set(key, []); groups.get(key).push({ id: entry.id, whole: whole + live.reduce((sum, [name, part]) => sum + (/^伤/.test(name) ? part.score : 0), 0), ...row }); }
+    }
+    if (usable <= limit) return null;
+    const rank = key => { const at = shortlistOrder.indexOf(key.split('·')[0]); return (at < 0 ? shortlistOrder.length : at) + (key.endsWith('·珍') ? 9 : key.endsWith('·耗') ? 0.5 : 0); };
+    const picks = [...groups].sort((left, right) => rank(left[0]) - rank(right[0])).map(([key, list]) => {
+      list.sort((left, right) => right.score - left.score || right.whole - left.whole); // 同一用处一样好的，挑还带别的用处的
+      const enough = /^补/.test(key) ? list.filter(row => row.score >= row.lack * 0.9).at(-1) : null;
+      return /^伤/.test(key) && !key.endsWith('·珍') ? list.slice(0, 4).map(row => row.id) : [list[0]?.id, enough?.id || (/^护/.test(key) || (/^(控|毒)/.test(key) && !key.endsWith('·珍')) ? list[1]?.id : ''), /^护/.test(key) ? list[2]?.id : ''];
+    });
+    const kept = new Set();
+    for (const turn of [0, 1, 2, 3]) for (const ids of picks) if (ids[turn] && kept.size < limit * 0.8) kept.add(ids[turn]);
+    for (const row of total.sort((left, right) => right.score - left.score)) { if (kept.size >= limit) break; kept.add(row.id); }
+    for (const list of gear.values()) list.sort((left, right) => right.score - left.score).slice(0, 2).forEach(row => kept.add(row.id));
+    return kept;
+  }
+
   function isEquipment(item = {}) {
     const modifiers = item?.装备属性 && typeof item.装备属性 === 'object'
       ? item.装备属性
@@ -81839,7 +82843,7 @@ function conditionSubject(condition = {}, actor = {}, target = {}, context = {})
       // that share is read on the whole move's weight instead.
       const clashed = answers ? clashKeep(unit, intercept) : 1;
       const weight = move ? Number(preview.incomingHitShare(attacker, move, unit, world)) || 0 : 0;
-      const keep = answers ? Math.min(preview.calculateDefenseDamageMultiplier(unit, attacker, false), 1 - preview.calculateDodgeProbability(unit, attacker, false),
+      const keep = answers ? Math.min(preview.calculateDefenseDamageMultiplier(unit, attacker, false), preview.grazeExpectation(preview.calculateDodgeProbability(unit, attacker, false)).taken,
         clashed < 1 && base > 0 ? clashed * weight / base : 1) : 1;
       return Math.min(left, base * keep);
     };
@@ -82201,7 +83205,8 @@ function conditionSubject(condition = {}, actor = {}, target = {}, context = {})
   // 应对时放魂技前摇打折（用户 11-20「按你推荐的来」；原作还原第二步：魂技前摇多为 20～31、普攻 10，面对普攻任何魂技都放不进应对）：
   // 应对与反击窗口里，魂技的前摇按 REACTION_CAST_SHARE 算（只在判断放不放得进窗口时打折，主动回合的节奏不变）。起始值，按原作战例校准。
   const REACTION_CAST_SHARE = Number(root.__LWCS_TUNE__?.REACTION_CAST_SHARE ?? 0.6);
-  const reactionCastTime = skill => Math.max(0, Number(skill?.前摇 ?? skill?.cast_time ?? 10)) * REACTION_CAST_SHARE;
+  // 12-27：要先蓄的招（前摇超过一次行动时间）应对、反击里当场放不出（BattlePreview answerCastTime 同一条）
+  const reactionCastTime = skill => { const full = Math.max(0, Number(skill?.前摇 ?? skill?.cast_time ?? 10)); return preview.answerCastTime(full, skill?.__chargeRelease === true || skill?.__hastyRelease === true, Math.max(full, Number(skill?.__writtenWindup) || 0)); };
   // 性能（11-21）：除了窗口长度，结果只看技能本身——按技能对象记下窗口够与不够两种结果，窗口每次现比；同一对象的前摇或效果换了就重算。
   const immediateReactionFacts = new WeakMap();
   function immediateReactionFactsOf(skill) {
@@ -82839,22 +83844,16 @@ function conditionSubject(condition = {}, actor = {}, target = {}, context = {})
     }
     // 打完就走（BattlePreview HIT_RUN_*，用户 11-24）：主动出手、近身打单个敌人的普攻与威力最高的一个近身魂技各多出一份「打完就走」
     // （declaration.hitAndRun）：出手后退回后排，不缠斗、不累积压制、对方难还手。估值自己在「留下压」和「打完走」之间选。
-    if (advanceActor && preview.declarationDamageClass && String(input?.actionOpportunity?.role || 'ACTIVE').trim().toUpperCase() === 'ACTIVE') {
+    if (advanceActor && preview.declarationDamageClass && ['ACTIVE', 'COUNTER'].includes(String(input?.actionOpportunity?.role || 'ACTIVE').trim().toUpperCase())) {
       const actorSideNow = sideOf(worldSnapshot, advanceActor);
       const runnable = candidates.filter(candidate => {
         const declaration = candidate?.declaration || {};
         if (declaration.hitAndRun || declaration.flank || declaration.feintStrike || !['BASIC_ATTACK', 'RELEASE_SKILL'].includes(String(declaration.actionKind || '').toUpperCase())) return false;
-        if (!Array.isArray(declaration.targetIds) || declaration.targetIds.length !== 1 || preview.declarationDamageClass(declaration) !== 'MELEE') return false;
-        const target = findUnitInWorld(worldSnapshot, declaration.targetIds[0]);
-        return !!target && sideOf(worldSnapshot, target) !== actorSideNow;
+        // 行为全系通用（用户 2026-12-26）：任何近身伤害招都能打完就走，打几个人、反击也行。
+        if (!Array.isArray(declaration.targetIds) || !declaration.targetIds.length || preview.declarationDamageClass(declaration) !== 'MELEE') return false;
+        return declaration.targetIds.every(id => { const target = findUnitInWorld(worldSnapshot, id); return !!target && sideOf(worldSnapshot, target) !== actorSideNow; });
       });
-      const power = declaration => preview.collectEffects(declaration?.skill || {}).filter(effect => effect?.原型 === '伤害结算')
-        .reduce((sum, effect) => sum + Math.max(0, Number(effect.威力倍率) || 0), 0);
-      const skillName = declaration => String(declaration?.skill?.name || declaration?.skill?.魂技名 || '');
-      const strongest = runnable.filter(candidate => candidate.declaration.actionKind === 'RELEASE_SKILL')
-        .sort((left, right) => power(right.declaration) - power(left.declaration))[0];
-      const picked = runnable.filter(candidate => candidate.declaration.actionKind === 'BASIC_ATTACK' ||
-        (strongest && skillName(candidate.declaration) === skillName(strongest.declaration)));
+      const picked = runnable;
       if (picked.length) candidates = [...candidates, ...picked.map(candidate => ({ ...candidate, candidateId: `${candidate.candidateId}:run`,
         declaration: { ...candidate.declaration, hitAndRun: true, actionId: `${candidate.declaration.actionId || candidate.candidateId}:run` } }))];
     }
@@ -82892,8 +83891,10 @@ function conditionSubject(condition = {}, actor = {}, target = {}, context = {})
         const key = String(declaration.targetIds[0]), held = best.get(key);
         if (!held || power(declaration) > power(held.candidate.declaration)) best.set(key, { candidate, target });
       }
+      const deferDetail = typeof input?.deferDetail === 'function' ? input.deferDetail : null;
       for (const { candidate, target } of best.values()) candidates.push({ ...candidate, candidateId: `${candidate.candidateId}:feint`,
-        declaration: { ...candidate.declaration, feintStrike: { seen: clamp(Number(deceptionEstimate(worldSnapshot, target, advanceActor, {})) || 0, 0, 1) },
+        declaration: { ...candidate.declaration, feintStrike: deferDetail ? deferDetail(`${candidate.candidateId}:feint`, 'seen', () => clamp(Number(deceptionEstimate(worldSnapshot, target, advanceActor, {})) || 0, 0, 1), {})
+            : { seen: clamp(Number(deceptionEstimate(worldSnapshot, target, advanceActor, {})) || 0, 0, 1) },
           actionId: `${candidate.declaration.actionId || candidate.candidateId}:feint` } });
     }
     // 迎面撞上（11-20 两档距离检查 B3：强攻系被突进时对轰、抢先 32%，贴身时 58%）：对方近身冲过来，迎向来招者的答招不用赶路——
@@ -82910,6 +83911,8 @@ function conditionSubject(condition = {}, actor = {}, target = {}, context = {})
       const declaration = advanced ? preview.withDeliveryWindup(worldSnapshot, advanceActor, advanced) : null;
       return declaration && declaration !== candidate.declaration && !Object.isFrozen(candidate) ? Object.assign(candidate, { declaration }) : declaration && declaration !== candidate.declaration ? { ...candidate, declaration } : candidate;
     });
+    // 控制后追击（BattleRuntime control_follow_up）白送的是一记普攻：防御、闪避、冥想、换装、物品都不许借这一下做（12-25 外审）。
+    if (Array.isArray(candidates) && input?.actionOpportunity?.basicAttackOnly === true) candidates = candidates.filter(candidate => ['BASIC_ATTACK', 'PASS_OPPORTUNITY'].includes(String(candidate?.declaration?.actionKind || '').toUpperCase()));
     if (Array.isArray(candidates) && input?.actionOpportunity?.enforceImmediateBudget === true) {
       const budget = Math.max(0, Number(input.actionOpportunity.immediateBudget ?? 0)), budgetActor = findUnitInWorld(worldSnapshot, input?.actorId);
       const fits = candidate => !['BASIC_ATTACK', 'USE_ITEM'].includes(candidate?.declaration?.actionKind) && !(Number(candidate?.declaration?.deliveryWindup) > 0) ||
@@ -83332,7 +84335,7 @@ function conditionSubject(condition = {}, actor = {}, target = {}, context = {})
     // quick enough to meet a move at once (feintSkill) — aimed at the first enemy standing.
     if (!forcedSkill && !reactionOnly && !counterOnly && !assistOnly && (!opportunityRole || opportunityRole === 'ACTIVE') && skillReleaseAllowed &&
       hostile.length > 0 && !actor?.蓄力技能 && !actor?.召唤键 && !preview.isSummonUnit(actor) && input.actionOpportunity?.continuationGrant !== true) {
-      const kept = feintSkill(actor);
+      const kept = root.__LWCS_R2_SKIP_FEINT__ === true ? null : feintSkill(actor);
       if (kept) candidates.push({ candidateId: `${actorId}:FEINT`, declaration: { actionId: `${actorId}:FEINT`, actorId, actionKind: 'FEINT',
         targetIds: [preview.unitId(hostile[0])], feintSkill: kept } });
     }
@@ -83545,6 +84548,18 @@ function conditionSubject(condition = {}, actor = {}, target = {}, context = {})
           fusionKey: fusion.fusionKey,
         });
         return;
+      }
+      if (fusion.required && input?.paymentWorld && input?.includeUnaffordableRoutes !== true) { // 【newai-r2p08】搭档的资源在看到的局面里是按档的，合法性按真实局面核
+        const payer = findUnitInWorld(input.paymentWorld, actorId);
+        const paid = payer ? preview.resolveFusionAction(input.paymentWorld, payer, skill, { resourceCosts: costs, requirePendingOpportunity: true, ignoreResourceAvailability: false }) : null;
+        if (paid?.required && !paid.valid) {
+          recordRejected({
+            actionKind: 'RELEASE_SKILL', sourceActionId: `${actorId}:skill:${sourceSkillId}`,
+            rejectionCode: 'FUSION_PARTNER_CANNOT_PAY', skillId: sourceSkillId, skillName: sourceSkillName,
+            fusionKey: fusion.fusionKey,
+          });
+          return;
+        }
       }
       if (fusion.required && (reactionOnly || counterOnly)) {
         recordRejected({
@@ -83770,73 +84785,15 @@ function conditionSubject(condition = {}, actor = {}, target = {}, context = {})
       const targets = (declaration.targetIds || []).map(id => findUnitInWorld(worldSnapshot, id)).filter(Boolean);
       if (targets.length && targets.every(unit => !elementMoveUser(unit) && !preview.elementAccumOf(unit))) candidates.splice(index, 1);
     }
-    if (reactionOnly || counterOnly || assistOnly) {
-      if (counterOnly) {
-        // Every counter-opportunity candidate carries an explicit boolean
-        // execution flag: COUNTER_DECLINE is true by construction, all other
-        // counter candidates (real counters, basic/skill counters) are false.
-        // The R9V2_LINEAR wrapper later reads this flag from the same prepared
-        // frozen candidate and assembles it onto the selected record; a
-        // missing (non-boolean) flag is fail-closed there.
-        for (const candidate of candidates) {
-          if (candidate && candidate.counterDeclineFallback !== true) {
-            candidate.counterDeclineFallback = false;
-          }
-        }
-      }
-      return candidates;
-    }
-    const currentEquipmentIds = new Set(Object.values(actor?.装备 || {}).map(item => String(item?.id || item?.物品ID || item?.名称 || item?.name || '')).filter(Boolean));
-    const runtimeEquipmentId = String(actor?.__battleRuntime?.equippedDecisionItem?.id || '').trim();
-    if (runtimeEquipmentId) currentEquipmentIds.add(runtimeEquipmentId);
-    const equipmentHistory = new Set(Array.isArray(actor?.__battleRuntime?.equipmentDecisionSignatures) ? actor.__battleRuntime.equipmentDecisionSignatures.map(String) : []);
-    // 释放斗铠 / 机甲（接入方案 S80-A）：身穿而未释放的，用换装行动释放（BattlePreview armourReleaseOptions：前摇、吸收、耐久，
-    // 封甲与比赛禁止装备时不给）。估值走效果本身：释放状态加回加成并吸收来袭伤害。
-    // 开武魂（信息模型 0a）: the same release path, windup 0 (BattlePreview spiritReleaseOptions).
-    // 点燃生命之火（只在实战，BattlePreview lifeFireOptions）: the same path; its after-battle cost goes with it (aftermath, priced
-    // by postBattleCostShare in the valuation — not as the skill's side effects, which the runtime would settle in the battle too).
-    // 冥想（BattlePreview meditationOptions）: the same path, taking the action.
-    [...(preview.spiritReleaseOptions?.(actor) || []), ...(preview.lifeFireOptions?.(actor, worldSnapshot, input.battleIntent) || []),
-      ...(preview.armourReleaseOptions?.(actor, worldSnapshot) || []), ...(preview.meditationOptions?.(actor, worldSnapshot) || []),
-      // 前压 / 后撤（两档距离 T25, BattlePreview positionOptions）: the same path, taking the action.
-      ...(preview.positionOptions?.(actor) || [])].forEach(option => {
-      const id = `${actorId}:release:${option.slot}`;
-      candidates.push({
-        candidateId: id,
-        declaration: { actionId: id, actorId, actionKind: 'EQUIP', targetIds: [actorId], releaseSlot: option.slot, equipmentSignature: `release:${option.slot}`,
-          ...(option.aftermath ? { aftermath: option.aftermath } : {}),
-          skill: { name: option.name, 魂技名: option.name, 前摇: option.windup, 消耗: '无', ...(option.description ? { 效果描述: option.description } : {}), _效果数组: [option.effect] } },
-        equipmentSignature: `release:${option.slot}`,
-      });
-    });
-    // 元素积蓄的开启（elementAccumOpenOptions）：同冥想的动作卡，消耗写在 resourceCosts（预演与结算都按它扣）。
-    elementAccumOpenOptions(actor).forEach(option => {
-      const id = `${actorId}:release:${option.slot}`;
-      candidates.push({ candidateId: id, equipmentSignature: `release:${option.slot}`,
-        declaration: { actionId: id, actorId, actionKind: 'EQUIP', targetIds: [actorId], releaseSlot: option.slot, equipmentSignature: `release:${option.slot}`,
-          resourceCosts: { ...option.resourceCosts },
-          skill: { name: option.name, 魂技名: option.name, 前摇: option.windup, 消耗: '无', 效果描述: option.description, 来源类别: '元素调动', 元素积蓄: '开启', _效果数组: [option.effect] } } });
-    });
-    // 砸控制物（T29, BattlePreview controlStrikeOptions）: 砸 a control on itself or an ally, the same path.
-    candidates.push(...controlStrikeCandidates(actor, worldSnapshot, actorId));
-    candidates.push(...gearStrikeCandidates(actor, worldSnapshot, actorId));
-    // 投出武器（BattlePreview recallOptions）：把投出去的武器召回手里。
-    if (preview.recallOptions) preview.recallOptions(actor, worldSnapshot).forEach(option => {
-      const id = `${actorId}:release:${option.slot}`;
-      candidates.push({ candidateId: id, equipmentSignature: `release:${option.slot}`,
-        declaration: { actionId: id, actorId, actionKind: 'EQUIP', targetIds: [actorId], releaseSlot: option.slot, equipmentSignature: `release:${option.slot}`,
-          skill: { name: option.name, 魂技名: option.name, 前摇: option.windup, 消耗: '无', 效果描述: option.description, _效果数组: [option.effect] } } });
-    });
-    // 召回召唤物（Z28, BattlePreview summonRecallOptions）：占一次普攻前摇的行动。
-    if (preview.summonRecallOptions) preview.summonRecallOptions(actor, worldSnapshot).forEach(option => {
-      const id = `${actorId}:release:${option.slot}`;
-      candidates.push({ candidateId: id, equipmentSignature: `release:${option.slot}`,
-        declaration: { actionId: id, actorId, actionKind: 'EQUIP', targetIds: [actorId], releaseSlot: option.slot, equipmentSignature: `release:${option.slot}`,
-          skill: { name: option.name, 魂技名: option.name, 前摇: option.windup, 消耗: '无', 效果描述: option.description, _效果数组: [option.effect] } } });
-    });
-    collectInventory(actor).filter(entry => entry.quantity > 0).forEach((entry, index) => {
+    // 背包里能用的都列出来（换装只在自己的主动里：currentEquipmentIds 空 = 不收换装）。
+    const listInventoryCandidates = (currentEquipmentIds, equipmentHistory) => {
+    const entryIndex = preview.inventoryEntryIndex(actor), stocked = collectInventory(actor).filter(entry => entry.quantity > 0);
+    const kept = shortlistInventory(stocked, actor, worldSnapshot, entryIndex, !!currentEquipmentIds);
+    stocked.forEach((entry, index) => {
+      if (kept && !kept.has(entry.id)) return;
       const item = entry.item;
       if (isEquipment(item)) {
+        if (!currentEquipmentIds) return;
         const signature = preview.stableHash({ itemId: entry.id, effects: equipmentEffects(item) });
         if (currentEquipmentIds.has(entry.id) || equipmentHistory.has(signature)) return;
         const id = `${actorId}:equip:${entry.id}:${index}`;
@@ -83859,11 +84816,13 @@ function conditionSubject(condition = {}, actor = {}, target = {}, context = {})
         ? item._效果数组
         : Array.isArray(item?.使用效果) ? item.使用效果 : [];
       if (!usableEffects.length || !preview.inventoryItemAvailable(item, worldSnapshot, actor)) return;
+      // 带战斗里结算不了的效果（修炼增益、永久属性提升、天赋提升、灵物吸收这类）的用不了：结算会拒收，整场中断。
+      if (usableEffects.some(effect => !preview.battlePrototypes.includes(String(effect?.原型 || '').trim()))) return;
       // 带冥想的物品（密封奶瓶：喝下即坐下冥想）和冥想动作同一个条件：缺魂力或精神力、此刻能安全坐下（meditationOptions）。
       if (usableEffects.some(effect => effect?.原型 === '状态施加' && String(effect?.状态 || '').trim() === '冥想') &&
         !preview.meditationOptions(actor, worldSnapshot).length) return;
       usableEffects = preview.inventoryUseEffects(actor, { actionKind: 'USE_ITEM', skill: item,
-        irreversibleAsset: { assetId: entry.id } }, worldSnapshot, usableEffects);
+        irreversibleAsset: { assetId: entry.id } }, worldSnapshot, usableEffects, entryIndex.get(entry.id) || null);
       const itemName = String(item?.name || item?.名称 || item?.物品名 || entry.id).trim() || entry.id;
       // 一次性魂导器（定装弹等，从背包使用）同样按自己的对应等级、绝对值结算。
       if (Number(item?.魂导等级) > 0) usableEffects = soulToolEffects(usableEffects, item.魂导等级, itemName);
@@ -83954,6 +84913,82 @@ function conditionSubject(condition = {}, actor = {}, target = {}, context = {})
         });
       });
     });
+    };
+    if (reactionOnly || counterOnly || assistOnly) {
+      if (counterOnly) {
+        // Every counter-opportunity candidate carries an explicit boolean
+        // execution flag: COUNTER_DECLINE is true by construction, all other
+        // counter candidates (real counters, basic/skill counters) are false.
+        // The R9V2_LINEAR wrapper later reads this flag from the same prepared
+        // frozen candidate and assembles it onto the selected record; a
+        // missing (non-boolean) flag is fail-closed there.
+        for (const candidate of candidates) {
+          if (candidate && candidate.counterDeclineFallback !== true) {
+            candidate.counterDeclineFallback = false;
+          }
+        }
+      }
+      // 应对是一段时间（用户 2026-12-29，BattlePreview answerSpanKey）：这次来招里做过的不再列；来得及的道具接着列，应对、反击一样。
+      const usedAnswers = new Set(reactionOnly && Array.isArray(input.actionOpportunity?.span?.used) ? input.actionOpportunity.span.used : []);
+      if (usedAnswers.size) for (let index = candidates.length - 1; index >= 0; index -= 1) if (usedAnswers.has(preview.answerSpanKey(candidates[index]?.declaration))) candidates.splice(index, 1);
+      if (preview.REACTION_SPAN === true && !assistOnly && immediateBudget > 0 && preview.actionWindup(actor, { actionKind: 'USE_ITEM' }) <= immediateBudget + 1e-9 && Object.keys(actor?.背包 || {}).length) {
+        const before = candidates.length;
+        listInventoryCandidates(null, null);
+        const items = candidates.splice(before).filter(candidate => !usedAnswers.has(preview.answerSpanKey(candidate.declaration)) && preview.actionWindup(actor, preview.withDeliveryWindup(worldSnapshot, actor, candidate.declaration) || candidate.declaration) <= immediateBudget + 1e-9);
+        if (counterOnly) items.forEach(candidate => { candidate.counterDeclineFallback = false; });
+        candidates.push(...items);
+      }
+      return candidates;
+    }
+    const currentEquipmentIds = new Set(Object.values(actor?.装备 || {}).map(item => String(item?.id || item?.物品ID || item?.名称 || item?.name || '')).filter(Boolean));
+    const runtimeEquipmentId = String(actor?.__battleRuntime?.equippedDecisionItem?.id || '').trim();
+    if (runtimeEquipmentId) currentEquipmentIds.add(runtimeEquipmentId);
+    const equipmentHistory = new Set(Array.isArray(actor?.__battleRuntime?.equipmentDecisionSignatures) ? actor.__battleRuntime.equipmentDecisionSignatures.map(String) : []);
+    // 释放斗铠 / 机甲（接入方案 S80-A）：身穿而未释放的，用换装行动释放（BattlePreview armourReleaseOptions：前摇、吸收、耐久，
+    // 封甲与比赛禁止装备时不给）。估值走效果本身：释放状态加回加成并吸收来袭伤害。
+    // 开武魂（信息模型 0a）: the same release path, windup 0 (BattlePreview spiritReleaseOptions).
+    // 点燃生命之火（只在实战，BattlePreview lifeFireOptions）: the same path; its after-battle cost goes with it (aftermath, priced
+    // by postBattleCostShare in the valuation — not as the skill's side effects, which the runtime would settle in the battle too).
+    // 冥想（BattlePreview meditationOptions）: the same path, taking the action.
+    [...(preview.spiritReleaseOptions?.(actor) || []), ...(preview.lifeFireOptions?.(actor, worldSnapshot, input.battleIntent) || []),
+      ...(preview.armourReleaseOptions?.(actor, worldSnapshot) || []), ...(preview.meditationOptions?.(actor, worldSnapshot) || []),
+      // 前压 / 后撤（两档距离 T25, BattlePreview positionOptions）: the same path, taking the action.
+      ...(preview.positionOptions?.(actor) || [])].forEach(option => {
+      const id = `${actorId}:release:${option.slot}`;
+      candidates.push({
+        candidateId: id,
+        declaration: { actionId: id, actorId, actionKind: 'EQUIP', targetIds: [actorId], releaseSlot: option.slot, equipmentSignature: `release:${option.slot}`,
+          ...(option.aftermath ? { aftermath: option.aftermath } : {}),
+          skill: { name: option.name, 魂技名: option.name, 前摇: option.windup, 消耗: '无', ...(option.description ? { 效果描述: option.description } : {}), _效果数组: [option.effect] } },
+        equipmentSignature: `release:${option.slot}`,
+      });
+    });
+    // 元素积蓄的开启（elementAccumOpenOptions）：同冥想的动作卡，消耗写在 resourceCosts（预演与结算都按它扣）。
+    elementAccumOpenOptions(actor).forEach(option => {
+      const id = `${actorId}:release:${option.slot}`;
+      candidates.push({ candidateId: id, equipmentSignature: `release:${option.slot}`,
+        declaration: { actionId: id, actorId, actionKind: 'EQUIP', targetIds: [actorId], releaseSlot: option.slot, equipmentSignature: `release:${option.slot}`,
+          resourceCosts: { ...option.resourceCosts },
+          skill: { name: option.name, 魂技名: option.name, 前摇: option.windup, 消耗: '无', 效果描述: option.description, 来源类别: '元素调动', 元素积蓄: '开启', _效果数组: [option.effect] } } });
+    });
+    // 砸控制物（T29, BattlePreview controlStrikeOptions）: 砸 a control on itself or an ally, the same path.
+    candidates.push(...controlStrikeCandidates(actor, worldSnapshot, actorId));
+    candidates.push(...gearStrikeCandidates(actor, worldSnapshot, actorId));
+    // 投出武器（BattlePreview recallOptions）：把投出去的武器召回手里。
+    if (preview.recallOptions) preview.recallOptions(actor, worldSnapshot).forEach(option => {
+      const id = `${actorId}:release:${option.slot}`;
+      candidates.push({ candidateId: id, equipmentSignature: `release:${option.slot}`,
+        declaration: { actionId: id, actorId, actionKind: 'EQUIP', targetIds: [actorId], releaseSlot: option.slot, equipmentSignature: `release:${option.slot}`,
+          skill: { name: option.name, 魂技名: option.name, 前摇: option.windup, 消耗: '无', 效果描述: option.description, _效果数组: [option.effect] } } });
+    });
+    // 召回召唤物（Z28, BattlePreview summonRecallOptions）：占一次普攻前摇的行动。
+    if (preview.summonRecallOptions) preview.summonRecallOptions(actor, worldSnapshot).forEach(option => {
+      const id = `${actorId}:release:${option.slot}`;
+      candidates.push({ candidateId: id, equipmentSignature: `release:${option.slot}`,
+        declaration: { actionId: id, actorId, actionKind: 'EQUIP', targetIds: [actorId], releaseSlot: option.slot, equipmentSignature: `release:${option.slot}`,
+          skill: { name: option.name, 魂技名: option.name, 前摇: option.windup, 消耗: '无', 效果描述: option.description, _效果数组: [option.effect] } } });
+    });
+    listInventoryCandidates(currentEquipmentIds, equipmentHistory);
     return candidates;
   }
 
@@ -89279,7 +90314,8 @@ function conditionSubject(condition = {}, actor = {}, target = {}, context = {})
       const target = findUnitInWorld(world, targetId);
       if (!target || sideOf(world, target) === actorSide || !preview.isBattleCapable(target)) continue;
       const defense = preview.calculateDefenseDamageMultiplier(target, actor, false), dodge = preview.calculateDodgeProbability(target, actor, false);
-      if (1 - dodge < defense) evadeProbabilityByTarget[targetId] = dodge;
+      const graze = preview.grazeExpectation(dodge);
+      if (graze.taken < defense) { evadeProbabilityByTarget[targetId] = graze.evade; if (graze.rest < 1) damageMultiplierByTarget[targetId] = graze.rest; }
       else damageMultiplierByTarget[targetId] = defense;
     }
     return Object.keys(damageMultiplierByTarget).length + Object.keys(evadeProbabilityByTarget).length
@@ -94134,7 +95170,7 @@ function conditionSubject(condition = {}, actor = {}, target = {}, context = {})
     if (known) return known;
     const count = landUnits.length;
     const statOf = (row, key) => { const unit = landUnits[row]; return unit ? Math.max(1, Number(preview.readCombatStat(unit, key)) || 1) : 0; };
-    const curveOf = gap => (gap >= 1 ? preview.DAMAGE_CURVE_EXP : preview.DAMAGE_CURVE_EXP_LOW);
+    const STILL_U = 2; // 不知道下一手用哪招：按一记小招（u = 2）折
     const offEl = new Array(count).fill(0), defEl = new Array(count).fill(0), able = new Array(count).fill(false);
     for (let unit = 0; unit < count; unit += 1) {
       const self = landUnits[unit];
@@ -94142,8 +95178,8 @@ function conditionSubject(condition = {}, actor = {}, target = {}, context = {})
       let off = 0, def = 0, foes = 0;
       for (let other = 0; other < count; other += 1) {
         if (other === unit || sides[other] === sides[unit] || !landUnits[other]) continue;
-        const gOut = statOf(unit, 'str') / statOf(other, 'def'), gIn = statOf(other, 'str') / statOf(unit, 'def');
-        off += 1 + curveOf(gOut) / (gOut + 1); def += curveOf(gIn) / (gIn + 1); foes += 1;
+        const gIn = statOf(other, 'str') / statOf(unit, 'def');
+        off += preview.DAMAGE_SUB.BODY_EXP; def += preview.damageCurveSlope(gIn, STILL_U); foes += 1;
       }
       if (!foes) continue;
       offEl[unit] = off / foes; defEl[unit] = def / foes; able[unit] = true;
@@ -94152,7 +95188,7 @@ function conditionSubject(condition = {}, actor = {}, target = {}, context = {})
     const mentalOf = Array.from({ length: count }, (value, unit) => r20MentalHitShare(landUnits, sides, unit));
     const lossOf = Array.from({ length: count }, (value, unit) => preview.injuryLossPerCheck(landUnits[unit] ? landUnits[unit] : null, { mental: mentalOf[unit] }));
     const outOf = Array.from({ length: count }, (value, unit) => landUnits[unit] && preview.injuryOutPerCheck ? preview.injuryOutPerCheck(landUnits[unit], { mental: mentalOf[unit], rules: injuryRules }) : 0);
-    const panel = preview.SOUL_EXHAUST_PANEL, curve = gap => { const k = gap >= 1 ? preview.DAMAGE_CURVE_EXP : preview.DAMAGE_CURVE_EXP_LOW; return Math.pow(gap / (gap + 1), k) * Math.pow(2, k - 1); };
+    const panel = preview.SOUL_EXHAUST_PANEL, curve = gap => preview.damageCurve(gap, STILL_U);
     const soul = new Array(count).fill(null);
     if (panel && preview.soulExhaustEnabled?.()) for (let unit = 0; unit < count; unit += 1) {
       const self = landUnits[unit];
@@ -94163,8 +95199,8 @@ function conditionSubject(condition = {}, actor = {}, target = {}, context = {})
       let off = 0, def = 0, foes = 0;
       for (let other = 0; other < count; other += 1) {
         if (other === unit || sides[other] === sides[unit] || !landUnits[other]) continue;
-        const gOut = statOf(unit, 'str') / statOf(other, 'def'), gIn = statOf(other, 'str') / statOf(unit, 'def');
-        off += panel.str * curve(panel.str * gOut) / curve(gOut); def += curve(gIn / panel.def) / curve(gIn); foes += 1;
+        const gIn = statOf(other, 'str') / statOf(unit, 'def');
+        off += Math.pow(panel.str, preview.DAMAGE_SUB.BODY_EXP); def += curve(gIn / panel.def) / curve(gIn); foes += 1;
       }
       soul[unit] = { max, line, start, off, def, foes };
     }
@@ -100444,6 +101480,7 @@ function conditionSubject(condition = {}, actor = {}, target = {}, context = {})
     });
   }
 
+  root.__LWCS_R2_INTERNALS__ = Object.freeze({ seenSpentSupported: true, liteBeliefSupported: true, r2SkillsByName, evidenceClaritySupported: true, actorBattleIntent, r9v2LinearPlainObject, r9v2LinearActionContext, r9v2LinearNormalizeIncomingAction, sideOf, findUnitInWorld, cloneValue, buildDecisionWorldOutcomes, projectionAlertOf, initializationScheduleInput, invalidateMutableWorldIndexes, resetDecisionCaches }); // 【r2c⑤⑥】
   root.__LWCS_BATTLE_DECISION__ = Object.freeze({
     invalidateMutableWorldIndexes, // 12-12：结算拿真实局面直接问概率前先作废它的单位索引（BR liveDecisionWorld）
     version: VERSION,
@@ -100500,7 +101537,7 @@ function conditionSubject(condition = {}, actor = {}, target = {}, context = {})
     buildTeamIntent,
     identifyProblems,
     activeStrategyMemory,
-    collectInventory,
+    collectInventory, shortlistInventory,
     creationProfile,
     strategicSignature,
     detectStalemate,
@@ -104080,32 +105117,38 @@ function conditionSubject(condition = {}, actor = {}, target = {}, context = {})
     };
   }
 
+  // 【newai-r2p11】PF16 ③：键 → 合并方式（同下面原来的分支顺序），常驻空表只用来认键
+  const COMBAT_EFFECT_SEED = Object.freeze(createEmptyCombatEffectMap()), COMBAT_EFFECT_MERGE = new Map([
+    ...['skip_turn', 'cannot_react', 'silence', 'disarm', 'blind', 'super_armor', 'invincible', '无视异常', 'skill_seal', '探查屏蔽', '探查反制', 'sense_pierce'].map(key => [key, 1]),
+    ...['damage_bonus_limited', 'damage_reduction_limited', 'final_heal_limited'].map(key => [key, 2]),
+    ['abnormal_resistance', 3],
+    ...['final_damage_mult', 'received_damage_mult', 'final_heal_mult', 'shield_gain_mult', 'skill_effect_mult', 'cost_ratio', 'windup_ratio'].map(key => [key, 4]),
+    ...['defense_strip', 'spirit_resist_strip', 'cost_delta_ratio', 'weaken_ratio', 'cast_backlash_ratio'].map(key => [key, 5]),
+    ...['damage_transfer_target', '吸收来源', '吸收资源', '吸收转化效果', 'resource_tick_resource'].map(key => [key, 6]),
+    ...['lock_level', 'death_save_count', 'revive_count', 'block_count', 'min_hp_floor', 'damage_share_count', 'cost_share_count', 'invincible_tier_threshold', '每日触发次数上限', 'action_lock_rounds', 'multi_hit_count'].map(key => [key, 5]),
+  ]);
   function mergeCombatEffectMaps(base = createEmptyCombatEffectMap(), incoming = {}) {
-    const seed = createEmptyCombatEffectMap();
-    const result = { ...seed, ...(base || {}) };
-    Object.entries(incoming || {}).forEach(([key, value]) => {
-      if (!(key in seed) || value === undefined) return;
-      if (['skip_turn', 'cannot_react', 'silence', 'disarm', 'blind', 'super_armor', 'invincible', '无视异常', 'skill_seal', '探查屏蔽', '探查反制', 'sense_pierce'].includes(key)) {
-        result[key] = !!result[key] || !!value;
-      } else if (['damage_bonus_limited', 'damage_reduction_limited', 'final_heal_limited'].includes(key)) {
-        result[key] = [
+    return mergeCombatEffectsInto({ ...createEmptyCombatEffectMap(), ...(base || {}) }, incoming);
+  }
+  // 【newai-r2p11】PF16 ⑧：就地并进 result（调用方自己的新表）
+  function mergeCombatEffectsInto(result, incoming) {
+    const source = incoming || {};
+    for (const key of Object.keys(source)) {
+      const value = source[key];
+      if (!(key in COMBAT_EFFECT_SEED) || value === undefined) continue;
+      switch (COMBAT_EFFECT_MERGE.get(key)) {
+        case 1: result[key] = !!result[key] || !!value; break;
+        case 2: result[key] = [
           ...(Array.isArray(result[key]) ? result[key] : []),
           ...(Array.isArray(value) ? cloneValue(value) : []),
-        ];
-      } else if (key === 'abnormal_resistance') {
-        result[key] = Math.max(Number(result[key] || 0), Math.min(1, Math.max(0, Number(value || 0))));
-      } else if (['final_damage_mult', 'received_damage_mult', 'final_heal_mult', 'shield_gain_mult', 'skill_effect_mult', 'cost_ratio', 'windup_ratio'].includes(key)) {
-        result[key] = Number(result[key] ?? 1) * Number(value ?? 1);
-      } else if (['defense_strip', 'spirit_resist_strip', 'cost_delta_ratio', 'weaken_ratio', 'cast_backlash_ratio'].includes(key)) {
-        result[key] = Math.max(Number(result[key] ?? 0), Number(value ?? 0));
-      } else if (['damage_transfer_target', '吸收来源', '吸收资源', '吸收转化效果', 'resource_tick_resource'].includes(key)) {
-        result[key] = String(value || result[key] || '').trim();
-      } else if (['lock_level', 'death_save_count', 'revive_count', 'block_count', 'min_hp_floor', 'damage_share_count', 'cost_share_count', 'invincible_tier_threshold', '每日触发次数上限', 'action_lock_rounds', 'multi_hit_count'].includes(key)) {
-        result[key] = Math.max(Number(result[key] ?? 0), Number(value ?? 0));
-      } else {
-        result[key] = Number(result[key] ?? 0) + Number(value ?? 0);
+        ]; break;
+        case 3: result[key] = Math.max(Number(result[key] || 0), Math.min(1, Math.max(0, Number(value || 0)))); break;
+        case 4: result[key] = Number(result[key] ?? 1) * Number(value ?? 1); break;
+        case 5: result[key] = Math.max(Number(result[key] ?? 0), Number(value ?? 0)); break;
+        case 6: result[key] = String(value || result[key] || '').trim(); break;
+        default: result[key] = Number(result[key] ?? 0) + Number(value ?? 0);
       }
-    });
+    }
     return result;
   }
 
@@ -104113,7 +105156,7 @@ function conditionSubject(condition = {}, actor = {}, target = {}, context = {})
     previewRuntime.syncStaminaMaxGain(unit);
     const final = { ...previewRuntime.buildNumericCombatStats(unit, currentTick), 战斗效果: createEmptyCombatEffectMap() };
     Object.values(unit?.状态效果 || {}).forEach(condition => {
-      final.战斗效果 = mergeCombatEffectMaps(final.战斗效果, condition?.战斗效果 || {});
+      mergeCombatEffectsInto(final.战斗效果, condition?.战斗效果 || {}); // 【newai-r2p11】PF16 ⑧
     });
     return final;
   }
@@ -104514,6 +105557,7 @@ function conditionSubject(condition = {}, actor = {}, target = {}, context = {})
     merged.final = buildCombatFinalStats(merged);
     // 位移重做: 瞬移 / 换位瞬间发动，只含位移的技能前摇按 0（BattlePreview isInstantPositionSkill）。
     previewRuntime.normalizeInstantPositionWindup(merged);
+    previewRuntime.stampDotLevel(merged);
     return merged;
   }
 
@@ -104950,7 +105994,7 @@ function conditionSubject(condition = {}, actor = {}, target = {}, context = {})
     const realized = [];
     for (const id of seerIds.map(String)) {
       const seer = listCombatUnits(combatData).find(unit => String(previewRuntime.unitId(unit)) === id);
-      if (!seer || !(Math.random() < Number(decisionRuntime.deceptionRealizeChance(liveDecisionWorld(combatData), deceiver, seer) || 0))) continue;
+      if (!seer) continue; const __c = Number(decisionRuntime.deceptionRealizeChance(liveDecisionWorld(combatData), deceiver, seer) || 0), __r = Math.random(); if (root.__DRC__) root.__DRC__.push([activeFork ? "F" : "R", combatData.回合, __c, __r]); if (!(__r < __c)) continue;
       realized.push(id);
       const records = combatData.骗招察觉 && typeof combatData.骗招察觉 === 'object' ? combatData.骗招察觉 : {};
       const name = previewRuntime.unitName(deceiver), seerName = previewRuntime.unitName(seer), own = records[name] || {};
@@ -105073,7 +106117,9 @@ function conditionSubject(condition = {}, actor = {}, target = {}, context = {})
     const effectiveSkill = typeof previewRuntime.applySkillSettlementModifiers === 'function'
       ? previewRuntime.applySkillSettlementModifiers(actor, declaredSkill).skill
       : declaredSkill;
-    const resolvedSkill = cloneValue(effectiveSkill);
+    // 来不及放全的防御招（BattlePreview lateDefenseSkill）：换回本人招表里的原招以后照样按声明里的折扣打折，不然付了费还拿满效果（12-28，和上面蓄力那份同一个坑）。
+    const lateShare = Number(rawSkill?.__lateDefenseCoverage);
+    const resolvedSkill = cloneValue(!cutShort && skill && lateShare > 0 && lateShare < 1 ? previewRuntime.lateDefenseSkill(effectiveSkill, lateShare, Number(rawSkill.前摇 ?? rawSkill.cast_time) || 0) : effectiveSkill);
     const displayName = String(
       resolvedSkill?.name ||
       resolvedSkill?.技能名称 ||
@@ -107932,15 +108978,17 @@ function conditionSubject(condition = {}, actor = {}, target = {}, context = {})
     const hpMax = previewRuntime.readHpMax(target);
     const checks = previewRuntime.injuryCheckCount(before, hpAfter, hpMax);
     const chance = previewRuntime.injuryChance();
-    for (let check = 0; check < checks; check += 1) {
-      if (String(target?.__战斗失能原因 || '').trim() || previewRuntime.readHp(target) <= 0) break;
-      const roll = Math.random();
-      if (!(roll < chance)) continue;
-      const partRoll = Math.random();
-      const part = previewRuntime.injuryPickPart(partRoll, mental);
+    const isOut = () => !!String(target?.__战斗失能原因 || '').trim() || previewRuntime.readHp(target) <= 0;
+    // 一下挨多重：同一招（动作号）对这个人的各段累计；换了一招就重新算。
+    const heavyRound = Number(combatData?.回合 || 0), heavyId = String(actionEvent?.actionId || '').trim();
+    if (!target.__battleRuntime || typeof target.__battleRuntime !== 'object') target.__battleRuntime = {};
+    const heavyWas = target.__battleRuntime.heavyHit, heavy = heavyId && heavyWas?.id === heavyId && heavyWas.round === heavyRound ? heavyWas : { id: heavyId, round: heavyRound, lost: 0, worst: 0, part: '', sure: 0 };
+    heavy.lost += Math.max(0, before - hpAfter);
+    const injure = (part, floor, { check = checks, roll = null, partRoll = null, sure = 0 } = {}) => {
       const key = previewRuntime.injuryStateKey(part);
       const levelBefore = previewRuntime.injuryLevelOf(target, part);
-      const level = Math.min(3, levelBefore + 1);
+      const level = Math.min(3, Math.max(floor, levelBefore + (sure && heavy.part === part ? 0 : 1)));
+      if (level > heavy.worst) { heavy.worst = level; heavy.part = part; }
       const name = `${part}${previewRuntime.INJURY_LEVEL_NAMES[level]}`;
       target.状态效果 = target.状态效果 && typeof target.状态效果 === 'object' ? target.状态效果 : {};
       target.状态效果[key] = {
@@ -107963,12 +109011,37 @@ function conditionSubject(condition = {}, actor = {}, target = {}, context = {})
         meta: {
           source: 'structured_runtime', stateName: name, stateKey: key,
           injury: { part, level, levelBefore, consequence: fatal ? 'DEAD' : stopped ? 'MATCH_OUT' : consequence ? 'UNCONSCIOUS' : '', mental, checks, check: check + 1, chance, roll, partRoll,
+            ...(sure ? { sure, hitLost: heavy.lost, hitShare: heavy.lost / Math.max(1, hpMax) } : {}),
             hpBefore: before, hpAfter, hpMax, hpRatioBefore: before / Math.max(1, hpMax), hpRatioAfter: hpAfter / Math.max(1, hpMax) },
           ...(consequence ? { reasonText: fatal ? `${previewRuntime.unitName(target)}${name}，当场身亡` : stopped ? `${previewRuntime.unitName(target)}${name}，被强制下场` : `${previewRuntime.unitName(target)}${name}，昏迷出局` } : {}),
           operation: 'STATE_APPLY',
         },
       }));
+    };
+    for (let check = 0; check < checks; check += 1) {
+      if (isOut()) break;
+      const roll = Math.random();
+      if (!(roll < chance)) continue;
+      const partRoll = Math.random();
+      injure(previewRuntime.injuryPickPart(partRoll, mental), 1, { check, roll, partRoll });
     }
+    const sureLevel = previewRuntime.injurySureLevel(heavy.lost, hpMax);
+    if (sureLevel > heavy.sure) {
+      // 原判定已经给出够重的伤就不再加；要补重伤时先加重这一下刚伤到的部位，没有才另掷部位。
+      if (!isOut() && heavy.worst < sureLevel) injure(heavy.part || previewRuntime.injuryPickPart(Math.random(), mental), sureLevel, { sure: sureLevel });
+      if (heavy.sure < 1 && !isOut()) {
+        const cut = interruptStoredChargeByControl({ combatData, sourceActor: actor, target, actionEvent, actionRole, force: true, heavyHit: true });
+        if (cut) facts.push(cut);
+      }
+      if (sureLevel >= 2 && !isOut() && !previewRuntime.guardBrokenOf(target, heavyRound)) {
+        previewRuntime.setGuardBroken(target, heavyRound, heavyId);
+        writeMechanicEvent(combatData, { eventKind: 'runtime_trace', round: heavyRound, actionName: '破防', actionType: 'guard_break',
+          actorId: previewRuntime.unitId(actor), actorName: previewRuntime.unitName(actor), targetId: previewRuntime.unitId(target), targetName: previewRuntime.unitName(target),
+          sourceActionId: heavyId, result: 'broken', meta: { traceType: 'guard_break', heavyHit: true, hitShare: heavy.lost / Math.max(1, hpMax) } });
+      }
+      heavy.sure = sureLevel;
+    }
+    target.__battleRuntime.heavyHit = heavy;
   }
 
   /* 治疗消伤（Z47 第三期，用户 11-28）：回血把血线抬过的每个 20% 刻度消一处轻伤（先头部、躯干，再右臂、左臂、右腿、左腿）；一次回 40% 以上
@@ -109596,7 +110669,7 @@ function conditionSubject(condition = {}, actor = {}, target = {}, context = {})
       // keeps when its side stands better without it (BattleDecision sustainReleaseChoice: the fee paid and kept against the
       // states lifted, the fee kept and the put-off stamina cut taken).
       const releaseChoice = adapterOptions?.voluntarySustainRelease === true && typeof decisionRuntime?.sustainReleaseChoice === 'function'
-        ? (activeFork?.choosers?.sustainRelease || decisionRuntime.sustainReleaseChoice)(combatData, previewRuntime.unitId(unit)) : null;
+        ? (activeFork?.choosers?.sustainRelease || (!activeFork && root.__LWCS_CHOOSERS__?.sustainRelease) || decisionRuntime.sustainReleaseChoice)(combatData, previewRuntime.unitId(unit)) : null;
       if (releaseChoice?.end) {
         for (const key of releaseChoice.carriers) {
           const effect = unit.持续效果?.[key];
@@ -110012,7 +111085,7 @@ function conditionSubject(condition = {}, actor = {}, target = {}, context = {})
   function settleDisengageStrikes({ combatData = {}, leaver = {}, opponents = [], actionEvent = {}, actionName = '', tag = 'disengage' } = {}) {
     const facts = [];
     for (const pursuer of opponents) {
-      if (!previewRuntime.isBattleCapable(leaver) || previewRuntime.disengageIsSafe(combatData, leaver, pursuer)) continue;
+      if (!previewRuntime.isBattleCapable(leaver) || previewRuntime.disengageIsSafe(combatData, leaver, pursuer) || previewRuntime.pursuitTied(combatData, leaver, pursuer)) continue; // 手上还缠着别人就追不动（12-30）
       const estimate = previewRuntime.estimateWithdrawal(leaver, pursuer), roll = Math.random();
       const outcome = roll < estimate.successProbability ? 'SUCCESS' : roll < estimate.successProbability + estimate.partialProbability ? 'PARTIAL' : 'FAILURE';
       // 身心疲劳收尾：追的人跑一段；追上 / 半追上打的那一下再付一次普攻体力（追击是近身普攻）。
@@ -111377,7 +112450,7 @@ function conditionSubject(condition = {}, actor = {}, target = {}, context = {})
           condition.战斗效果 = {
             ...(condition?.战斗效果 || {}),
             ...equipmentPassiveCombatEffect(
-              committedEffect,
+              { ...committedEffect, 数值: condition.数值 ?? committedEffect.数值 } /* 状态上写的是按驱动属性缩放过的，照它生效（12-28；原先拿没缩放的重写一遍） */,
               { 技能名: sourceSkillText },
             ),
           };
@@ -112505,6 +113578,10 @@ function conditionSubject(condition = {}, actor = {}, target = {}, context = {})
     // effects they were waiting for are spent once the action's effects have settled (spendPositionOnce, below).
     const positionOnceRolledTargets = new Set();
     let positionOnceAttacked = false;
+    // 这一击真正打到的人（守护、护卫接下来的是守的人，不是声明里的目标）：落位、缠斗、夹击都按他算（12-30）。
+    const struckHere = new Set();
+    // 这一击里被打退、或闪开顺势退走的人：不和出手的人缠上（12-30）。
+    const partedHere = new Set();
     if (actionKind === 'USE_ITEM') {
       const inventoryItem = previewRuntime.findInventoryEntry(actor, declaration);
       if (!previewRuntime.inventoryItemAvailable(inventoryItem, combatData, actor)) {
@@ -112739,7 +113816,7 @@ function conditionSubject(condition = {}, actor = {}, target = {}, context = {})
     }
     const pendingActionGrantedEffects = actionRole === 'STATE_TICK' || declaration?.__includeGrantedEffects === false
       ? []
-      : previewRuntime.pendingGrantedEffects(actor, actionKind);
+      : previewRuntime.pendingGrantedEffects(actor, actionKind, previewRuntime.declarationStrikes(combatData, actor, declaration));
     if (['PASS_OPPORTUNITY', 'DEFEND', 'EVADE', 'OBSERVE', 'WITHDRAW', 'GUARD', 'TRUCE', 'FEINT'].includes(actionKind)) {
       const eventKind = actionKind === 'DEFEND' || actionKind === 'GUARD' ? 'defend' : actionKind === 'EVADE' ? 'dodge' : 'pass';
       // 守护（用户 2026-11-17）: an ACTIVE guard stands before the ally it names — 护卫 on that ally, its 来源角色 the guard, until the
@@ -112765,6 +113842,7 @@ function conditionSubject(condition = {}, actor = {}, target = {}, context = {})
           sourceActionId: actionEvent.actionId,
           sourceNodeId: actionEvent.chainNodeId || '',
           consumed: false,
+          ...(typeof context.__basicSoul === 'boolean' ? { soul: context.__basicSoul } : {}), // 付魂那一刻定的，挨打时不再按余额判（BattlePreview stanceSoulReady）
         };
         // 卖破绽（T32, BattlePreview BAIT_OPENING）: a guard that shows an opening. Each enemy sees through it or not, rolled now
         // (BattleDecision feintSeeThroughChance, counted in 佯装记录 with the feints).
@@ -113077,9 +114155,12 @@ function conditionSubject(condition = {}, actor = {}, target = {}, context = {})
     const equipmentPassiveTriggerRows = [];
     const sustainEffectKeysBefore = new Set(Object.keys(actor?.持续效果 || {}));
     const grantedEffects = pendingActionGrantedEffects;
+    // 随行·对敌（BattlePreview grantRideKind）的排在这一手伤害之后，别的照旧在最前。
+    const leadingGrants = grantedEffects.filter(entry => !entry.tail).length;
     const effects = [
-      ...grantedEffects.map(entry => ({ ...entry.effect, effectId: entry.effectId })),
+      ...grantedEffects.filter(entry => !entry.tail).map(entry => ({ ...entry.effect, effectId: entry.effectId })),
       ...baseEffects,
+      ...grantedEffects.filter(entry => entry.tail).map(entry => ({ ...entry.effect, effectId: entry.effectId })),
     ];
     economicInventory.sourceEffectCount = effects.length;
     economicInventory.sourceEffects = effects.map((effect,index) => {
@@ -113591,7 +114672,7 @@ function conditionSubject(condition = {}, actor = {}, target = {}, context = {})
             if (targetId === previewRuntime.unitId(actor) || inferUnitSide(combatData, target) === inferUnitSide(combatData, actor)) return true;
             const reaction = input?.reactionByTarget?.[targetId] || null;
             const hitProbability = reaction?.forceHit === true ? 1 : Math.max(0, Math.min(1, previewRuntime.estimateHitProbability(actor, target, { ...effect, 触发概率: undefined, 成功率: undefined },
-              null, null, unrolledTargets.length, { initiative: actionRole === 'ACTIVE' })));
+              null, null, unrolledTargets.length, { initiative: actionRole === 'ACTIVE', evadeAnswered: reaction?.actionKind === 'EVADE' })));
             const evaded = reaction?.evaded === true;
             const roll = evaded || hitProbability >= 1 - 1e-12 ? null : Math.random();
             if (!evaded && (roll === null || probabilitySucceeds(hitProbability, roll))) return true;
@@ -113611,7 +114692,7 @@ function conditionSubject(condition = {}, actor = {}, target = {}, context = {})
       if (!resolvedTargets.length) return;
       // 主动技能效果的触发限制（11-15 设计侧与运行时排查：「每战 1 次」打四折却从不受限）: spent once an action (the effect may run
       // once a target group); a spent one is skipped (BattlePreview triggerLimitAllowed, the count the preview reads too).
-      const skillEffectIndex = Number(effectIndex) - grantedEffects.length;
+      const skillEffectIndex = Number(effectIndex) - leadingGrants;
       // 技能整体的触发限制（技能.触发限制）: spent with its first effect, once an action.
       if (actionKind === 'RELEASE_SKILL' && declaration?.skill?.触发限制 && typeof declaration.skill.触发限制 === 'object' && skillEffectIndex === 0 && !conditionalMeta?.conditionalDepth) {
         const spentHere = actionEvent.__triggerLimitSpent ||= new Set(), skillKey = previewRuntime.activeTriggerLimitKey(declaration.skill, '技能');
@@ -114099,7 +115180,7 @@ function conditionSubject(condition = {}, actor = {}, target = {}, context = {})
           let segmentDamage = totalDamage / segments;
           const segmentDamageBeforeReaction = previewRuntime.calculateSettledSegmentDamage(totalDamage, segments, 1, previewRuntime.readHpMax(target));
           const hitProbability = Math.max(0, Math.min(1, previewRuntime.estimateHitProbability(actor, target, effect, null, null, resolvedTargets.length,
-            { initiative: actionRole === 'ACTIVE' })));
+            { initiative: actionRole === 'ACTIVE', evadeAnswered: reaction?.actionKind === 'EVADE' })));
           const hitModifierAttribution = typeof previewRuntime.estimateHitProbabilityAttribution === 'function'
             ? previewRuntime.estimateHitProbabilityAttribution(actor, target, effect)
             : [];
@@ -114112,6 +115193,7 @@ function conditionSubject(condition = {}, actor = {}, target = {}, context = {})
           const pincerHit = String(effect?.原型 || '').trim() === '伤害结算' && previewRuntime.classifyDamageType?.(effect?.伤害类型) === 'MELEE'
             ? Number(previewRuntime.pincerCut?.(target, actor) || 0) : 0;
           positionOnceAttacked = true;
+          struckHere.add(String(previewRuntime.unitId(target)));
           if (reaction?.evaded !== true) positionOnceRolledTargets.add(target);
           let anySegmentHit = false, shieldTookHere = 0, shieldPassedHere = 0;
           // 接战链 阶段三: what a referee's guard skill leaves of this effect's damage on this unit (structuredRefereeIntervention).
@@ -114571,7 +115653,7 @@ function conditionSubject(condition = {}, actor = {}, target = {}, context = {})
           // instead, held at the line an opponent's loss is held at, and the inverting unit is the one who took it.
           const healTurned = typeof previewRuntime.healInversionEffect === 'function' ? previewRuntime.healInversionEffect(effect, target) : null;
           const healTurnedBy = healTurned ? listCombatUnits(combatData).find(unit => isUnitIdentityMatch(unit, healTurned.__healInversionSourceId)) || null : null;
-          let primaryResolved = false;
+          let primaryResolved = false, restoreLanded = false;
           resourceKeys.forEach(key => {
             const before = persistentResourceValue(target, key);
             let delta = previewRuntime.sampleSignedValue(
@@ -114738,7 +115820,15 @@ function conditionSubject(condition = {}, actor = {}, target = {}, context = {})
               facts.push(resourceFact);
             }
             primaryResolved = primaryResolved || (resourceSample.succeeded && Math.abs(actual) > 1e-9);
+            if (resourceSample.succeeded) restoreLanded = true;
           });
+          // 写了持续回合的，剩下的几次挂成状态、每个回合末结算（BattlePreview remainingRestoreState）；治疗被反转的那一下不挂。
+          const later = restoreLanded && !healTurned && actionRole !== 'STATE_TICK' && previewRuntime.readHp(target) > 0
+            ? previewRuntime.remainingRestoreState?.(effect, { skillName: actionName, actionId: actionEvent.actionId, effectId: sourceEffectId, targetId: previewRuntime.unitId(target), actorName: previewRuntime.unitName(actor) }) : null;
+          if (later) {
+            target.状态效果 = target.状态效果 && typeof target.状态效果 === 'object' && !Array.isArray(target.状态效果) ? target.状态效果 : {};
+            target.状态效果[later.key] = later.record;
+          }
           if (isPrimaryEffect) {
             const targetId = previewRuntime.unitId(target);
             primaryResolutionByTarget.set(targetId, primaryResolved);
@@ -115058,14 +116148,19 @@ function conditionSubject(condition = {}, actor = {}, target = {}, context = {})
         // 两档距离（T25）: 前压 / 后撤 only move the unit (BattlePreview positionOptions); no state is left on it.
         const positionMove = previewRuntime.positionMoveOf?.(effect);
         if (positionMove) {
-          const moved = previewRuntime.setUnitPosition(target, positionMove);
+          // 后撤：甩开缠着自己的人；原来贴着的记下来，只有他们能趁转身追一下（12-30）。
+          const leaving = positionMove === previewRuntime.POSITION_BACK, ownSide = inferUnitSide(combatData, target);
+          const closeTo = leaving ? listCombatUnits(combatData).filter(unit => unit !== target && inferUnitSide(combatData, unit) !== ownSide && previewRuntime.unitsEngaged(target, unit)).map(unit => String(previewRuntime.unitId(unit))) : [];
+          const parted = leaving && Object.keys(target?.__battleRuntime?.engaged || {}).length > 0;
+          if (leaving) clearEngagementsOf(combatData, target);
+          const moved = previewRuntime.setUnitPosition(target, positionMove) || parted;
           facts.push(writeLedgerEvent(combatData, {
             eventKind: 'state_apply', round: Number(combatData?.回合 || 0), actorName: previewRuntime.unitName(actor), targetName: previewRuntime.unitName(target),
             actionName, actionType: actionKind, actorControl, actionRole, actionId: actionEvent.actionId, sourceActionId: actionEvent.actionId,
             parentNodeId: actionEvent.chainNodeId || '', sourceNodeId: actionEvent.chainNodeId || '',
             result: moved ? 'applied' : 'no_effect', resultState: moved ? 'APPLIED' : 'NO_EFFECT', primaryOutcome: moved ? 'state_applied' : 'no_effect', duration: 0,
             effectPrototype: prototype, factType: 'STATE', sourceEffectId, operation: 'STATE_APPLY',
-            meta: { source: 'structured_runtime', effectIndex, stateName, position: positionMove, resolutionReason: moved ? 'POSITION_MOVED' : 'POSITION_ALREADY', operation: 'STATE_APPLY' },
+            meta: { source: 'structured_runtime', effectIndex, stateName, position: positionMove, resolutionReason: moved ? 'POSITION_MOVED' : 'POSITION_ALREADY', operation: 'STATE_APPLY', ...(leaving ? { closeTo } : {}) },
           }));
           return;
         }
@@ -115330,7 +116425,7 @@ function conditionSubject(condition = {}, actor = {}, target = {}, context = {})
               const shiftMoved = shift ? previewRuntime.setUnitPosition(target, shift) : false;
               if (pushedNow) previewRuntime.markPushedBack?.(target);
               // 交战关系：用位移魂技挪开自己就脱离了缠斗（安全脱离）。
-              if (role === 'self') clearEngagementsOf(combatData, target);
+              if (role === 'self' || shift === previewRuntime.POSITION_BACK) clearEngagementsOf(combatData, target); // 被打退、被队友带离也散（12-30）
               if (shift && (shiftMoved || heldBack)) {
                 // 战报事实（POSITION shift）：位移把谁挪到了前排 / 后排。
                 facts.push(writeMechanicEvent(combatData, { eventKind: 'position_shift', actionName: actionName || '位移', actionRole: String(actionEvent?.actionRole || 'ACTIVE'), actorControl: String(actionEvent?.actorControl || 'AI'),
@@ -115563,7 +116658,7 @@ function conditionSubject(condition = {}, actor = {}, target = {}, context = {})
     // it struck at (an interceptor that stepped in is the one struck at).
     if (positionOnceAttacked && Number(declaration?.advanceWindup || 0) > 0 && previewRuntime.setUnitPosition) {
       previewRuntime.setUnitPosition(actor, previewRuntime.POSITION_FRONT);
-      const struckIds = new Set((Array.isArray(declaration?.targetIds) ? declaration.targetIds : []).map(String));
+      const struckIds = struckHere;
       const struck = listCombatUnits(combatData).filter(unit => struckIds.has(String(previewRuntime.unitId(unit))));
       // 后撤闪避闪开、或被这一击击退的目标留在后排（retreatEvaded 只管这一击，用完清掉）。
       // 被这一击击退／击飞的（位移执行经预演提交落到目标上，状态带 position_type、来源角色是出手者）：留在后排，写站位事实。
@@ -115573,6 +116668,7 @@ function conditionSubject(condition = {}, actor = {}, target = {}, context = {})
         if (knockedBack(unit)) {
           previewRuntime.setUnitPosition(unit, previewRuntime.POSITION_BACK);
           previewRuntime.markPushedBack?.(unit);
+          clearEngagementsOf(combatData, unit); partedHere.add(String(previewRuntime.unitId(unit)));
           facts.push(writeMechanicEvent(combatData, { eventKind: 'position_shift', actionName: actionName || '击退', actionRole: String(actionEvent?.actionRole || 'ACTIVE'), actorControl: String(actionEvent?.actorControl || 'AI'),
             actorId: previewRuntime.unitId(actor), actorName: previewRuntime.unitName(actor), targetId: previewRuntime.unitId(unit), targetName: previewRuntime.unitName(unit),
             actionId: actionEvent.actionId, sourceActionId: actionEvent.actionId, parentNodeId: actionEvent.chainNodeId || '', sourceNodeId: actionEvent.chainNodeId || '',
@@ -115581,9 +116677,10 @@ function conditionSubject(condition = {}, actor = {}, target = {}, context = {})
         }
         if (unit?.__battleRuntime?.retreatEvaded !== undefined) {
           const { retreatEvaded, ...rest } = unit.__battleRuntime; unit.__battleRuntime = rest;
-          if (retreatEvaded === String(actionEvent?.actionId || '')) return;
+          if (retreatEvaded === String(actionEvent?.actionId || '')) { partedHere.add(String(previewRuntime.unitId(unit))); return; }
         }
-        previewRuntime.setUnitPosition(unit, previewRuntime.POSITION_FRONT);
+        // 挨近身的人留在原来那排（用户 2026-12-30），只和出手的人缠上（下面 recordEngagement）；没被这一下推走的，打退记号清掉（原来是被带回前排时清的）。
+        if (unit?.__battleRuntime?.pushedBack !== undefined) { const { pushedBack, ...rest } = unit.__battleRuntime; unit.__battleRuntime = rest; }
       });
       // 战报事实（POSITION advance）：这一击先突进，赶路时间多给了对方应对的时间。
       const travel = Number(declaration.advanceWindup);
@@ -115630,13 +116727,15 @@ function conditionSubject(condition = {}, actor = {}, target = {}, context = {})
     // 夹击（T30，BattlePreview pincerCut）：记下这回合谁挨过谁的近身攻击；同一回合里另一人再近身打它，它闪避更难。每回合开始清空（syncBattlePositions）。
     if (positionOnceAttacked && previewRuntime.declarationDamageClass?.(declaration) === 'MELEE') {
       const round = Number(combatData?.回合 || 0), actorId = String(previewRuntime.unitId(actor));
-      const struckIds = new Set((Array.isArray(declaration?.targetIds) ? declaration.targetIds : []).map(String));
+      const struckIds = struckHere;
       listCombatUnits(combatData).filter(unit => struckIds.has(String(previewRuntime.unitId(unit)))).forEach(unit => {
         const before = unit.__battleRuntime?.closeStruck;
         const by = Number(before?.round) === round && Array.isArray(before?.by) ? before.by : [];
         unit.__battleRuntime = { ...(unit.__battleRuntime || {}), closeStruck: { round, by: [...new Set([...by, actorId])] } };
         // 交战关系：近身交手的两人缠在一起（对轰、反击、追击也是近身出手，同走这里）。打完就走的不缠。
-        if (declaration?.hitAndRun !== true) recordEngagement(combatData, actor, unit);
+        // 被这一击打退、或闪开顺势退走的也不缠（12-30）。
+        const parted = partedHere.has(String(previewRuntime.unitId(unit))) || (unit.__battleRuntime?.retreatEvaded !== undefined && unit.__battleRuntime.retreatEvaded === String(actionEvent?.actionId || ''));
+        if (declaration?.hitAndRun !== true && !parted) recordEngagement(combatData, actor, unit);
       });
     }
     // 打完就走走不走得掉（用户 2026-12-08 选 A：追击要占掉对手这次应对，不再是应对之外白送的一下）：只有应对时选了近身打回去的人才追，
@@ -115653,6 +116752,8 @@ function conditionSubject(condition = {}, actor = {}, target = {}, context = {})
           result: 'front', meta: { escape: hitRunEscape } }));
       }
     }
+    // 打完就走：走得掉就和谁都不缠了（12-30）。
+    if (declaration?.hitAndRun === true && hitRunOutcome !== 'FAILURE' && previewRuntime.declarationDamageClass?.(declaration) === 'MELEE' && structuredActorPhysicallyAlive(actor)) clearEngagementsOf(combatData, actor);
     // 打完就走（BattlePreview HIT_RUN_*，用户 11-24）：近身出手后同一次行动退回后排（走不掉的留在面前）。
     if (declaration?.hitAndRun === true && hitRunOutcome !== 'FAILURE' && previewRuntime.declarationDamageClass?.(declaration) === 'MELEE' && previewRuntime.setUnitPosition &&
       structuredActorPhysicallyAlive(actor) && previewRuntime.setUnitPosition(actor, previewRuntime.POSITION_BACK)) {
@@ -115661,6 +116762,8 @@ function conditionSubject(condition = {}, actor = {}, target = {}, context = {})
         actionId: actionEvent.actionId, sourceActionId: actionEvent.actionId, parentNodeId: actionEvent.chainNodeId || '', sourceNodeId: actionEvent.chainNodeId || '',
         result: 'back', meta: { positionType: '打完就走', position: previewRuntime.POSITION_BACK, ...(hitRunEscape ? { escape: hitRunEscape } : {}) } }));
     }
+    // 真退掉了（没人追，或追的人没追上），这一下的破绽就收了；半追上、走不掉的照留（用户 2026-12-26 核心总则：谁近身打完都能退）。
+    if (declaration?.hitAndRun === true && hitRunOutcome === 'SUCCESS' && previewRuntime.declarationDamageClass?.(declaration) === 'MELEE' && structuredActorPhysicallyAlive(actor)) previewRuntime.setAttackOpening(actor, 0, actionEvent.actionId);
     const committedEquipmentPassiveTriggers = new Set();
     equipmentPassiveTriggerRows.forEach(row => {
       const rowKey = `${equipmentPassiveEffectKey(row.effect)}|${String(row.sourceEffectId || '').trim()}`;
@@ -115799,7 +116902,7 @@ function conditionSubject(condition = {}, actor = {}, target = {}, context = {})
         .flatMap(effect => normalizeSideEffectList(effect.副作用列表 || []).filter(risk => risk.触发时机 !== '效果结束后' ||
           !(effect.原型 === '状态施加' && effect.触发方式 === '延迟触发' && Number(effect.延迟回合) > 0)))
         .forEach(risk => unrestrictedRiskHashes.add(hashBattleValue(risk)));
-      const grantedRiskEffects = [...(declaration.skill?.__mechanismGrantTemporarySkill === true ? effects : effects.slice(0, grantedEffects.length)), ...conditionalRiskEffects];
+      const grantedRiskEffects = [...(declaration.skill?.__mechanismGrantTemporarySkill === true ? effects : [...effects.slice(0, leadingGrants), ...effects.slice(leadingGrants + baseEffects.length)]), ...conditionalRiskEffects];
       const sideEffects = [
         ...rootSideEffects,
         ...[...(rootRiskEligible ? baseEffects : []), ...grantedEffects.map(entry => entry.effect)]
@@ -115873,7 +116976,7 @@ function conditionSubject(condition = {}, actor = {}, target = {}, context = {})
               : {};
             if (timing === '效果结束后') {
               const linkedState = String(sideEffect.关联状态 || '').trim();
-              const foreignApplication = linkedState ? facts.find(event => event.targetId === previewRuntime.unitId(target) &&
+              const foreignApplication = linkedState ? facts.find(event => event && event.targetId === previewRuntime.unitId(target) &&
                 ['state_apply', 'state_replace'].includes(event.eventKind) && event.resultState === 'SUCCESS' &&
                 event.meta?.evidence?.sourceSkillId && target.状态效果[event.meta.stateKey]?.sourceSkillId === event.meta.evidence.sourceSkillId &&
                 (event.meta.stateName === linkedState || event.meta.evidence.sourceStateName === linkedState)) : null;
@@ -116114,8 +117217,12 @@ function conditionSubject(condition = {}, actor = {}, target = {}, context = {})
     // 破坏控制物（T29）: a unit held by something it can 砸 has the turn to try.
     if (previewRuntime.entityControls?.(unit).length && !previewRuntime.isSummonUnit?.(unit)) return true;
     const skills = typeof decisionRuntime?.collectSkills === 'function' ? decisionRuntime.collectSkills(unit) : [];
-    return skills.some(skill => previewRuntime.isBreakoutSkill(skill) &&
-      (typeof previewRuntime.canPaySkillCost !== 'function' || previewRuntime.canPaySkillCost(unit, skill) !== false));
+    // 付得起才给这次机会（12-30）：原来调的函数不存在，付不起的人也会空得一次只能让过的机会。
+    return skills.some(skill => {
+      if (!previewRuntime.isBreakoutSkill(skill)) return false;
+      const stages = previewRuntime.readSkillCostStages(skill, { skill, costActor: unit });
+      return !stages.非法项?.length && previewRuntime.assessResourcePayment([unit], stages.启动, { 形式: stages.形式 }).ok === true;
+    });
   }
 
   function consumeStructuredControlActiveBudget(combatData = {}, unit = {}, node = {}) {
@@ -116317,6 +117424,7 @@ function conditionSubject(condition = {}, actor = {}, target = {}, context = {})
     actionRole = 'ACTIVE',
     stateName = '',
     force = false,
+    heavyHit = false,
   } = {}) {
     // 元素积蓄：同一判定的硬控落下，或封技 / 沉默（元素剥离，阶段 3），积蓄散掉一半（BattlePreview interruptElementAccum）；不影响下面的蓄力。
     if (previewRuntime.elementAccumOf?.(target) && (force === true || /沉默|封技/.test(String(stateName || '')) || structuredControlPreventsOpportunity(target?.状态效果?.[stateName] || {}, actionRole))) {
@@ -116355,7 +117463,7 @@ function conditionSubject(condition = {}, actor = {}, target = {}, context = {})
       sourceNodeId: String(actionEvent?.chainNodeId || '').trim(),
       result: 'interrupted',
       resultState: 'ABORTED',
-      ruleCode: force === true ? 'CHARGE_INTERRUPTED_BY_POSITION' : 'CHARGE_INTERRUPTED_BY_CONTROL',
+      ruleCode: heavyHit ? 'CHARGE_INTERRUPTED_BY_HEAVY_HIT' : force === true ? 'CHARGE_INTERRUPTED_BY_POSITION' : 'CHARGE_INTERRUPTED_BY_CONTROL',
       meta: {
         source: 'structured_runtime',
         stateName: String(stateName || '').trim(),
@@ -116363,7 +117471,7 @@ function conditionSubject(condition = {}, actor = {}, target = {}, context = {})
         controlSourceActionId: String(actionEvent?.actionId || '').trim(),
         sourceActorId: previewRuntime.unitId(sourceActor),
         sourceActorName: previewRuntime.unitName(sourceActor),
-        reasonCode: force === true ? 'POSITION_DISRUPTED' : 'CONTROL_APPLIED',
+        reasonCode: heavyHit ? 'HEAVY_HIT' : force === true ? 'POSITION_DISRUPTED' : 'CONTROL_APPLIED',
         reasonText: force === true ? `被【${String(stateName || '位移').trim()}】打乱了蓄力` : `受【${String(stateName || '控制状态').trim()}】影响`,
       },
     });
@@ -116917,8 +118025,9 @@ function conditionSubject(condition = {}, actor = {}, target = {}, context = {})
 
   function chooseStructuredInterceptor(combatData = {}, attacker = {}, declaration = {}, target = {}) {
     if (typeof decisionRuntime?.chooseInterceptor !== 'function') return null;
-    const supportsFirst = unit => /辅助|治疗|食物/.test(String(unit?.属性?.系别 || unit?.系别 || '').trim());
-    const interceptorFree = unit => (previewRuntime.lockedOpponentsOf ? previewRuntime.lockedOpponentsOf(combatData, unit) : []).every(other => other === attacker);
+    // 行为全系通用（用户 2026-12-26）：谁都能替队友挡，只看赶不赶得上、有没有被缠住、破防、能不能接招。
+    // 被别的敌人缠着也能去挡（用户 2026-12-30「可以1个人拖住几个，只要有这个能力」）：抽身要冒挨追的险，见援护改落处；去不去由决策层看危急程度定。
+    const interceptorFree = () => true;
     const round = Number(combatData?.回合 || 0), side = inferUnitSide(combatData, target);
     // 位移重做: 换位拉进己方阵中的敌人，本回合援护盖不到它。
     if (previewRuntime.positionDeniesCover(target, round)) return null;
@@ -116930,7 +118039,7 @@ function conditionSubject(condition = {}, actor = {}, target = {}, context = {})
       const opportunity = unit.__battleRuntime?.naturalOpportunity;
       const row = { allyId: previewRuntime.unitId(unit), targetId: previewRuntime.unitId(target), attackerId: previewRuntime.unitId(attacker),
         gate: !previewRuntime.isBattleCapable(unit) || !structuredActorCanAct(unit, 'REACTION') ? 'CANNOT_ACT' : unit.蓄力技能 || previewRuntime.fusionChargeHost(combatData, unit) ? 'CHARGING'
-          : previewRuntime.guardBrokenOf(unit, round) ? 'GUARD_BROKEN' : supportsFirst(unit) ? 'SUPPORT' : !interceptorFree(unit) ? 'ENGAGED'
+          : previewRuntime.guardBrokenOf(unit, round) ? 'GUARD_BROKEN' : !interceptorFree(unit) ? 'ENGAGED'
             : previewRuntime.interceptWindupBudget(attacker, declaration, unit, target) < 0 ? 'TOO_FAST' : 'OK',
         windup: previewRuntime.actionWindup(attacker, declaration), budget: previewRuntime.interceptWindupBudget(attacker, declaration, unit, target) };
       if (typeof gateHook === 'function') gateHook(row);
@@ -116939,10 +118048,10 @@ function conditionSubject(condition = {}, actor = {}, target = {}, context = {})
     const candidates = listPrimaryCombatUnits(combatData).filter(unit => unit && unit !== target && !unit.召唤键 &&
       inferUnitSide(combatData, unit) === side && previewRuntime.isBattleCapable(unit) && structuredActorCanAct(unit, 'REACTION') &&
       !unit.蓄力技能 && !previewRuntime.fusionChargeHost(combatData, unit) && !previewRuntime.guardBrokenOf(unit, round) &&
-      !supportsFirst(unit) && interceptorFree(unit) &&
+      interceptorFree(unit) &&
       previewRuntime.interceptWindupBudget(attacker, declaration, unit, target) >= 0);
     if (!candidates.length) return null;
-    const chosen = String((activeFork?.choosers?.interceptor || decisionRuntime.chooseInterceptor)({
+    const chosen = String((activeFork?.choosers?.interceptor || (!activeFork && root.__LWCS_CHOOSERS__?.interceptor) || decisionRuntime.chooseInterceptor)({
       worldSnapshot: combatData, sourceActorId: previewRuntime.unitId(attacker), targetId: previewRuntime.unitId(target), declaration,
       candidateIds: candidates.map(unit => previewRuntime.unitId(unit)),
     }) || '').trim();
@@ -116973,7 +118082,7 @@ function conditionSubject(condition = {}, actor = {}, target = {}, context = {})
     });
     const withScreen = list => Object.assign(list, { screen });
     if (!candidates.length) return withScreen([]);
-    const picked = (activeFork?.choosers?.clashJoiners || decisionRuntime.chooseClashJoiners)({ worldSnapshot: combatData, sourceActorId: previewRuntime.unitId(attacker), targetId: previewRuntime.unitId(reactor),
+    const picked = (activeFork?.choosers?.clashJoiners || (!activeFork && root.__LWCS_CHOOSERS__?.clashJoiners) || decisionRuntime.chooseClashJoiners)({ worldSnapshot: combatData, sourceActorId: previewRuntime.unitId(attacker), targetId: previewRuntime.unitId(reactor),
       declaration: incomingDeclaration, reactorDeclaration, candidateIds: candidates.map(unit => previewRuntime.unitId(unit)) });
     const joiners = (Array.isArray(picked) ? picked : []).map(entry => {
       const unit = candidates.find(item => previewRuntime.unitId(item) === String(entry?.unitId || ''));
@@ -117095,7 +118204,7 @@ function conditionSubject(condition = {}, actor = {}, target = {}, context = {})
     for (const entry of jointPicked) if (entry?.unit && entry.unit.__battleRuntime?.spiritHidden !== true && !previewRuntime.spiritHeldBack(combatData, entry.unit)) releaseSpiritInPlace(combatData, entry.unit, { actionRole: 'REACTION', actionType: 'EQUIP' });
     const joint = jointPicked.length ? previewRuntime.jointClashOutcome(reactor, declaration, jointPicked, sourceActor, incomingDeclaration, combatData) : null;
     const jointOn = !!joint && joint.joiners.some(row => row.counted);
-    const reactorOut = jointOn ? joint.reactor.outScale : clash?.outScale;
+    const reactorOut = jointOn ? joint.reactor.landScale : clash?.landScale; // 乘的是整招伤害，用 landScale
     const clashResult = mode === 'CLASH' ? !clashInTime ? 'LATE' : jointOn ? joint.result : clash?.result || 'LOSE' : '';
     const timing = mode === 'PREEMPT' ? previewRuntime.preemptTiming(reactor, declaration, sourceActor, incomingDeclaration) : null;
     const couldAct = structuredActorCanAct(sourceActor, 'ACTIVE');
@@ -117142,7 +118251,7 @@ function conditionSubject(condition = {}, actor = {}, target = {}, context = {})
       joinContext.actionEvent.meta.engagementMode = 'JOINT_CLASH';
       joinContext.actionEvent.meta.jointWith = previewRuntime.unitId(reactor);
       const joined = executeStructuredDeclaration({ combatData, declaration: entry.declaration, actionContext: joinContext,
-        ...(clashResult === 'WIN' && row.outScale > 0 ? { reactionByTarget: { [sourceId]: { actionKind: 'CLASH', damageMultiplier: row.outScale, forceHit: true } } }
+        ...(clashResult === 'WIN' && row.landScale > 0 ? { reactionByTarget: { [sourceId]: { actionKind: 'CLASH', damageMultiplier: row.landScale, forceHit: true } } }
           : clashResult === 'EVEN' && row.outScale > 0 ? { reactionByTarget: { [sourceId]: { actionKind: 'CLASH', damageMultiplier: row.outScale, forceHit: true, shockOnly: true } }, shockOnlyTargetId: sourceId }
             : { voidEffects: true }) });
       jointFacts.push(...(Array.isArray(joined?.facts) ? joined.facts : []));
@@ -117168,7 +118277,7 @@ function conditionSubject(condition = {}, actor = {}, target = {}, context = {})
     const deflectRoll = deflectRate > 0 ? Math.random() : null;
     const deflected = deflectRate > 0 && deflectRoll < deflectRate;
     const braceMultiplier = slowed && !deflected
-      ? previewRuntime.calculateDefenseDamageMultiplier(reactor, sourceActor, true, previewRuntime.incomingHitShare(sourceActor, incomingDeclaration, reactor, combatData)) : 1;
+      ? previewRuntime.calculateDefenseDamageMultiplier(reactor, sourceActor, true, previewRuntime.incomingHitShare(sourceActor, incomingDeclaration, reactor, combatData), null, structuredDamageEffects(incomingDeclaration)[0] || null) : 1;
     const answered = mode === 'CLASH' ? clashResult === 'WIN' || clashResult === 'EVEN' : held || deflected;
     const appliedStates = mode === 'PREEMPT' ? settlement.facts.filter(event => ['state_apply', 'state_replace'].includes(event?.eventKind) &&
       isUnitIdentityMatch(sourceActor, event?.targetId || event?.targetName || '') && ['SUCCESS', 'APPLIED', 'REPLACED'].includes(String(event?.resultState || '').toUpperCase()))
@@ -117344,19 +118453,21 @@ function conditionSubject(condition = {}, actor = {}, target = {}, context = {})
     }
     if (actionKind === 'EVADE') {
       const contest = structuredReactionContest(reactor, sourceActor, incomingDeclaration);
-      const probability = previewRuntime.calculateDodgeProbability(reactor, sourceActor, !!preparedDefense, incomingDeclaration);
-      const roll = Math.random();
-      const evaded = probabilitySucceeds(probability, roll);
+      const probability = previewRuntime.calculateDodgeProbability(reactor, sourceActor, preparedDefense || false, incomingDeclaration);
+      // 不掷骰：来得及必躲开、差一点擦伤、来不及吃满（BattlePreview grazeExpectation，用户 2026-12-26）。roll 只留给记录，恒为 null。
+      const roll = null, dodgeVerdict = previewRuntime.grazeExpectation(probability);
+      const evaded = dodgeVerdict.evade === 1, grazeOdds = dodgeVerdict, grazed = dodgeVerdict.graze === 1;
       const event = writeLedgerEvent(combatData, {
         ...common,
         eventKind: 'dodge',
         actionName: '闪避',
-        result: evaded ? 'evaded' : 'failed',
+        result: evaded ? 'evaded' : grazed ? 'grazed' : 'failed',
         resultState: evaded ? 'SUCCESS' : 'FAILURE',
-        primaryOutcome: evaded ? 'dodged' : 'reaction_failed',
-        ruleCode: evaded ? 'REACTION_SUCCEEDED' : 'REACTION_FAILED',
+        primaryOutcome: evaded ? 'dodged' : grazed ? 'grazed' : 'reaction_failed',
+        ruleCode: evaded ? 'REACTION_SUCCEEDED' : grazed ? 'REACTION_GRAZED' : 'REACTION_FAILED',
         meta: {
           ...reactionMeta,
+          ...(grazed ? { grazeMultiplier: grazeOdds.share, reasonText: `${actorName}险险侧身，只被擦到` } : {}),
           dodgeRate: probability,
           dodgeRoll: roll,
           probability,
@@ -117401,7 +118512,8 @@ function conditionSubject(condition = {}, actor = {}, target = {}, context = {})
       if (retreat && evaded) {
         // 在前排：退到后排；在后排：闪开后不被突进的一击带到前排（下面突进结算跳过带 retreatEvaded 的目标）。
         previewRuntime.setUnitPosition(reactor, previewRuntime.POSITION_BACK);
-        if (Number(incomingDeclaration?.advanceWindup || 0) > 0) reactor.__battleRuntime = { ...(reactor.__battleRuntime || {}), retreatEvaded: String(parentActionEvent?.actionId || '') };
+        clearEngagementsOf(combatData, reactor); // 退开了，谁都不缠（12-30）；这一击的动作 id 总要记，出手的人才不会又缠上
+        reactor.__battleRuntime = { ...(reactor.__battleRuntime || {}), retreatEvaded: String(parentActionEvent?.actionId || '') };
         event.meta.retreat = true;
         // 战报事实（POSITION shift，位移类型「后撤闪避」）：闪开后退到后排。
         writeMechanicEvent(combatData, { eventKind: 'position_shift', actionName: '后撤闪避', actionRole: 'REACTION', actorControl: String(common?.actorControl || 'AI'),
@@ -117413,7 +118525,7 @@ function conditionSubject(condition = {}, actor = {}, target = {}, context = {})
         actionKind,
         event,
         evaded,
-        damageMultiplier: 1,
+        damageMultiplier: evaded ? 0 : grazed ? grazeOdds.share : 1,
         // 2026-11-12 (用户：敏攻"选择闪避，等对方攻击露出破绽，也就是所谓的闪避反击"；主动姿态成功后也允许反击): a prepared
         // stance strikes back like any evasion that succeeds; it used to give the better odds and no counter.
         opensCounterCheck: evaded && !retreat,
@@ -117435,13 +118547,14 @@ function conditionSubject(condition = {}, actor = {}, target = {}, context = {})
     if (actionKind === 'DEFEND' || actionKind === 'GUARD') {
       // The weight of the hit: the whole move's damage on the unit it lands on, as a share of that unit's HP maximum.
       const hitShare = incomingDeclaration ? previewRuntime.incomingHitShare(sourceActor, incomingDeclaration, hitTarget, combatData) : null;
-      const guardBase = previewRuntime.calculateGuardBaseMultiplier(reactor, sourceActor, !!preparedDefense);
+      const guardBase = previewRuntime.calculateGuardBaseMultiplier(reactor, sourceActor, preparedDefense || false, incomingDeclaration ? structuredDamageEffects(incomingDeclaration)[0] || null : null);
+      // 格挡看力量（12-27，BattlePreview GUARD_FORCE）：来招是近身、远程还是精神，看它的第一条伤害。
       // 卸力（T31, BattlePreview deflectOutcome）: a DEFEND that deflects — the share the strength ratio turns aside, or the hit whole.
       const deflect = actionKind === 'DEFEND' && declaration?.deflect === true ? previewRuntime.deflectOutcome?.(reactor, sourceActor, incomingDeclaration) : null;
       // 卖破绽不格挡（11-19 用户定「硬挨换反击」；原作「故意不躲，露出右胸」）：没看穿的来者这一击整招挨上，换来必开、加重的反击；
       // 看穿的来者照普通架势（格挡照常）。
       const baitTaken = preparedDefense?.bait === true && !(preparedDefense.seenBy || []).map(String).includes(String(previewRuntime.unitId(sourceActor)));
-      const damageMultiplier = deflect ? deflect.multiplier : baitTaken ? 1 : previewRuntime.calculateDefenseDamageMultiplier(reactor, sourceActor, !!preparedDefense, hitShare, null,
+      const damageMultiplier = deflect ? deflect.multiplier : baitTaken ? 1 : previewRuntime.calculateDefenseDamageMultiplier(reactor, sourceActor, preparedDefense || false, hitShare, null,
         incomingDeclaration ? structuredDamageEffects(incomingDeclaration)[0] || null : null);
       if (deflect) previewRuntime.applyDeflectUnbalance(sourceActor, deflect);
       const event = writeLedgerEvent(combatData, {
@@ -118502,7 +119615,7 @@ function conditionSubject(condition = {}, actor = {}, target = {}, context = {})
     for (let step = steps.next(); ;) {
       if (step.done) return step.value;
       let value, error, failed = false;
-      try { value = decisionRuntime.runProvider({ providerId: step.value.providerId, request: step.value.request }); }
+      try { value = root.__LWCS_DRIVE__ ? root.__LWCS_DRIVE__(step.value, () => decisionRuntime.runProvider({ providerId: step.value.providerId, request: step.value.request })) : decisionRuntime.runProvider({ providerId: step.value.providerId, request: step.value.request }); }
       catch (caught) { failed = true; error = caught; }
       step = failed ? steps.throw(error) : steps.next(value);
     }
@@ -119446,7 +120559,214 @@ function conditionSubject(condition = {}, actor = {}, target = {}, context = {})
         };
         // The strike backs an action's answers may open (openStructuredCounterWindow), each a COUNTER node; after the action
         // settled, or — 接战链 阶段二 — after a preemption stopped it (no facts: nothing landed).
+        // 换血先挨、再打（用户 2026-12-26：换血得保证自己没有被打得失去还手的能力，比如被破防）：应对时只记下要还的那一手，来招落完再结算；挨完倒下、动不了、被破防
+        // 就打不出来（那一手的花费不付，起手的时间照占）。对方倒不倒都不影响他这招——已经落过了（12-07「双方同时命中」不变）。
+        // 一次出手宣告之后：给每个打得到的敌人排应对，再排统一结算。自己回合出手、反击、换血放的群体招共用。
+        const enqueueDeclaredAction = ({ node, actor, shared, actionContext, resolvedDeclaration, declaration = resolvedDeclaration, noAnswerIds = [] }) => {
+            const answeredEffects = previewRuntime.answeredMoveEffects(resolvedDeclaration);
+            const hostileTargets = (node.nodeKind === 'COUNTER' && Number(node?.state?.engagementDepth || 0) >= ENGAGEMENT_CHAIN_LIMIT) ||
+              answeredEffects.length === 0
+              ? []
+              : resolveStructuredTargets(combatData, actor, resolvedDeclaration, answeredEffects[0])
+                  .filter(target => inferUnitSide(combatData, target) !== inferUnitSide(combatData, actor));
+            hostileTargets.forEach(target => {
+              if (noAnswerIds.some(id => isUnitIdentityMatch(target, id))) return; // 换血互换的那个人不给应对
+              // 破防: no answer for the rest of the round (BattlePreview guardBreaks).
+              if (previewRuntime.guardBrokenOf(target, Number(combatData?.回合 || 0))) return;
+              const guardSummon = previewRuntime.positionDeniesCover(target, Number(combatData?.回合 || 0)) ? null : listSummonCombatUnits(combatData)
+                .filter(unit =>
+                  String(unit?.行动模式 || '').trim() === '护卫' &&
+                  previewRuntime.isBattleCapable(unit) &&
+                  isUnitIdentityMatch(unit?.__宿主, target) &&
+                  Math.max(0, Number(ensureSummonWindowRuntime(unit)?.remainingWindows || 0)) > 0
+                )
+                .sort((left, right) =>
+                  Number(right?.def || right?.final?.def || 0) - Number(left?.def || left?.final?.def || 0) ||
+                  String(previewRuntime.unitId(left) || '').localeCompare(String(previewRuntime.unitId(right) || ''))
+                )[0] || null;
+              // 援护 (用户 2026-11-11/12): an ally that has not acted this round and can get there in time may take a
+              // single-target attack in the target's place — the action lands on it, it answers with its own defence,
+              // evasion or response skill, the target does not answer, and its action of the round is spent.
+              let struck = target, interceptor = null, swapCover = null;
+              // COVER_CONTINUED（用户 2026-12-29「当然都要让」）：接着动打的那一下也能替挡，不只自然轮到的第一下。
+              if (!guardSummon && (node.nodeKind === 'ACTIVE' || node.nodeKind === 'CONTINUATION') && hostileTargets.length === 1 &&
+                  !/群体|全场/.test(String(answeredEffects[0]?.目标 || '')) &&
+                  Array.isArray(resolvedDeclaration.targetIds) && resolvedDeclaration.targetIds.some(id => isUnitIdentityMatch(target, id))) {
+                swapCover = chooseSwapCover(combatData, actor, target);
+                if (!swapCover) interceptor = chooseStructuredInterceptor(combatData, actor, resolvedDeclaration, target);
+              }
+              if (swapCover) {
+                const coverId = previewRuntime.unitId(swapCover);
+                const redirected = { ...resolvedDeclaration, targetIds: resolvedDeclaration.targetIds.map(id => isUnitIdentityMatch(target, id) ? coverId : id) };
+                shared.declaration = redirected;
+                actionContext.declaration = redirected;
+                if (actionContext.primaryTarget === target) actionContext.primaryTarget = swapCover;
+                // 友方这次躲避已经换成了施法者的承受，取走（别留到下一击白给友方一次必躲）。
+                previewRuntime.consumePositionOnce(target, ['dodge']);
+                writeLedgerEvent(combatData, {
+                  eventKind: 'runtime_trace', round: Number(combatData.回合 || 0),
+                  actorId: coverId, actorName: previewRuntime.unitName(swapCover),
+                  targetId: previewRuntime.unitId(target), targetName: previewRuntime.unitName(target),
+                  actionName: '换位', actionType: 'position_swap', actorControl: 'AI', actionRole: 'REACTION',
+                  sourceActionId: actionContext.actionEvent.actionId, parentNodeId: actionContext.actionEvent.chainNodeId || '',
+                  sourceNodeId: actionContext.actionEvent.chainNodeId || '',
+                  result: 'redirected', resultState: 'SUCCESS', ruleCode: 'POSITION_SWAP_COVER',
+                  meta: { source: 'structured_runtime', traceType: 'position_swap_cover', attackerId: previewRuntime.unitId(actor),
+                    protectedId: previewRuntime.unitId(target), coverId,
+                    reasonText: `${previewRuntime.unitName(swapCover)}与${previewRuntime.unitName(target)}换了位，接下了这一击` },
+                });
+                struck = swapCover;
+              }
+              // 抽身去挡（12-30）：丢下手上缠着的敌人，照「丢下缠斗」的规矩挨他们追一下（手上还缠着别人的追不动）；挨完倒下就挡不成，这一击照旧打原来的人。
+              const heldBy = interceptor ? previewRuntime.lockedOpponentsOf(combatData, interceptor).filter(unit => unit !== actor) : [];
+              if (heldBy.length) {
+                writeLedgerEvent(combatData, {
+                  eventKind: 'runtime_trace', round: Number(combatData.回合 || 0),
+                  actorId: previewRuntime.unitId(interceptor), actorName: previewRuntime.unitName(interceptor),
+                  targetId: previewRuntime.unitId(target), targetName: previewRuntime.unitName(target),
+                  actionName: '抽身援护', actionType: 'intercept_leave', actorControl: 'AI', actionRole: 'REACTION',
+                  sourceActionId: actionContext.actionEvent.actionId, parentNodeId: actionContext.actionEvent.chainNodeId || '', sourceNodeId: actionContext.actionEvent.chainNodeId || '',
+                  result: 'left', resultState: 'SUCCESS', ruleCode: 'INTERCEPT_LEAVE',
+                  meta: { source: 'structured_runtime', traceType: 'intercept_leave', heldByIds: heldBy.map(unit => previewRuntime.unitId(unit)) },
+                });
+                settleDisengageStrikes({ combatData, leaver: interceptor, opponents: heldBy, actionEvent: actionContext.actionEvent, actionName: '援护' });
+                if (!previewRuntime.isBattleCapable(interceptor) || !structuredActorCanAct(interceptor, 'REACTION')) interceptor = null;
+              }
+              if (interceptor) {
+                const interceptorId = previewRuntime.unitId(interceptor);
+                const redirected = { ...resolvedDeclaration, targetIds: resolvedDeclaration.targetIds.map(id => isUnitIdentityMatch(target, id) ? interceptorId : id) };
+                shared.declaration = redirected;
+                actionContext.declaration = redirected;
+                if (actionContext.primaryTarget === target) actionContext.primaryTarget = interceptor;
+                // 拦截不占援护者本回合的行动（11-22）：它照常应对这一击（下面的应对机会），本回合自己的行动照旧。
+                writeLedgerEvent(combatData, {
+                  eventKind: 'runtime_trace', round: Number(combatData.回合 || 0),
+                  actorId: interceptorId, actorName: previewRuntime.unitName(interceptor),
+                  targetId: previewRuntime.unitId(target), targetName: previewRuntime.unitName(target),
+                  actionName: '援护', actionType: 'intercept', actorControl: 'AI', actionRole: 'REACTION',
+                  sourceActionId: actionContext.actionEvent.actionId, parentNodeId: actionContext.actionEvent.chainNodeId || '',
+                  sourceNodeId: actionContext.actionEvent.chainNodeId || '',
+                  result: 'intercepted', resultState: 'SUCCESS', ruleCode: 'ALLY_INTERCEPT',
+                  meta: { source: 'structured_runtime', traceType: 'ally_intercept', attackerId: previewRuntime.unitId(actor),
+                    protectedId: previewRuntime.unitId(target), interceptorId,
+                    reasonText: `${previewRuntime.unitName(interceptor)}挡在${previewRuntime.unitName(target)}身前，接下了这一击` },
+                });
+                struck = interceptor;
+              }
+              const reactor = guardSummon || struck;
+              const reactionOpportunity = consumeStructuredReactionOpportunity(
+                combatData,
+                struck,
+                actionContext.actionEvent.actionId,
+              );
+              if (!reactionOpportunity.ok) {
+                writeLedgerEvent(combatData, {
+                  eventKind: 'reaction_window',
+                  round: Number(combatData.回合 || 0),
+                  actorName: previewRuntime.unitName(struck),
+                  targetName: previewRuntime.unitName(actor),
+                  actionName: '即时反应窗口',
+                  actionType: 'reaction_window',
+                  actorControl: 'SYSTEM',
+                  actionRole: 'REACTION',
+                  sourceActionId: actionContext.actionEvent.actionId,
+                  parentNodeId: actionContext.actionEvent.chainNodeId || '',
+                  sourceNodeId: actionContext.actionEvent.chainNodeId || '',
+                  result: 'unavailable',
+                  resultState: 'FAILURE',
+                  ruleCode: reactionOpportunity.reason,
+                  opportunityId: reactionOpportunity.opportunityId || '',
+                  grantId: reactionOpportunity.grantId || '',
+                  meta: {
+                    source: 'structured_shadow',
+                    grantId: reactionOpportunity.grantId || '',
+                    opportunityId: reactionOpportunity.opportunityId || '',
+                    reason: reactionOpportunity.reason,
+                  },
+                });
+                return;
+              }
+              queue.enqueue({
+                actorEntry: { char: reactor, side: inferUnitSide(combatData, reactor) },
+                actorControl: 'AI',
+                actorTurnSequence: node.actorTurnSequence,
+                parentActionSequence: node.actionSequence,
+                phasePriority: 20,
+                grantId: reactionOpportunity.grantId,
+                opportunityId: reactionOpportunity.opportunityId,
+                nodeKind: 'REACTION',
+                actionRole: 'REACTION',
+                sourceActionId: actionContext.actionEvent.actionId,
+                sourceActorId: previewRuntime.unitId(actor),
+                grantType: 'DEFEND_WINDOW',
+                validTargetIds: [previewRuntime.unitId(actor)].filter(Boolean),
+                state: { shared, targetId: previewRuntime.unitId(struck), summonGuard: !!guardSummon, intercept: !!interceptor,
+                  // The strike backs of the exchange so far, this action's included (the answer prices the chain it opens).
+                  counterCounts: node.nodeKind === 'COUNTER'
+                    ? { ...engagementCounterCounts(node), [previewRuntime.unitId(actor)]: Number(engagementCounterCounts(node)[previewRuntime.unitId(actor)] || 0) + 1 }
+                    : { ...engagementCounterCounts(node) } },
+              });
+            });
+            queue.enqueue({
+              actorEntry: node.actorEntry,
+              actorControl: node.actorControl,
+              actorTurnSequence: node.actorTurnSequence,
+              parentActionSequence: node.actionSequence,
+              phasePriority: 40,
+              grantId: `settlement:${actionContext.actionEvent.actionId}`,
+              nodeKind: 'PRIMARY_SETTLEMENT',
+              actionRole: node.actionRole,
+              sourceActionId: actionContext.actionEvent.actionId,
+              state: { shared, continuationDepth: Number(node?.state?.continuationDepth || 0), engagementDepth: Number(node?.state?.engagementDepth || 0),
+                // 连续行动 (below, chainLink): the settlement is where the chain is judged — it carries the windup the turn has used
+                // before this action, the links so far and whether this action is a link at all (a natural action or a link of one).
+                // Until 11-14 it carried none of them and the judge asked for nodeKind ACTIVE, which a settlement never is: no chain
+                // was ever offered.
+                // 压制：自然主动机会开头被占掉的时间（pressedTurn）也算这回合用掉的。连动在结算节点判，那里 nodeKind 不是 ACTIVE、
+                // 读不到 turnBudgetOf，11-30 前这段时间漏掉，被压着的人照满额连动（推演 BattleDecision chainUsed 一直扣着）。
+                windupUsed: Number(node?.state?.windupUsed || 0) +
+                  (node.nodeKind === 'ACTIVE' && node.actionRole === 'ACTIVE' ? naturalActionBudget - turnBudgetOf(actor, node) : 0),
+                chainDepth: Number(node?.state?.chainDepth || 0),
+                ...(node?.state?.breakoutOnly === true ? { breakout: true } : {}),
+                chainLink: node.actionRole === 'ACTIVE' && (node.nodeKind === 'ACTIVE' || isContinuousActionGrant(node) || node?.state?.controlFollowUp === true),
+                ...(node?.state?.controlFollowUp === true ? { freeWindup: true } : {}),
+                // The strike backs of this exchange so far, this one included (接战链 阶段一: the next costs more, is caught less).
+                counterCounts: node.nodeKind === 'COUNTER'
+                  ? { ...engagementCounterCounts(node), [previewRuntime.unitId(actor)]: Number(engagementCounterCounts(node)[previewRuntime.unitId(actor)] || 0) + 1 }
+                  : { ...engagementCounterCounts(node) },
+                ...(actor.召唤键 && String(actor.行动模式 || '').trim() === '自主行动' &&
+                  (node.nodeKind === 'ACTIVE' || declaration.counterConsumesNaturalOpportunity === true)
+                  ? { autonomousNaturalWindow: true } : {}) },
+            });
+        };
+        const pendingTrades = new WeakMap();
+        const settlePendingTrades = (shared, guardRound = Number(combatData?.回合 || 0), settleNode = null) => {
+          const rows = pendingTrades.get(shared);
+          if (!rows) return;
+          pendingTrades.delete(shared);
+          for (const row of rows) {
+            const able = structuredActorPhysicallyAlive(row.reactor) && structuredActorCanAct(row.reactor, 'REACTION') && !previewRuntime.guardBrokenOf(row.reactor, guardRound);
+            if (able) {
+              if (settleNode && row.open?.(settleNode)) continue;
+              // 换血要等来招落完才付账：那时资源已被抽走、不够付的，还不了手（主动结算同一条 RESOURCE_INSUFFICIENT_AT_SETTLEMENT；原先整场中断）。
+              // 授予的那次先被用掉了（12-30）：同样没能还手。
+              try { row.settle(); } catch (error) {
+                if (!/^battle_(?:structured_(?:resource_insufficient|item_unavailable)|mechanism_grant_state_unavailable):/.test(String(error?.message || ''))) throw error;
+                writeLedgerEvent(combatData, { eventKind: 'blocked_action', round: Number(combatData?.回合 || 0), actorId: previewRuntime.unitId(row.reactor), actorName: previewRuntime.unitName(row.reactor),
+                  targetId: previewRuntime.unitId(row.sourceActor), targetName: previewRuntime.unitName(row.sourceActor), actionName: '换血还手', actionType: 'trade_strike', actorControl: 'SYSTEM', actionRole: 'REACTION',
+                  sourceActionId: row.sourceActionId, result: 'resource_insufficient', resultState: 'ABORTED', ruleCode: 'RESOURCE_INSUFFICIENT_AT_SETTLEMENT',
+                  meta: { source: 'structured_runtime', reasonCode: 'RESOURCE_INSUFFICIENT_AT_SETTLEMENT', reasonText: '结算时资源已不足，没能还手', detail: String(error.message).slice(0, 160) } });
+              }
+              continue;
+            }
+            writeLedgerEvent(combatData, { eventKind: 'blocked_action', round: Number(combatData?.回合 || 0), actorId: previewRuntime.unitId(row.reactor), actorName: previewRuntime.unitName(row.reactor),
+              targetId: previewRuntime.unitId(row.sourceActor), targetName: previewRuntime.unitName(row.sourceActor), actionName: '换血还手', actionType: 'trade_strike', actorControl: 'SYSTEM', actionRole: 'REACTION',
+              sourceActionId: row.sourceActionId, result: 'broken', resultState: 'ABORTED', ruleCode: 'TRADE_STRIKE_BROKEN',
+              meta: { source: 'structured_runtime', reasonText: `${previewRuntime.unitName(row.reactor)}被打得没能还手` } });
+          }
+        };
         const enqueueCounterWindows = ({ node, actor, shared, actionEvent, facts = [], guardRound = Number(combatData?.回合 || 0) }) => {
+          settlePendingTrades(shared, guardRound, node);
           Object.entries(shared.reactionByTarget).forEach(([targetId, reaction]) => {
             const reactor = listCombatUnits(combatData).find(unit => isUnitIdentityMatch(unit, targetId));
             if (!reactor) return;
@@ -119527,8 +120847,10 @@ function conditionSubject(condition = {}, actor = {}, target = {}, context = {})
           const round = Number(combatData?.回合 || 0);
           if (previewRuntime.positionClosesCounterWindow(actor, round)) return;
           const actorSide = inferUnitSide(combatData, actor);
+          // 能趁转身追的：后撤之前贴着他的（结算时记在 closeTo），手上还缠着别人的追不动（12-30）。
+          const closeTo = facts.find(event => event?.meta?.resolutionReason === 'POSITION_MOVED' && event?.meta?.position === previewRuntime.POSITION_BACK)?.meta?.closeTo || [];
           const pursuers = listCombatUnits(combatData).filter(unit => unit && unit !== actor && inferUnitSide(combatData, unit) && inferUnitSide(combatData, unit) !== actorSide &&
-            previewRuntime.unitPosition(unit) === previewRuntime.POSITION_FRONT && structuredActorCanAct(unit, 'COUNTER') &&
+            closeTo.includes(String(previewRuntime.unitId(unit))) && !previewRuntime.pursuitTied(combatData, actor, unit) && structuredActorCanAct(unit, 'COUNTER') &&
             !previewRuntime.isCharging(combatData, unit) && !previewRuntime.guardBrokenOf(unit, round));
           for (const pursuer of pursuers) {
             if (queue.room({ actorTurnSequence: node.actorTurnSequence, parentActionSequence: node.parentActionSequence || node.actionSequence }) < 12) return;
@@ -120227,7 +121549,7 @@ function conditionSubject(condition = {}, actor = {}, target = {}, context = {})
             const prepareStartedAt = collectPerformanceBreakdown
               ? performanceNow()
               : 0;
-            const preparedRequest = decisionRuntime.prepareDecisionRequest({
+            const preparedRequest = (typeof root.__LWCS_NEWCHAIN_PREP__ === 'function' && root.__LWCS_NEWCHAIN_PREP__(decisionInput, node)) || decisionRuntime.prepareDecisionRequest({
               ...decisionInput,
               analysisDepth: 'CANDIDATES_ONLY',
               collectPerformanceBreakdown,
@@ -121121,8 +122443,10 @@ function conditionSubject(condition = {}, actor = {}, target = {}, context = {})
               const reactionTargetId = String(node?.state?.targetId || actorId).trim();
               const summonGuard = node?.state?.summonGuard === true && !!actor?.召唤键;
               const sourceActorId = previewRuntime.unitId(sourceActor);
-              if (!reactionResume) recordPressure(actor, sourceActor, shared.declaration, false);
-              const preparedDefense = actor?.__battleRuntime?.activeDefenseStance || null;
+              // 应对是一段时间（BattlePreview answerHoldsSpan）：span = 这一次来招里做过的（第二件起才有）。
+              const span = node?.state?.span || null;
+              if (!reactionResume && !span) recordPressure(actor, sourceActor, shared.declaration, false);
+              const preparedDefense = span ? null : actor?.__battleRuntime?.activeDefenseStance || null;
               const sourceActionEvent = shared?.actionContext?.actionEvent;
               const sourceActionId = String(sourceActionEvent?.actionId || '').trim();
               const sourceEventId = String(sourceActionEvent?.eventId || '').trim();
@@ -121147,14 +122471,14 @@ function conditionSubject(condition = {}, actor = {}, target = {}, context = {})
                 sourceFactIds: sourceFactIds.slice(),
                 sourceEventIds: sourceEventIds.slice(),
               };
-              const feintMeet = reactionResume || preparedDefense || summonGuard ? null : feintMeetDeclaration(actor, sourceActorId, shared.declaration);
+              const feintMeet = reactionResume || preparedDefense || summonGuard || span ? null : feintMeetDeclaration(actor, sourceActorId, shared.declaration);
               // 看穿来招（T34 11-19 用户定）: a reactor that reads the move as it starts (BattleDecision foreseeChance, rolled now) answers
               // from its start — the window takes the move's whole windup as the reactor sees it (BattlePreview answerWindup) on top, at
               // most CONTINUOUS_ACTION_BUDGET; an ally stepping in does not (it has the way to cover first).
-              const plainBudget = node?.state?.intercept === true
+              const plainBudget = span ? Math.max(0, Number(span.window || 0) - Number(span.spent || 0)) : node?.state?.intercept === true
                 ? Math.max(0, previewRuntime.interceptWindupBudget(sourceActor, shared.declaration, actor))
                 : Math.max(0, previewRuntime.reactionWindupBudget(sourceActor, shared.declaration, actor) - Math.max(0, Number(node?.state?.windupSpent) || 0));
-              const foreseeOdds = reactionResume ? reactionResume.foreseeOdds : preparedDefense || summonGuard || feintMeet || node?.state?.intercept === true ? 0
+              const foreseeOdds = reactionResume ? reactionResume.foreseeOdds : preparedDefense || summonGuard || feintMeet || span || node?.state?.intercept === true ? 0
                 : Math.max(0, Math.min(1, Number(decisionRuntime.foreseeChance?.(liveDecisionWorld(combatData), actor, sourceActor, shared.declaration?.skill || {}) ?? 0) || 0));
               const foresaw = reactionResume ? reactionResume.foresaw : foreseeOdds > 0 && Math.random() < foreseeOdds;
               forkReactionResume = { foreseeOdds, foresaw };
@@ -121167,7 +122491,8 @@ function conditionSubject(condition = {}, actor = {}, target = {}, context = {})
                 sourceActorId,
                 // What the reactor's skill may take against this attack (BattlePreview reactionWindupBudget; more once it read the move).
                 immediateBudget: foreseeBudget,
-                ...(foresaw ? { foresaw: true } : {}),
+                ...(foresaw || span?.foresaw ? { foresaw: true } : {}),
+                ...(span ? { span: { window: Number(span.window || 0), spent: Number(span.spent || 0), used: (span.used || []).slice(), n: Number(span.n || 0) } } : {}),
                 actionContext,
                 incomingAction,
                 // 接战链 阶段一: the strike backs each side has made in this exchange (the next one costs more and is caught less).
@@ -121195,6 +122520,13 @@ function conditionSubject(condition = {}, actor = {}, target = {}, context = {})
                 : summonGuard
                   ? { actorId, actionKind: 'DEFEND', targetIds: [actorId] }
                   : feintMeet || cloneValue(decisionResult.selected.declaration);
+              // 剩下的时间不做别的：前面做过的照算，这一下怎么接按上一件记下的（shared.reactionByTarget）。
+              if (span && String(reactionDeclaration?.actionKind || '').trim().toUpperCase() === 'PASS_OPPORTUNITY') {
+                roundActsOf(combatData, actor).answers = Math.max(0, Number(span.answers || 0));
+                previewRuntime.consumePositionOnce(actor, ['reaction'], { exceptSourceActionId: '' });
+                queue.recordTrace('EXECUTED', node, { actionId: shared.actionContext.actionEvent.actionId, reactionEventId: '', result: 'span_closed' });
+                continue;
+              }
               // 接招习惯（推演—实际对账 11-23，用户定「按观察估对方应对」）：最近 8 次怎么接招，公开可见，BattleDecision r20Meet 按它估这人怎么接。
               if (!summonGuard && node?.state?.intercept !== true) {
                 const kind = String(reactionDeclaration?.actionKind || '').trim().toUpperCase(), mode = String(reactionDeclaration?.engagement?.mode || '').trim().toUpperCase();
@@ -121207,7 +122539,7 @@ function conditionSubject(condition = {}, actor = {}, target = {}, context = {})
                   : kind === 'DEFEND' || kind === 'GUARD' ? 'DEFEND' : kind === 'EVADE' ? 'EVADE' : kind === 'RELEASE_SKILL' ? (hostileSkill ? 'TRADE' : 'GUARD_SKILL') : kind === 'BASIC_ATTACK' && reactionDeclaration?.tradeBack === true ? 'TRADE' : 'TAKE';
                 const log = Array.isArray(actor.__battleRuntime?.answerLog) ? actor.__battleRuntime.answerLog : [];
                 if (!actor.__battleRuntime || typeof actor.__battleRuntime !== 'object') actor.__battleRuntime = {};
-                actor.__battleRuntime.answerLog = [...log, answer].slice(-8);
+                actor.__battleRuntime.answerLog = [...(span ? log.slice(0, -1) : log), answer].slice(-8); // 一次来招记一条：最后怎么接
               }
               // 看穿来招：答的是一个照常来不及的魂技时记一笔（战报写「看穿来招，抢先出手」）。
               const answerWindupTaken = Math.max(0, Number(reactionDeclaration?.skill?.前摇 ?? reactionDeclaration?.skill?.cast_time ?? 0) || 0);
@@ -121223,7 +122555,7 @@ function conditionSubject(condition = {}, actor = {}, target = {}, context = {})
               if (reactionDeclaration) {
                 const answerKind = String(reactionDeclaration?.actionKind || '').trim().toUpperCase();
                 const answered = reactionDeclaration.tradeBack !== true && (['DEFEND', 'GUARD', 'EVADE', 'RELEASE_SKILL', 'BASIC_ATTACK', 'USE_ITEM'].includes(answerKind) || !!reactionDeclaration?.engagement);
-                recordPressure(actor, sourceActor, shared.declaration, true, answered ? 1 : previewRuntime.PRESS_TAKE_SHARE ?? 0.5);
+                if (!span) recordPressure(actor, sourceActor, shared.declaration, true, answered ? 1 : previewRuntime.PRESS_TAKE_SHARE ?? 0.5); // 来招占的时间一次来招记一次
               }
               if (foresaw && String(reactionDeclaration?.actionKind || '').toUpperCase() === 'RELEASE_SKILL' && answerWindupTaken > plainBudget) {
                 writeMechanicEvent(combatData, { eventKind: 'foresee', actionName: '看穿来招', actionRole: 'REACTION', actorControl: String(actor?.__battleRuntime?.control || 'AI'),
@@ -121347,7 +122679,7 @@ function conditionSubject(condition = {}, actor = {}, target = {}, context = {})
                 previewRuntime.declarationDamageClass?.(shared.declaration) === 'MELEE' && previewRuntime.declarationDamageClass?.(reactionDeclaration) === 'MELEE' &&
                 (Array.isArray(reactionDeclaration.targetIds) ? reactionDeclaration.targetIds : []).some(id => isUnitIdentityMatch(sourceActor, id))) {
                 let outcome = 'SUCCESS', estimate = null, roll = null;
-                if (!previewRuntime.disengageIsSafe(combatData, sourceActor, actor)) {
+                if (!previewRuntime.disengageIsSafe(combatData, sourceActor, actor) && !previewRuntime.pursuitTied(combatData, sourceActor, actor)) {
                   chaseRan = true;
                   estimate = previewRuntime.estimateWithdrawal(sourceActor, actor);
                   roll = Math.random();
@@ -121361,7 +122693,7 @@ function conditionSubject(condition = {}, actor = {}, target = {}, context = {})
                     ...(estimate ? { successProbability: estimate.successProbability, partialProbability: estimate.partialProbability, roll, ratio: estimate.ratio } : {}) };
                 }
               }
-              const reaction = settleStructuredReaction({
+              const settleAnswer = () => settleStructuredReaction({
                 combatData,
                 reactor: actor,
                 sourceActor,
@@ -121381,6 +122713,52 @@ function conditionSubject(condition = {}, actor = {}, target = {}, context = {})
                 decisionCandidateId: String(decisionResult?.selected?.candidateId || '').trim(),
                 intercept: node?.state?.intercept === true,
               });
+              // 换血（普攻 / 打向对方的魂技接招，不是对轰、抢先）：先记下，来招落完再打（settlePendingTrades）。
+              const tradeBack = !summonGuard && !preparedDefense && !reactionDeclaration?.engagement &&
+                ['BASIC_ATTACK', 'RELEASE_SKILL'].includes(String(reactionDeclaration?.actionKind || '').trim().toUpperCase()) &&
+                (Array.isArray(reactionDeclaration?.targetIds) ? reactionDeclaration.targetIds : []).some(id => {
+                  const unit = listCombatUnits(combatData).find(entry => isUnitIdentityMatch(entry, id));
+                  return !!unit && inferUnitSide(combatData, unit) !== inferUnitSide(combatData, actor);
+                });
+              const observeAnswer = answered => {
+                invalidateRouteHashesFromFacts(combatData, actorId, [answered?.event, ...(Array.isArray(answered?.facts) ? answered.facts : [])]);
+                registerPredictedEvidence(answered?.event, decisionResult);
+                if (answered?.event && Array.isArray(answered?.facts) && answered.facts.length) recordSettledBeliefs(decisionResult, { actionEvent: answered.event, facts: answered.facts });
+                recordPublicReactionObservation({ reactor: actor, incomingSource: sourceActor, declaration: reactionDeclaration, reaction: answered });
+                enqueueSummonAssists({ facts: answered?.facts || [], node, sourceActionId: answered?.event?.actionId || shared.actionContext.actionEvent.actionId, host: actor, decisionResult });
+              };
+              if (tradeBack) {
+                pendingTrades.set(shared, [...(pendingTrades.get(shared) || []), { reactor: actor, sourceActor, sourceActionId: String(shared.actionContext.actionEvent?.actionId || ''), settle: () => observeAnswer(settleAnswer()),
+                  // 群体招顺带打到旁边没出手的人：他们照常躲、防、还手，来招那人不给（12-26）。
+                  open: settleNode => {
+                    const aside = (Array.isArray(reactionDeclaration?.targetIds) ? reactionDeclaration.targetIds : []).some(id => {
+                      const unit = listCombatUnits(combatData).find(entry => isUnitIdentityMatch(entry, id));
+                      return !!unit && !isUnitIdentityMatch(sourceActor, id) && inferUnitSide(combatData, unit) !== inferUnitSide(combatData, actor) && previewRuntime.isBattleCapable(unit);
+                    });
+                    const parentActionSequence = settleNode.parentActionSequence || settleNode.actionSequence;
+                    if (!aside || (Number.isFinite(chaseScale) && chaseScale < 1) || queue.room({ actorTurnSequence: settleNode.actorTurnSequence, parentActionSequence }) < 16) return false;
+                    const incomingEvent = shared.actionContext.actionEvent;
+                    const context = beginStructuredDeclaration({ combatData, declaration: reactionDeclaration, actionRole: 'REACTION', actorControl: 'AI', sourceActionId: incomingEvent.actionId,
+                      opportunityId: node.opportunityId, opportunitySequence: node.opportunitySequence, grantId: node.grantId, decisionCandidateId: String(decisionResult?.selected?.candidateId || '').trim(),
+                      parentNodeId: incomingEvent.chainNodeId || '', reactionNodeId: incomingEvent.chainNodeId || '' });
+                    context.mentalIntercept = node?.state?.intercept === true;
+                    context.chaseRun = chaseRan === true;
+                    registerPredictedEvidence(context.actionEvent, decisionResult);
+                    enqueueDeclaredAction({ actor, actionContext: context, resolvedDeclaration: context.declaration, noAnswerIds: [previewRuntime.unitId(sourceActor)],
+                      shared: { declaration: context.declaration, actionContext: context, reactionByTarget: {}, decisionResult },
+                      node: { ...settleNode, actorEntry: { char: actor, side: inferUnitSide(combatData, actor) }, actorControl: 'AI', actionRole: 'REACTION', nodeKind: 'REACTION', actionSequence: parentActionSequence,
+                        state: { counterCounts: { ...engagementCounterCounts(settleNode) }, engagementDepth: Number(settleNode?.state?.engagementDepth || 0) } } });
+                    recordPublicReactionObservation({ reactor: actor, incomingSource: sourceActor, declaration: reactionDeclaration,
+                      reaction: { actionKind: String(reactionDeclaration?.actionKind || ''), event: context.actionEvent, facts: [], evaded: false, damageMultiplier: 1, opensCounterCheck: false } });
+                    return true;
+                  } }]);
+                shared.reactionByTarget[reactionTargetId] = { actionKind: 'TRADE_PENDING', event: null, facts: [], evaded: false, damageMultiplier: 1, opensCounterCheck: false };
+                previewRuntime.consumePositionOnce(actor, ['reaction'], { exceptSourceActionId: '' });
+                queue.recordTrace('EXECUTED', node, { actionId: shared.actionContext.actionEvent.actionId, reactionEventId: '', result: 'trade_pending' });
+                continue;
+              }
+              const answersBefore = Math.max(0, Number(roundActsOf(combatData, actor).answers || 0)); // 同一次来招里做几件都只算一次应对（payMentalCognition 的 nth）
+              const reaction = settleAnswer();
               addPerformanceTime(
                 'reactionSettlementMs',
                 reactionSettlementStartedAt,
@@ -121413,11 +122791,16 @@ function conditionSubject(condition = {}, actor = {}, target = {}, context = {})
                 declaration: reactionDeclaration,
                 reaction,
               });
+              // 前面那件给的反击机会（带反击授权的魂技）不因为接着防、接着躲就没了。
+              const grantedBefore = span && !reaction?.counterGrantProfile ? shared.reactionByTarget[reactionTargetId] : null;
+              if (grantedBefore?.counterGrantProfile?.granted === true && grantedBefore.opensCounterCheck === true) Object.assign(reaction, { counterGrantProfile: grantedBefore.counterGrantProfile, opensCounterCheck: true });
               shared.reactionByTarget[reactionTargetId] = reaction;
               // 合力对轰的加入者：出招时间记进各自下一次主动行动的占用（同接招出手），算在攻击者名下。
               if (Array.isArray(reaction?.jointJoiners)) for (const joined of reaction.jointJoiners) addPressTime(joined.unit, previewRuntime.actionWindup(joined.unit, joined.declaration, { travel: false }), previewRuntime.unitId(sourceActor));
               // 位移重做: the reaction the unit was cut on (击退 / 换位's one-shot reaction penalty) has been made.
-              previewRuntime.consumePositionOnce(actor, ['reaction'], { exceptSourceActionId: String(reaction?.event?.actionId || '').trim() });
+              // 时间没占满、还要接着做的，等这一段做完再算用掉（下面排下一件的地方）。
+              const spanOpen = !summonGuard && !preparedDefense && !feintMeet && !!decisionResult && previewRuntime.answerHoldsSpan?.(reactionDeclaration, false) === false;
+              if (!spanOpen) previewRuntime.consumePositionOnce(actor, ['reaction'], { exceptSourceActionId: String(reaction?.event?.actionId || '').trim() });
               // 位移重做（依斗二玄冥置换/玄武置换原文，第 89/286 章）: a 换位 answer that took on an enemy turns the incoming move — it lands on the
               // enemy swapped in, or comes to nothing when that is the attacker itself (or no one that can be struck).
               applySwapRedirect({ combatData, shared, reaction, reactionDeclaration, reactor: actor, sourceActor, reactionTargetId });
@@ -121442,6 +122825,25 @@ function conditionSubject(condition = {}, actor = {}, target = {}, context = {})
                 reactionEventId: String(reaction?.event?.eventId || '').trim(),
                 result: reaction.evaded ? 'evaded' : reaction.actionKind === 'DEFEND' ? 'guarded' : 'resolved',
               });
+              // 时间没占满就接着问（用户 2026-12-29）：同一次来招、同一个人，剩余 = 窗口 − 已用。
+              let spanNext = false;
+              if (spanOpen && reaction.evaded !== true && !shared.preempted && !reaction.humanShield &&
+                previewRuntime.isBattleCapable(actor) && structuredActorCanAct(actor, 'REACTION') && previewRuntime.isBattleCapable(sourceActor) && structuredActorCanAct(sourceActor, 'ACTIVE') &&
+                (Array.isArray(shared.declaration?.targetIds) ? shared.declaration.targetIds : []).some(id => isUnitIdentityMatch(listCombatUnits(combatData).find(unit => isUnitIdentityMatch(unit, reactionTargetId)) || actor, id))) {
+                const windowAll = span ? Number(span.window || 0) : foreseeBudget, spent = Number(span?.spent || 0) + Math.max(0, Number(previewRuntime.actionWindup(actor, reactionDeclaration)) || 0) /* 递给队友要多花的那段也算 */, times = Number(span?.n || 0) + 1;
+                const base = String(span?.grantId || node.grantId || '').trim(), key = previewRuntime.answerSpanKey(reactionDeclaration);
+                if (windowAll - spent > 1e-6 && base && queue.room({ actorTurnSequence: node.actorTurnSequence, parentActionSequence: node.parentActionSequence }) >= 16) {
+                  spanNext = true;
+                  const answersAfter = Math.max(0, Number(roundActsOf(combatData, actor).answers || 0), Number(span?.answers || 0));
+                  roundActsOf(combatData, actor).answers = answersBefore;
+                  const grantId = `${base}:span${times}`;
+                  ensureCombatRuntime(combatData).reactionGrantIds[grantId] = true;
+                  queue.enqueue({ actorEntry: node.actorEntry, actorControl: node.actorControl || 'AI', actorTurnSequence: node.actorTurnSequence, parentActionSequence: node.parentActionSequence, phasePriority: 20,
+                    grantId, opportunityId: grantId, nodeKind: 'REACTION', actionRole: 'REACTION', sourceActionId: shared.actionContext.actionEvent.actionId, sourceActorId, grantType: 'DEFEND_WINDOW', validTargetIds: [sourceActorId].filter(Boolean),
+                    state: { ...node.state, span: { window: windowAll, spent, used: [...(span?.used || []), ...(key ? [key] : [])], n: times, grantId: base, foresaw: foresaw || span?.foresaw === true, answers: answersAfter } } });
+                }
+              }
+              if (spanOpen && !spanNext) previewRuntime.consumePositionOnce(actor, ['reaction'], { exceptSourceActionId: String(reaction?.event?.actionId || '').trim() });
               continue;
             }
 
@@ -121543,9 +122945,10 @@ function conditionSubject(condition = {}, actor = {}, target = {}, context = {})
               } catch (error) {
                 // The cost is paid when the action settles; what was there when it was declared may be gone by then (two
                 // strikes back declared before either is paid, a drain in between). The action fizzles.
-                // 反击选了授予技、排着队等结算，这之间同一次授予已经被用掉（12-30）：也是落空，原来整场中断。
+                // 反击说好要吃的那件，在这之间又被自己应对时吃掉了（应对能用道具以后才有）：同样落空，不中断整场。
+                // 反击选了授予技、排着队等结算，这之间应对又把同一次授予用掉（12-30）：也是落空，原来整场中断。
                 const grantSpent = /^battle_mechanism_grant_state_unavailable:/.test(String(error?.message || ''));
-                if (!grantSpent && !/^battle_structured_resource_insufficient:/.test(String(error?.message || ''))) throw error;
+                if (!grantSpent && !/^battle_structured_(?:resource_insufficient|item_unavailable):/.test(String(error?.message || ''))) throw error;
                 writeLedgerEvent(combatData, {
                   eventKind: 'blocked_settlement', round: Number(combatData.回合 || 0),
                   actorId: previewRuntime.unitId(actor), actorName: previewRuntime.unitName(actor),
@@ -121777,7 +123180,7 @@ function conditionSubject(condition = {}, actor = {}, target = {}, context = {})
                   state: { continuationDepth: 1, parentActionEvent: settlement.actionEvent, windupUsed: chainUsed,
                     chainDepth: Number(node?.state?.chainDepth || 0) + 1,
                     // Strictly under the budget: the next windup must keep the total below 40.
-                    immediateBudget: previewRuntime.CONTINUOUS_ACTION_BUDGET - chainUsed - 1e-6 },
+                    immediateBudget: previewRuntime.CONTINUOUS_ACTION_BUDGET - chainUsed - (chainWindup > 0 ? 1e-6 : 0) /* LF：这一手没花时间，剩多少还是多少 */ },
                 });
               }
               const continuationGrant = readStructuredContinuationGrant(shared.declaration);
@@ -122494,6 +123897,8 @@ function conditionSubject(condition = {}, actor = {}, target = {}, context = {})
               }
             }
             const parentActionEvent = node?.state?.parentActionEvent || null;
+            // 这一下反击是从哪种应对里来的（BattlePreview counterReactShare：对方的反应按它打折）。
+            if (node.nodeKind === 'COUNTER' && node?.state?.reactionEvent && declaration && typeof declaration === 'object') declaration = { ...declaration, counterFrom: node.state.reactionEvent.eventKind === 'dodge' ? 'EVADE' : 'DEFEND' };
             const actionContext = beginStructuredDeclaration({
               combatData,
               declaration,
@@ -122534,164 +123939,7 @@ function conditionSubject(condition = {}, actor = {}, target = {}, context = {})
             const shared = { declaration: resolvedDeclaration, actionContext, reactionByTarget: {}, decisionResult };
             // 给应对的效果（BattlePreview answeredMoveEffects，与推演压制起点共用）：带伤害的按伤害效果；物理类控制、减益（不带伤害、对敌主效果）
             // 也给（用户 11-25「控制减益啥的技能还是和伤害技能一样处理吧」）；精神类不给。
-            const answeredEffects = previewRuntime.answeredMoveEffects(resolvedDeclaration);
-            const hostileTargets = (node.nodeKind === 'COUNTER' && Number(node?.state?.engagementDepth || 0) >= ENGAGEMENT_CHAIN_LIMIT) ||
-              answeredEffects.length === 0
-              ? []
-              : resolveStructuredTargets(combatData, actor, resolvedDeclaration, answeredEffects[0])
-                  .filter(target => inferUnitSide(combatData, target) !== inferUnitSide(combatData, actor));
-            hostileTargets.forEach(target => {
-              // 破防: no answer for the rest of the round (BattlePreview guardBreaks).
-              if (previewRuntime.guardBrokenOf(target, Number(combatData?.回合 || 0))) return;
-              const guardSummon = previewRuntime.positionDeniesCover(target, Number(combatData?.回合 || 0)) ? null : listSummonCombatUnits(combatData)
-                .filter(unit =>
-                  String(unit?.行动模式 || '').trim() === '护卫' &&
-                  previewRuntime.isBattleCapable(unit) &&
-                  isUnitIdentityMatch(unit?.__宿主, target) &&
-                  Math.max(0, Number(ensureSummonWindowRuntime(unit)?.remainingWindows || 0)) > 0
-                )
-                .sort((left, right) =>
-                  Number(right?.def || right?.final?.def || 0) - Number(left?.def || left?.final?.def || 0) ||
-                  String(previewRuntime.unitId(left) || '').localeCompare(String(previewRuntime.unitId(right) || ''))
-                )[0] || null;
-              // 援护 (用户 2026-11-11/12): an ally that has not acted this round and can get there in time may take a
-              // single-target attack in the target's place — the action lands on it, it answers with its own defence,
-              // evasion or response skill, the target does not answer, and its action of the round is spent.
-              let struck = target, interceptor = null, swapCover = null;
-              if (!guardSummon && node.nodeKind === 'ACTIVE' && hostileTargets.length === 1 &&
-                  !/群体|全场/.test(String(answeredEffects[0]?.目标 || '')) &&
-                  Array.isArray(resolvedDeclaration.targetIds) && resolvedDeclaration.targetIds.some(id => isUnitIdentityMatch(target, id))) {
-                swapCover = chooseSwapCover(combatData, actor, target);
-                if (!swapCover) interceptor = chooseStructuredInterceptor(combatData, actor, resolvedDeclaration, target);
-              }
-              if (swapCover) {
-                const coverId = previewRuntime.unitId(swapCover);
-                const redirected = { ...resolvedDeclaration, targetIds: resolvedDeclaration.targetIds.map(id => isUnitIdentityMatch(target, id) ? coverId : id) };
-                shared.declaration = redirected;
-                actionContext.declaration = redirected;
-                if (actionContext.primaryTarget === target) actionContext.primaryTarget = swapCover;
-                // 友方这次躲避已经换成了施法者的承受，取走（别留到下一击白给友方一次必躲）。
-                previewRuntime.consumePositionOnce(target, ['dodge']);
-                writeLedgerEvent(combatData, {
-                  eventKind: 'runtime_trace', round: Number(combatData.回合 || 0),
-                  actorId: coverId, actorName: previewRuntime.unitName(swapCover),
-                  targetId: previewRuntime.unitId(target), targetName: previewRuntime.unitName(target),
-                  actionName: '换位', actionType: 'position_swap', actorControl: 'AI', actionRole: 'REACTION',
-                  sourceActionId: actionContext.actionEvent.actionId, parentNodeId: actionContext.actionEvent.chainNodeId || '',
-                  sourceNodeId: actionContext.actionEvent.chainNodeId || '',
-                  result: 'redirected', resultState: 'SUCCESS', ruleCode: 'POSITION_SWAP_COVER',
-                  meta: { source: 'structured_runtime', traceType: 'position_swap_cover', attackerId: previewRuntime.unitId(actor),
-                    protectedId: previewRuntime.unitId(target), coverId,
-                    reasonText: `${previewRuntime.unitName(swapCover)}与${previewRuntime.unitName(target)}换了位，接下了这一击` },
-                });
-                struck = swapCover;
-              }
-              if (interceptor) {
-                const interceptorId = previewRuntime.unitId(interceptor);
-                const redirected = { ...resolvedDeclaration, targetIds: resolvedDeclaration.targetIds.map(id => isUnitIdentityMatch(target, id) ? interceptorId : id) };
-                shared.declaration = redirected;
-                actionContext.declaration = redirected;
-                if (actionContext.primaryTarget === target) actionContext.primaryTarget = interceptor;
-                // 拦截不占援护者本回合的行动（11-22）：它照常应对这一击（下面的应对机会），本回合自己的行动照旧。
-                writeLedgerEvent(combatData, {
-                  eventKind: 'runtime_trace', round: Number(combatData.回合 || 0),
-                  actorId: interceptorId, actorName: previewRuntime.unitName(interceptor),
-                  targetId: previewRuntime.unitId(target), targetName: previewRuntime.unitName(target),
-                  actionName: '援护', actionType: 'intercept', actorControl: 'AI', actionRole: 'REACTION',
-                  sourceActionId: actionContext.actionEvent.actionId, parentNodeId: actionContext.actionEvent.chainNodeId || '',
-                  sourceNodeId: actionContext.actionEvent.chainNodeId || '',
-                  result: 'intercepted', resultState: 'SUCCESS', ruleCode: 'ALLY_INTERCEPT',
-                  meta: { source: 'structured_runtime', traceType: 'ally_intercept', attackerId: previewRuntime.unitId(actor),
-                    protectedId: previewRuntime.unitId(target), interceptorId,
-                    reasonText: `${previewRuntime.unitName(interceptor)}挡在${previewRuntime.unitName(target)}身前，接下了这一击` },
-                });
-                struck = interceptor;
-              }
-              const reactor = guardSummon || struck;
-              const reactionOpportunity = consumeStructuredReactionOpportunity(
-                combatData,
-                struck,
-                actionContext.actionEvent.actionId,
-              );
-              if (!reactionOpportunity.ok) {
-                writeLedgerEvent(combatData, {
-                  eventKind: 'reaction_window',
-                  round: Number(combatData.回合 || 0),
-                  actorName: previewRuntime.unitName(struck),
-                  targetName: previewRuntime.unitName(actor),
-                  actionName: '即时反应窗口',
-                  actionType: 'reaction_window',
-                  actorControl: 'SYSTEM',
-                  actionRole: 'REACTION',
-                  sourceActionId: actionContext.actionEvent.actionId,
-                  parentNodeId: actionContext.actionEvent.chainNodeId || '',
-                  sourceNodeId: actionContext.actionEvent.chainNodeId || '',
-                  result: 'unavailable',
-                  resultState: 'FAILURE',
-                  ruleCode: reactionOpportunity.reason,
-                  opportunityId: reactionOpportunity.opportunityId || '',
-                  grantId: reactionOpportunity.grantId || '',
-                  meta: {
-                    source: 'structured_shadow',
-                    grantId: reactionOpportunity.grantId || '',
-                    opportunityId: reactionOpportunity.opportunityId || '',
-                    reason: reactionOpportunity.reason,
-                  },
-                });
-                return;
-              }
-              queue.enqueue({
-                actorEntry: { char: reactor, side: inferUnitSide(combatData, reactor) },
-                actorControl: 'AI',
-                actorTurnSequence: node.actorTurnSequence,
-                parentActionSequence: node.actionSequence,
-                phasePriority: 20,
-                grantId: reactionOpportunity.grantId,
-                opportunityId: reactionOpportunity.opportunityId,
-                nodeKind: 'REACTION',
-                actionRole: 'REACTION',
-                sourceActionId: actionContext.actionEvent.actionId,
-                sourceActorId: previewRuntime.unitId(actor),
-                grantType: 'DEFEND_WINDOW',
-                validTargetIds: [previewRuntime.unitId(actor)].filter(Boolean),
-                state: { shared, targetId: previewRuntime.unitId(struck), summonGuard: !!guardSummon, intercept: !!interceptor,
-                  // The strike backs of the exchange so far, this action's included (the answer prices the chain it opens).
-                  counterCounts: node.nodeKind === 'COUNTER'
-                    ? { ...engagementCounterCounts(node), [previewRuntime.unitId(actor)]: Number(engagementCounterCounts(node)[previewRuntime.unitId(actor)] || 0) + 1 }
-                    : { ...engagementCounterCounts(node) } },
-              });
-            });
-            queue.enqueue({
-              actorEntry: node.actorEntry,
-              actorControl: node.actorControl,
-              actorTurnSequence: node.actorTurnSequence,
-              parentActionSequence: node.actionSequence,
-              phasePriority: 40,
-              grantId: `settlement:${actionContext.actionEvent.actionId}`,
-              nodeKind: 'PRIMARY_SETTLEMENT',
-              actionRole: node.actionRole,
-              sourceActionId: actionContext.actionEvent.actionId,
-              state: { shared, continuationDepth: Number(node?.state?.continuationDepth || 0), engagementDepth: Number(node?.state?.engagementDepth || 0),
-                // 连续行动 (below, chainLink): the settlement is where the chain is judged — it carries the windup the turn has used
-                // before this action, the links so far and whether this action is a link at all (a natural action or a link of one).
-                // Until 11-14 it carried none of them and the judge asked for nodeKind ACTIVE, which a settlement never is: no chain
-                // was ever offered.
-                // 压制：自然主动机会开头被占掉的时间（pressedTurn）也算这回合用掉的。连动在结算节点判，那里 nodeKind 不是 ACTIVE、
-                // 读不到 turnBudgetOf，11-30 前这段时间漏掉，被压着的人照满额连动（推演 BattleDecision chainUsed 一直扣着）。
-                windupUsed: Number(node?.state?.windupUsed || 0) +
-                  (node.nodeKind === 'ACTIVE' && node.actionRole === 'ACTIVE' ? naturalActionBudget - turnBudgetOf(actor, node) : 0),
-                chainDepth: Number(node?.state?.chainDepth || 0),
-                ...(node?.state?.breakoutOnly === true ? { breakout: true } : {}),
-                chainLink: node.actionRole === 'ACTIVE' && (node.nodeKind === 'ACTIVE' || isContinuousActionGrant(node) || node?.state?.controlFollowUp === true),
-                ...(node?.state?.controlFollowUp === true ? { freeWindup: true } : {}),
-                // The strike backs of this exchange so far, this one included (接战链 阶段一: the next costs more, is caught less).
-                counterCounts: node.nodeKind === 'COUNTER'
-                  ? { ...engagementCounterCounts(node), [previewRuntime.unitId(actor)]: Number(engagementCounterCounts(node)[previewRuntime.unitId(actor)] || 0) + 1 }
-                  : { ...engagementCounterCounts(node) },
-                ...(actor.召唤键 && String(actor.行动模式 || '').trim() === '自主行动' &&
-                  (node.nodeKind === 'ACTIVE' || declaration.counterConsumesNaturalOpportunity === true)
-                  ? { autonomousNaturalWindow: true } : {}) },
-            });
+            enqueueDeclaredAction({ node, actor, shared, actionContext, resolvedDeclaration, declaration });
             queue.recordTrace('EXECUTED', node, { actionId: actionContext.actionEvent.actionId, result: 'declared' });
           } catch (error) {
             if (fork && error === FORK_STOP) {

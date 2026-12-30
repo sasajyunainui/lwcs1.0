@@ -1,6 +1,6 @@
 /* 此文件由 Build_Runtime_Bundles.cjs 生成，禁止直接编辑。 */
 ;
-/* sources-sha256: LWCS_Location_Path.js:d483d4dfbbe0ae338fc379acba9fb7b6a2cdeedb16573650dd58930ab08dd205|LWCS_TT_AutoUpdate_Debug.js:eac053d8254946452ab7dd84782ebd3ef6051da9fdd2cbcff5318e5d22f8847e|LibraryData_Runtime.js:db57a9b2dc23342f362bea03c40a8976ff2866568dd99097bca7207d6810e8bf|EraDataRegistry.js:74d280273114bcbb92a05015205f71fd35407f122a8fd4c03d36262bd7b3cc85|EraCurrencyRegistry.js:0f525f04cde0a09165467dfb60a6235d3c6533c0d19cb19042ecec23b0bc29d6|TimelineRuntime.js:bd39c241a145f01e315010128d4924f32f4aacf72dd3f7eec83bce8cd770c7c8|EraRuntime_Integration.js:afa433280c1eb9d514a0efd9d4cd570ea48dae7d6e03bc83f2c43360723ecca2|EraCultivation_Runtime.js:5bd9512ab59721fe7b2ce4f84c6af4f3c52375514db8bab552886b4a207bc129|IntelEvents.js:d208d9f02be49b17373093bc02609b36739ce9556e8cc0763f6e7c55cafe61e6|MVU_Skill_Runtime.js:a07b6d2210bfae3a2df7008f4531b22acc3c6679b95252238ca26e498c245941|MVU_Schema_Runtime.js:e4d9804110b5eeb22ef7c3b992037fa05a0106136cd344fa32c3195874640f71|MVU_Competition_Runtime.js:19b01728fafb9359d7e6dc713d3dca2d96a29474fef1b66531b78ce7507376fc|MVU_Runtime_View.js:9146e58c1f1cedba35df8048c00721d36c3a0657078c624d37becb640057313c */
+/* sources-sha256: LWCS_Location_Path.js:d483d4dfbbe0ae338fc379acba9fb7b6a2cdeedb16573650dd58930ab08dd205|LWCS_TT_AutoUpdate_Debug.js:eac053d8254946452ab7dd84782ebd3ef6051da9fdd2cbcff5318e5d22f8847e|LibraryData_Runtime.js:db57a9b2dc23342f362bea03c40a8976ff2866568dd99097bca7207d6810e8bf|EraDataRegistry.js:74d280273114bcbb92a05015205f71fd35407f122a8fd4c03d36262bd7b3cc85|EraCurrencyRegistry.js:0f525f04cde0a09165467dfb60a6235d3c6533c0d19cb19042ecec23b0bc29d6|TimelineRuntime.js:bd39c241a145f01e315010128d4924f32f4aacf72dd3f7eec83bce8cd770c7c8|EraRuntime_Integration.js:afa433280c1eb9d514a0efd9d4cd570ea48dae7d6e03bc83f2c43360723ecca2|EraCultivation_Runtime.js:5bd9512ab59721fe7b2ce4f84c6af4f3c52375514db8bab552886b4a207bc129|IntelEvents.js:d208d9f02be49b17373093bc02609b36739ce9556e8cc0763f6e7c55cafe61e6|MVU_Skill_Runtime.js:d71efd12ecbe4ecf7db4abba94f63b4585dfbcf12beb7eb986de5784a2b858fa|MVU_Schema_Runtime.js:e4d9804110b5eeb22ef7c3b992037fa05a0106136cd344fa32c3195874640f71|MVU_Competition_Runtime.js:19b01728fafb9359d7e6dc713d3dca2d96a29474fef1b66531b78ce7507376fc|MVU_Runtime_View.js:18dd5fd1ca7d152a430e06e064c24589317d7b6b599c061652c15f92329c5ea7 */
 ;
 /* source: LWCS_Location_Path.js */
 /* LWCS 地点路径：存档地点树的共用解析（交易模块、桥接、座舱共用） */
@@ -5616,7 +5616,7 @@ function 装备要求满足_V1(角色 = {}, 要求 = {}) {
         if (child && typeof child === 'object') visit(child, childKey);
       });
     };
-    visit({ 装备: 角色.装备 || {}, 已装备: 角色.已装备 || {}, 装备栏: 角色.装备栏 || {}, 魂骨: 角色.魂骨 || {} });
+    [角色.装备, 角色.已装备, 角色.装备栏, 角色.魂骨].forEach(容器 => visit(容器 || {})); // 容器自己的名字不算（12-30）：原来写「装备状态: 已装备」对谁都成立
     return values.filter(Boolean).join('|');
   };
   const 单位文本 = () => {
@@ -6732,7 +6732,8 @@ function 缩放技能效果数组_V1(effects = [], multiplier = 1, 原型过滤 
     if (!effect || typeof effect !== 'object' || Array.isArray(effect)) return effect;
     const next = JSON.parse(JSON.stringify(effect));
     // 带原型过滤（魂技消耗成长）：只放大名单内原型自己的数值；状态施加只放大带百分号的强度，计数型数值（如昏迷 1）不动。
-    const 本层放大 = !原型过滤 || 原型过滤.has(String(next.原型 || '').trim());
+    const 本层放大 = !原型过滤 || 原型过滤.has(String(next.原型 || '').trim()) &&
+      !(原型过滤 === 魂技消耗成长放大原型_V1 && 持续伤害状态表_V1.some(项 => String(next.状态 || next.状态名称 || '').includes(项)));
     ['数值', '副数值', '威力倍率'].forEach(key => {
       if (!本层放大 || next[key] === undefined) return;
       if (原型过滤 && String(next.原型 || '').trim() === '状态施加' && !/%/.test(String(next[key]))) return;
@@ -10759,6 +10760,7 @@ function 构建武魂真身默认承载消耗_V1(type = '强攻系', grade = 'B'
     附加常规体力: { 魂力: 0.85, 体力: 0.15 },
     附加大量体力: { 魂力: 0.75, 体力: 0.25 },
     魂神平摊: { 魂力: 0.5, 精神力: 0.5 },
+    七魂三精: { 魂力: 0.7, 精神力: 0.3 },
     纯耗魂力: { 魂力: 1 },
   };
   const 燃料模型 = 读取武魂真身燃料模型_V1(系别);
@@ -10962,9 +10964,11 @@ function 造物有效期是当场食用_V1(有效期tick = 0) {
 }
 // 计价版本戳（gen1b）：新生成与设计台保存的技能写 计价版本 = 当前技能计价版本_V1。读档收敛时带当前戳的按新计价、只修越界；
 // 没有戳的（之前生成或写入的）按旧计价（壳固定 25、有效期不计价），行为与之前一致。
-var 当前技能计价版本_V1 = 2;
+// 3 = 精神力、体力消耗按该环获得等级的标准上限折回魂力（见 消耗按获得等级折算_V1）。授予壳、有效期的新计价仍从 2 起算。
+var 当前技能计价版本_V1 = 3;
+var 授予壳有效期计价版本_V1 = 2;
 function 技能带当前计价版本_V1(技能 = {}) {
-  return Number(技能?.计价版本) >= 当前技能计价版本_V1;
+  return Number(技能?.计价版本) >= 授予壳有效期计价版本_V1;
 }
 function 技能预算沿用旧版授予壳与有效期计价_V1(上下文 = {}) {
   return 上下文?.沿用旧版授予壳与有效期计价 === true;
@@ -11290,6 +11294,7 @@ if (typeof globalThis !== 'undefined') {
     换算持续伤害每回合比例_V1,
     换算持续恢复每回合比例_V1,
     读取持续状态显示数值_V1,
+    按施放等级转译_V1,
     读取技能百分比百分点_V1,
     读取技能比例值_V1,
     读取技能绝对数值_V1,
@@ -11615,6 +11620,7 @@ function 构建魂技消耗结构_V1(燃料模型 = '纯耗魂力', 消耗基准
     附加常规体力: { 魂力: 0.85, 体力: 0.15 },
     附加大量体力: { 魂力: 0.75, 体力: 0.25 },
     魂神平摊: { 魂力: 0.5, 精神力: 0.5 },
+    七魂三精: { 魂力: 0.7, 精神力: 0.3 },
     纯耗魂力: { 魂力: 1 },
   };
   const 分摊 = 分摊表[模型] || 分摊表.纯耗魂力;
@@ -11932,8 +11938,7 @@ function buildFuelModelByType(type, main) {
   if (type === '召唤系') return '精神主导';
   if (type === '食物系') return '纯耗魂力';
   if (type === '控制系') return main === '控制类' || main === '削弱类' ? '附加微量精神力' : '纯耗魂力';
-  if (type === '治疗系') return '附加微量精神力';
-  if (type === '辅助系') return '魂神平摊';
+  if (type === '治疗系' || type === '辅助系') return '七魂三精'; // 用户 2026-12-29「食物系消耗魂力，辅助和治疗消耗7魂3精」
   if (type === '元素系') return '魂神平摊';
   if (type === '防御系') return main === '防御类' ? '附加常规体力' : '纯耗魂力';
   if (type === '敏攻系') return main === '位移类' ? '附加常规体力' : '纯耗魂力';
@@ -12726,7 +12731,7 @@ function 替换技能重复增益属性_V1(技能 = {}, context = {}) {
       if (正向) {
         const 原列表 = (Array.isArray(效果.属性) ? 效果.属性 : [效果.属性]).map(归一化自动生成增益属性名_V1).filter(Boolean);
         const 保留 = 原列表.filter(属性 => !恢复增益属性已被占用_V1(占用, 属性));
-        for (const 属性 of 可用属性) {
+        for (const 属性 of (String(效果.目标 || '').trim() === '自身' ? 可用属性 : [...可用属性, ...给别人的属性候选_V1.filter(项 => !恢复增益属性已被占用_V1(占用, 项))])) {
           if (保留.length >= 原列表.length) break;
           if (!保留.includes(属性)) 保留.push(属性);
         }
@@ -14361,6 +14366,16 @@ function rollTargetScaleByGrade(mainMechanic, grade, roll, subModel = '', type =
   return rollWeightedBucket(tableSet[tableGrade] || tableSet.C, roll) || '敌方单体';
 }
 
+// 给队友加属性、削弱对方时五样都能抽（用户 2026-12-25「辅助不能专门加力量和敏捷。 嗯？？？ 为什么？」、12-29「两样都改吧」）；按系的名单只管加自己。增益照旧避开五环内用过的属性。返回 null = 不归这条管
+var 给别人的属性候选_V1 = Object.freeze(['力量', '敏捷', '防御', '魂力', '精神力']);
+function 抽给别人的属性_V1(机制 = '', 目标 = '', context = {}) {
+  const 原型 = String(机制 || '').trim(), 增益 = ['单属性增益', '多属性增益'].includes(原型), 削弱 = ['单属性削弱', '多属性削弱'].includes(原型);
+  if (!增益 && !削弱 || String(目标 || '').trim() === '自身') return null;
+  const 数量 = /^多/.test(原型) ? 2 : 1;
+  const 候选 = 增益 ? 过滤自动生成增益属性候选_V1('', 原型, [...给别人的属性候选_V1], context) : [...给别人的属性候选_V1];
+  return 候选.length >= 数量 ? pickUniqueRandom(候选, 数量) : null;
+}
+
 function rollAttributeDirectionByType(type, subModel, roll, context = {}) {
   void roll;
   const 机制 = String(subModel || '').trim();
@@ -14430,6 +14445,14 @@ function 估算机制有意义下限COST_V1(机制名 = '', context = {}) {
   }
   if (缓存) 缓存.set(缓存键, 结果);
   return 结果;
+}
+
+// 机制授予这个壳自己的 COST（授予整条 − 里面效果）不超过里面效果的这么多，才允许生成（用户 2026-12-29「这个复制效果的cost需要机制赋予的2倍，才允许生成」）。
+var 授予壳最多占比_V1 = 0.5;
+function 授予壳过半_V1(效果 = {}, 上下文 = {}) {
+  if (效果?.原型 !== '机制授予') return false;
+  const 算 = 列表 => Number(计算技能效果累计COST_V1({ _效果数组: 列表 }, 上下文)?.总COST) || 0, 里面 = 算(Array.isArray(效果.授予效果) ? 效果.授予效果 : []);
+  return 里面 > 0 && (算([效果]) - 里面) / 里面 > 授予壳最多占比_V1 + 1e-6;
 }
 
 // Percent effects (main value 数值) below 有意义百分点下限_V1; the 机制授予 shell and conditional-branch variants are not counted.
@@ -14853,6 +14876,47 @@ function v9_3_推入主机制(main = '') {
   while (v9_3_最近主机制队列_V1.length > 2) v9_3_最近主机制队列_V1.shift();
 }
 
+// 防御系的精神防护（用户 2026-12-30「4 环以上较大概率生成一个，8 环保底吧」）：前面几环都没有时，第 4 环五成、第 5、6 环各三成改抽它，第 8 环起必给；第 7 环是真身，不碰。
+// 前面有没有：本次生成看代表魂技账本，存档里已有的环看角色身上（只减精神攻击的减伤就算）。机会按角色、武魂、环位算死，不取随机数，别人的招不跟着变。
+var 精神防护机会_V1 = Object.freeze({ 4: 0.5, 5: 0.3, 6: 0.3 });
+function 武魂已有精神防护_V1(节点, 深度 = 0) {
+  if (!节点 || typeof 节点 !== 'object' || 深度 > 10) return false;
+  if (Array.isArray(节点._效果数组)) return 节点._效果数组.some(效果 => String(效果?.结算 || '').trim() === '受到伤害' && [].concat(效果?.限定攻击类型 || []).includes('精神攻击') && !/敌/.test(String(效果?.目标 || '')));
+  return Object.values(节点).some(值 => 武魂已有精神防护_V1(值, 深度 + 1));
+}
+function 读取精神防护要求_V1(type = '', ringIndex = 1, options = {}) {
+  const 环 = Math.floor(Number(ringIndex) || 0);
+  if (String(type || '').trim() !== '防御系' || 环 < 4 || 环 === 7) return false;
+  if (String(options?.sourceCategory || '魂技').trim() !== '魂技' || options?.passiveMode === true || options?.forceTrueBody === true) return false;
+  const 角色键 = 读取技能生成角色键_V1(options), 武魂键 = 读取技能生成武魂键_V1(options);
+  if (!角色键 || 读取角色代表魂技账本_V1().some(项 => 项.角色键 === 角色键 && (项.武魂键 || '') === 武魂键 && 项.魂环位 !== 环 && 项.主机制原型 === '精神防护')) return false;
+  if (武魂键 && 武魂已有精神防护_V1(options?.角色?.[武魂键])) return false;
+  if (环 >= 8) return true;
+  let 值 = 2166136261; for (const 字 of 角色键 + '|' + 武魂键 + '|精神防护|' + 环) 值 = Math.imul(值 ^ 字.codePointAt(0), 16777619) >>> 0;
+  值 = Math.imul(值 ^ (值 >>> 15), 2246822507) >>> 0; 值 = (值 ^ (值 >>> 13)) >>> 0;
+  return 值 / 4294967296 < (精神防护机会_V1[环] || 0);
+}
+
+// 精神系保底一招写明伤害的精神攻击（用户 2026-12-30）：前面几环都没有时，第 2 环五成改抽伤害类，第 3 环起必给；第 7 环是真身，不碰。
+// 有没有：本次生成看代表魂技账本，存档里已有的环看角色身上。机会按角色、武魂、环位算死，不取随机数（同防御系的精神防护）。
+function 武魂已有精神攻击_V1(节点, 深度 = 0) {
+  if (!节点 || typeof 节点 !== 'object' || 深度 > 10) return false;
+  if (Array.isArray(节点._效果数组)) return 节点._效果数组.some(效果 => String(效果?.原型 || '').trim() === '伤害结算' && !/自身|友/.test(String(效果?.目标 || '')));
+  return Object.values(节点).some(值 => 武魂已有精神攻击_V1(值, 深度 + 1));
+}
+function 读取精神攻击要求_V1(type = '', ringIndex = 1, options = {}) {
+  const 环 = Math.floor(Number(ringIndex) || 0);
+  if (String(type || '').trim() !== '精神系' || 环 < 2 || 环 === 7) return false;
+  if (String(options?.sourceCategory || '魂技').trim() !== '魂技' || options?.passiveMode === true || options?.forceTrueBody === true) return false;
+  const 角色键 = 读取技能生成角色键_V1(options), 武魂键 = 读取技能生成武魂键_V1(options);
+  if (!角色键 || 读取角色代表魂技账本_V1().some(项 => 项.角色键 === 角色键 && (项.武魂键 || '') === 武魂键 && 项.魂环位 !== 环 && ['直接伤害', '多段伤害'].includes(项.主机制原型))) return false; // 「持续伤害」给的是流血、中毒，不算写明的一击
+  if (武魂键 && 武魂已有精神攻击_V1(options?.角色?.[武魂键])) return false;
+  if (环 >= 3) return true;
+  let 值 = 2166136261; for (const 字 of 角色键 + '|' + 武魂键 + '|精神攻击|' + 环) 值 = Math.imul(值 ^ 字.codePointAt(0), 16777619) >>> 0;
+  值 = Math.imul(值 ^ (值 >>> 15), 2246822507) >>> 0; 值 = (值 ^ (值 >>> 13)) >>> 0;
+  return 值 / 4294967296 < 0.5;
+}
+
 function rollSkillBlueprint(type, grade, ringIndex, preferredSecondary = [], options = {}) {
   const 是治疗系第一魂技 =
     String(type || '').trim() === '治疗系' &&
@@ -14877,6 +14941,8 @@ function rollSkillBlueprint(type, grade, ringIndex, preferredSecondary = [], opt
   });
   const mainRoll = Math.floor(Math.random() * 100) + 1;
   const 代表魂技要求 = 是治疗系第一魂技 ? null : 读取代表魂技要求_V1(type, ringIndex, options);
+  const 要精神防护 = 读取精神防护要求_V1(type, ringIndex, options);
+  const 要精神攻击 = 读取精神攻击要求_V1(type, ringIndex, options);
   // 用户：「代表技能不受」五环恢复/增益去重限制：强制抽代表时整条链忽略五环占用。
   if (代表魂技要求) options = { ...options, 忽略五环占用: true };
   const 本轮排除主机制大类 = new Set(Array.isArray(options?.排除主机制大类) ? options.排除主机制大类.map(项 => String(项 || '').trim()).filter(Boolean) : []);
@@ -14893,9 +14959,11 @@ function rollSkillBlueprint(type, grade, ringIndex, preferredSecondary = [], opt
         抽取用途: '初抽',
         排除主机制大类: [...本轮排除主机制大类],
       });
+  if (要精神防护 && !本轮排除主机制大类.has('防御类')) main = '防御类';
+  if (要精神攻击 && !本轮排除主机制大类.has('伤害类')) main = '伤害类';
   if (!main) throw new Error(`技能生成错误:${type || '未知系别'}没有合法主机制`);
   // v9.3：若与最近 2 次主机制大类重复，最多重 roll 3 次以避让（避免连续 3 次相同）
-  for (let 尝试 = 0; !是治疗系第一魂技 && !代表魂技要求 && !限定主机制大类 && 尝试 < 3 && v9_3_会连续三次(main); 尝试 += 1) {
+  for (let 尝试 = 0; !是治疗系第一魂技 && !代表魂技要求 && !要精神防护 && !要精神攻击 && !限定主机制大类 && 尝试 < 3 && v9_3_会连续三次(main); 尝试 += 1) {
     const 重roll = Math.floor(Math.random() * 100) + 1;
     const 候选 = rollMainMechanicByGrade(type, grade, 重roll, ringIndex, { ...options, 抽取用途: '多样性重抽' });
     if (候选 && !v9_3_会连续三次(候选)) {
@@ -14913,15 +14981,16 @@ function rollSkillBlueprint(type, grade, ringIndex, preferredSecondary = [], opt
   // 保留原候选池与随机映射，仅在实际抽中时重选/剔除，避免无关种子的生成结果整体漂移。
   const 自动生成缺少上下文子原型 = new Set(['复制', '时光回溯']);
   const 本轮排除子原型 = new Set(初始排除子原型);
+  if (要精神攻击 && main === '伤害类') 本轮排除子原型.add('持续伤害');
   const 本轮失败子原型 = new Set();
   const deliveryPool = SKILL_DELIVERY_FORM_BY_TYPE_V1[type] || ['直接生效'];
   let 最后子原型错误 = null;
   for (let 子原型尝试 = 0; 子原型尝试 < 6; 子原型尝试 += 1) {
     const 子原型开始毫秒 = 读取性能计时毫秒_V1();
-    let subModel = 是治疗系第一魂技 ? '生命恢复' : '';
+    let subModel = 是治疗系第一魂技 ? '生命恢复' : 要精神防护 && main === '防御类' && !本轮排除子原型.has('精神防护') ? '精神防护' : '';
     const subRoll = Math.floor(Math.random() * 100) + 1;
     try {
-      const 限定代表子原型 = 代表魂技要求 ? (系别代表限定子原型_V1[String(type || '').trim()]?.[main] || []) : [];
+      const 限定代表子原型 = 代表魂技要求 && !subModel ? (系别代表限定子原型_V1[String(type || '').trim()]?.[main] || []) : [];
       if (限定代表子原型.length) {
         const 子原型上下文 = { ...options, type, 系别: type, sourceName, ringIndex, 魂环位: ringIndex, age: options?.age, ringAge: options?.ringAge, sourceCategory: options?.sourceCategory, 预算门禁, 预算门禁优先: true, grade: normalizeSkillTableGrade(grade), 主机制大类: main };
         const 合法限定 = 限定代表子原型.filter(机制 => !本轮排除子原型.has(机制) && 机制是合法生成主机制_V1(机制, 子原型上下文) && 自动生成机制满足五环恢复增益约束_V1(机制, 子原型上下文) && 自动生成机制满足预算范围_V1(机制, 子原型上下文));
@@ -15033,7 +15102,7 @@ function rollSkillBlueprint(type, grade, ringIndex, preferredSecondary = [], opt
       }
     }
     const attrRoll = Math.floor(Math.random() * 100) + 1;
-    const attrHints = rollAttributeDirectionByType(type, subModel, attrRoll, {
+    let attrHints = rollAttributeDirectionByType(type, subModel, attrRoll, {
       ...options,
       type,
       系别: type,
@@ -15051,6 +15120,7 @@ function rollSkillBlueprint(type, grade, ringIndex, preferredSecondary = [], opt
       释放形态: delivery,
       造物使用效果: delivery === '造物承载',
     });
+    attrHints = 抽给别人的属性_V1(subModel, target, { ...options, type, 系别: type, ringIndex, 魂环位: ringIndex }) || attrHints;
     const 主机制估算上下文 = {
       ...options,
       type,
@@ -15922,7 +15992,7 @@ function 收口执行条件分支条件条目_V1(value = {}, recordViolation = (
   const 条件 = { 类型, 对象, 比较 };
   const 值源 = value.值 ?? value.数值 ?? '';
   if (值源 !== undefined && 值源 !== null && String(值源).trim()) {
-    const 值文本 = String(中文化技能机制参数值_V1(cloneJsonValue(值源)) || '').trim();
+    const 值文本 = String(中文化技能机制参数值_V1(cloneJsonValue(值源)) ?? '').trim(); // 值是 false、0 的也要留（12-30）：原来变成空串，「不是生命体」判成「是」
     条件.值 = 条件值别名[值文本] || 值文本;
   }
   const 状态 = String(value.状态 || '').trim();
@@ -18898,6 +18968,8 @@ function 格式化资源恢复封顶正式数值_V1(绝对值 = 0, 资源 = '', 
 }
 
 function 限制技能自身资源恢复不覆盖消耗_V1(技能 = {}, 上下文 = {}) {
+  // 消耗还是成长写法（固定 + N%，带 _锚定消耗）的先不判（12-30）：这里拿不到花多少，按 N% 折会把回复压低；读档收敛前会还原成锚定的绝对消耗、带着角色再判。
+  if (读取魂技消耗锚定_V1(技能) && 技能消耗是成长写法_V1(技能?.消耗)) return;
   const 消耗表 = 读取技能同资源消耗绝对值表_V1(技能?.消耗 || '无', 上下文);
   if (!Object.values(消耗表).some(值 => Number.isFinite(值) && 值 > 0)) return;
   const 自身目标 = new Set(['自身', '使用者', '施术者', '制作者']);
@@ -18948,11 +19020,14 @@ function 限制技能自身资源恢复不覆盖消耗_V1(技能 = {}, 上下文
       }
     }
   }
-  const 限制效果 = 效果 => {
+  // 造物（食物）里的「自身」是吃的人：队友吃的不封，只封「使用者 = 制作者」那条分支（用户 2026-12-29「食物系不是已经有生成上的限制了吗？自用效果变差」）
+  const 造物只封制作者自用_V1 = String(技能?.承载方式 || '').trim() === '造物承载';
+  const 限制效果 = (效果, 自用分支 = false) => {
     if (!效果 || typeof 效果 !== 'object' || Array.isArray(效果)) return;
     const 原型 = String(效果.原型 || '').trim();
     const 资源 = String(效果.资源 || '').trim();
     if (
+      (!造物只封制作者自用_V1 || 自用分支 === true) &&
       ['资源变化', '资源转移'].includes(原型) &&
       Object.prototype.hasOwnProperty.call(消耗表, 资源) &&
       自身目标.has(String(效果.目标 || '').trim())
@@ -18971,15 +19046,16 @@ function 限制技能自身资源恢复不覆盖消耗_V1(技能 = {}, 上下文
       }
     }
     技能执行嵌套效果数组字段表_V1.forEach(字段名 => {
-      (Array.isArray(效果?.[字段名]) ? 效果[字段名] : []).forEach(限制效果);
+      (Array.isArray(效果?.[字段名]) ? 效果[字段名] : []).forEach(项 => 限制效果(项, 自用分支));
     });
     (Array.isArray(效果.条件分支) ? 效果.条件分支 : []).forEach(分支 => {
+      const 制作者自用 = 自用分支 || (Array.isArray(分支?.条件) ? 分支.条件 : []).some(条件 => String(条件?.值 || '').trim() === '制作者' && ['', '=='].includes(String(条件?.比较 || '').trim()));
       技能条件分支效果数组字段表_V1.forEach(字段名 => {
-        (Array.isArray(分支?.[字段名]) ? 分支[字段名] : []).forEach(限制效果);
+        (Array.isArray(分支?.[字段名]) ? 分支[字段名] : []).forEach(项 => 限制效果(项, 制作者自用));
       });
     });
   };
-  (Array.isArray(技能?._效果数组) ? 技能._效果数组 : []).forEach(限制效果);
+  (Array.isArray(技能?._效果数组) ? 技能._效果数组 : []).forEach(项 => 限制效果(项));
 }
 
 // 无戳技能（gen1c）：缺数值的「标记」补回原默认值 −100%（读取状态施加默认数值_V1 现为 −10%，那是给带戳技能、标记有战斗效果之后用的）。
@@ -20869,7 +20945,8 @@ function 计算魂技消耗成长倍数_V1(skill = {}, 实际消耗表 = {}, 资
 }
 
 // 把倍数乘到效果数组的威力倍率/数值/副数值上（只动战斗结算类原型；持续回合、触发概率、攻击段数、次数不动）。
-var 魂技消耗成长放大原型_V1 = new Set(['伤害结算', '资源变化', '资源转移', '护盾变化', '属性修正', '判定修正', '结算修正', '状态施加']);
+// 伤害用写着的威力，不随消耗成长放大（用户 2026-12-27 目标表）；中毒、流血这类持续伤害也一样，治疗、护盾、增益照旧。
+var 魂技消耗成长放大原型_V1 = new Set(['资源变化', '资源转移', '护盾变化', '属性修正', '判定修正', '结算修正', '状态施加']);
 function 放大魂技消耗成长效果数组_V1(effects = [], multiplier = 1) {
   const 倍数 = Number(multiplier);
   if (!Number.isFinite(倍数) || 倍数 <= 1 + 1e-9) return effects;
@@ -20955,12 +21032,32 @@ function 解析消耗为绝对值_V1(消耗字段 = '无', 上下文 = {}) {
 // 预算口径的消耗：各资源按各自上限折成魂力当量再相加（技能模块审计：百分比先在资源间分摊，再按对应上限换算）。
 // 直接把魂力、精神力、体力的绝对值相加，精神力为主的技能（精神力上限远小于魂力上限）会被算成几乎不耗，
 // 消耗倍数约 0.32，收敛时再把消耗往上推，精神力可能超过上限。
+// 折算的上限必须和定价用同一把尺：魂环魂技、自创魂技的精神力 / 体力消耗按「该环获得等级的标准上限」定价（计算魂技资源消耗_V1），原来折回来却除以角色当前上限——
+// 自己的精神力越高，付的越不算数，COST 上限越低（用户 2026-12-29「为啥精神力会影响cost上限？？我什么时候定下这条的？」）。血脉、气血、装备等按角色面板定价的来源照旧按面板折。
+var 消耗折算同一把尺_V1 = true;
+// 已有存档的魂技（计价版本 3 以前、没有戳的）照旧按面板折，读档不改数值；关掉就连老魂技一起换尺。
+var 旧技能保留旧折算_V1 = true;
+function 消耗按获得等级折算_V1(上下文 = {}) {
+  if (!消耗折算同一把尺_V1) return false;
+  const 技能 = 上下文?.技能 && typeof 上下文.技能 === 'object' ? 上下文.技能 : {};
+  if (旧技能保留旧折算_V1) {
+    if (上下文?.沿用旧版授予壳与有效期计价 === true) return false;
+    const 版本 = Number(技能.计价版本);
+    if (版本 > 0 && 版本 < 3) return false;
+  }
+  const 判定 = 判定技能消耗来源_V1(技能, 上下文);
+  return ['魂技', '自创魂技'].includes(判定.有效来源 || 判定.来源) && !判定.武魂真身 && !判定.武魂融合技;
+}
 function 解析消耗为魂力当量_V1(消耗字段 = '无', 上下文 = {}) {
   const 解析结果 = 解析技能阶段消耗_V1(消耗字段, 上下文);
   const 魂力上限 = 读取直接结算预算资源上限_V1('魂力', 上下文);
+  const 按获得等级 = 解析结果.启动.some(项 => ['精神力', '体力'].includes(String(项.资源 || '').trim())) && 消耗按获得等级折算_V1(上下文);
+  const 获得等级基准 = 按获得等级 ? getBaseStats(获取魂技位对应等级_V1(上下文?.魂环位 ?? 上下文?.ringIndex ?? 1)) : null;
   return 解析结果.启动.reduce((总和, 项) => {
     const 资源上限 = 读取直接结算预算资源上限_V1(项.资源, 上下文);
     const 绝对值 = 项.百分比 ? 资源上限 * 项.数值 / 100 + (Number.isFinite(项.固定) ? 项.固定 : 0) : 项.数值;
+    const 标准上限 = 获得等级基准 && Number({ 精神力: 获得等级基准.men_max, 体力: 获得等级基准.vit_max }[String(项.资源 || '').trim()] || 0);
+    if (标准上限 > 0) return 总和 + 绝对值 / 标准上限 * Math.max(1, Number(获得等级基准.sp_max) || 1);
     return 总和 + (String(项.资源 || '').trim() === '魂力' ? 绝对值 : 绝对值 / 资源上限 * 魂力上限);
   }, 0);
 }
@@ -21945,7 +22042,7 @@ function 换算持续伤害每回合比例_V1(效果 = {}, 份额 = 持续伤害
   const COST = 百分点 * Number(SKILL_UNIT_COST_TABLE_V1.状态施加[状态].数值) * 读取技能效果持续系数_V1({ 持续回合: 持续 }) * 触发概率;
   const 威力 = 70 * Math.pow(COST / 10, Math.log(30) / Math.log(9));
   const 威力比 = 威力 <= 100 ? 威力 / 100 : Math.pow(威力 / 100, 0.25);
-  return 份额 * 威力比 * (持续伤害目标系数_V1[String(效果?.目标 || '').trim()] ?? 1) / 触发概率 / 持续;
+  return (typeof 份额 === 'function' ? Math.max(0, Number(份额(威力)) || 0) : 份额 * 威力比) * (持续伤害目标系数_V1[String(效果?.目标 || '').trim()] ?? 1) / 触发概率 / 持续;
 }
 // 持续恢复每回合回多少生命上限（用户 2026-11-30「持续恢复按你的推荐来」，同持续伤害的口径：同预算 ≈ 一次性恢复、可略高一点）：主数值按 COST 表计价
 // （单价 × 每回合 % × 持续系数），同价的一次性生命恢复（资源变化·生命）是 COST ÷ 单价，总量 = 它的 1.1 倍 ÷ 持续回合；不超过主数值本身。计价与生成不动。
@@ -21959,8 +22056,22 @@ function 换算持续恢复每回合比例_V1(效果 = {}, 主数值百分点 = 
   return Math.min(百分点, 持续恢复同价倍数_V1 * 百分点 * 单价比 * 读取技能效果持续系数_V1({ 持续回合: 持续 }) / 持续) / 100;
 }
 // 显示用：持续伤害、持续恢复写每回合实际的生命变化（预算数值换算后），其余状态照写主数值。
-function 读取持续状态显示数值_V1(效果 = {}, 兜底 = '') {
-  const 伤害 = 换算持续伤害每回合比例_V1(效果), 恢复 = 伤害 > 0 ? 0 : 换算持续恢复每回合比例_V1(效果);
+// 持续伤害在减法公式下随施放者等级变（BattlePreview dotTotalShare，12-30）：等级依次看效果自己写的、参数给的、调用方用 按施放等级转译_V1 设的；都没有就不写数，免得写出一个谁放都不对的。
+var 当前显示施放等级_V1 = 0;
+function 按施放等级转译_V1(等级, 执行) {
+  const 原等级 = 当前显示施放等级_V1;
+  当前显示施放等级_V1 = Math.max(0, Number(等级) || 0);
+  try { return 执行(); } finally { 当前显示施放等级_V1 = 原等级; }
+}
+function 读取持续状态显示数值_V1(效果 = {}, 兜底 = '', 施放等级 = 0) {
+  let 伤害 = 换算持续伤害每回合比例_V1(效果);
+  if (伤害 > 0) {
+    const 级 = Number(效果?.对应等级) || Number(效果?.__施放等级) || Number(施放等级) || 当前显示施放等级_V1;
+    const 算 = globalThis.__LWCS_BATTLE_PREVIEW__?.dotTotalShare;
+    if (!(级 > 0) || typeof 算 !== 'function') return '按施放者等级减少';
+    伤害 = Math.min(1, 换算持续伤害每回合比例_V1(效果, 威力 => 算(威力, 级)));
+  }
+  const 恢复 = 伤害 > 0 ? 0 : 换算持续恢复每回合比例_V1(效果);
   const 比例 = 伤害 || 恢复;
   return 比例 > 0 ? `${伤害 > 0 ? '-' : '+'}${Number((比例 * 100).toFixed(比例 < 0.01 ? 2 : 1))}%` : 兜底;
 }
@@ -22189,7 +22300,8 @@ function 计算单项效果COST_V1(效果 = {}, 上下文 = {}) {
         : 1;
   // 位移执行的数值是强度系数（±45%），不是百分点：按 计算位移效果倍率_V1 进价（11-15 排查：拉近 +30% 曾算成 24×30=720）。
   // 受到伤害 / 造成伤害 的负值按效果封顶计价，最多 100 个百分点（与生成补强上限同口径）。
-  const 伤害减免封顶 = 原型 === '结算修正' && ['受到伤害', '造成伤害'].includes(String(效果?.结算 || '').trim()) &&
+  // 消耗、前摇同理（12-27）：减到 100 就是不花、不用等，再往下没有效果。
+  const 伤害减免封顶 = 原型 === '结算修正' && 负值封百结算_V1.includes(String(效果?.结算 || '').trim()) &&
     Number.isFinite(百分点) && 百分点 < 0;
   const 数值倍率 = 原型 === '位移执行' ? 计算位移效果倍率_V1(效果) : 伤害减免封顶 ? Math.min(100, 基础数值倍率) : 基础数值倍率;
   const 数值类型 = 原型 === '位移执行' ? '位移效果倍率' : 资源绝对值
@@ -22885,7 +22997,7 @@ function 评估技能预算_V1(技能 = {}, 上下文或魂技位 = {}, 旧上�
   const 魂环年限COST修正 = 计算魂环年限COST修正_V1(角色, 实际魂环位, 上下文);
   const 天赋修正 = 计算天赋梯队COST修正_V1(角色);
 
-  const 资源上下文 = { ...上下文, 技能, 角色, 等级: 上下文?.等级 ?? 角色?.属性?.等级 };
+  const 资源上下文 = { ...上下文, 技能, 角色, 等级: 上下文?.等级 ?? 角色?.属性?.等级, 魂环位: 实际魂环位 }; // 魂环位：折消耗要知道是哪一环（同一把尺），调用方只给了魂技位时补上
   const 承载消耗比例 = 读取技能承载消耗比例_V1(技能, 资源上下文);
   const 实际消耗 = Number.isFinite(标准消耗) ? 读取技能实际消耗_V1(技能, 资源上下文, 标准消耗) : 0;
   // 魂导器技能没写消耗时，战斗按魂导等级的标准魂力消耗补上（BattleDecision soulToolSkillView），预算同样按标准消耗（倍数 1）。
@@ -23284,7 +23396,8 @@ function 读取生成补强数值通用上限_V1(效果 = {}, 字段名 = '数�
   if (字段名 === '数值' && 原型 === '结算修正' && ['反伤', '伤害转移', '伤害吸收', '伤害转治疗', '治疗转伤害', '伤害分摊', '消耗分摊',
     '防御穿透', '防御剥夺', '精神抗性剥夺', '反击', '持续伤害引爆'].includes(String(效果.结算 || '').trim())) return 100;
   // 受到伤害 / 造成伤害 的负值到 −100% 就是完全免伤 / 打不出伤害，再往下没有效果（11-15 用户「生成和计价都封 100」）。
-  if (字段名 === '数值' && 原型 === '结算修正' && ['受到伤害', '造成伤害'].includes(String(效果.结算 || '').trim()) &&
+  // 消耗、前摇的负值同样封 100（用户 12-27「没问题」）。
+  if (字段名 === '数值' && 原型 === '结算修正' && 负值封百结算_V1.includes(String(效果.结算 || '').trim()) &&
     /^-/.test(String(效果.数值 ?? '').trim())) return 100;
   if (原型 === '状态施加') {
     const 状态 = String(效果?.状态 || '').trim();
@@ -23391,6 +23504,13 @@ function 读取生成补强数字字段上限_V1(效果 = {}, 字段名 = '') {
   return Math.min(上限, 单体硬控 ? 武魂融合技单效果上限_V1.单体硬控持续回合 : 武魂融合技单效果上限_V1.持续回合);
 }
 
+// 补强把授予的次数、回合往上加时，加到壳不超过里面效果的一半为止
+function 授予壳够格上限_V1(效果 = {}, 字段名 = '', 上限 = 1) {
+  const 现在 = Math.max(1, Math.floor(Number(效果?.[字段名]) || 1));
+  for (let n = 上限; n > 现在; n -= 1) if (!授予壳过半_V1({ ...效果, [字段名]: n }, {})) return n;
+  return 现在;
+}
+
 function 读取生成补强数字字段通用上限_V1(效果 = {}, 字段名 = '') {
   const 原型 = String(效果?.原型 || '').trim();
   if (字段名 === '持续回合') {
@@ -23401,10 +23521,10 @@ function 读取生成补强数字字段通用上限_V1(效果 = {}, 字段名 = 
     // 本命召唤兽上场后待到倒下，回合数只在附体时有用，补强不动；其余召唤最多 6 回合。
     if (原型 === '召唤生成' && 召唤按价值曲线计价_V1(效果)) return 是上场本命召唤_V1(效果) ? 0 : 6;
     if (['资源变化', '资源转移', '护盾变化', '属性修正', '判定修正', '结算修正', '状态施加', '状态移除', '规则防御', '状态转移', '状态交换', '资源锁定', '规则改写', '机制抹消', '位移执行', '决策干扰', '召唤生成'].includes(原型)) return 10;
-    if (原型 === '机制授予' && 效果.持续回合 !== undefined) return 10;
+    if (原型 === '机制授予' && 效果.持续回合 !== undefined) return 授予壳够格上限_V1(效果, 字段名, 10);
     return 0;
   }
-  if (字段名 === '可用次数') return 原型 === '机制授予' && ['主动触发', '下次魂技成功释放'].includes(String(效果?.触发条件 || '').trim()) ? 5 : 0;
+  if (字段名 === '可用次数') return 原型 === '机制授予' && ['主动触发', '下次魂技成功释放'].includes(String(效果?.触发条件 || '').trim()) ? 授予壳够格上限_V1(效果, 字段名, 5) : 0;
   if (字段名 === '次数') return 原型 === '规则防御' ? 5 : 0;
   if (字段名 === '攻击段数') return 原型 === '伤害结算' ? 5 : 0;
   if (字段名 === '数量') {
@@ -23610,6 +23730,101 @@ function 包装技能预算路径错误_V1(错误, 上下文 = {}, 机制标签 
   return 新错误;
 }
 
+// 负值到 −100% 就到头的结算（受到伤害 / 造成伤害：用户 11-15；消耗、前摇：用户 12-27）。生成、补强、填满、计价都按它封。
+var 负值封百结算_V1 = Object.freeze(['受到伤害', '造成伤害', '消耗', '前摇']);
+// 武魂真身主放大是减受到伤害 / 减消耗 / 减前摇、按停点停下还花不完预算的，剩下的给第二样放大（用户 12-27「减受到伤害 这个算真问题了…… 因为这会浪费COST」「没问题」）。
+// 真身靠维持费续命，写几回合都一样，所以主放大回合固定 3，不拿回合花预算。第二样按本系真身专属权重抽，去掉这三样和保护类；不占随机数，同一个真身每次都抽到同一样。
+var 真身封顶主放大_V1 = Object.freeze(['受到伤害', '消耗', '前摇']);
+var 真身封顶回合_V1 = 3;
+// 都可以减满，但减满要少见（用户 12-27「补到50%后每10%都有5成概率终止，加到其他机制上」）：停在 50 的一半、60 的四分之一……减满三十二分之一。
+var 真身主放大停点_V1 = Object.freeze({ 起点: 50, 步长: 10, 终止概率: 0.5, 上限: 100 });
+function 真身散列比例_V1(种子 = '') {
+  let 散列 = 2166136261;
+  for (const 字 of String(种子)) 散列 = Math.imul(散列 ^ 字.charCodeAt(0), 16777619) >>> 0;
+  散列 = Math.imul(散列 ^ (散列 >>> 15), 2246822519) >>> 0;
+  散列 = Math.imul(散列 ^ (散列 >>> 13), 3266489917) >>> 0;
+  return ((散列 ^ (散列 >>> 16)) >>> 0) / 4294967296;
+}
+function 抽取真身主放大停点_V1(种子 = '') {
+  let 点 = 真身主放大停点_V1.起点;
+  while (点 < 真身主放大停点_V1.上限 && 真身散列比例_V1(`停${点}|${种子}`) >= 真身主放大停点_V1.终止概率) 点 += 真身主放大停点_V1.步长;
+  return 点;
+}
+var 真身第二样形状_V1 = Object.freeze({
+  全属性增益: () => ({ 原型: '属性修正', 属性: ['力量', '防御', '敏捷', '魂力上限', '精神力上限'] }),
+  多属性增益: 系别 => ({ 原型: '属性修正', 属性: 系别 === '敏攻系' ? ['力量', '敏捷'] : ['魂力上限', '精神力上限'] }),
+  单属性增益: 系别 => ({ 原型: '属性修正', 属性: 系别 === '敏攻系' ? '力量' : '精神力上限' }),
+  速度提升: () => ({ 原型: '属性修正', 属性: '敏捷' }),
+  威力增幅: () => ({ 原型: '结算修正', 结算: '造成伤害' }),
+  技能效果增幅: () => ({ 原型: '结算修正', 结算: '技能效果', 条件分支: [{ 条件: [{ 类型: '当前行动', 对象: '自身', 比较: '!=', 值: '常规攻击' }], 处理: '生效' }] }),
+  掌控提升: () => ({ 原型: '判定修正', 判定: '命中' }),
+});
+function 是真身封顶主放大_V1(效果 = {}) {
+  return String(效果?.原型 || '').trim() === '结算修正' && 真身封顶主放大_V1.includes(String(效果?.结算 || '').trim()) && /^-[\d.]+%$/.test(String(效果?.数值 ?? '').trim());
+}
+function 是真身第二样放大_V1(效果 = {}) {
+  const 原型 = String(效果?.原型 || '').trim(), 结算 = String(效果?.结算 || '').trim(), 正 = /^\+?[\d.]+%$/.test(String(效果?.数值 ?? '').trim());
+  return 正 && (原型 === '属性修正' || (原型 === '判定修正' && String(效果?.判定 || '').trim() === '命中') || (原型 === '结算修正' && ['造成伤害', '技能效果'].includes(结算)));
+}
+function 抽取真身第二样机制_V1(系别 = '', 种子 = '') {
+  const 权重表 = 武魂真身专属增幅权重_V1[系别] || {}, 候选 = Object.keys(权重表).filter(机制 => 真身第二样形状_V1[机制]);
+  if (!候选.length) return '';
+  let 点 = 真身散列比例_V1(`第二样|${种子}`) * 候选.reduce((和, 机制) => 和 + Number(权重表[机制] || 0), 0);
+  for (const 机制 of 候选) { 点 -= Number(权重表[机制] || 0); if (点 < 0) return 机制; }
+  return 候选[候选.length - 1];
+}
+function 真身封顶转第二样_V1(技能 = {}, 预算上下文 = {}) {
+  // 手写的、旧存档的（没有计价版本戳）读档时带「沿用旧版」标记，不动；生成当中的还没盖戳，不能拿戳来认。
+  if (!Array.isArray(技能?._效果数组) || 技能预算沿用旧版授予壳与有效期计价_V1(预算上下文)) return false;
+  // 食物真身的效果包在「使用效果」里。
+  const 造物 = 技能._效果数组.find(效果 => !String(效果?.原型 || '').trim() && Array.isArray(效果?.使用效果)), 取列表 = 目标技能 => {
+    const 壳 = 造物 ? 目标技能._效果数组.find(效果 => !String(效果?.原型 || '').trim() && Array.isArray(效果?.使用效果)) : null;
+    return 壳 ? 壳.使用效果 : 目标技能._效果数组;
+  };
+  if (!取列表(技能).some(是真身封顶主放大_V1)) return false;
+  const 现状 = 评估技能预算_V1(技能, 预算上下文);
+  if (现状?.特殊预算?.类型 !== '武魂真身') return false;
+  const 下限 = Math.max(0.5, Number(现状.最低有效COST || 0)), 上限 = Number(现状.实际门禁 || 0), 现价 = Number(现状.实际COST || 0);
+  const 主放大 = 取列表(技能).find(是真身封顶主放大_V1), 旧第二样 = 取列表(技能).find(效果 => 效果 !== 主放大 && 是真身第二样放大_V1(效果));
+  const 现数 = Math.abs(parseFloat(主放大.数值)), 回合对 = Number(主放大.持续回合) === 真身封顶回合_V1;
+  // 定过型的（回合 3、没写过一百、价钱在区间里）不再动：读几遍档都一样。
+  if (回合对 && 现数 <= 真身主放大停点_V1.上限 && 现价 >= 下限 - 技能预算超预算容差_V1 && !技能COST超预算_V1(现价, 上限)) return false;
+  const 试算 = (主数, 第二样) => {
+    const 副本 = cloneJsonValue(技能, {}), 列表 = 取列表(副本), 主 = 列表.find(是真身封顶主放大_V1);
+    主.数值 = `-${Number(主数.toFixed(2))}%`;
+    主.持续回合 = 真身封顶回合_V1;
+    for (let 序 = 列表.length - 1; 序 >= 0; 序 -= 1) if (列表[序] !== 主 && 是真身第二样放大_V1(列表[序])) 列表.splice(序, 1);
+    if (第二样) 列表.splice(列表.indexOf(主) + 1, 0, 第二样);
+    return { 副本, 价: Number(评估技能预算_V1(副本, 预算上下文)?.实际COST || 0) };
+  };
+  const 满价 = 试算(100, null).价, 主每点 = (满价 - 试算(50, null).价) / 50;
+  if (!(主每点 > 0)) return false;
+  const 进位 = 数 => Math.ceil(数 * 100 - 1e-6) / 100, 需要 = 进位(100 + (下限 - 满价) / 主每点);
+  // 不用补到 50 就够的，照常补强。
+  if (!旧第二样 && 需要 <= 真身主放大停点_V1.起点) return false;
+  const 系别 = String(预算上下文?.系别 || 预算上下文?.type || '').trim();
+  const 种子 = [系别, 技能.消耗, 主放大.结算, 主放大.数值, 读取魂环年限数值_V1(预算上下文?.角色 || {}, 7, 预算上下文)].join('|');
+  // 有第二样的是定过停点的，主放大留着原数，只重解第二样；没有的抽停点（预算涨了也不往回减）。
+  let 主数 = 旧第二样 ? Math.min(100, 现数) : Math.min(需要, Math.max(抽取真身主放大停点_V1(种子), 回合对 && 现数 > 真身主放大停点_V1.起点 ? Math.min(100, 现数) : 0));
+  if (!旧第二样 && 主数 >= 需要) {
+    技能._效果数组 = 试算(主数, null).副本._效果数组;
+    return true;
+  }
+  const 机制 = 旧第二样 ? '' : 抽取真身第二样机制_V1(系别, 种子);
+  if (!旧第二样 && !机制) return false;
+  const 造第二样 = 数 => 旧第二样 ? { ...cloneJsonValue(旧第二样, {}), 持续回合: 真身封顶回合_V1, 数值: `+${数}%` }
+    : { ...真身第二样形状_V1[机制](系别), 目标: '自身', 持续回合: 真身封顶回合_V1, 数值: `+${数}%`, 生效方式: '独立生效' };
+  const 单独 = 试算(主数, null).价, 每点 = (试算(主数, 造第二样(100)).价 - 单独) / 100;
+  if (!(每点 > 0)) return false;
+  let 数 = 进位((下限 - 单独) / 每点);
+  if (数 > 300) { // 第二样装不下，剩的再还给主放大
+    数 = 300;
+    主数 = Math.min(100, Math.max(主数, 进位(100 + (下限 - 300 * 每点 - 满价) / 主每点)));
+  }
+  const 定稿 = 试算(主数, 造第二样(Number(Math.max(生成百分比效果最低数值_V1, 数).toFixed(2)))).副本;
+  技能._效果数组 = 定稿._效果数组;
+  return true;
+}
 function 收敛技能到预算区间_V1(技能 = {}, 上下文 = {}, 候选档案 = null) {
   if (!技能 || typeof 技能 !== 'object' || !Array.isArray(技能._效果数组)) return { 技能, 改动: false, 评估: null, 诊断: null };
   const 预算上下文 = {
@@ -23627,6 +23842,8 @@ function 收敛技能到预算区间_V1(技能 = {}, 上下文 = {}, 候选档�
     if (Array.isArray(技能._效果数组) && 预算上下文.系别) 应用生成魂技系别驱动属性_V1(技能._效果数组, 预算上下文.系别, 预算上下文);
   };
   收口当前技能();
+  const 转过第二样 = 真身封顶转第二样_V1(技能, 预算上下文);
+  if (转过第二样) 收口当前技能();
   let 评估 = 评估技能预算_V1(技能, 预算上下文);
   const 初始评估 = { ...评估 };
   let 区间 = 读取技能预算合法区间_V1(评估, 预算上下文, 候选档案);
@@ -23645,7 +23862,7 @@ function 收敛技能到预算区间_V1(技能 = {}, 上下文 = {}, 候选档�
     前摇倍数变化: '',
     未参与原因: [],
   };
-  let 改动 = false;
+  let 改动 = 转过第二样;
   const 重新评估 = () => {
     收口当前技能();
     评估 = 评估技能预算_V1(技能, 预算上下文);
@@ -25003,7 +25220,8 @@ function 生成阶段按目标COST填充效果强度_V1(技能 = {}, 上下文 =
     if (!Number.isFinite(原值)) return;
     // 比例类结算修正的执行校验上限是100%：COST填充沿用补强对这些结算的上限，
     // 不被拉过校验后整槽失败。其余效果维持原有的无上限填充。
-    const 百分比上限 = 效果 => String(效果?.原型 || '').trim() === '结算修正' &&
+    const 百分比上限 = 效果 => String(效果?.原型 || '').trim() === '结算修正' && 负值封百结算_V1.includes(String(效果?.结算 || '').trim()) &&
+      /^-/.test(String(效果?.数值 ?? '').trim()) ? 读取生成补强数值上限_V1(效果, '数值') : String(效果?.原型 || '').trim() === '结算修正' &&
       ['反伤', '伤害转移', '伤害吸收', '伤害转治疗', '治疗转伤害', '伤害分摊', '消耗分摊', '防御穿透', '防御剥夺', '精神抗性剥夺', '反击', '持续伤害引爆']
         .includes(String(效果?.结算 || '').trim()) ? 读取生成补强数值上限_V1(效果, '数值') : Infinity;
     const 新值 = Number(Math.max(是百分比 ? 生成百分比效果最低数值_V1 : 5, Math.min(是百分比 ? 百分比上限(项.效果) : Infinity, Math.abs(原值) * 倍率)).toFixed(2));
@@ -25099,6 +25317,36 @@ function 最终同步生成预算承载_V1(技能 = {}, 上下文 = {}, 失败�
 
 var 最终收口自动生成技能预算_V1 = 最终同步生成预算承载_V1;
 
+// 大招要蓄（用户 2026-12-27「自动生成的角色 60～99 级没有一招前摇超过 40」，目标表「第九环四到五成要蓄力」）：写着的威力过线的主动伤害招，前摇 50、威力 × 1.5。
+// 前摇倍率上限 2（标准 20）让生成的招最多正好 40，跨不过一次行动（40）。前摇 50 要多蓄一个回合（和 60 一样久），运转代价折成威力大约够 1.4～1.7 倍，1.5 正好落在预算和利用率下限之间；
+// 落在外面的在 1.4～1.6 里挪进去，挪不进去就保持原样。利用率下限不能绕过：读档会再查一次，不够的随机往上补，威力就变了。
+// 放在一招全部定完之后做，不取随机数：同一个种子的别的招、面板都不变。
+var 大招蓄力参数_V1 = Object.freeze({ 威力线: 1800, 神级环比例: 0.85, 前摇: 50, 威力倍数: 1.5, 倍数范围: [1.4, 1.6], 倍数步长: 0.02 });
+function 大招改蓄力_V1(技能 = {}, 魂环位 = 1, 预算上下文 = {}, 生成上下文 = {}, 机制标签 = '') {
+  if (!技能 || typeof 技能 !== 'object' || !Array.isArray(技能._效果数组)) return 技能;
+  if (/被动/.test(String(技能.触发方式 || '')) || ['造物承载', '被动'].includes(String(技能.承载方式 || '').trim())) return 技能;
+  const 参数 = 大招蓄力参数_V1, 是对敌伤害 = 效果 => String(效果?.原型 || '').trim() === '伤害结算' && !/自身|友方/.test(String(效果?.目标 || ''));
+  const 威力 = 技能._效果数组.filter(是对敌伤害).reduce((和, 效果) => 和 + Math.max(0, Number(效果.威力倍率) || 0), 0);
+  const 环 = Math.max(1, Math.floor(Number(魂环位) || 1)), 线 = 环 <= 9 ? 参数.威力线 : 参数.神级环比例 * 70 * Math.pow(30, (环 - 1) / 8);
+  if (!(威力 >= 线) || Number(技能.前摇 || 0) >= 参数.前摇) return 技能;
+  let 倍数 = 参数.威力倍数, 方向 = 0;
+  while (倍数 >= 参数.倍数范围[0] - 1e-9 && 倍数 <= 参数.倍数范围[1] + 1e-9) {
+    const 新技能 = cloneJsonValue(技能, {});
+    新技能.前摇 = 参数.前摇;
+    新技能._效果数组.filter(是对敌伤害).forEach(效果 => { 效果.威力倍率 = Number((Number(效果.威力倍率) * 倍数).toFixed(2)); });
+    try {
+      断言并同步自动生成最终预算_V1(新技能, { ...预算上下文, 仅断言预算: true }, 机制标签);
+      断言直接结算收益预算_V1(新技能, '生成技能', 生成上下文);
+      return 新技能;
+    } catch (错误) {
+      const 文本 = String(错误?.message || ''), 往 = /利用率不达标/.test(文本) ? 1 : /COST仍超预算/.test(文本) ? -1 : 0;
+      if (!往 || (方向 && 往 !== 方向)) return 技能;
+      方向 = 往;
+      倍数 = Number((倍数 + 往 * 参数.倍数步长).toFixed(2));
+    }
+  }
+  return 技能;
+}
 function 断言并同步自动生成最终预算_V1(技能 = {}, 上下文 = {}, 机制标签 = '未命名机制') {
   const 结果 = 断言技能预算_V1(技能, 上下文, 机制标签);
   return { 改动: false, 评估: 结果?.评估 || null };
@@ -27505,7 +27753,7 @@ function 复核角色魂环魂技预算_V1(char = {}) {
             const 下限 = Math.max(0.5, Number(评估?.最低有效COST || 0) || 读取预算评估最低有效COST_V1(评估, 上下文));
             const 越界 = 技能COST超预算_V1(评估.实际COST, 评估.实际门禁) || Number(评估.实际COST || 0) < 下限 - 技能预算超预算容差_V1;
             if (!越界) return;
-            const 结果 = 收敛技能到预算区间_V1(锚定技能, { ...上下文, 机制标签: '魂技' }, null);
+            const 结果 = 收敛技能到预算区间_V1(锚定技能, { ...上下文, 机制标签: '魂技', 随机种子: 读档修正随机种子_V1(锚定技能, 魂环位) }, null);
             if (!结果?.改动) return;
             const 新技能 = 结果.技能 || 锚定技能;
             try { 规范化魂技成长消耗_V1(新技能, 成长上下文); } catch (错误) { /* 换算失败保持绝对值消耗 */ }
@@ -28734,6 +28982,7 @@ function 构建武魂真身消耗文本_V1(type = '强攻系', grade = 'B', ring
     附加常规体力: { 魂力: 0.85, 体力: 0.15 },
     附加大量体力: { 魂力: 0.75, 体力: 0.25 },
     魂神平摊: { 魂力: 0.5, 精神力: 0.5 },
+    七魂三精: { 魂力: 0.7, 精神力: 0.3 },
     纯耗魂力: { 魂力: 1 },
   };
   const 燃料模型 = 读取武魂真身燃料模型_V1(系别);
@@ -31843,6 +32092,7 @@ function 获取技能机制品质等级_V1(context = {}) {
 
 function 技能机制满足品质门槛_V1(机制名 = '', context = {}) {
   const 机制 = String(机制名 || '').trim();
+  if (机制 === '精神防护' && String(context?.type || context?.系别 || '').trim() === '防御系' && Number(context?.ringIndex ?? context?.魂环位) >= 4) return true; // 用户 2026-12-30：4 环起就给，不看年限
   const 门槛 = normalizeSkillGradeSymbol(技能机制最低品质_V1[机制] || 'F');
   const 当前 = 获取技能机制品质等级_V1(context);
   return (SKILL_GRADE_ORDER_V1[当前] || 1) >= (SKILL_GRADE_ORDER_V1[门槛] || 1);
@@ -32519,7 +32769,7 @@ function 直接自动生成技能结构_V1(skill = {}, context = {}) {
         仅断言预算: true,
       }, 候选机制标签);
       断言直接结算收益预算_V1(最终正式技能, '生成技能', context || {});
-      临时技能 = 最终正式技能;
+      临时技能 = 是武魂真身候选 ? 最终正式技能 : 大招改蓄力_V1(最终正式技能, 魂环位, 候选预算上下文, context || {}, 候选机制标签);
       接受候选序号 = 候选序号;
       接受候选主机制原型 = 当前候选机制原型;
       接受生成蓝图 = 生成结果?.生成蓝图 || null;
@@ -32614,15 +32864,23 @@ function 直接自动生成技能结构_V1(skill = {}, context = {}) {
   // 副机制保留（规格 1）：收敛后仍有低于 有意义百分点下限_V1 的百分比效果，去掉估算 COST 最低的副机制，按同一主机制、目标、
   // 承载重新生成（预算交还主效果）；直到都够格或没有副机制。只管随机抽出的蓝图——显式蓝图、机制决策、武魂真身、被动不动。
   const 副机制裁剪深度 = Math.max(0, Number(context?.副机制裁剪深度 || 0));
+  const 授予估算上下文 = { ...基础生成选项, 系别, 魂环位 };
+  const 过半授予 = (Array.isArray(临时技能?._效果数组) ? 临时技能._效果数组 : []).filter(效果 => 授予壳过半_V1(效果, 授予估算上下文));
+  const 过半副机制 = !过半授予.length ? [] : (Array.isArray(接受生成蓝图?.副机制) ? 接受生成蓝图.副机制 : []).filter(机制 => 自动生成机制需要运行授予壳预算_V1(机制, { ...基础生成选项, type: 系别, 系别, grade: 固定生成品质 || 'B', ringIndex: 魂环位, 魂环位, 释放形态: 接受生成蓝图.承载方式, 食物敌对形态: 接受生成蓝图.食物敌对形态, 副机制估算: true, 目标: 接受生成蓝图.目标 }));
+  if (!过半副机制.length) 过半授予.forEach(效果 => {
+    while (授予壳过半_V1(效果, 授予估算上下文) && (Number(效果.可用次数) > 1 || Number(效果.持续回合) > 1)) {
+      if (Number(效果.持续回合) > 1 && Number(效果.持续回合) >= Number(效果.可用次数 || 0)) 效果.持续回合 = Number(效果.持续回合) - 1; else if (Number(效果.可用次数) > 1) 效果.可用次数 = Number(效果.可用次数) - 1; else 效果.持续回合 = Number(效果.持续回合) - 1;
+    }
+  });
   const 接受副机制 = Array.isArray(接受生成蓝图?.副机制) ? [...接受生成蓝图.副机制] : [];
   if (接受副机制.length && (!指定蓝图 || 副机制裁剪深度 > 0) && context?.forceTrueBody !== true && context?.passiveMode !== true) {
     const 不够格效果 = 读取技能低于有意义下限的百分比效果_V1(临时技能);
-    if (不够格效果.length) {
+    if (不够格效果.length || 过半副机制.length) {
       const 裁剪估算上下文 = {
         ...基础生成选项, type: 系别, 系别, grade: 固定生成品质 || 'B', ringIndex: 魂环位, 魂环位,
         释放形态: 接受生成蓝图.承载方式, 食物敌对形态: 接受生成蓝图.食物敌对形态, 副机制估算: true,
       };
-      const 去掉副机制 = 接受副机制
+      const 去掉副机制 = (过半副机制.length ? 过半副机制 : 接受副机制)
         .map(机制 => ({ 机制, COST: Number(估算机制有意义下限COST_V1(机制, 裁剪估算上下文)) }))
         .sort((左, 右) => (Number.isFinite(左.COST) ? 左.COST : Infinity) - (Number.isFinite(右.COST) ? 右.COST : Infinity))[0].机制;
       const 剩余副机制 = 接受副机制.filter((_, 序号) => 序号 !== 接受副机制.indexOf(去掉副机制));
@@ -32861,6 +33119,22 @@ function ensureSkillStructGenerated(skill, context = {}) {
   }
 }
 
+function 技能消耗是成长写法_V1(消耗) {
+  return /\d\s*\+\s*\d+(?:\.\d+)?%/.test(typeof 消耗 === 'string' ? 消耗 : JSON.stringify(消耗 ?? ''));
+}
+// 读档修越界时的随机数按招的内容定（12-30）：同一份档读几次都修成一样。
+function 读档修正随机种子_V1(技能 = {}, 魂环位 = 1) {
+  return JSON.stringify([魂环位, 技能?.消耗 ?? null, 技能?.前摇 ?? null, 技能?._效果数组 ?? null]);
+}
+// 带计价版本戳的招，按原样估一次价：在 [最低有效COST, 门禁]（含容差）里就不用修（12-30「读档不改招」）。
+function 技能原样在预算区间内_V1(技能 = {}, 上下文 = {}) {
+  try {
+    const 预算上下文 = { ...构建自动生成预算上下文_V1(上下文 || {}), 启用位级硬上限: 上下文?.启用位级硬上限 ?? true };
+    const 评估 = 评估技能预算_V1(技能, 预算上下文), 区间 = 读取技能预算合法区间_V1(评估, 预算上下文, null), 价 = Number(评估?.实际COST);
+    return Number.isFinite(价) && 价 >= Number(区间.最低有效COST || 0) - 技能预算超预算容差_V1 && !技能COST超预算_V1(价, 区间.硬上限);
+  } catch (错误) { return false; }
+}
+
 function ensureSkillStructGeneratedCore_V1(skill, context = {}) {
   if (!skill || typeof skill !== 'object') return skill;
   const 魂技位 = Math.max(1, Math.floor(Number(context?.获得阶段魂环数 ?? context?.ringIndex ?? context?.魂环位 ?? 读取技能结构魂环位_V1(skill) ?? 1)) || 1);
@@ -32918,8 +33192,15 @@ function ensureSkillStructGeneratedCore_V1(skill, context = {}) {
   if (skill.画面描述 === SKILL_TEXT_UNKNOWN) skill.画面描述 = AI_TODO_SKILL_VISUAL;
   if (skill.效果描述 === SKILL_TEXT_UNKNOWN) skill.效果描述 = AI_TODO_SKILL_EFFECT;
   if (本次已自动生成) return hydrateSkillTextByPackedEffects(skill);
+  if (技能带当前计价版本_V1(skill) && context?.跳过预算门禁 !== true && !是血脉技能预算豁免上下文_V1(context, context?.path || '')
+    && 技能原样在预算区间内_V1(skill, { ...context, 读档只修越界: true, path: context?.path || '技能' })) {
+    syncConstructSkillMetadata(skill);
+    强制普通魂技固定启动消耗_V1(skill, context || {});
+    return hydrateSkillTextByPackedEffects(skill);
+  }
   const 临时技能 = cloneJsonValue(skill, {});
   收口技能执行结构_V1(临时技能, {
+    ...(context?.角色 ? { 角色: context.角色 } : {}), // 封回复要按他自己的上限算，不给角色就按 50 级标准算
     目标: String(临时技能.承载方式 || '').trim() === '造物承载' ? '自身' : '单体',
     技能: 临时技能,
     passiveMode: context?.passiveMode === true,
@@ -32940,6 +33221,7 @@ function ensureSkillStructGeneratedCore_V1(skill, context = {}) {
     收敛技能到预算区间_V1(临时技能, {
       ...context,
       ...旧版计价,
+      随机种子: 读档修正随机种子_V1(skill, 魂技位),
       path: context?.path || '技能',
       机制标签: context?.sourceCategory || context?.来源类别 || context?.来源 || '技能',
     }, context?.候选预算档案 || null);
@@ -50167,6 +50449,12 @@ function 注入运行时简易效果描述_V1(节点 = null, 选项 = {}) {
   if (!节点 || typeof 节点 !== 'object') return;
   if (Array.isArray(节点)) {
     节点.forEach(项 => 注入运行时简易效果描述_V1(项, 选项));
+    return;
+  }
+  // 走到一个角色时记下他的等级：持续伤害的说明按施放者等级写数（12-30）。
+  const 角色等级 = Number(节点.属性?.等级) || 0;
+  if (角色等级 > 0 && 选项.施放等级 !== 角色等级 && typeof 按施放等级转译_V1 === 'function') {
+    按施放等级转译_V1(角色等级, () => 注入运行时简易效果描述_V1(节点, { ...选项, 施放等级: 角色等级 }));
     return;
   }
   const 添加简易描述 = 文本 => {
