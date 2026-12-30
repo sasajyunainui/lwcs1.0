@@ -1,6 +1,6 @@
 /* 此文件由 Build_Runtime_Bundles.cjs 生成，禁止直接编辑。 */
 ;
-/* sources-sha256: LWCS_Location_Path.js:d483d4dfbbe0ae338fc379acba9fb7b6a2cdeedb16573650dd58930ab08dd205|TradeUI_Module.js:c0421946e544aa53bc6035e4787ae28e391fa0281d47dd971eb0fb8a879ede74|ProfessionUI_Module.js:ba25aa1b65bb9da7020e3730ee57b7ecb92d06cdad338293cb5cb43ccb541afa|CompetitionPrivilegeUI_Module.js:8f21922d81f3b5b5de09a7e109ed8ad2978495b3910d5a2fb57274736174eca2|BattlePreview_Module.js:c5f14bab70fe8e1c3881e970271ab0a7fea7497a8736d0daa95fa34ba9544c23|BehaviorDecisionPipeline_Module.js:c5bf45e392869a6ab1e0f7c46d9b3277f1517f3e7f090e7fdd8f58a360cb47f7|BattleDecision_Module.js:c4a34e2e6df1f3a763968c7e8bed3831a6b3a5fbcb70f924cbf62dca24c007c4|BattleRuntime_Module.js:48b2ae5bb00c9a36e9f562addb8cc1773ad64c21f5317ba8a9ea12a17b1fd32d|BattleReport_Module.js:42bc598d6812df9da9e8ae105ace0dbf9698cf1a9b453722764173063ad354a8|BattleUI_Module.js:6d0cf767e14cc08a9177510eeee186fb053a7655fff5d06eaac145b736e5b889 */
+/* sources-sha256: LWCS_Location_Path.js:d483d4dfbbe0ae338fc379acba9fb7b6a2cdeedb16573650dd58930ab08dd205|TradeUI_Module.js:c0421946e544aa53bc6035e4787ae28e391fa0281d47dd971eb0fb8a879ede74|ProfessionUI_Module.js:ba25aa1b65bb9da7020e3730ee57b7ecb92d06cdad338293cb5cb43ccb541afa|CompetitionPrivilegeUI_Module.js:8f21922d81f3b5b5de09a7e109ed8ad2978495b3910d5a2fb57274736174eca2|BattlePreview_Module.js:c5f14bab70fe8e1c3881e970271ab0a7fea7497a8736d0daa95fa34ba9544c23|BehaviorDecisionPipeline_Module.js:c5bf45e392869a6ab1e0f7c46d9b3277f1517f3e7f090e7fdd8f58a360cb47f7|BattleDecision_Module.js:c4a34e2e6df1f3a763968c7e8bed3831a6b3a5fbcb70f924cbf62dca24c007c4|BattleRuntime_Module.js:42d8ada19641671b5d6eed013682372d0ffbaf325c103d93a214197b0dbc69e5|BattleReport_Module.js:42bc598d6812df9da9e8ae105ace0dbf9698cf1a9b453722764173063ad354a8|BattleUI_Module.js:6d0cf767e14cc08a9177510eeee186fb053a7655fff5d06eaac145b736e5b889 */
 ;
 /* source: LWCS_Location_Path.js */
 /* LWCS 地点路径：存档地点树的共用解析（交易模块、桥接、座舱共用） */
@@ -89370,7 +89370,9 @@ function conditionSubject(condition = {}, actor = {}, target = {}, context = {})
               } catch (error) {
                 // The cost is paid when the action settles; what was there when it was declared may be gone by then (two
                 // strikes back declared before either is paid, a drain in between). The action fizzles.
-                if (!/^battle_structured_resource_insufficient:/.test(String(error?.message || ''))) throw error;
+                // 反击选了授予技、排着队等结算，这之间同一次授予已经被用掉（12-30）：也是落空，原来整场中断。
+                const grantSpent = /^battle_mechanism_grant_state_unavailable:/.test(String(error?.message || ''));
+                if (!grantSpent && !/^battle_structured_resource_insufficient:/.test(String(error?.message || ''))) throw error;
                 writeLedgerEvent(combatData, {
                   eventKind: 'blocked_settlement', round: Number(combatData.回合 || 0),
                   actorId: previewRuntime.unitId(actor), actorName: previewRuntime.unitName(actor),
@@ -89380,7 +89382,7 @@ function conditionSubject(condition = {}, actor = {}, target = {}, context = {})
                   parentNodeId: shared.actionContext.actionEvent.chainNodeId || '',
                   result: 'resource_insufficient', resultState: 'ABORTED', ruleCode: 'RESOURCE_INSUFFICIENT_AT_SETTLEMENT',
                   meta: { source: 'structured_runtime', grantId: node.grantId, reasonCode: 'RESOURCE_INSUFFICIENT_AT_SETTLEMENT',
-                    reasonText: '结算时资源已不足，动作中止', detail: String(error.message).slice(0, 160) },
+                    reasonText: grantSpent ? '授予的那次已经先用掉了，动作中止' : '结算时资源已不足，动作中止', detail: String(error.message).slice(0, 160) },
                 });
                 queue.recordTrace('CANCELLED', node, { reason: 'RESOURCE_INSUFFICIENT_AT_SETTLEMENT', actionId: shared.actionContext.actionEvent.actionId });
                 consumeBreakoutControl(actor, node);

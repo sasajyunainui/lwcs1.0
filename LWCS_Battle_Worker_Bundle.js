@@ -1,6 +1,6 @@
 /* 此文件由 Build_Runtime_Bundles.cjs 生成，禁止直接编辑。 */
 ;
-/* sources-sha256: MVU_Skill_Runtime.js:a07b6d2210bfae3a2df7008f4531b22acc3c6679b95252238ca26e498c245941|MVU_Schema_Runtime.js:e4d9804110b5eeb22ef7c3b992037fa05a0106136cd344fa32c3195874640f71|BattlePreview_Module.js:c5f14bab70fe8e1c3881e970271ab0a7fea7497a8736d0daa95fa34ba9544c23|BehaviorDecisionPipeline_Module.js:c5bf45e392869a6ab1e0f7c46d9b3277f1517f3e7f090e7fdd8f58a360cb47f7|BattleDecision_Module.js:c4a34e2e6df1f3a763968c7e8bed3831a6b3a5fbcb70f924cbf62dca24c007c4|BattleRuntime_Module.js:48b2ae5bb00c9a36e9f562addb8cc1773ad64c21f5317ba8a9ea12a17b1fd32d */
+/* sources-sha256: MVU_Skill_Runtime.js:a07b6d2210bfae3a2df7008f4531b22acc3c6679b95252238ca26e498c245941|MVU_Schema_Runtime.js:e4d9804110b5eeb22ef7c3b992037fa05a0106136cd344fa32c3195874640f71|BattlePreview_Module.js:c5f14bab70fe8e1c3881e970271ab0a7fea7497a8736d0daa95fa34ba9544c23|BehaviorDecisionPipeline_Module.js:c5bf45e392869a6ab1e0f7c46d9b3277f1517f3e7f090e7fdd8f58a360cb47f7|BattleDecision_Module.js:c4a34e2e6df1f3a763968c7e8bed3831a6b3a5fbcb70f924cbf62dca24c007c4|BattleRuntime_Module.js:42d8ada19641671b5d6eed013682372d0ffbaf325c103d93a214197b0dbc69e5 */
 ;
 /* source: MVU_Skill_Runtime.js */
 // 从 MVU.js 机械拆分：技能机制注册表、技能生成、COST、预算、技能编译、基础属性与派生结算。
@@ -121543,7 +121543,9 @@ function conditionSubject(condition = {}, actor = {}, target = {}, context = {})
               } catch (error) {
                 // The cost is paid when the action settles; what was there when it was declared may be gone by then (two
                 // strikes back declared before either is paid, a drain in between). The action fizzles.
-                if (!/^battle_structured_resource_insufficient:/.test(String(error?.message || ''))) throw error;
+                // 反击选了授予技、排着队等结算，这之间同一次授予已经被用掉（12-30）：也是落空，原来整场中断。
+                const grantSpent = /^battle_mechanism_grant_state_unavailable:/.test(String(error?.message || ''));
+                if (!grantSpent && !/^battle_structured_resource_insufficient:/.test(String(error?.message || ''))) throw error;
                 writeLedgerEvent(combatData, {
                   eventKind: 'blocked_settlement', round: Number(combatData.回合 || 0),
                   actorId: previewRuntime.unitId(actor), actorName: previewRuntime.unitName(actor),
@@ -121553,7 +121555,7 @@ function conditionSubject(condition = {}, actor = {}, target = {}, context = {})
                   parentNodeId: shared.actionContext.actionEvent.chainNodeId || '',
                   result: 'resource_insufficient', resultState: 'ABORTED', ruleCode: 'RESOURCE_INSUFFICIENT_AT_SETTLEMENT',
                   meta: { source: 'structured_runtime', grantId: node.grantId, reasonCode: 'RESOURCE_INSUFFICIENT_AT_SETTLEMENT',
-                    reasonText: '结算时资源已不足，动作中止', detail: String(error.message).slice(0, 160) },
+                    reasonText: grantSpent ? '授予的那次已经先用掉了，动作中止' : '结算时资源已不足，动作中止', detail: String(error.message).slice(0, 160) },
                 });
                 queue.recordTrace('CANCELLED', node, { reason: 'RESOURCE_INSUFFICIENT_AT_SETTLEMENT', actionId: shared.actionContext.actionEvent.actionId });
                 consumeBreakoutControl(actor, node);
