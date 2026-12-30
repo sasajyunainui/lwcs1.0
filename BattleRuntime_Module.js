@@ -20978,7 +20978,9 @@
               } catch (error) {
                 // The cost is paid when the action settles; what was there when it was declared may be gone by then (two
                 // strikes back declared before either is paid, a drain in between). The action fizzles.
-                if (!/^battle_structured_resource_insufficient:/.test(String(error?.message || ''))) throw error;
+                // 反击选了授予技、排着队等结算，这之间同一次授予已经被用掉（12-30）：也是落空，原来整场中断。
+                const grantSpent = /^battle_mechanism_grant_state_unavailable:/.test(String(error?.message || ''));
+                if (!grantSpent && !/^battle_structured_resource_insufficient:/.test(String(error?.message || ''))) throw error;
                 writeLedgerEvent(combatData, {
                   eventKind: 'blocked_settlement', round: Number(combatData.回合 || 0),
                   actorId: previewRuntime.unitId(actor), actorName: previewRuntime.unitName(actor),
@@ -20988,7 +20990,7 @@
                   parentNodeId: shared.actionContext.actionEvent.chainNodeId || '',
                   result: 'resource_insufficient', resultState: 'ABORTED', ruleCode: 'RESOURCE_INSUFFICIENT_AT_SETTLEMENT',
                   meta: { source: 'structured_runtime', grantId: node.grantId, reasonCode: 'RESOURCE_INSUFFICIENT_AT_SETTLEMENT',
-                    reasonText: '结算时资源已不足，动作中止', detail: String(error.message).slice(0, 160) },
+                    reasonText: grantSpent ? '授予的那次已经先用掉了，动作中止' : '结算时资源已不足，动作中止', detail: String(error.message).slice(0, 160) },
                 });
                 queue.recordTrace('CANCELLED', node, { reason: 'RESOURCE_INSUFFICIENT_AT_SETTLEMENT', actionId: shared.actionContext.actionEvent.actionId });
                 consumeBreakoutControl(actor, node);
