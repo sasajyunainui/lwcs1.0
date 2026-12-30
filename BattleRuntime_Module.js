@@ -3515,32 +3515,38 @@
     };
   }
 
+  // 【newai-r2p11】PF16 ③：键 → 合并方式（同下面原来的分支顺序），常驻空表只用来认键
+  const COMBAT_EFFECT_SEED = Object.freeze(createEmptyCombatEffectMap()), COMBAT_EFFECT_MERGE = new Map([
+    ...['skip_turn', 'cannot_react', 'silence', 'disarm', 'blind', 'super_armor', 'invincible', '无视异常', 'skill_seal', '探查屏蔽', '探查反制', 'sense_pierce'].map(key => [key, 1]),
+    ...['damage_bonus_limited', 'damage_reduction_limited', 'final_heal_limited'].map(key => [key, 2]),
+    ['abnormal_resistance', 3],
+    ...['final_damage_mult', 'received_damage_mult', 'final_heal_mult', 'shield_gain_mult', 'skill_effect_mult', 'cost_ratio', 'windup_ratio'].map(key => [key, 4]),
+    ...['defense_strip', 'spirit_resist_strip', 'cost_delta_ratio', 'weaken_ratio', 'cast_backlash_ratio'].map(key => [key, 5]),
+    ...['damage_transfer_target', '吸收来源', '吸收资源', '吸收转化效果', 'resource_tick_resource'].map(key => [key, 6]),
+    ...['lock_level', 'death_save_count', 'revive_count', 'block_count', 'min_hp_floor', 'damage_share_count', 'cost_share_count', 'invincible_tier_threshold', '每日触发次数上限', 'action_lock_rounds', 'multi_hit_count'].map(key => [key, 5]),
+  ]);
   function mergeCombatEffectMaps(base = createEmptyCombatEffectMap(), incoming = {}) {
-    const seed = createEmptyCombatEffectMap();
-    const result = { ...seed, ...(base || {}) };
-    Object.entries(incoming || {}).forEach(([key, value]) => {
-      if (!(key in seed) || value === undefined) return;
-      if (['skip_turn', 'cannot_react', 'silence', 'disarm', 'blind', 'super_armor', 'invincible', '无视异常', 'skill_seal', '探查屏蔽', '探查反制', 'sense_pierce'].includes(key)) {
-        result[key] = !!result[key] || !!value;
-      } else if (['damage_bonus_limited', 'damage_reduction_limited', 'final_heal_limited'].includes(key)) {
-        result[key] = [
+    return mergeCombatEffectsInto({ ...createEmptyCombatEffectMap(), ...(base || {}) }, incoming);
+  }
+  // 【newai-r2p11】PF16 ⑧：就地并进 result（调用方自己的新表）
+  function mergeCombatEffectsInto(result, incoming) {
+    const source = incoming || {};
+    for (const key of Object.keys(source)) {
+      const value = source[key];
+      if (!(key in COMBAT_EFFECT_SEED) || value === undefined) continue;
+      switch (COMBAT_EFFECT_MERGE.get(key)) {
+        case 1: result[key] = !!result[key] || !!value; break;
+        case 2: result[key] = [
           ...(Array.isArray(result[key]) ? result[key] : []),
           ...(Array.isArray(value) ? cloneValue(value) : []),
-        ];
-      } else if (key === 'abnormal_resistance') {
-        result[key] = Math.max(Number(result[key] || 0), Math.min(1, Math.max(0, Number(value || 0))));
-      } else if (['final_damage_mult', 'received_damage_mult', 'final_heal_mult', 'shield_gain_mult', 'skill_effect_mult', 'cost_ratio', 'windup_ratio'].includes(key)) {
-        result[key] = Number(result[key] ?? 1) * Number(value ?? 1);
-      } else if (['defense_strip', 'spirit_resist_strip', 'cost_delta_ratio', 'weaken_ratio', 'cast_backlash_ratio'].includes(key)) {
-        result[key] = Math.max(Number(result[key] ?? 0), Number(value ?? 0));
-      } else if (['damage_transfer_target', '吸收来源', '吸收资源', '吸收转化效果', 'resource_tick_resource'].includes(key)) {
-        result[key] = String(value || result[key] || '').trim();
-      } else if (['lock_level', 'death_save_count', 'revive_count', 'block_count', 'min_hp_floor', 'damage_share_count', 'cost_share_count', 'invincible_tier_threshold', '每日触发次数上限', 'action_lock_rounds', 'multi_hit_count'].includes(key)) {
-        result[key] = Math.max(Number(result[key] ?? 0), Number(value ?? 0));
-      } else {
-        result[key] = Number(result[key] ?? 0) + Number(value ?? 0);
+        ]; break;
+        case 3: result[key] = Math.max(Number(result[key] || 0), Math.min(1, Math.max(0, Number(value || 0)))); break;
+        case 4: result[key] = Number(result[key] ?? 1) * Number(value ?? 1); break;
+        case 5: result[key] = Math.max(Number(result[key] ?? 0), Number(value ?? 0)); break;
+        case 6: result[key] = String(value || result[key] || '').trim(); break;
+        default: result[key] = Number(result[key] ?? 0) + Number(value ?? 0);
       }
-    });
+    }
     return result;
   }
 
@@ -3548,7 +3554,7 @@
     previewRuntime.syncStaminaMaxGain(unit);
     const final = { ...previewRuntime.buildNumericCombatStats(unit, currentTick), 战斗效果: createEmptyCombatEffectMap() };
     Object.values(unit?.状态效果 || {}).forEach(condition => {
-      final.战斗效果 = mergeCombatEffectMaps(final.战斗效果, condition?.战斗效果 || {});
+      mergeCombatEffectsInto(final.战斗效果, condition?.战斗效果 || {}); // 【newai-r2p11】PF16 ⑧
     });
     return final;
   }
@@ -3949,6 +3955,7 @@
     merged.final = buildCombatFinalStats(merged);
     // 位移重做: 瞬移 / 换位瞬间发动，只含位移的技能前摇按 0（BattlePreview isInstantPositionSkill）。
     previewRuntime.normalizeInstantPositionWindup(merged);
+    previewRuntime.stampDotLevel(merged);
     return merged;
   }
 
@@ -4385,7 +4392,7 @@
     const realized = [];
     for (const id of seerIds.map(String)) {
       const seer = listCombatUnits(combatData).find(unit => String(previewRuntime.unitId(unit)) === id);
-      if (!seer || !(Math.random() < Number(decisionRuntime.deceptionRealizeChance(liveDecisionWorld(combatData), deceiver, seer) || 0))) continue;
+      if (!seer) continue; const __c = Number(decisionRuntime.deceptionRealizeChance(liveDecisionWorld(combatData), deceiver, seer) || 0), __r = Math.random(); if (root.__DRC__) root.__DRC__.push([activeFork ? "F" : "R", combatData.回合, __c, __r]); if (!(__r < __c)) continue;
       realized.push(id);
       const records = combatData.骗招察觉 && typeof combatData.骗招察觉 === 'object' ? combatData.骗招察觉 : {};
       const name = previewRuntime.unitName(deceiver), seerName = previewRuntime.unitName(seer), own = records[name] || {};
@@ -4508,7 +4515,9 @@
     const effectiveSkill = typeof previewRuntime.applySkillSettlementModifiers === 'function'
       ? previewRuntime.applySkillSettlementModifiers(actor, declaredSkill).skill
       : declaredSkill;
-    const resolvedSkill = cloneValue(effectiveSkill);
+    // 来不及放全的防御招（BattlePreview lateDefenseSkill）：换回本人招表里的原招以后照样按声明里的折扣打折，不然付了费还拿满效果（12-28，和上面蓄力那份同一个坑）。
+    const lateShare = Number(rawSkill?.__lateDefenseCoverage);
+    const resolvedSkill = cloneValue(!cutShort && skill && lateShare > 0 && lateShare < 1 ? previewRuntime.lateDefenseSkill(effectiveSkill, lateShare, Number(rawSkill.前摇 ?? rawSkill.cast_time) || 0) : effectiveSkill);
     const displayName = String(
       resolvedSkill?.name ||
       resolvedSkill?.技能名称 ||
@@ -7367,15 +7376,17 @@
     const hpMax = previewRuntime.readHpMax(target);
     const checks = previewRuntime.injuryCheckCount(before, hpAfter, hpMax);
     const chance = previewRuntime.injuryChance();
-    for (let check = 0; check < checks; check += 1) {
-      if (String(target?.__战斗失能原因 || '').trim() || previewRuntime.readHp(target) <= 0) break;
-      const roll = Math.random();
-      if (!(roll < chance)) continue;
-      const partRoll = Math.random();
-      const part = previewRuntime.injuryPickPart(partRoll, mental);
+    const isOut = () => !!String(target?.__战斗失能原因 || '').trim() || previewRuntime.readHp(target) <= 0;
+    // 一下挨多重：同一招（动作号）对这个人的各段累计；换了一招就重新算。
+    const heavyRound = Number(combatData?.回合 || 0), heavyId = String(actionEvent?.actionId || '').trim();
+    if (!target.__battleRuntime || typeof target.__battleRuntime !== 'object') target.__battleRuntime = {};
+    const heavyWas = target.__battleRuntime.heavyHit, heavy = heavyId && heavyWas?.id === heavyId && heavyWas.round === heavyRound ? heavyWas : { id: heavyId, round: heavyRound, lost: 0, worst: 0, part: '', sure: 0 };
+    heavy.lost += Math.max(0, before - hpAfter);
+    const injure = (part, floor, { check = checks, roll = null, partRoll = null, sure = 0 } = {}) => {
       const key = previewRuntime.injuryStateKey(part);
       const levelBefore = previewRuntime.injuryLevelOf(target, part);
-      const level = Math.min(3, levelBefore + 1);
+      const level = Math.min(3, Math.max(floor, levelBefore + (sure && heavy.part === part ? 0 : 1)));
+      if (level > heavy.worst) { heavy.worst = level; heavy.part = part; }
       const name = `${part}${previewRuntime.INJURY_LEVEL_NAMES[level]}`;
       target.状态效果 = target.状态效果 && typeof target.状态效果 === 'object' ? target.状态效果 : {};
       target.状态效果[key] = {
@@ -7398,12 +7409,37 @@
         meta: {
           source: 'structured_runtime', stateName: name, stateKey: key,
           injury: { part, level, levelBefore, consequence: fatal ? 'DEAD' : stopped ? 'MATCH_OUT' : consequence ? 'UNCONSCIOUS' : '', mental, checks, check: check + 1, chance, roll, partRoll,
+            ...(sure ? { sure, hitLost: heavy.lost, hitShare: heavy.lost / Math.max(1, hpMax) } : {}),
             hpBefore: before, hpAfter, hpMax, hpRatioBefore: before / Math.max(1, hpMax), hpRatioAfter: hpAfter / Math.max(1, hpMax) },
           ...(consequence ? { reasonText: fatal ? `${previewRuntime.unitName(target)}${name}，当场身亡` : stopped ? `${previewRuntime.unitName(target)}${name}，被强制下场` : `${previewRuntime.unitName(target)}${name}，昏迷出局` } : {}),
           operation: 'STATE_APPLY',
         },
       }));
+    };
+    for (let check = 0; check < checks; check += 1) {
+      if (isOut()) break;
+      const roll = Math.random();
+      if (!(roll < chance)) continue;
+      const partRoll = Math.random();
+      injure(previewRuntime.injuryPickPart(partRoll, mental), 1, { check, roll, partRoll });
     }
+    const sureLevel = previewRuntime.injurySureLevel(heavy.lost, hpMax);
+    if (sureLevel > heavy.sure) {
+      // 原判定已经给出够重的伤就不再加；要补重伤时先加重这一下刚伤到的部位，没有才另掷部位。
+      if (!isOut() && heavy.worst < sureLevel) injure(heavy.part || previewRuntime.injuryPickPart(Math.random(), mental), sureLevel, { sure: sureLevel });
+      if (heavy.sure < 1 && !isOut()) {
+        const cut = interruptStoredChargeByControl({ combatData, sourceActor: actor, target, actionEvent, actionRole, force: true, heavyHit: true });
+        if (cut) facts.push(cut);
+      }
+      if (sureLevel >= 2 && !isOut() && !previewRuntime.guardBrokenOf(target, heavyRound)) {
+        previewRuntime.setGuardBroken(target, heavyRound, heavyId);
+        writeMechanicEvent(combatData, { eventKind: 'runtime_trace', round: heavyRound, actionName: '破防', actionType: 'guard_break',
+          actorId: previewRuntime.unitId(actor), actorName: previewRuntime.unitName(actor), targetId: previewRuntime.unitId(target), targetName: previewRuntime.unitName(target),
+          sourceActionId: heavyId, result: 'broken', meta: { traceType: 'guard_break', heavyHit: true, hitShare: heavy.lost / Math.max(1, hpMax) } });
+      }
+      heavy.sure = sureLevel;
+    }
+    target.__battleRuntime.heavyHit = heavy;
   }
 
   /* 治疗消伤（Z47 第三期，用户 11-28）：回血把血线抬过的每个 20% 刻度消一处轻伤（先头部、躯干，再右臂、左臂、右腿、左腿）；一次回 40% 以上
@@ -9031,7 +9067,7 @@
       // keeps when its side stands better without it (BattleDecision sustainReleaseChoice: the fee paid and kept against the
       // states lifted, the fee kept and the put-off stamina cut taken).
       const releaseChoice = adapterOptions?.voluntarySustainRelease === true && typeof decisionRuntime?.sustainReleaseChoice === 'function'
-        ? (activeFork?.choosers?.sustainRelease || decisionRuntime.sustainReleaseChoice)(combatData, previewRuntime.unitId(unit)) : null;
+        ? (activeFork?.choosers?.sustainRelease || (!activeFork && root.__LWCS_CHOOSERS__?.sustainRelease) || decisionRuntime.sustainReleaseChoice)(combatData, previewRuntime.unitId(unit)) : null;
       if (releaseChoice?.end) {
         for (const key of releaseChoice.carriers) {
           const effect = unit.持续效果?.[key];
@@ -9447,7 +9483,7 @@
   function settleDisengageStrikes({ combatData = {}, leaver = {}, opponents = [], actionEvent = {}, actionName = '', tag = 'disengage' } = {}) {
     const facts = [];
     for (const pursuer of opponents) {
-      if (!previewRuntime.isBattleCapable(leaver) || previewRuntime.disengageIsSafe(combatData, leaver, pursuer)) continue;
+      if (!previewRuntime.isBattleCapable(leaver) || previewRuntime.disengageIsSafe(combatData, leaver, pursuer) || previewRuntime.pursuitTied(combatData, leaver, pursuer)) continue; // 手上还缠着别人就追不动（12-30）
       const estimate = previewRuntime.estimateWithdrawal(leaver, pursuer), roll = Math.random();
       const outcome = roll < estimate.successProbability ? 'SUCCESS' : roll < estimate.successProbability + estimate.partialProbability ? 'PARTIAL' : 'FAILURE';
       // 身心疲劳收尾：追的人跑一段；追上 / 半追上打的那一下再付一次普攻体力（追击是近身普攻）。
@@ -10812,7 +10848,7 @@
           condition.战斗效果 = {
             ...(condition?.战斗效果 || {}),
             ...equipmentPassiveCombatEffect(
-              committedEffect,
+              { ...committedEffect, 数值: condition.数值 ?? committedEffect.数值 } /* 状态上写的是按驱动属性缩放过的，照它生效（12-28；原先拿没缩放的重写一遍） */,
               { 技能名: sourceSkillText },
             ),
           };
@@ -11940,6 +11976,10 @@
     // effects they were waiting for are spent once the action's effects have settled (spendPositionOnce, below).
     const positionOnceRolledTargets = new Set();
     let positionOnceAttacked = false;
+    // 这一击真正打到的人（守护、护卫接下来的是守的人，不是声明里的目标）：落位、缠斗、夹击都按他算（12-30）。
+    const struckHere = new Set();
+    // 这一击里被打退、或闪开顺势退走的人：不和出手的人缠上（12-30）。
+    const partedHere = new Set();
     if (actionKind === 'USE_ITEM') {
       const inventoryItem = previewRuntime.findInventoryEntry(actor, declaration);
       if (!previewRuntime.inventoryItemAvailable(inventoryItem, combatData, actor)) {
@@ -12174,7 +12214,7 @@
     }
     const pendingActionGrantedEffects = actionRole === 'STATE_TICK' || declaration?.__includeGrantedEffects === false
       ? []
-      : previewRuntime.pendingGrantedEffects(actor, actionKind);
+      : previewRuntime.pendingGrantedEffects(actor, actionKind, previewRuntime.declarationStrikes(combatData, actor, declaration));
     if (['PASS_OPPORTUNITY', 'DEFEND', 'EVADE', 'OBSERVE', 'WITHDRAW', 'GUARD', 'TRUCE', 'FEINT'].includes(actionKind)) {
       const eventKind = actionKind === 'DEFEND' || actionKind === 'GUARD' ? 'defend' : actionKind === 'EVADE' ? 'dodge' : 'pass';
       // 守护（用户 2026-11-17）: an ACTIVE guard stands before the ally it names — 护卫 on that ally, its 来源角色 the guard, until the
@@ -12200,6 +12240,7 @@
           sourceActionId: actionEvent.actionId,
           sourceNodeId: actionEvent.chainNodeId || '',
           consumed: false,
+          ...(typeof context.__basicSoul === 'boolean' ? { soul: context.__basicSoul } : {}), // 付魂那一刻定的，挨打时不再按余额判（BattlePreview stanceSoulReady）
         };
         // 卖破绽（T32, BattlePreview BAIT_OPENING）: a guard that shows an opening. Each enemy sees through it or not, rolled now
         // (BattleDecision feintSeeThroughChance, counted in 佯装记录 with the feints).
@@ -12512,9 +12553,12 @@
     const equipmentPassiveTriggerRows = [];
     const sustainEffectKeysBefore = new Set(Object.keys(actor?.持续效果 || {}));
     const grantedEffects = pendingActionGrantedEffects;
+    // 随行·对敌（BattlePreview grantRideKind）的排在这一手伤害之后，别的照旧在最前。
+    const leadingGrants = grantedEffects.filter(entry => !entry.tail).length;
     const effects = [
-      ...grantedEffects.map(entry => ({ ...entry.effect, effectId: entry.effectId })),
+      ...grantedEffects.filter(entry => !entry.tail).map(entry => ({ ...entry.effect, effectId: entry.effectId })),
       ...baseEffects,
+      ...grantedEffects.filter(entry => entry.tail).map(entry => ({ ...entry.effect, effectId: entry.effectId })),
     ];
     economicInventory.sourceEffectCount = effects.length;
     economicInventory.sourceEffects = effects.map((effect,index) => {
@@ -13026,7 +13070,7 @@
             if (targetId === previewRuntime.unitId(actor) || inferUnitSide(combatData, target) === inferUnitSide(combatData, actor)) return true;
             const reaction = input?.reactionByTarget?.[targetId] || null;
             const hitProbability = reaction?.forceHit === true ? 1 : Math.max(0, Math.min(1, previewRuntime.estimateHitProbability(actor, target, { ...effect, 触发概率: undefined, 成功率: undefined },
-              null, null, unrolledTargets.length, { initiative: actionRole === 'ACTIVE' })));
+              null, null, unrolledTargets.length, { initiative: actionRole === 'ACTIVE', evadeAnswered: reaction?.actionKind === 'EVADE' })));
             const evaded = reaction?.evaded === true;
             const roll = evaded || hitProbability >= 1 - 1e-12 ? null : Math.random();
             if (!evaded && (roll === null || probabilitySucceeds(hitProbability, roll))) return true;
@@ -13046,7 +13090,7 @@
       if (!resolvedTargets.length) return;
       // 主动技能效果的触发限制（11-15 设计侧与运行时排查：「每战 1 次」打四折却从不受限）: spent once an action (the effect may run
       // once a target group); a spent one is skipped (BattlePreview triggerLimitAllowed, the count the preview reads too).
-      const skillEffectIndex = Number(effectIndex) - grantedEffects.length;
+      const skillEffectIndex = Number(effectIndex) - leadingGrants;
       // 技能整体的触发限制（技能.触发限制）: spent with its first effect, once an action.
       if (actionKind === 'RELEASE_SKILL' && declaration?.skill?.触发限制 && typeof declaration.skill.触发限制 === 'object' && skillEffectIndex === 0 && !conditionalMeta?.conditionalDepth) {
         const spentHere = actionEvent.__triggerLimitSpent ||= new Set(), skillKey = previewRuntime.activeTriggerLimitKey(declaration.skill, '技能');
@@ -13534,7 +13578,7 @@
           let segmentDamage = totalDamage / segments;
           const segmentDamageBeforeReaction = previewRuntime.calculateSettledSegmentDamage(totalDamage, segments, 1, previewRuntime.readHpMax(target));
           const hitProbability = Math.max(0, Math.min(1, previewRuntime.estimateHitProbability(actor, target, effect, null, null, resolvedTargets.length,
-            { initiative: actionRole === 'ACTIVE' })));
+            { initiative: actionRole === 'ACTIVE', evadeAnswered: reaction?.actionKind === 'EVADE' })));
           const hitModifierAttribution = typeof previewRuntime.estimateHitProbabilityAttribution === 'function'
             ? previewRuntime.estimateHitProbabilityAttribution(actor, target, effect)
             : [];
@@ -13547,6 +13591,7 @@
           const pincerHit = String(effect?.原型 || '').trim() === '伤害结算' && previewRuntime.classifyDamageType?.(effect?.伤害类型) === 'MELEE'
             ? Number(previewRuntime.pincerCut?.(target, actor) || 0) : 0;
           positionOnceAttacked = true;
+          struckHere.add(String(previewRuntime.unitId(target)));
           if (reaction?.evaded !== true) positionOnceRolledTargets.add(target);
           let anySegmentHit = false, shieldTookHere = 0, shieldPassedHere = 0;
           // 接战链 阶段三: what a referee's guard skill leaves of this effect's damage on this unit (structuredRefereeIntervention).
@@ -14006,7 +14051,7 @@
           // instead, held at the line an opponent's loss is held at, and the inverting unit is the one who took it.
           const healTurned = typeof previewRuntime.healInversionEffect === 'function' ? previewRuntime.healInversionEffect(effect, target) : null;
           const healTurnedBy = healTurned ? listCombatUnits(combatData).find(unit => isUnitIdentityMatch(unit, healTurned.__healInversionSourceId)) || null : null;
-          let primaryResolved = false;
+          let primaryResolved = false, restoreLanded = false;
           resourceKeys.forEach(key => {
             const before = persistentResourceValue(target, key);
             let delta = previewRuntime.sampleSignedValue(
@@ -14173,7 +14218,15 @@
               facts.push(resourceFact);
             }
             primaryResolved = primaryResolved || (resourceSample.succeeded && Math.abs(actual) > 1e-9);
+            if (resourceSample.succeeded) restoreLanded = true;
           });
+          // 写了持续回合的，剩下的几次挂成状态、每个回合末结算（BattlePreview remainingRestoreState）；治疗被反转的那一下不挂。
+          const later = restoreLanded && !healTurned && actionRole !== 'STATE_TICK' && previewRuntime.readHp(target) > 0
+            ? previewRuntime.remainingRestoreState?.(effect, { skillName: actionName, actionId: actionEvent.actionId, effectId: sourceEffectId, targetId: previewRuntime.unitId(target), actorName: previewRuntime.unitName(actor) }) : null;
+          if (later) {
+            target.状态效果 = target.状态效果 && typeof target.状态效果 === 'object' && !Array.isArray(target.状态效果) ? target.状态效果 : {};
+            target.状态效果[later.key] = later.record;
+          }
           if (isPrimaryEffect) {
             const targetId = previewRuntime.unitId(target);
             primaryResolutionByTarget.set(targetId, primaryResolved);
@@ -14493,14 +14546,19 @@
         // 两档距离（T25）: 前压 / 后撤 only move the unit (BattlePreview positionOptions); no state is left on it.
         const positionMove = previewRuntime.positionMoveOf?.(effect);
         if (positionMove) {
-          const moved = previewRuntime.setUnitPosition(target, positionMove);
+          // 后撤：甩开缠着自己的人；原来贴着的记下来，只有他们能趁转身追一下（12-30）。
+          const leaving = positionMove === previewRuntime.POSITION_BACK, ownSide = inferUnitSide(combatData, target);
+          const closeTo = leaving ? listCombatUnits(combatData).filter(unit => unit !== target && inferUnitSide(combatData, unit) !== ownSide && previewRuntime.unitsEngaged(target, unit)).map(unit => String(previewRuntime.unitId(unit))) : [];
+          const parted = leaving && Object.keys(target?.__battleRuntime?.engaged || {}).length > 0;
+          if (leaving) clearEngagementsOf(combatData, target);
+          const moved = previewRuntime.setUnitPosition(target, positionMove) || parted;
           facts.push(writeLedgerEvent(combatData, {
             eventKind: 'state_apply', round: Number(combatData?.回合 || 0), actorName: previewRuntime.unitName(actor), targetName: previewRuntime.unitName(target),
             actionName, actionType: actionKind, actorControl, actionRole, actionId: actionEvent.actionId, sourceActionId: actionEvent.actionId,
             parentNodeId: actionEvent.chainNodeId || '', sourceNodeId: actionEvent.chainNodeId || '',
             result: moved ? 'applied' : 'no_effect', resultState: moved ? 'APPLIED' : 'NO_EFFECT', primaryOutcome: moved ? 'state_applied' : 'no_effect', duration: 0,
             effectPrototype: prototype, factType: 'STATE', sourceEffectId, operation: 'STATE_APPLY',
-            meta: { source: 'structured_runtime', effectIndex, stateName, position: positionMove, resolutionReason: moved ? 'POSITION_MOVED' : 'POSITION_ALREADY', operation: 'STATE_APPLY' },
+            meta: { source: 'structured_runtime', effectIndex, stateName, position: positionMove, resolutionReason: moved ? 'POSITION_MOVED' : 'POSITION_ALREADY', operation: 'STATE_APPLY', ...(leaving ? { closeTo } : {}) },
           }));
           return;
         }
@@ -14765,7 +14823,7 @@
               const shiftMoved = shift ? previewRuntime.setUnitPosition(target, shift) : false;
               if (pushedNow) previewRuntime.markPushedBack?.(target);
               // 交战关系：用位移魂技挪开自己就脱离了缠斗（安全脱离）。
-              if (role === 'self') clearEngagementsOf(combatData, target);
+              if (role === 'self' || shift === previewRuntime.POSITION_BACK) clearEngagementsOf(combatData, target); // 被打退、被队友带离也散（12-30）
               if (shift && (shiftMoved || heldBack)) {
                 // 战报事实（POSITION shift）：位移把谁挪到了前排 / 后排。
                 facts.push(writeMechanicEvent(combatData, { eventKind: 'position_shift', actionName: actionName || '位移', actionRole: String(actionEvent?.actionRole || 'ACTIVE'), actorControl: String(actionEvent?.actorControl || 'AI'),
@@ -14998,7 +15056,7 @@
     // it struck at (an interceptor that stepped in is the one struck at).
     if (positionOnceAttacked && Number(declaration?.advanceWindup || 0) > 0 && previewRuntime.setUnitPosition) {
       previewRuntime.setUnitPosition(actor, previewRuntime.POSITION_FRONT);
-      const struckIds = new Set((Array.isArray(declaration?.targetIds) ? declaration.targetIds : []).map(String));
+      const struckIds = struckHere;
       const struck = listCombatUnits(combatData).filter(unit => struckIds.has(String(previewRuntime.unitId(unit))));
       // 后撤闪避闪开、或被这一击击退的目标留在后排（retreatEvaded 只管这一击，用完清掉）。
       // 被这一击击退／击飞的（位移执行经预演提交落到目标上，状态带 position_type、来源角色是出手者）：留在后排，写站位事实。
@@ -15008,6 +15066,7 @@
         if (knockedBack(unit)) {
           previewRuntime.setUnitPosition(unit, previewRuntime.POSITION_BACK);
           previewRuntime.markPushedBack?.(unit);
+          clearEngagementsOf(combatData, unit); partedHere.add(String(previewRuntime.unitId(unit)));
           facts.push(writeMechanicEvent(combatData, { eventKind: 'position_shift', actionName: actionName || '击退', actionRole: String(actionEvent?.actionRole || 'ACTIVE'), actorControl: String(actionEvent?.actorControl || 'AI'),
             actorId: previewRuntime.unitId(actor), actorName: previewRuntime.unitName(actor), targetId: previewRuntime.unitId(unit), targetName: previewRuntime.unitName(unit),
             actionId: actionEvent.actionId, sourceActionId: actionEvent.actionId, parentNodeId: actionEvent.chainNodeId || '', sourceNodeId: actionEvent.chainNodeId || '',
@@ -15016,9 +15075,10 @@
         }
         if (unit?.__battleRuntime?.retreatEvaded !== undefined) {
           const { retreatEvaded, ...rest } = unit.__battleRuntime; unit.__battleRuntime = rest;
-          if (retreatEvaded === String(actionEvent?.actionId || '')) return;
+          if (retreatEvaded === String(actionEvent?.actionId || '')) { partedHere.add(String(previewRuntime.unitId(unit))); return; }
         }
-        previewRuntime.setUnitPosition(unit, previewRuntime.POSITION_FRONT);
+        // 挨近身的人留在原来那排（用户 2026-12-30），只和出手的人缠上（下面 recordEngagement）；没被这一下推走的，打退记号清掉（原来是被带回前排时清的）。
+        if (unit?.__battleRuntime?.pushedBack !== undefined) { const { pushedBack, ...rest } = unit.__battleRuntime; unit.__battleRuntime = rest; }
       });
       // 战报事实（POSITION advance）：这一击先突进，赶路时间多给了对方应对的时间。
       const travel = Number(declaration.advanceWindup);
@@ -15065,13 +15125,15 @@
     // 夹击（T30，BattlePreview pincerCut）：记下这回合谁挨过谁的近身攻击；同一回合里另一人再近身打它，它闪避更难。每回合开始清空（syncBattlePositions）。
     if (positionOnceAttacked && previewRuntime.declarationDamageClass?.(declaration) === 'MELEE') {
       const round = Number(combatData?.回合 || 0), actorId = String(previewRuntime.unitId(actor));
-      const struckIds = new Set((Array.isArray(declaration?.targetIds) ? declaration.targetIds : []).map(String));
+      const struckIds = struckHere;
       listCombatUnits(combatData).filter(unit => struckIds.has(String(previewRuntime.unitId(unit)))).forEach(unit => {
         const before = unit.__battleRuntime?.closeStruck;
         const by = Number(before?.round) === round && Array.isArray(before?.by) ? before.by : [];
         unit.__battleRuntime = { ...(unit.__battleRuntime || {}), closeStruck: { round, by: [...new Set([...by, actorId])] } };
         // 交战关系：近身交手的两人缠在一起（对轰、反击、追击也是近身出手，同走这里）。打完就走的不缠。
-        if (declaration?.hitAndRun !== true) recordEngagement(combatData, actor, unit);
+        // 被这一击打退、或闪开顺势退走的也不缠（12-30）。
+        const parted = partedHere.has(String(previewRuntime.unitId(unit))) || (unit.__battleRuntime?.retreatEvaded !== undefined && unit.__battleRuntime.retreatEvaded === String(actionEvent?.actionId || ''));
+        if (declaration?.hitAndRun !== true && !parted) recordEngagement(combatData, actor, unit);
       });
     }
     // 打完就走走不走得掉（用户 2026-12-08 选 A：追击要占掉对手这次应对，不再是应对之外白送的一下）：只有应对时选了近身打回去的人才追，
@@ -15088,6 +15150,8 @@
           result: 'front', meta: { escape: hitRunEscape } }));
       }
     }
+    // 打完就走：走得掉就和谁都不缠了（12-30）。
+    if (declaration?.hitAndRun === true && hitRunOutcome !== 'FAILURE' && previewRuntime.declarationDamageClass?.(declaration) === 'MELEE' && structuredActorPhysicallyAlive(actor)) clearEngagementsOf(combatData, actor);
     // 打完就走（BattlePreview HIT_RUN_*，用户 11-24）：近身出手后同一次行动退回后排（走不掉的留在面前）。
     if (declaration?.hitAndRun === true && hitRunOutcome !== 'FAILURE' && previewRuntime.declarationDamageClass?.(declaration) === 'MELEE' && previewRuntime.setUnitPosition &&
       structuredActorPhysicallyAlive(actor) && previewRuntime.setUnitPosition(actor, previewRuntime.POSITION_BACK)) {
@@ -15096,6 +15160,8 @@
         actionId: actionEvent.actionId, sourceActionId: actionEvent.actionId, parentNodeId: actionEvent.chainNodeId || '', sourceNodeId: actionEvent.chainNodeId || '',
         result: 'back', meta: { positionType: '打完就走', position: previewRuntime.POSITION_BACK, ...(hitRunEscape ? { escape: hitRunEscape } : {}) } }));
     }
+    // 真退掉了（没人追，或追的人没追上），这一下的破绽就收了；半追上、走不掉的照留（用户 2026-12-26 核心总则：谁近身打完都能退）。
+    if (declaration?.hitAndRun === true && hitRunOutcome === 'SUCCESS' && previewRuntime.declarationDamageClass?.(declaration) === 'MELEE' && structuredActorPhysicallyAlive(actor)) previewRuntime.setAttackOpening(actor, 0, actionEvent.actionId);
     const committedEquipmentPassiveTriggers = new Set();
     equipmentPassiveTriggerRows.forEach(row => {
       const rowKey = `${equipmentPassiveEffectKey(row.effect)}|${String(row.sourceEffectId || '').trim()}`;
@@ -15234,7 +15300,7 @@
         .flatMap(effect => normalizeSideEffectList(effect.副作用列表 || []).filter(risk => risk.触发时机 !== '效果结束后' ||
           !(effect.原型 === '状态施加' && effect.触发方式 === '延迟触发' && Number(effect.延迟回合) > 0)))
         .forEach(risk => unrestrictedRiskHashes.add(hashBattleValue(risk)));
-      const grantedRiskEffects = [...(declaration.skill?.__mechanismGrantTemporarySkill === true ? effects : effects.slice(0, grantedEffects.length)), ...conditionalRiskEffects];
+      const grantedRiskEffects = [...(declaration.skill?.__mechanismGrantTemporarySkill === true ? effects : [...effects.slice(0, leadingGrants), ...effects.slice(leadingGrants + baseEffects.length)]), ...conditionalRiskEffects];
       const sideEffects = [
         ...rootSideEffects,
         ...[...(rootRiskEligible ? baseEffects : []), ...grantedEffects.map(entry => entry.effect)]
@@ -15308,7 +15374,7 @@
               : {};
             if (timing === '效果结束后') {
               const linkedState = String(sideEffect.关联状态 || '').trim();
-              const foreignApplication = linkedState ? facts.find(event => event.targetId === previewRuntime.unitId(target) &&
+              const foreignApplication = linkedState ? facts.find(event => event && event.targetId === previewRuntime.unitId(target) &&
                 ['state_apply', 'state_replace'].includes(event.eventKind) && event.resultState === 'SUCCESS' &&
                 event.meta?.evidence?.sourceSkillId && target.状态效果[event.meta.stateKey]?.sourceSkillId === event.meta.evidence.sourceSkillId &&
                 (event.meta.stateName === linkedState || event.meta.evidence.sourceStateName === linkedState)) : null;
@@ -15549,8 +15615,12 @@
     // 破坏控制物（T29）: a unit held by something it can 砸 has the turn to try.
     if (previewRuntime.entityControls?.(unit).length && !previewRuntime.isSummonUnit?.(unit)) return true;
     const skills = typeof decisionRuntime?.collectSkills === 'function' ? decisionRuntime.collectSkills(unit) : [];
-    return skills.some(skill => previewRuntime.isBreakoutSkill(skill) &&
-      (typeof previewRuntime.canPaySkillCost !== 'function' || previewRuntime.canPaySkillCost(unit, skill) !== false));
+    // 付得起才给这次机会（12-30）：原来调的函数不存在，付不起的人也会空得一次只能让过的机会。
+    return skills.some(skill => {
+      if (!previewRuntime.isBreakoutSkill(skill)) return false;
+      const stages = previewRuntime.readSkillCostStages(skill, { skill, costActor: unit });
+      return !stages.非法项?.length && previewRuntime.assessResourcePayment([unit], stages.启动, { 形式: stages.形式 }).ok === true;
+    });
   }
 
   function consumeStructuredControlActiveBudget(combatData = {}, unit = {}, node = {}) {
@@ -15752,6 +15822,7 @@
     actionRole = 'ACTIVE',
     stateName = '',
     force = false,
+    heavyHit = false,
   } = {}) {
     // 元素积蓄：同一判定的硬控落下，或封技 / 沉默（元素剥离，阶段 3），积蓄散掉一半（BattlePreview interruptElementAccum）；不影响下面的蓄力。
     if (previewRuntime.elementAccumOf?.(target) && (force === true || /沉默|封技/.test(String(stateName || '')) || structuredControlPreventsOpportunity(target?.状态效果?.[stateName] || {}, actionRole))) {
@@ -15790,7 +15861,7 @@
       sourceNodeId: String(actionEvent?.chainNodeId || '').trim(),
       result: 'interrupted',
       resultState: 'ABORTED',
-      ruleCode: force === true ? 'CHARGE_INTERRUPTED_BY_POSITION' : 'CHARGE_INTERRUPTED_BY_CONTROL',
+      ruleCode: heavyHit ? 'CHARGE_INTERRUPTED_BY_HEAVY_HIT' : force === true ? 'CHARGE_INTERRUPTED_BY_POSITION' : 'CHARGE_INTERRUPTED_BY_CONTROL',
       meta: {
         source: 'structured_runtime',
         stateName: String(stateName || '').trim(),
@@ -15798,7 +15869,7 @@
         controlSourceActionId: String(actionEvent?.actionId || '').trim(),
         sourceActorId: previewRuntime.unitId(sourceActor),
         sourceActorName: previewRuntime.unitName(sourceActor),
-        reasonCode: force === true ? 'POSITION_DISRUPTED' : 'CONTROL_APPLIED',
+        reasonCode: heavyHit ? 'HEAVY_HIT' : force === true ? 'POSITION_DISRUPTED' : 'CONTROL_APPLIED',
         reasonText: force === true ? `被【${String(stateName || '位移').trim()}】打乱了蓄力` : `受【${String(stateName || '控制状态').trim()}】影响`,
       },
     });
@@ -16352,8 +16423,9 @@
 
   function chooseStructuredInterceptor(combatData = {}, attacker = {}, declaration = {}, target = {}) {
     if (typeof decisionRuntime?.chooseInterceptor !== 'function') return null;
-    const supportsFirst = unit => /辅助|治疗|食物/.test(String(unit?.属性?.系别 || unit?.系别 || '').trim());
-    const interceptorFree = unit => (previewRuntime.lockedOpponentsOf ? previewRuntime.lockedOpponentsOf(combatData, unit) : []).every(other => other === attacker);
+    // 行为全系通用（用户 2026-12-26）：谁都能替队友挡，只看赶不赶得上、有没有被缠住、破防、能不能接招。
+    // 被别的敌人缠着也能去挡（用户 2026-12-30「可以1个人拖住几个，只要有这个能力」）：抽身要冒挨追的险，见援护改落处；去不去由决策层看危急程度定。
+    const interceptorFree = () => true;
     const round = Number(combatData?.回合 || 0), side = inferUnitSide(combatData, target);
     // 位移重做: 换位拉进己方阵中的敌人，本回合援护盖不到它。
     if (previewRuntime.positionDeniesCover(target, round)) return null;
@@ -16365,7 +16437,7 @@
       const opportunity = unit.__battleRuntime?.naturalOpportunity;
       const row = { allyId: previewRuntime.unitId(unit), targetId: previewRuntime.unitId(target), attackerId: previewRuntime.unitId(attacker),
         gate: !previewRuntime.isBattleCapable(unit) || !structuredActorCanAct(unit, 'REACTION') ? 'CANNOT_ACT' : unit.蓄力技能 || previewRuntime.fusionChargeHost(combatData, unit) ? 'CHARGING'
-          : previewRuntime.guardBrokenOf(unit, round) ? 'GUARD_BROKEN' : supportsFirst(unit) ? 'SUPPORT' : !interceptorFree(unit) ? 'ENGAGED'
+          : previewRuntime.guardBrokenOf(unit, round) ? 'GUARD_BROKEN' : !interceptorFree(unit) ? 'ENGAGED'
             : previewRuntime.interceptWindupBudget(attacker, declaration, unit, target) < 0 ? 'TOO_FAST' : 'OK',
         windup: previewRuntime.actionWindup(attacker, declaration), budget: previewRuntime.interceptWindupBudget(attacker, declaration, unit, target) };
       if (typeof gateHook === 'function') gateHook(row);
@@ -16374,10 +16446,10 @@
     const candidates = listPrimaryCombatUnits(combatData).filter(unit => unit && unit !== target && !unit.召唤键 &&
       inferUnitSide(combatData, unit) === side && previewRuntime.isBattleCapable(unit) && structuredActorCanAct(unit, 'REACTION') &&
       !unit.蓄力技能 && !previewRuntime.fusionChargeHost(combatData, unit) && !previewRuntime.guardBrokenOf(unit, round) &&
-      !supportsFirst(unit) && interceptorFree(unit) &&
+      interceptorFree(unit) &&
       previewRuntime.interceptWindupBudget(attacker, declaration, unit, target) >= 0);
     if (!candidates.length) return null;
-    const chosen = String((activeFork?.choosers?.interceptor || decisionRuntime.chooseInterceptor)({
+    const chosen = String((activeFork?.choosers?.interceptor || (!activeFork && root.__LWCS_CHOOSERS__?.interceptor) || decisionRuntime.chooseInterceptor)({
       worldSnapshot: combatData, sourceActorId: previewRuntime.unitId(attacker), targetId: previewRuntime.unitId(target), declaration,
       candidateIds: candidates.map(unit => previewRuntime.unitId(unit)),
     }) || '').trim();
@@ -16408,7 +16480,7 @@
     });
     const withScreen = list => Object.assign(list, { screen });
     if (!candidates.length) return withScreen([]);
-    const picked = (activeFork?.choosers?.clashJoiners || decisionRuntime.chooseClashJoiners)({ worldSnapshot: combatData, sourceActorId: previewRuntime.unitId(attacker), targetId: previewRuntime.unitId(reactor),
+    const picked = (activeFork?.choosers?.clashJoiners || (!activeFork && root.__LWCS_CHOOSERS__?.clashJoiners) || decisionRuntime.chooseClashJoiners)({ worldSnapshot: combatData, sourceActorId: previewRuntime.unitId(attacker), targetId: previewRuntime.unitId(reactor),
       declaration: incomingDeclaration, reactorDeclaration, candidateIds: candidates.map(unit => previewRuntime.unitId(unit)) });
     const joiners = (Array.isArray(picked) ? picked : []).map(entry => {
       const unit = candidates.find(item => previewRuntime.unitId(item) === String(entry?.unitId || ''));
@@ -16530,7 +16602,7 @@
     for (const entry of jointPicked) if (entry?.unit && entry.unit.__battleRuntime?.spiritHidden !== true && !previewRuntime.spiritHeldBack(combatData, entry.unit)) releaseSpiritInPlace(combatData, entry.unit, { actionRole: 'REACTION', actionType: 'EQUIP' });
     const joint = jointPicked.length ? previewRuntime.jointClashOutcome(reactor, declaration, jointPicked, sourceActor, incomingDeclaration, combatData) : null;
     const jointOn = !!joint && joint.joiners.some(row => row.counted);
-    const reactorOut = jointOn ? joint.reactor.outScale : clash?.outScale;
+    const reactorOut = jointOn ? joint.reactor.landScale : clash?.landScale; // 乘的是整招伤害，用 landScale
     const clashResult = mode === 'CLASH' ? !clashInTime ? 'LATE' : jointOn ? joint.result : clash?.result || 'LOSE' : '';
     const timing = mode === 'PREEMPT' ? previewRuntime.preemptTiming(reactor, declaration, sourceActor, incomingDeclaration) : null;
     const couldAct = structuredActorCanAct(sourceActor, 'ACTIVE');
@@ -16577,7 +16649,7 @@
       joinContext.actionEvent.meta.engagementMode = 'JOINT_CLASH';
       joinContext.actionEvent.meta.jointWith = previewRuntime.unitId(reactor);
       const joined = executeStructuredDeclaration({ combatData, declaration: entry.declaration, actionContext: joinContext,
-        ...(clashResult === 'WIN' && row.outScale > 0 ? { reactionByTarget: { [sourceId]: { actionKind: 'CLASH', damageMultiplier: row.outScale, forceHit: true } } }
+        ...(clashResult === 'WIN' && row.landScale > 0 ? { reactionByTarget: { [sourceId]: { actionKind: 'CLASH', damageMultiplier: row.landScale, forceHit: true } } }
           : clashResult === 'EVEN' && row.outScale > 0 ? { reactionByTarget: { [sourceId]: { actionKind: 'CLASH', damageMultiplier: row.outScale, forceHit: true, shockOnly: true } }, shockOnlyTargetId: sourceId }
             : { voidEffects: true }) });
       jointFacts.push(...(Array.isArray(joined?.facts) ? joined.facts : []));
@@ -16603,7 +16675,7 @@
     const deflectRoll = deflectRate > 0 ? Math.random() : null;
     const deflected = deflectRate > 0 && deflectRoll < deflectRate;
     const braceMultiplier = slowed && !deflected
-      ? previewRuntime.calculateDefenseDamageMultiplier(reactor, sourceActor, true, previewRuntime.incomingHitShare(sourceActor, incomingDeclaration, reactor, combatData)) : 1;
+      ? previewRuntime.calculateDefenseDamageMultiplier(reactor, sourceActor, true, previewRuntime.incomingHitShare(sourceActor, incomingDeclaration, reactor, combatData), null, structuredDamageEffects(incomingDeclaration)[0] || null) : 1;
     const answered = mode === 'CLASH' ? clashResult === 'WIN' || clashResult === 'EVEN' : held || deflected;
     const appliedStates = mode === 'PREEMPT' ? settlement.facts.filter(event => ['state_apply', 'state_replace'].includes(event?.eventKind) &&
       isUnitIdentityMatch(sourceActor, event?.targetId || event?.targetName || '') && ['SUCCESS', 'APPLIED', 'REPLACED'].includes(String(event?.resultState || '').toUpperCase()))
@@ -16779,19 +16851,21 @@
     }
     if (actionKind === 'EVADE') {
       const contest = structuredReactionContest(reactor, sourceActor, incomingDeclaration);
-      const probability = previewRuntime.calculateDodgeProbability(reactor, sourceActor, !!preparedDefense, incomingDeclaration);
-      const roll = Math.random();
-      const evaded = probabilitySucceeds(probability, roll);
+      const probability = previewRuntime.calculateDodgeProbability(reactor, sourceActor, preparedDefense || false, incomingDeclaration);
+      // 不掷骰：来得及必躲开、差一点擦伤、来不及吃满（BattlePreview grazeExpectation，用户 2026-12-26）。roll 只留给记录，恒为 null。
+      const roll = null, dodgeVerdict = previewRuntime.grazeExpectation(probability);
+      const evaded = dodgeVerdict.evade === 1, grazeOdds = dodgeVerdict, grazed = dodgeVerdict.graze === 1;
       const event = writeLedgerEvent(combatData, {
         ...common,
         eventKind: 'dodge',
         actionName: '闪避',
-        result: evaded ? 'evaded' : 'failed',
+        result: evaded ? 'evaded' : grazed ? 'grazed' : 'failed',
         resultState: evaded ? 'SUCCESS' : 'FAILURE',
-        primaryOutcome: evaded ? 'dodged' : 'reaction_failed',
-        ruleCode: evaded ? 'REACTION_SUCCEEDED' : 'REACTION_FAILED',
+        primaryOutcome: evaded ? 'dodged' : grazed ? 'grazed' : 'reaction_failed',
+        ruleCode: evaded ? 'REACTION_SUCCEEDED' : grazed ? 'REACTION_GRAZED' : 'REACTION_FAILED',
         meta: {
           ...reactionMeta,
+          ...(grazed ? { grazeMultiplier: grazeOdds.share, reasonText: `${actorName}险险侧身，只被擦到` } : {}),
           dodgeRate: probability,
           dodgeRoll: roll,
           probability,
@@ -16836,7 +16910,8 @@
       if (retreat && evaded) {
         // 在前排：退到后排；在后排：闪开后不被突进的一击带到前排（下面突进结算跳过带 retreatEvaded 的目标）。
         previewRuntime.setUnitPosition(reactor, previewRuntime.POSITION_BACK);
-        if (Number(incomingDeclaration?.advanceWindup || 0) > 0) reactor.__battleRuntime = { ...(reactor.__battleRuntime || {}), retreatEvaded: String(parentActionEvent?.actionId || '') };
+        clearEngagementsOf(combatData, reactor); // 退开了，谁都不缠（12-30）；这一击的动作 id 总要记，出手的人才不会又缠上
+        reactor.__battleRuntime = { ...(reactor.__battleRuntime || {}), retreatEvaded: String(parentActionEvent?.actionId || '') };
         event.meta.retreat = true;
         // 战报事实（POSITION shift，位移类型「后撤闪避」）：闪开后退到后排。
         writeMechanicEvent(combatData, { eventKind: 'position_shift', actionName: '后撤闪避', actionRole: 'REACTION', actorControl: String(common?.actorControl || 'AI'),
@@ -16848,7 +16923,7 @@
         actionKind,
         event,
         evaded,
-        damageMultiplier: 1,
+        damageMultiplier: evaded ? 0 : grazed ? grazeOdds.share : 1,
         // 2026-11-12 (用户：敏攻"选择闪避，等对方攻击露出破绽，也就是所谓的闪避反击"；主动姿态成功后也允许反击): a prepared
         // stance strikes back like any evasion that succeeds; it used to give the better odds and no counter.
         opensCounterCheck: evaded && !retreat,
@@ -16870,13 +16945,14 @@
     if (actionKind === 'DEFEND' || actionKind === 'GUARD') {
       // The weight of the hit: the whole move's damage on the unit it lands on, as a share of that unit's HP maximum.
       const hitShare = incomingDeclaration ? previewRuntime.incomingHitShare(sourceActor, incomingDeclaration, hitTarget, combatData) : null;
-      const guardBase = previewRuntime.calculateGuardBaseMultiplier(reactor, sourceActor, !!preparedDefense);
+      const guardBase = previewRuntime.calculateGuardBaseMultiplier(reactor, sourceActor, preparedDefense || false, incomingDeclaration ? structuredDamageEffects(incomingDeclaration)[0] || null : null);
+      // 格挡看力量（12-27，BattlePreview GUARD_FORCE）：来招是近身、远程还是精神，看它的第一条伤害。
       // 卸力（T31, BattlePreview deflectOutcome）: a DEFEND that deflects — the share the strength ratio turns aside, or the hit whole.
       const deflect = actionKind === 'DEFEND' && declaration?.deflect === true ? previewRuntime.deflectOutcome?.(reactor, sourceActor, incomingDeclaration) : null;
       // 卖破绽不格挡（11-19 用户定「硬挨换反击」；原作「故意不躲，露出右胸」）：没看穿的来者这一击整招挨上，换来必开、加重的反击；
       // 看穿的来者照普通架势（格挡照常）。
       const baitTaken = preparedDefense?.bait === true && !(preparedDefense.seenBy || []).map(String).includes(String(previewRuntime.unitId(sourceActor)));
-      const damageMultiplier = deflect ? deflect.multiplier : baitTaken ? 1 : previewRuntime.calculateDefenseDamageMultiplier(reactor, sourceActor, !!preparedDefense, hitShare, null,
+      const damageMultiplier = deflect ? deflect.multiplier : baitTaken ? 1 : previewRuntime.calculateDefenseDamageMultiplier(reactor, sourceActor, preparedDefense || false, hitShare, null,
         incomingDeclaration ? structuredDamageEffects(incomingDeclaration)[0] || null : null);
       if (deflect) previewRuntime.applyDeflectUnbalance(sourceActor, deflect);
       const event = writeLedgerEvent(combatData, {
@@ -17937,7 +18013,7 @@
     for (let step = steps.next(); ;) {
       if (step.done) return step.value;
       let value, error, failed = false;
-      try { value = decisionRuntime.runProvider({ providerId: step.value.providerId, request: step.value.request }); }
+      try { value = root.__LWCS_DRIVE__ ? root.__LWCS_DRIVE__(step.value, () => decisionRuntime.runProvider({ providerId: step.value.providerId, request: step.value.request })) : decisionRuntime.runProvider({ providerId: step.value.providerId, request: step.value.request }); }
       catch (caught) { failed = true; error = caught; }
       step = failed ? steps.throw(error) : steps.next(value);
     }
@@ -18881,7 +18957,214 @@
         };
         // The strike backs an action's answers may open (openStructuredCounterWindow), each a COUNTER node; after the action
         // settled, or — 接战链 阶段二 — after a preemption stopped it (no facts: nothing landed).
+        // 换血先挨、再打（用户 2026-12-26：换血得保证自己没有被打得失去还手的能力，比如被破防）：应对时只记下要还的那一手，来招落完再结算；挨完倒下、动不了、被破防
+        // 就打不出来（那一手的花费不付，起手的时间照占）。对方倒不倒都不影响他这招——已经落过了（12-07「双方同时命中」不变）。
+        // 一次出手宣告之后：给每个打得到的敌人排应对，再排统一结算。自己回合出手、反击、换血放的群体招共用。
+        const enqueueDeclaredAction = ({ node, actor, shared, actionContext, resolvedDeclaration, declaration = resolvedDeclaration, noAnswerIds = [] }) => {
+            const answeredEffects = previewRuntime.answeredMoveEffects(resolvedDeclaration);
+            const hostileTargets = (node.nodeKind === 'COUNTER' && Number(node?.state?.engagementDepth || 0) >= ENGAGEMENT_CHAIN_LIMIT) ||
+              answeredEffects.length === 0
+              ? []
+              : resolveStructuredTargets(combatData, actor, resolvedDeclaration, answeredEffects[0])
+                  .filter(target => inferUnitSide(combatData, target) !== inferUnitSide(combatData, actor));
+            hostileTargets.forEach(target => {
+              if (noAnswerIds.some(id => isUnitIdentityMatch(target, id))) return; // 换血互换的那个人不给应对
+              // 破防: no answer for the rest of the round (BattlePreview guardBreaks).
+              if (previewRuntime.guardBrokenOf(target, Number(combatData?.回合 || 0))) return;
+              const guardSummon = previewRuntime.positionDeniesCover(target, Number(combatData?.回合 || 0)) ? null : listSummonCombatUnits(combatData)
+                .filter(unit =>
+                  String(unit?.行动模式 || '').trim() === '护卫' &&
+                  previewRuntime.isBattleCapable(unit) &&
+                  isUnitIdentityMatch(unit?.__宿主, target) &&
+                  Math.max(0, Number(ensureSummonWindowRuntime(unit)?.remainingWindows || 0)) > 0
+                )
+                .sort((left, right) =>
+                  Number(right?.def || right?.final?.def || 0) - Number(left?.def || left?.final?.def || 0) ||
+                  String(previewRuntime.unitId(left) || '').localeCompare(String(previewRuntime.unitId(right) || ''))
+                )[0] || null;
+              // 援护 (用户 2026-11-11/12): an ally that has not acted this round and can get there in time may take a
+              // single-target attack in the target's place — the action lands on it, it answers with its own defence,
+              // evasion or response skill, the target does not answer, and its action of the round is spent.
+              let struck = target, interceptor = null, swapCover = null;
+              // COVER_CONTINUED（用户 2026-12-29「当然都要让」）：接着动打的那一下也能替挡，不只自然轮到的第一下。
+              if (!guardSummon && (node.nodeKind === 'ACTIVE' || node.nodeKind === 'CONTINUATION') && hostileTargets.length === 1 &&
+                  !/群体|全场/.test(String(answeredEffects[0]?.目标 || '')) &&
+                  Array.isArray(resolvedDeclaration.targetIds) && resolvedDeclaration.targetIds.some(id => isUnitIdentityMatch(target, id))) {
+                swapCover = chooseSwapCover(combatData, actor, target);
+                if (!swapCover) interceptor = chooseStructuredInterceptor(combatData, actor, resolvedDeclaration, target);
+              }
+              if (swapCover) {
+                const coverId = previewRuntime.unitId(swapCover);
+                const redirected = { ...resolvedDeclaration, targetIds: resolvedDeclaration.targetIds.map(id => isUnitIdentityMatch(target, id) ? coverId : id) };
+                shared.declaration = redirected;
+                actionContext.declaration = redirected;
+                if (actionContext.primaryTarget === target) actionContext.primaryTarget = swapCover;
+                // 友方这次躲避已经换成了施法者的承受，取走（别留到下一击白给友方一次必躲）。
+                previewRuntime.consumePositionOnce(target, ['dodge']);
+                writeLedgerEvent(combatData, {
+                  eventKind: 'runtime_trace', round: Number(combatData.回合 || 0),
+                  actorId: coverId, actorName: previewRuntime.unitName(swapCover),
+                  targetId: previewRuntime.unitId(target), targetName: previewRuntime.unitName(target),
+                  actionName: '换位', actionType: 'position_swap', actorControl: 'AI', actionRole: 'REACTION',
+                  sourceActionId: actionContext.actionEvent.actionId, parentNodeId: actionContext.actionEvent.chainNodeId || '',
+                  sourceNodeId: actionContext.actionEvent.chainNodeId || '',
+                  result: 'redirected', resultState: 'SUCCESS', ruleCode: 'POSITION_SWAP_COVER',
+                  meta: { source: 'structured_runtime', traceType: 'position_swap_cover', attackerId: previewRuntime.unitId(actor),
+                    protectedId: previewRuntime.unitId(target), coverId,
+                    reasonText: `${previewRuntime.unitName(swapCover)}与${previewRuntime.unitName(target)}换了位，接下了这一击` },
+                });
+                struck = swapCover;
+              }
+              // 抽身去挡（12-30）：丢下手上缠着的敌人，照「丢下缠斗」的规矩挨他们追一下（手上还缠着别人的追不动）；挨完倒下就挡不成，这一击照旧打原来的人。
+              const heldBy = interceptor ? previewRuntime.lockedOpponentsOf(combatData, interceptor).filter(unit => unit !== actor) : [];
+              if (heldBy.length) {
+                writeLedgerEvent(combatData, {
+                  eventKind: 'runtime_trace', round: Number(combatData.回合 || 0),
+                  actorId: previewRuntime.unitId(interceptor), actorName: previewRuntime.unitName(interceptor),
+                  targetId: previewRuntime.unitId(target), targetName: previewRuntime.unitName(target),
+                  actionName: '抽身援护', actionType: 'intercept_leave', actorControl: 'AI', actionRole: 'REACTION',
+                  sourceActionId: actionContext.actionEvent.actionId, parentNodeId: actionContext.actionEvent.chainNodeId || '', sourceNodeId: actionContext.actionEvent.chainNodeId || '',
+                  result: 'left', resultState: 'SUCCESS', ruleCode: 'INTERCEPT_LEAVE',
+                  meta: { source: 'structured_runtime', traceType: 'intercept_leave', heldByIds: heldBy.map(unit => previewRuntime.unitId(unit)) },
+                });
+                settleDisengageStrikes({ combatData, leaver: interceptor, opponents: heldBy, actionEvent: actionContext.actionEvent, actionName: '援护' });
+                if (!previewRuntime.isBattleCapable(interceptor) || !structuredActorCanAct(interceptor, 'REACTION')) interceptor = null;
+              }
+              if (interceptor) {
+                const interceptorId = previewRuntime.unitId(interceptor);
+                const redirected = { ...resolvedDeclaration, targetIds: resolvedDeclaration.targetIds.map(id => isUnitIdentityMatch(target, id) ? interceptorId : id) };
+                shared.declaration = redirected;
+                actionContext.declaration = redirected;
+                if (actionContext.primaryTarget === target) actionContext.primaryTarget = interceptor;
+                // 拦截不占援护者本回合的行动（11-22）：它照常应对这一击（下面的应对机会），本回合自己的行动照旧。
+                writeLedgerEvent(combatData, {
+                  eventKind: 'runtime_trace', round: Number(combatData.回合 || 0),
+                  actorId: interceptorId, actorName: previewRuntime.unitName(interceptor),
+                  targetId: previewRuntime.unitId(target), targetName: previewRuntime.unitName(target),
+                  actionName: '援护', actionType: 'intercept', actorControl: 'AI', actionRole: 'REACTION',
+                  sourceActionId: actionContext.actionEvent.actionId, parentNodeId: actionContext.actionEvent.chainNodeId || '',
+                  sourceNodeId: actionContext.actionEvent.chainNodeId || '',
+                  result: 'intercepted', resultState: 'SUCCESS', ruleCode: 'ALLY_INTERCEPT',
+                  meta: { source: 'structured_runtime', traceType: 'ally_intercept', attackerId: previewRuntime.unitId(actor),
+                    protectedId: previewRuntime.unitId(target), interceptorId,
+                    reasonText: `${previewRuntime.unitName(interceptor)}挡在${previewRuntime.unitName(target)}身前，接下了这一击` },
+                });
+                struck = interceptor;
+              }
+              const reactor = guardSummon || struck;
+              const reactionOpportunity = consumeStructuredReactionOpportunity(
+                combatData,
+                struck,
+                actionContext.actionEvent.actionId,
+              );
+              if (!reactionOpportunity.ok) {
+                writeLedgerEvent(combatData, {
+                  eventKind: 'reaction_window',
+                  round: Number(combatData.回合 || 0),
+                  actorName: previewRuntime.unitName(struck),
+                  targetName: previewRuntime.unitName(actor),
+                  actionName: '即时反应窗口',
+                  actionType: 'reaction_window',
+                  actorControl: 'SYSTEM',
+                  actionRole: 'REACTION',
+                  sourceActionId: actionContext.actionEvent.actionId,
+                  parentNodeId: actionContext.actionEvent.chainNodeId || '',
+                  sourceNodeId: actionContext.actionEvent.chainNodeId || '',
+                  result: 'unavailable',
+                  resultState: 'FAILURE',
+                  ruleCode: reactionOpportunity.reason,
+                  opportunityId: reactionOpportunity.opportunityId || '',
+                  grantId: reactionOpportunity.grantId || '',
+                  meta: {
+                    source: 'structured_shadow',
+                    grantId: reactionOpportunity.grantId || '',
+                    opportunityId: reactionOpportunity.opportunityId || '',
+                    reason: reactionOpportunity.reason,
+                  },
+                });
+                return;
+              }
+              queue.enqueue({
+                actorEntry: { char: reactor, side: inferUnitSide(combatData, reactor) },
+                actorControl: 'AI',
+                actorTurnSequence: node.actorTurnSequence,
+                parentActionSequence: node.actionSequence,
+                phasePriority: 20,
+                grantId: reactionOpportunity.grantId,
+                opportunityId: reactionOpportunity.opportunityId,
+                nodeKind: 'REACTION',
+                actionRole: 'REACTION',
+                sourceActionId: actionContext.actionEvent.actionId,
+                sourceActorId: previewRuntime.unitId(actor),
+                grantType: 'DEFEND_WINDOW',
+                validTargetIds: [previewRuntime.unitId(actor)].filter(Boolean),
+                state: { shared, targetId: previewRuntime.unitId(struck), summonGuard: !!guardSummon, intercept: !!interceptor,
+                  // The strike backs of the exchange so far, this action's included (the answer prices the chain it opens).
+                  counterCounts: node.nodeKind === 'COUNTER'
+                    ? { ...engagementCounterCounts(node), [previewRuntime.unitId(actor)]: Number(engagementCounterCounts(node)[previewRuntime.unitId(actor)] || 0) + 1 }
+                    : { ...engagementCounterCounts(node) } },
+              });
+            });
+            queue.enqueue({
+              actorEntry: node.actorEntry,
+              actorControl: node.actorControl,
+              actorTurnSequence: node.actorTurnSequence,
+              parentActionSequence: node.actionSequence,
+              phasePriority: 40,
+              grantId: `settlement:${actionContext.actionEvent.actionId}`,
+              nodeKind: 'PRIMARY_SETTLEMENT',
+              actionRole: node.actionRole,
+              sourceActionId: actionContext.actionEvent.actionId,
+              state: { shared, continuationDepth: Number(node?.state?.continuationDepth || 0), engagementDepth: Number(node?.state?.engagementDepth || 0),
+                // 连续行动 (below, chainLink): the settlement is where the chain is judged — it carries the windup the turn has used
+                // before this action, the links so far and whether this action is a link at all (a natural action or a link of one).
+                // Until 11-14 it carried none of them and the judge asked for nodeKind ACTIVE, which a settlement never is: no chain
+                // was ever offered.
+                // 压制：自然主动机会开头被占掉的时间（pressedTurn）也算这回合用掉的。连动在结算节点判，那里 nodeKind 不是 ACTIVE、
+                // 读不到 turnBudgetOf，11-30 前这段时间漏掉，被压着的人照满额连动（推演 BattleDecision chainUsed 一直扣着）。
+                windupUsed: Number(node?.state?.windupUsed || 0) +
+                  (node.nodeKind === 'ACTIVE' && node.actionRole === 'ACTIVE' ? naturalActionBudget - turnBudgetOf(actor, node) : 0),
+                chainDepth: Number(node?.state?.chainDepth || 0),
+                ...(node?.state?.breakoutOnly === true ? { breakout: true } : {}),
+                chainLink: node.actionRole === 'ACTIVE' && (node.nodeKind === 'ACTIVE' || isContinuousActionGrant(node) || node?.state?.controlFollowUp === true),
+                ...(node?.state?.controlFollowUp === true ? { freeWindup: true } : {}),
+                // The strike backs of this exchange so far, this one included (接战链 阶段一: the next costs more, is caught less).
+                counterCounts: node.nodeKind === 'COUNTER'
+                  ? { ...engagementCounterCounts(node), [previewRuntime.unitId(actor)]: Number(engagementCounterCounts(node)[previewRuntime.unitId(actor)] || 0) + 1 }
+                  : { ...engagementCounterCounts(node) },
+                ...(actor.召唤键 && String(actor.行动模式 || '').trim() === '自主行动' &&
+                  (node.nodeKind === 'ACTIVE' || declaration.counterConsumesNaturalOpportunity === true)
+                  ? { autonomousNaturalWindow: true } : {}) },
+            });
+        };
+        const pendingTrades = new WeakMap();
+        const settlePendingTrades = (shared, guardRound = Number(combatData?.回合 || 0), settleNode = null) => {
+          const rows = pendingTrades.get(shared);
+          if (!rows) return;
+          pendingTrades.delete(shared);
+          for (const row of rows) {
+            const able = structuredActorPhysicallyAlive(row.reactor) && structuredActorCanAct(row.reactor, 'REACTION') && !previewRuntime.guardBrokenOf(row.reactor, guardRound);
+            if (able) {
+              if (settleNode && row.open?.(settleNode)) continue;
+              // 换血要等来招落完才付账：那时资源已被抽走、不够付的，还不了手（主动结算同一条 RESOURCE_INSUFFICIENT_AT_SETTLEMENT；原先整场中断）。
+              // 授予的那次先被用掉了（12-30）：同样没能还手。
+              try { row.settle(); } catch (error) {
+                if (!/^battle_(?:structured_(?:resource_insufficient|item_unavailable)|mechanism_grant_state_unavailable):/.test(String(error?.message || ''))) throw error;
+                writeLedgerEvent(combatData, { eventKind: 'blocked_action', round: Number(combatData?.回合 || 0), actorId: previewRuntime.unitId(row.reactor), actorName: previewRuntime.unitName(row.reactor),
+                  targetId: previewRuntime.unitId(row.sourceActor), targetName: previewRuntime.unitName(row.sourceActor), actionName: '换血还手', actionType: 'trade_strike', actorControl: 'SYSTEM', actionRole: 'REACTION',
+                  sourceActionId: row.sourceActionId, result: 'resource_insufficient', resultState: 'ABORTED', ruleCode: 'RESOURCE_INSUFFICIENT_AT_SETTLEMENT',
+                  meta: { source: 'structured_runtime', reasonCode: 'RESOURCE_INSUFFICIENT_AT_SETTLEMENT', reasonText: '结算时资源已不足，没能还手', detail: String(error.message).slice(0, 160) } });
+              }
+              continue;
+            }
+            writeLedgerEvent(combatData, { eventKind: 'blocked_action', round: Number(combatData?.回合 || 0), actorId: previewRuntime.unitId(row.reactor), actorName: previewRuntime.unitName(row.reactor),
+              targetId: previewRuntime.unitId(row.sourceActor), targetName: previewRuntime.unitName(row.sourceActor), actionName: '换血还手', actionType: 'trade_strike', actorControl: 'SYSTEM', actionRole: 'REACTION',
+              sourceActionId: row.sourceActionId, result: 'broken', resultState: 'ABORTED', ruleCode: 'TRADE_STRIKE_BROKEN',
+              meta: { source: 'structured_runtime', reasonText: `${previewRuntime.unitName(row.reactor)}被打得没能还手` } });
+          }
+        };
         const enqueueCounterWindows = ({ node, actor, shared, actionEvent, facts = [], guardRound = Number(combatData?.回合 || 0) }) => {
+          settlePendingTrades(shared, guardRound, node);
           Object.entries(shared.reactionByTarget).forEach(([targetId, reaction]) => {
             const reactor = listCombatUnits(combatData).find(unit => isUnitIdentityMatch(unit, targetId));
             if (!reactor) return;
@@ -18962,8 +19245,10 @@
           const round = Number(combatData?.回合 || 0);
           if (previewRuntime.positionClosesCounterWindow(actor, round)) return;
           const actorSide = inferUnitSide(combatData, actor);
+          // 能趁转身追的：后撤之前贴着他的（结算时记在 closeTo），手上还缠着别人的追不动（12-30）。
+          const closeTo = facts.find(event => event?.meta?.resolutionReason === 'POSITION_MOVED' && event?.meta?.position === previewRuntime.POSITION_BACK)?.meta?.closeTo || [];
           const pursuers = listCombatUnits(combatData).filter(unit => unit && unit !== actor && inferUnitSide(combatData, unit) && inferUnitSide(combatData, unit) !== actorSide &&
-            previewRuntime.unitPosition(unit) === previewRuntime.POSITION_FRONT && structuredActorCanAct(unit, 'COUNTER') &&
+            closeTo.includes(String(previewRuntime.unitId(unit))) && !previewRuntime.pursuitTied(combatData, actor, unit) && structuredActorCanAct(unit, 'COUNTER') &&
             !previewRuntime.isCharging(combatData, unit) && !previewRuntime.guardBrokenOf(unit, round));
           for (const pursuer of pursuers) {
             if (queue.room({ actorTurnSequence: node.actorTurnSequence, parentActionSequence: node.parentActionSequence || node.actionSequence }) < 12) return;
@@ -19662,7 +19947,7 @@
             const prepareStartedAt = collectPerformanceBreakdown
               ? performanceNow()
               : 0;
-            const preparedRequest = decisionRuntime.prepareDecisionRequest({
+            const preparedRequest = (typeof root.__LWCS_NEWCHAIN_PREP__ === 'function' && root.__LWCS_NEWCHAIN_PREP__(decisionInput, node)) || decisionRuntime.prepareDecisionRequest({
               ...decisionInput,
               analysisDepth: 'CANDIDATES_ONLY',
               collectPerformanceBreakdown,
@@ -20556,8 +20841,10 @@
               const reactionTargetId = String(node?.state?.targetId || actorId).trim();
               const summonGuard = node?.state?.summonGuard === true && !!actor?.召唤键;
               const sourceActorId = previewRuntime.unitId(sourceActor);
-              if (!reactionResume) recordPressure(actor, sourceActor, shared.declaration, false);
-              const preparedDefense = actor?.__battleRuntime?.activeDefenseStance || null;
+              // 应对是一段时间（BattlePreview answerHoldsSpan）：span = 这一次来招里做过的（第二件起才有）。
+              const span = node?.state?.span || null;
+              if (!reactionResume && !span) recordPressure(actor, sourceActor, shared.declaration, false);
+              const preparedDefense = span ? null : actor?.__battleRuntime?.activeDefenseStance || null;
               const sourceActionEvent = shared?.actionContext?.actionEvent;
               const sourceActionId = String(sourceActionEvent?.actionId || '').trim();
               const sourceEventId = String(sourceActionEvent?.eventId || '').trim();
@@ -20582,14 +20869,14 @@
                 sourceFactIds: sourceFactIds.slice(),
                 sourceEventIds: sourceEventIds.slice(),
               };
-              const feintMeet = reactionResume || preparedDefense || summonGuard ? null : feintMeetDeclaration(actor, sourceActorId, shared.declaration);
+              const feintMeet = reactionResume || preparedDefense || summonGuard || span ? null : feintMeetDeclaration(actor, sourceActorId, shared.declaration);
               // 看穿来招（T34 11-19 用户定）: a reactor that reads the move as it starts (BattleDecision foreseeChance, rolled now) answers
               // from its start — the window takes the move's whole windup as the reactor sees it (BattlePreview answerWindup) on top, at
               // most CONTINUOUS_ACTION_BUDGET; an ally stepping in does not (it has the way to cover first).
-              const plainBudget = node?.state?.intercept === true
+              const plainBudget = span ? Math.max(0, Number(span.window || 0) - Number(span.spent || 0)) : node?.state?.intercept === true
                 ? Math.max(0, previewRuntime.interceptWindupBudget(sourceActor, shared.declaration, actor))
                 : Math.max(0, previewRuntime.reactionWindupBudget(sourceActor, shared.declaration, actor) - Math.max(0, Number(node?.state?.windupSpent) || 0));
-              const foreseeOdds = reactionResume ? reactionResume.foreseeOdds : preparedDefense || summonGuard || feintMeet || node?.state?.intercept === true ? 0
+              const foreseeOdds = reactionResume ? reactionResume.foreseeOdds : preparedDefense || summonGuard || feintMeet || span || node?.state?.intercept === true ? 0
                 : Math.max(0, Math.min(1, Number(decisionRuntime.foreseeChance?.(liveDecisionWorld(combatData), actor, sourceActor, shared.declaration?.skill || {}) ?? 0) || 0));
               const foresaw = reactionResume ? reactionResume.foresaw : foreseeOdds > 0 && Math.random() < foreseeOdds;
               forkReactionResume = { foreseeOdds, foresaw };
@@ -20602,7 +20889,8 @@
                 sourceActorId,
                 // What the reactor's skill may take against this attack (BattlePreview reactionWindupBudget; more once it read the move).
                 immediateBudget: foreseeBudget,
-                ...(foresaw ? { foresaw: true } : {}),
+                ...(foresaw || span?.foresaw ? { foresaw: true } : {}),
+                ...(span ? { span: { window: Number(span.window || 0), spent: Number(span.spent || 0), used: (span.used || []).slice(), n: Number(span.n || 0) } } : {}),
                 actionContext,
                 incomingAction,
                 // 接战链 阶段一: the strike backs each side has made in this exchange (the next one costs more and is caught less).
@@ -20630,6 +20918,13 @@
                 : summonGuard
                   ? { actorId, actionKind: 'DEFEND', targetIds: [actorId] }
                   : feintMeet || cloneValue(decisionResult.selected.declaration);
+              // 剩下的时间不做别的：前面做过的照算，这一下怎么接按上一件记下的（shared.reactionByTarget）。
+              if (span && String(reactionDeclaration?.actionKind || '').trim().toUpperCase() === 'PASS_OPPORTUNITY') {
+                roundActsOf(combatData, actor).answers = Math.max(0, Number(span.answers || 0));
+                previewRuntime.consumePositionOnce(actor, ['reaction'], { exceptSourceActionId: '' });
+                queue.recordTrace('EXECUTED', node, { actionId: shared.actionContext.actionEvent.actionId, reactionEventId: '', result: 'span_closed' });
+                continue;
+              }
               // 接招习惯（推演—实际对账 11-23，用户定「按观察估对方应对」）：最近 8 次怎么接招，公开可见，BattleDecision r20Meet 按它估这人怎么接。
               if (!summonGuard && node?.state?.intercept !== true) {
                 const kind = String(reactionDeclaration?.actionKind || '').trim().toUpperCase(), mode = String(reactionDeclaration?.engagement?.mode || '').trim().toUpperCase();
@@ -20642,7 +20937,7 @@
                   : kind === 'DEFEND' || kind === 'GUARD' ? 'DEFEND' : kind === 'EVADE' ? 'EVADE' : kind === 'RELEASE_SKILL' ? (hostileSkill ? 'TRADE' : 'GUARD_SKILL') : kind === 'BASIC_ATTACK' && reactionDeclaration?.tradeBack === true ? 'TRADE' : 'TAKE';
                 const log = Array.isArray(actor.__battleRuntime?.answerLog) ? actor.__battleRuntime.answerLog : [];
                 if (!actor.__battleRuntime || typeof actor.__battleRuntime !== 'object') actor.__battleRuntime = {};
-                actor.__battleRuntime.answerLog = [...log, answer].slice(-8);
+                actor.__battleRuntime.answerLog = [...(span ? log.slice(0, -1) : log), answer].slice(-8); // 一次来招记一条：最后怎么接
               }
               // 看穿来招：答的是一个照常来不及的魂技时记一笔（战报写「看穿来招，抢先出手」）。
               const answerWindupTaken = Math.max(0, Number(reactionDeclaration?.skill?.前摇 ?? reactionDeclaration?.skill?.cast_time ?? 0) || 0);
@@ -20658,7 +20953,7 @@
               if (reactionDeclaration) {
                 const answerKind = String(reactionDeclaration?.actionKind || '').trim().toUpperCase();
                 const answered = reactionDeclaration.tradeBack !== true && (['DEFEND', 'GUARD', 'EVADE', 'RELEASE_SKILL', 'BASIC_ATTACK', 'USE_ITEM'].includes(answerKind) || !!reactionDeclaration?.engagement);
-                recordPressure(actor, sourceActor, shared.declaration, true, answered ? 1 : previewRuntime.PRESS_TAKE_SHARE ?? 0.5);
+                if (!span) recordPressure(actor, sourceActor, shared.declaration, true, answered ? 1 : previewRuntime.PRESS_TAKE_SHARE ?? 0.5); // 来招占的时间一次来招记一次
               }
               if (foresaw && String(reactionDeclaration?.actionKind || '').toUpperCase() === 'RELEASE_SKILL' && answerWindupTaken > plainBudget) {
                 writeMechanicEvent(combatData, { eventKind: 'foresee', actionName: '看穿来招', actionRole: 'REACTION', actorControl: String(actor?.__battleRuntime?.control || 'AI'),
@@ -20782,7 +21077,7 @@
                 previewRuntime.declarationDamageClass?.(shared.declaration) === 'MELEE' && previewRuntime.declarationDamageClass?.(reactionDeclaration) === 'MELEE' &&
                 (Array.isArray(reactionDeclaration.targetIds) ? reactionDeclaration.targetIds : []).some(id => isUnitIdentityMatch(sourceActor, id))) {
                 let outcome = 'SUCCESS', estimate = null, roll = null;
-                if (!previewRuntime.disengageIsSafe(combatData, sourceActor, actor)) {
+                if (!previewRuntime.disengageIsSafe(combatData, sourceActor, actor) && !previewRuntime.pursuitTied(combatData, sourceActor, actor)) {
                   chaseRan = true;
                   estimate = previewRuntime.estimateWithdrawal(sourceActor, actor);
                   roll = Math.random();
@@ -20796,7 +21091,7 @@
                     ...(estimate ? { successProbability: estimate.successProbability, partialProbability: estimate.partialProbability, roll, ratio: estimate.ratio } : {}) };
                 }
               }
-              const reaction = settleStructuredReaction({
+              const settleAnswer = () => settleStructuredReaction({
                 combatData,
                 reactor: actor,
                 sourceActor,
@@ -20816,6 +21111,52 @@
                 decisionCandidateId: String(decisionResult?.selected?.candidateId || '').trim(),
                 intercept: node?.state?.intercept === true,
               });
+              // 换血（普攻 / 打向对方的魂技接招，不是对轰、抢先）：先记下，来招落完再打（settlePendingTrades）。
+              const tradeBack = !summonGuard && !preparedDefense && !reactionDeclaration?.engagement &&
+                ['BASIC_ATTACK', 'RELEASE_SKILL'].includes(String(reactionDeclaration?.actionKind || '').trim().toUpperCase()) &&
+                (Array.isArray(reactionDeclaration?.targetIds) ? reactionDeclaration.targetIds : []).some(id => {
+                  const unit = listCombatUnits(combatData).find(entry => isUnitIdentityMatch(entry, id));
+                  return !!unit && inferUnitSide(combatData, unit) !== inferUnitSide(combatData, actor);
+                });
+              const observeAnswer = answered => {
+                invalidateRouteHashesFromFacts(combatData, actorId, [answered?.event, ...(Array.isArray(answered?.facts) ? answered.facts : [])]);
+                registerPredictedEvidence(answered?.event, decisionResult);
+                if (answered?.event && Array.isArray(answered?.facts) && answered.facts.length) recordSettledBeliefs(decisionResult, { actionEvent: answered.event, facts: answered.facts });
+                recordPublicReactionObservation({ reactor: actor, incomingSource: sourceActor, declaration: reactionDeclaration, reaction: answered });
+                enqueueSummonAssists({ facts: answered?.facts || [], node, sourceActionId: answered?.event?.actionId || shared.actionContext.actionEvent.actionId, host: actor, decisionResult });
+              };
+              if (tradeBack) {
+                pendingTrades.set(shared, [...(pendingTrades.get(shared) || []), { reactor: actor, sourceActor, sourceActionId: String(shared.actionContext.actionEvent?.actionId || ''), settle: () => observeAnswer(settleAnswer()),
+                  // 群体招顺带打到旁边没出手的人：他们照常躲、防、还手，来招那人不给（12-26）。
+                  open: settleNode => {
+                    const aside = (Array.isArray(reactionDeclaration?.targetIds) ? reactionDeclaration.targetIds : []).some(id => {
+                      const unit = listCombatUnits(combatData).find(entry => isUnitIdentityMatch(entry, id));
+                      return !!unit && !isUnitIdentityMatch(sourceActor, id) && inferUnitSide(combatData, unit) !== inferUnitSide(combatData, actor) && previewRuntime.isBattleCapable(unit);
+                    });
+                    const parentActionSequence = settleNode.parentActionSequence || settleNode.actionSequence;
+                    if (!aside || (Number.isFinite(chaseScale) && chaseScale < 1) || queue.room({ actorTurnSequence: settleNode.actorTurnSequence, parentActionSequence }) < 16) return false;
+                    const incomingEvent = shared.actionContext.actionEvent;
+                    const context = beginStructuredDeclaration({ combatData, declaration: reactionDeclaration, actionRole: 'REACTION', actorControl: 'AI', sourceActionId: incomingEvent.actionId,
+                      opportunityId: node.opportunityId, opportunitySequence: node.opportunitySequence, grantId: node.grantId, decisionCandidateId: String(decisionResult?.selected?.candidateId || '').trim(),
+                      parentNodeId: incomingEvent.chainNodeId || '', reactionNodeId: incomingEvent.chainNodeId || '' });
+                    context.mentalIntercept = node?.state?.intercept === true;
+                    context.chaseRun = chaseRan === true;
+                    registerPredictedEvidence(context.actionEvent, decisionResult);
+                    enqueueDeclaredAction({ actor, actionContext: context, resolvedDeclaration: context.declaration, noAnswerIds: [previewRuntime.unitId(sourceActor)],
+                      shared: { declaration: context.declaration, actionContext: context, reactionByTarget: {}, decisionResult },
+                      node: { ...settleNode, actorEntry: { char: actor, side: inferUnitSide(combatData, actor) }, actorControl: 'AI', actionRole: 'REACTION', nodeKind: 'REACTION', actionSequence: parentActionSequence,
+                        state: { counterCounts: { ...engagementCounterCounts(settleNode) }, engagementDepth: Number(settleNode?.state?.engagementDepth || 0) } } });
+                    recordPublicReactionObservation({ reactor: actor, incomingSource: sourceActor, declaration: reactionDeclaration,
+                      reaction: { actionKind: String(reactionDeclaration?.actionKind || ''), event: context.actionEvent, facts: [], evaded: false, damageMultiplier: 1, opensCounterCheck: false } });
+                    return true;
+                  } }]);
+                shared.reactionByTarget[reactionTargetId] = { actionKind: 'TRADE_PENDING', event: null, facts: [], evaded: false, damageMultiplier: 1, opensCounterCheck: false };
+                previewRuntime.consumePositionOnce(actor, ['reaction'], { exceptSourceActionId: '' });
+                queue.recordTrace('EXECUTED', node, { actionId: shared.actionContext.actionEvent.actionId, reactionEventId: '', result: 'trade_pending' });
+                continue;
+              }
+              const answersBefore = Math.max(0, Number(roundActsOf(combatData, actor).answers || 0)); // 同一次来招里做几件都只算一次应对（payMentalCognition 的 nth）
+              const reaction = settleAnswer();
               addPerformanceTime(
                 'reactionSettlementMs',
                 reactionSettlementStartedAt,
@@ -20848,11 +21189,16 @@
                 declaration: reactionDeclaration,
                 reaction,
               });
+              // 前面那件给的反击机会（带反击授权的魂技）不因为接着防、接着躲就没了。
+              const grantedBefore = span && !reaction?.counterGrantProfile ? shared.reactionByTarget[reactionTargetId] : null;
+              if (grantedBefore?.counterGrantProfile?.granted === true && grantedBefore.opensCounterCheck === true) Object.assign(reaction, { counterGrantProfile: grantedBefore.counterGrantProfile, opensCounterCheck: true });
               shared.reactionByTarget[reactionTargetId] = reaction;
               // 合力对轰的加入者：出招时间记进各自下一次主动行动的占用（同接招出手），算在攻击者名下。
               if (Array.isArray(reaction?.jointJoiners)) for (const joined of reaction.jointJoiners) addPressTime(joined.unit, previewRuntime.actionWindup(joined.unit, joined.declaration, { travel: false }), previewRuntime.unitId(sourceActor));
               // 位移重做: the reaction the unit was cut on (击退 / 换位's one-shot reaction penalty) has been made.
-              previewRuntime.consumePositionOnce(actor, ['reaction'], { exceptSourceActionId: String(reaction?.event?.actionId || '').trim() });
+              // 时间没占满、还要接着做的，等这一段做完再算用掉（下面排下一件的地方）。
+              const spanOpen = !summonGuard && !preparedDefense && !feintMeet && !!decisionResult && previewRuntime.answerHoldsSpan?.(reactionDeclaration, false) === false;
+              if (!spanOpen) previewRuntime.consumePositionOnce(actor, ['reaction'], { exceptSourceActionId: String(reaction?.event?.actionId || '').trim() });
               // 位移重做（依斗二玄冥置换/玄武置换原文，第 89/286 章）: a 换位 answer that took on an enemy turns the incoming move — it lands on the
               // enemy swapped in, or comes to nothing when that is the attacker itself (or no one that can be struck).
               applySwapRedirect({ combatData, shared, reaction, reactionDeclaration, reactor: actor, sourceActor, reactionTargetId });
@@ -20877,6 +21223,25 @@
                 reactionEventId: String(reaction?.event?.eventId || '').trim(),
                 result: reaction.evaded ? 'evaded' : reaction.actionKind === 'DEFEND' ? 'guarded' : 'resolved',
               });
+              // 时间没占满就接着问（用户 2026-12-29）：同一次来招、同一个人，剩余 = 窗口 − 已用。
+              let spanNext = false;
+              if (spanOpen && reaction.evaded !== true && !shared.preempted && !reaction.humanShield &&
+                previewRuntime.isBattleCapable(actor) && structuredActorCanAct(actor, 'REACTION') && previewRuntime.isBattleCapable(sourceActor) && structuredActorCanAct(sourceActor, 'ACTIVE') &&
+                (Array.isArray(shared.declaration?.targetIds) ? shared.declaration.targetIds : []).some(id => isUnitIdentityMatch(listCombatUnits(combatData).find(unit => isUnitIdentityMatch(unit, reactionTargetId)) || actor, id))) {
+                const windowAll = span ? Number(span.window || 0) : foreseeBudget, spent = Number(span?.spent || 0) + Math.max(0, Number(previewRuntime.actionWindup(actor, reactionDeclaration)) || 0) /* 递给队友要多花的那段也算 */, times = Number(span?.n || 0) + 1;
+                const base = String(span?.grantId || node.grantId || '').trim(), key = previewRuntime.answerSpanKey(reactionDeclaration);
+                if (windowAll - spent > 1e-6 && base && queue.room({ actorTurnSequence: node.actorTurnSequence, parentActionSequence: node.parentActionSequence }) >= 16) {
+                  spanNext = true;
+                  const answersAfter = Math.max(0, Number(roundActsOf(combatData, actor).answers || 0), Number(span?.answers || 0));
+                  roundActsOf(combatData, actor).answers = answersBefore;
+                  const grantId = `${base}:span${times}`;
+                  ensureCombatRuntime(combatData).reactionGrantIds[grantId] = true;
+                  queue.enqueue({ actorEntry: node.actorEntry, actorControl: node.actorControl || 'AI', actorTurnSequence: node.actorTurnSequence, parentActionSequence: node.parentActionSequence, phasePriority: 20,
+                    grantId, opportunityId: grantId, nodeKind: 'REACTION', actionRole: 'REACTION', sourceActionId: shared.actionContext.actionEvent.actionId, sourceActorId, grantType: 'DEFEND_WINDOW', validTargetIds: [sourceActorId].filter(Boolean),
+                    state: { ...node.state, span: { window: windowAll, spent, used: [...(span?.used || []), ...(key ? [key] : [])], n: times, grantId: base, foresaw: foresaw || span?.foresaw === true, answers: answersAfter } } });
+                }
+              }
+              if (spanOpen && !spanNext) previewRuntime.consumePositionOnce(actor, ['reaction'], { exceptSourceActionId: String(reaction?.event?.actionId || '').trim() });
               continue;
             }
 
@@ -20978,9 +21343,10 @@
               } catch (error) {
                 // The cost is paid when the action settles; what was there when it was declared may be gone by then (two
                 // strikes back declared before either is paid, a drain in between). The action fizzles.
-                // 反击选了授予技、排着队等结算，这之间同一次授予已经被用掉（12-30）：也是落空，原来整场中断。
+                // 反击说好要吃的那件，在这之间又被自己应对时吃掉了（应对能用道具以后才有）：同样落空，不中断整场。
+                // 反击选了授予技、排着队等结算，这之间应对又把同一次授予用掉（12-30）：也是落空，原来整场中断。
                 const grantSpent = /^battle_mechanism_grant_state_unavailable:/.test(String(error?.message || ''));
-                if (!grantSpent && !/^battle_structured_resource_insufficient:/.test(String(error?.message || ''))) throw error;
+                if (!grantSpent && !/^battle_structured_(?:resource_insufficient|item_unavailable):/.test(String(error?.message || ''))) throw error;
                 writeLedgerEvent(combatData, {
                   eventKind: 'blocked_settlement', round: Number(combatData.回合 || 0),
                   actorId: previewRuntime.unitId(actor), actorName: previewRuntime.unitName(actor),
@@ -21212,7 +21578,7 @@
                   state: { continuationDepth: 1, parentActionEvent: settlement.actionEvent, windupUsed: chainUsed,
                     chainDepth: Number(node?.state?.chainDepth || 0) + 1,
                     // Strictly under the budget: the next windup must keep the total below 40.
-                    immediateBudget: previewRuntime.CONTINUOUS_ACTION_BUDGET - chainUsed - 1e-6 },
+                    immediateBudget: previewRuntime.CONTINUOUS_ACTION_BUDGET - chainUsed - (chainWindup > 0 ? 1e-6 : 0) /* LF：这一手没花时间，剩多少还是多少 */ },
                 });
               }
               const continuationGrant = readStructuredContinuationGrant(shared.declaration);
@@ -21929,6 +22295,8 @@
               }
             }
             const parentActionEvent = node?.state?.parentActionEvent || null;
+            // 这一下反击是从哪种应对里来的（BattlePreview counterReactShare：对方的反应按它打折）。
+            if (node.nodeKind === 'COUNTER' && node?.state?.reactionEvent && declaration && typeof declaration === 'object') declaration = { ...declaration, counterFrom: node.state.reactionEvent.eventKind === 'dodge' ? 'EVADE' : 'DEFEND' };
             const actionContext = beginStructuredDeclaration({
               combatData,
               declaration,
@@ -21969,164 +22337,7 @@
             const shared = { declaration: resolvedDeclaration, actionContext, reactionByTarget: {}, decisionResult };
             // 给应对的效果（BattlePreview answeredMoveEffects，与推演压制起点共用）：带伤害的按伤害效果；物理类控制、减益（不带伤害、对敌主效果）
             // 也给（用户 11-25「控制减益啥的技能还是和伤害技能一样处理吧」）；精神类不给。
-            const answeredEffects = previewRuntime.answeredMoveEffects(resolvedDeclaration);
-            const hostileTargets = (node.nodeKind === 'COUNTER' && Number(node?.state?.engagementDepth || 0) >= ENGAGEMENT_CHAIN_LIMIT) ||
-              answeredEffects.length === 0
-              ? []
-              : resolveStructuredTargets(combatData, actor, resolvedDeclaration, answeredEffects[0])
-                  .filter(target => inferUnitSide(combatData, target) !== inferUnitSide(combatData, actor));
-            hostileTargets.forEach(target => {
-              // 破防: no answer for the rest of the round (BattlePreview guardBreaks).
-              if (previewRuntime.guardBrokenOf(target, Number(combatData?.回合 || 0))) return;
-              const guardSummon = previewRuntime.positionDeniesCover(target, Number(combatData?.回合 || 0)) ? null : listSummonCombatUnits(combatData)
-                .filter(unit =>
-                  String(unit?.行动模式 || '').trim() === '护卫' &&
-                  previewRuntime.isBattleCapable(unit) &&
-                  isUnitIdentityMatch(unit?.__宿主, target) &&
-                  Math.max(0, Number(ensureSummonWindowRuntime(unit)?.remainingWindows || 0)) > 0
-                )
-                .sort((left, right) =>
-                  Number(right?.def || right?.final?.def || 0) - Number(left?.def || left?.final?.def || 0) ||
-                  String(previewRuntime.unitId(left) || '').localeCompare(String(previewRuntime.unitId(right) || ''))
-                )[0] || null;
-              // 援护 (用户 2026-11-11/12): an ally that has not acted this round and can get there in time may take a
-              // single-target attack in the target's place — the action lands on it, it answers with its own defence,
-              // evasion or response skill, the target does not answer, and its action of the round is spent.
-              let struck = target, interceptor = null, swapCover = null;
-              if (!guardSummon && node.nodeKind === 'ACTIVE' && hostileTargets.length === 1 &&
-                  !/群体|全场/.test(String(answeredEffects[0]?.目标 || '')) &&
-                  Array.isArray(resolvedDeclaration.targetIds) && resolvedDeclaration.targetIds.some(id => isUnitIdentityMatch(target, id))) {
-                swapCover = chooseSwapCover(combatData, actor, target);
-                if (!swapCover) interceptor = chooseStructuredInterceptor(combatData, actor, resolvedDeclaration, target);
-              }
-              if (swapCover) {
-                const coverId = previewRuntime.unitId(swapCover);
-                const redirected = { ...resolvedDeclaration, targetIds: resolvedDeclaration.targetIds.map(id => isUnitIdentityMatch(target, id) ? coverId : id) };
-                shared.declaration = redirected;
-                actionContext.declaration = redirected;
-                if (actionContext.primaryTarget === target) actionContext.primaryTarget = swapCover;
-                // 友方这次躲避已经换成了施法者的承受，取走（别留到下一击白给友方一次必躲）。
-                previewRuntime.consumePositionOnce(target, ['dodge']);
-                writeLedgerEvent(combatData, {
-                  eventKind: 'runtime_trace', round: Number(combatData.回合 || 0),
-                  actorId: coverId, actorName: previewRuntime.unitName(swapCover),
-                  targetId: previewRuntime.unitId(target), targetName: previewRuntime.unitName(target),
-                  actionName: '换位', actionType: 'position_swap', actorControl: 'AI', actionRole: 'REACTION',
-                  sourceActionId: actionContext.actionEvent.actionId, parentNodeId: actionContext.actionEvent.chainNodeId || '',
-                  sourceNodeId: actionContext.actionEvent.chainNodeId || '',
-                  result: 'redirected', resultState: 'SUCCESS', ruleCode: 'POSITION_SWAP_COVER',
-                  meta: { source: 'structured_runtime', traceType: 'position_swap_cover', attackerId: previewRuntime.unitId(actor),
-                    protectedId: previewRuntime.unitId(target), coverId,
-                    reasonText: `${previewRuntime.unitName(swapCover)}与${previewRuntime.unitName(target)}换了位，接下了这一击` },
-                });
-                struck = swapCover;
-              }
-              if (interceptor) {
-                const interceptorId = previewRuntime.unitId(interceptor);
-                const redirected = { ...resolvedDeclaration, targetIds: resolvedDeclaration.targetIds.map(id => isUnitIdentityMatch(target, id) ? interceptorId : id) };
-                shared.declaration = redirected;
-                actionContext.declaration = redirected;
-                if (actionContext.primaryTarget === target) actionContext.primaryTarget = interceptor;
-                // 拦截不占援护者本回合的行动（11-22）：它照常应对这一击（下面的应对机会），本回合自己的行动照旧。
-                writeLedgerEvent(combatData, {
-                  eventKind: 'runtime_trace', round: Number(combatData.回合 || 0),
-                  actorId: interceptorId, actorName: previewRuntime.unitName(interceptor),
-                  targetId: previewRuntime.unitId(target), targetName: previewRuntime.unitName(target),
-                  actionName: '援护', actionType: 'intercept', actorControl: 'AI', actionRole: 'REACTION',
-                  sourceActionId: actionContext.actionEvent.actionId, parentNodeId: actionContext.actionEvent.chainNodeId || '',
-                  sourceNodeId: actionContext.actionEvent.chainNodeId || '',
-                  result: 'intercepted', resultState: 'SUCCESS', ruleCode: 'ALLY_INTERCEPT',
-                  meta: { source: 'structured_runtime', traceType: 'ally_intercept', attackerId: previewRuntime.unitId(actor),
-                    protectedId: previewRuntime.unitId(target), interceptorId,
-                    reasonText: `${previewRuntime.unitName(interceptor)}挡在${previewRuntime.unitName(target)}身前，接下了这一击` },
-                });
-                struck = interceptor;
-              }
-              const reactor = guardSummon || struck;
-              const reactionOpportunity = consumeStructuredReactionOpportunity(
-                combatData,
-                struck,
-                actionContext.actionEvent.actionId,
-              );
-              if (!reactionOpportunity.ok) {
-                writeLedgerEvent(combatData, {
-                  eventKind: 'reaction_window',
-                  round: Number(combatData.回合 || 0),
-                  actorName: previewRuntime.unitName(struck),
-                  targetName: previewRuntime.unitName(actor),
-                  actionName: '即时反应窗口',
-                  actionType: 'reaction_window',
-                  actorControl: 'SYSTEM',
-                  actionRole: 'REACTION',
-                  sourceActionId: actionContext.actionEvent.actionId,
-                  parentNodeId: actionContext.actionEvent.chainNodeId || '',
-                  sourceNodeId: actionContext.actionEvent.chainNodeId || '',
-                  result: 'unavailable',
-                  resultState: 'FAILURE',
-                  ruleCode: reactionOpportunity.reason,
-                  opportunityId: reactionOpportunity.opportunityId || '',
-                  grantId: reactionOpportunity.grantId || '',
-                  meta: {
-                    source: 'structured_shadow',
-                    grantId: reactionOpportunity.grantId || '',
-                    opportunityId: reactionOpportunity.opportunityId || '',
-                    reason: reactionOpportunity.reason,
-                  },
-                });
-                return;
-              }
-              queue.enqueue({
-                actorEntry: { char: reactor, side: inferUnitSide(combatData, reactor) },
-                actorControl: 'AI',
-                actorTurnSequence: node.actorTurnSequence,
-                parentActionSequence: node.actionSequence,
-                phasePriority: 20,
-                grantId: reactionOpportunity.grantId,
-                opportunityId: reactionOpportunity.opportunityId,
-                nodeKind: 'REACTION',
-                actionRole: 'REACTION',
-                sourceActionId: actionContext.actionEvent.actionId,
-                sourceActorId: previewRuntime.unitId(actor),
-                grantType: 'DEFEND_WINDOW',
-                validTargetIds: [previewRuntime.unitId(actor)].filter(Boolean),
-                state: { shared, targetId: previewRuntime.unitId(struck), summonGuard: !!guardSummon, intercept: !!interceptor,
-                  // The strike backs of the exchange so far, this action's included (the answer prices the chain it opens).
-                  counterCounts: node.nodeKind === 'COUNTER'
-                    ? { ...engagementCounterCounts(node), [previewRuntime.unitId(actor)]: Number(engagementCounterCounts(node)[previewRuntime.unitId(actor)] || 0) + 1 }
-                    : { ...engagementCounterCounts(node) } },
-              });
-            });
-            queue.enqueue({
-              actorEntry: node.actorEntry,
-              actorControl: node.actorControl,
-              actorTurnSequence: node.actorTurnSequence,
-              parentActionSequence: node.actionSequence,
-              phasePriority: 40,
-              grantId: `settlement:${actionContext.actionEvent.actionId}`,
-              nodeKind: 'PRIMARY_SETTLEMENT',
-              actionRole: node.actionRole,
-              sourceActionId: actionContext.actionEvent.actionId,
-              state: { shared, continuationDepth: Number(node?.state?.continuationDepth || 0), engagementDepth: Number(node?.state?.engagementDepth || 0),
-                // 连续行动 (below, chainLink): the settlement is where the chain is judged — it carries the windup the turn has used
-                // before this action, the links so far and whether this action is a link at all (a natural action or a link of one).
-                // Until 11-14 it carried none of them and the judge asked for nodeKind ACTIVE, which a settlement never is: no chain
-                // was ever offered.
-                // 压制：自然主动机会开头被占掉的时间（pressedTurn）也算这回合用掉的。连动在结算节点判，那里 nodeKind 不是 ACTIVE、
-                // 读不到 turnBudgetOf，11-30 前这段时间漏掉，被压着的人照满额连动（推演 BattleDecision chainUsed 一直扣着）。
-                windupUsed: Number(node?.state?.windupUsed || 0) +
-                  (node.nodeKind === 'ACTIVE' && node.actionRole === 'ACTIVE' ? naturalActionBudget - turnBudgetOf(actor, node) : 0),
-                chainDepth: Number(node?.state?.chainDepth || 0),
-                ...(node?.state?.breakoutOnly === true ? { breakout: true } : {}),
-                chainLink: node.actionRole === 'ACTIVE' && (node.nodeKind === 'ACTIVE' || isContinuousActionGrant(node) || node?.state?.controlFollowUp === true),
-                ...(node?.state?.controlFollowUp === true ? { freeWindup: true } : {}),
-                // The strike backs of this exchange so far, this one included (接战链 阶段一: the next costs more, is caught less).
-                counterCounts: node.nodeKind === 'COUNTER'
-                  ? { ...engagementCounterCounts(node), [previewRuntime.unitId(actor)]: Number(engagementCounterCounts(node)[previewRuntime.unitId(actor)] || 0) + 1 }
-                  : { ...engagementCounterCounts(node) },
-                ...(actor.召唤键 && String(actor.行动模式 || '').trim() === '自主行动' &&
-                  (node.nodeKind === 'ACTIVE' || declaration.counterConsumesNaturalOpportunity === true)
-                  ? { autonomousNaturalWindow: true } : {}) },
-            });
+            enqueueDeclaredAction({ node, actor, shared, actionContext, resolvedDeclaration, declaration });
             queue.recordTrace('EXECUTED', node, { actionId: actionContext.actionEvent.actionId, result: 'declared' });
           } catch (error) {
             if (fork && error === FORK_STOP) {

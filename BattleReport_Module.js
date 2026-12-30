@@ -4027,7 +4027,7 @@
       .map(fact => fact.targetName)
       .filter(Boolean));
     const resultSummaries = unique(supportingFacts
-      .filter(fact => fact.eventKind !== 'summon_create')
+      .filter(fact => fact.eventKind !== 'summon_create' && !(['item_consume', 'create', 'item_created'].includes(fact.eventKind) && fact.actorId === actionStart?.actorId))
       .map(fact => text(fact.summary))
       .filter(Boolean))
       .slice(0, 2);
@@ -4363,6 +4363,7 @@
           'state_replace',
           'state_remove',
           'state_expire',
+          'item_consume', 'create', 'item_created', // 应对时用掉、做出的物品（应对是一段时间，用户 2026-12-29）：归在应对那句里
         ].includes(fact.eventKind)
       );
       supportingFacts.forEach(fact => nestedReactionSupportingFactIds.add(fact.factId));
@@ -4384,8 +4385,8 @@
       ['state_apply', 'state_replace', 'state_remove', 'state_expire', 'summon_create', 'summon_end', 'lost_opportunity', 'action_cancelled', 'charge_interrupt', 'schedule_descriptor'].includes(fact.eventKind)
     );
     const immediateResults = resultFacts.filter(fact => !continuationFacts.includes(fact));
-    const creationFact = facts.find(fact => ['create', 'item_created'].includes(fact.eventKind));
-    const consumptionFact = facts.find(fact => ['item_consume', 'item_used'].includes(fact.eventKind));
+    const creationFact = facts.find(fact => ['create', 'item_created'].includes(fact.eventKind) && !['REACTION', 'COUNTER'].includes(text(fact.actionRole).toUpperCase()));
+    const consumptionFact = facts.find(fact => ['item_consume', 'item_used'].includes(fact.eventKind) && !['REACTION', 'COUNTER'].includes(text(fact.actionRole).toUpperCase()));
     const actionSummary = creationFact
       ? `${declaration?.actorName || creationFact.actorName}制作【${creationFact.actionName || creationFact.meta?.createdName || '物品'}】`
       : consumptionFact
