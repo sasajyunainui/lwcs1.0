@@ -1,6 +1,6 @@
 /* 此文件由 Build_Runtime_Bundles.cjs 生成，禁止直接编辑。 */
 ;
-/* sources-sha256: LWCS_Location_Path.js:d483d4dfbbe0ae338fc379acba9fb7b6a2cdeedb16573650dd58930ab08dd205|LWCS_Message_Semantics.js:e5f1994102ba6f4952bcb26b7738625c71017973f2394702fc741fcb512c074a|LWCS_Host_Compatibility.js:79f8a996a913b1ebd6f50fdbd3e11653e67142c69ddfda4e46f8ac55b7e8a608|LWCS_TT_AutoUpdate_Debug.js:eac053d8254946452ab7dd84782ebd3ef6051da9fdd2cbcff5318e5d22f8847e|LWCS_Database_Adapter.js:bd356163d184e6a6190653498cdc4e7f869cc218300cda0b611dfd26ec3c572a|mvu_logic_bridge.js:c1da7790f045d52aefffe9edf17cd7db322bcbd3bc85ac9784a48eec6279c44a|cockpit/designer-model.js:09c05123dece0cb7693eb567a26e8f0355e684bee918995e2fc989c78e80f112|cockpit/locations.js:643eb8e5b8825c411b5467585e53e126be2f27cd4bf7ce247fe292a085a1ccf7|cockpit/cockpit.js:3918de44bc55238469a281fd0110d658159a97e0dc087f0e5f13c614b414d141|cockpit/pages-role.js:27bf5ed939a8ef0de80a10bb5a6c2114c41cd6f6ce0d8344d37fbfec3b95a0eb|cockpit/designer-sim.js:17f7d4c4048c846074f0ef7c06050b2addd43616466175bd38c370bc00c8dde4|cockpit/designer-ui.js:3186f2fe7ee869fba3ae8c23982d2557a0128152974a1f2763b82690b6be954b|cockpit/pages-ability.js:0e2f7742875eccd30fc2e63ced7c66c61a7efc26947ab7fbcb8f5c5cb2f67630|cockpit/pages-supplies.js:4a0c021d1c0b4e4038dafb49ce66259c6d7230e0ba28cadbb23f833d01b7dfd5|cockpit/pages-map.js:af5f7b677e110ae261456d28dada635e23967a18104ea09ee189bc2961ba44d0|cockpit/pages-world.js:14f0089a4d639c1aa625e70295bd5fba84299910f5f7cfe26747547d47adac82|cockpit/pages-terminal.js:8aabecf5ea039b0619e36c13bbb6f2b7b2053e8d730c69cf90b8ff1f6adb6af1|TradeUI_Module.js:c0421946e544aa53bc6035e4787ae28e391fa0281d47dd971eb0fb8a879ede74|ProfessionUI_Module.js:ba25aa1b65bb9da7020e3730ee57b7ecb92d06cdad338293cb5cb43ccb541afa|CompetitionPrivilegeUI_Module.js:8f21922d81f3b5b5de09a7e109ed8ad2978495b3910d5a2fb57274736174eca2|BattlePreview_Module.js:8c749aa4105d24448501c9b8f835f2cfbc636c8c411f13e27b04ca6f4f2b3411|BehaviorDecisionPipeline_Module.js:c5bf45e392869a6ab1e0f7c46d9b3277f1517f3e7f090e7fdd8f58a360cb47f7|BattleDecision_Module.js:9b50ec5882dd175a71eb4e4e6add2117ef609e2f9a35afe1f95922122e65d2f3|BattleRuntime_Module.js:7adf6003120f93a9d3fcb860f65b1e19f015383e53c78e2c50815ed2ecf97b32|BattleReport_Module.js:ab09154891947746969cf2dc74aa6de1a49a51cd6072342c60215dcb406600d3|BattleUI_Module.js:6d0cf767e14cc08a9177510eeee186fb053a7655fff5d06eaac145b736e5b889|Database_Module.js:8d26f2b0aa9d71f29415d5e2b75dce414eeadb9918d10e36db49d54d6829f60f */
+/* sources-sha256: LWCS_Location_Path.js:d483d4dfbbe0ae338fc379acba9fb7b6a2cdeedb16573650dd58930ab08dd205|LWCS_Message_Semantics.js:e5f1994102ba6f4952bcb26b7738625c71017973f2394702fc741fcb512c074a|LWCS_Host_Compatibility.js:79f8a996a913b1ebd6f50fdbd3e11653e67142c69ddfda4e46f8ac55b7e8a608|LWCS_TT_AutoUpdate_Debug.js:eac053d8254946452ab7dd84782ebd3ef6051da9fdd2cbcff5318e5d22f8847e|LWCS_Database_Adapter.js:bd356163d184e6a6190653498cdc4e7f869cc218300cda0b611dfd26ec3c572a|mvu_logic_bridge.js:c1da7790f045d52aefffe9edf17cd7db322bcbd3bc85ac9784a48eec6279c44a|cockpit/designer-model.js:09c05123dece0cb7693eb567a26e8f0355e684bee918995e2fc989c78e80f112|cockpit/locations.js:643eb8e5b8825c411b5467585e53e126be2f27cd4bf7ce247fe292a085a1ccf7|cockpit/cockpit.js:3918de44bc55238469a281fd0110d658159a97e0dc087f0e5f13c614b414d141|cockpit/pages-role.js:27bf5ed939a8ef0de80a10bb5a6c2114c41cd6f6ce0d8344d37fbfec3b95a0eb|cockpit/designer-sim.js:17f7d4c4048c846074f0ef7c06050b2addd43616466175bd38c370bc00c8dde4|cockpit/designer-ui.js:3186f2fe7ee869fba3ae8c23982d2557a0128152974a1f2763b82690b6be954b|cockpit/pages-ability.js:0e2f7742875eccd30fc2e63ced7c66c61a7efc26947ab7fbcb8f5c5cb2f67630|cockpit/pages-supplies.js:4a0c021d1c0b4e4038dafb49ce66259c6d7230e0ba28cadbb23f833d01b7dfd5|cockpit/pages-map.js:af5f7b677e110ae261456d28dada635e23967a18104ea09ee189bc2961ba44d0|cockpit/pages-world.js:14f0089a4d639c1aa625e70295bd5fba84299910f5f7cfe26747547d47adac82|cockpit/pages-terminal.js:8aabecf5ea039b0619e36c13bbb6f2b7b2053e8d730c69cf90b8ff1f6adb6af1|TradeUI_Module.js:c0421946e544aa53bc6035e4787ae28e391fa0281d47dd971eb0fb8a879ede74|ProfessionUI_Module.js:ba25aa1b65bb9da7020e3730ee57b7ecb92d06cdad338293cb5cb43ccb541afa|CompetitionPrivilegeUI_Module.js:8f21922d81f3b5b5de09a7e109ed8ad2978495b3910d5a2fb57274736174eca2|BattlePreview_Module.js:8c749aa4105d24448501c9b8f835f2cfbc636c8c411f13e27b04ca6f4f2b3411|BehaviorDecisionPipeline_Module.js:c5bf45e392869a6ab1e0f7c46d9b3277f1517f3e7f090e7fdd8f58a360cb47f7|BattleDecision_Module.js:e6d818b8b8a4c4ac5317385d0b43b0c6cdf24b4a38683399fadd34c1ae0a0193|BattleRuntime_Module.js:030b7b4c59d82f78e709e384ba110c74d5e61b3c8acab1341299d80033353e1b|BattleReport_Module.js:ab09154891947746969cf2dc74aa6de1a49a51cd6072342c60215dcb406600d3|BattleUI_Module.js:6d0cf767e14cc08a9177510eeee186fb053a7655fff5d06eaac145b736e5b889|Database_Module.js:8d26f2b0aa9d71f29415d5e2b75dce414eeadb9918d10e36db49d54d6829f60f */
 ;
 /* source: LWCS_Location_Path.js */
 /* LWCS 地点路径：存档地点树的共用解析（交易模块、桥接、座舱共用） */
@@ -106921,6 +106921,11 @@ function conditionSubject(condition = {}, actor = {}, target = {}, context = {})
     (!summonSkillDisabled && (skillReleaseAllowed || forcedSkill && !assistOnly) ? sourceSkills : []).forEach((sourceSkill, index) => {
       const sourceSkillId = skillId(sourceSkill, index);
       const sourceSkillName = skillName(sourceSkill, index);
+      // 束手（不能普攻）时，底子是普攻的招也打不出：授予的反击、蓄着的普攻拿来迎击（用户 12-10「沉默优先吧」同一口径，12-30）。
+      if (!basicAttackAllowed && !forcedSkill && (Array.isArray(sourceSkill?._效果数组) ? sourceSkill._效果数组 : []).some(effect => effect?.基础动作 === '普攻')) {
+        recordRejected({ actionKind: 'RELEASE_SKILL', sourceActionId: `${actorId}:skill:${sourceSkillId}`, rejectionCode: 'RULE_DISARMED', skillId: sourceSkillId, skillName: sourceSkillName });
+        return;
+      }
       // 开武魂（信息模型 0a）: a skill of the unreleased 武魂 (or 自创魂技, 融合技) is not offered (BattlePreview spiritBlocksSkill).
       // 蓄满强制释放的也查（V5：武魂没开却强制释放第 6 魂技，预演报 battle_preview_spirit_unreleased 整局失败）：没有可放的就按蓄力散去处理。
       // 双生武魂：AI 该亮第二个的时候，它的魂技照列（结算时先亮再出）；界面（playerPicking）不列，玩家要用得自己先开。
@@ -128653,6 +128658,10 @@ function conditionSubject(condition = {}, actor = {}, target = {}, context = {})
         .map(value => String(value || '').trim())
         .filter(Boolean),
     );
+    // 先按编号认，认不到再按名字（12-30）：同一招给出的两份授予都叫「某某·授予技」，编号不同。
+    const rawId = rawSkill && typeof rawSkill === 'object' ? String(rawSkill.id || rawSkill.技能ID || '').trim() : '';
+    const byId = rawId ? skills.find(candidate => String(candidate?.id || candidate?.技能ID || '').trim() === rawId) : undefined;
+    if (byId) return byId;
     return skills.find(candidate => {
       const candidateKeys = [
         candidate?.id,
@@ -130819,8 +130828,7 @@ function conditionSubject(condition = {}, actor = {}, target = {}, context = {})
     };
     const requested = previewRuntime.attentionMentalCost(unit, facts);
     if (!(requested > 0)) return '';
-    const before = persistentResourceValue(unit, 'men');
-    const after = writeCombatResource(unit, 'men', before - requested);
+    const { before, after } = takeMentalFee(unit, requested);
     const applied = Math.max(0, before - after);
     if (!(applied > 0)) return '';
     const kind = previewRuntime.attentionMentalKind(facts);
@@ -133589,6 +133597,14 @@ function conditionSubject(condition = {}, actor = {}, target = {}, context = {})
   }
   // 认知费（精神行为费）：付不起扣到 0、动作照常成立。ctx 同 actionMentalCost（kind 直接给档；role REACTION / COUNTER 按应对取档，
   // 这里补上本回合第几次、执行了就记一次）。记账来源 MENTAL_COGNITION。
+  // 精神费不满 1 点的攒着，满 1 点再扣（12-30）：资源按整数存，原来四舍五入，上限几十的人 0.5% 永远扣 0。
+  function takeMentalFee(unit, requested) {
+    const before = persistentResourceValue(unit, 'men');
+    const owed = Math.max(0, Number(unit.__battleRuntime?.mentalFeeOwed) || 0) + Math.max(0, Number(requested) || 0), whole = Math.floor(owed + 1e-9);
+    const after = whole > 0 ? writeCombatResource(unit, 'men', before - whole) : before;
+    unit.__battleRuntime = { ...(unit.__battleRuntime || {}), mentalFeeOwed: after > 0 ? Math.max(0, owed - whole) : 0 };
+    return { before, after };
+  }
   function payMentalCognition({ combatData, actor, declaration = {}, ctx = {}, action, actionEvent, actionRole }) {
     if (!actor || !previewRuntime.actionStaminaEnabled(combatData) || typeof previewRuntime.actionMentalCost !== 'function') return [];
     const role = String(ctx?.role || '').trim().toUpperCase();
@@ -133598,8 +133614,7 @@ function conditionSubject(condition = {}, actor = {}, target = {}, context = {})
     if (acts) acts.answers = nth;
     const requested = previewRuntime.actionMentalCost(actor, declaration, { ...ctx, ...(acts ? { nth } : {}) });
     if (!(requested > 0)) return [];
-    const before = persistentResourceValue(actor, 'men');
-    const after = writeCombatResource(actor, 'men', before - requested);
+    const { before, after } = takeMentalFee(actor, requested);
     const applied = Math.max(0, before - after);
     if (!(applied > 0)) return [];
     return [writeStructuredResourceFact(combatData, actor, actor, action, actionEvent, 'men', -applied, actionRole, 'PAY',
@@ -135859,6 +135874,8 @@ function conditionSubject(condition = {}, actor = {}, target = {}, context = {})
     // 元素积蓄的放出 / 中断一宣告就撤掉积蓄（BattlePreview endElementAccum）：拿放出去对轰、抢先时不跑技能效果，「元素积蓄散去」不会执行
     // （11-29 1v1-0085-o2：拿放出对轰输了，积蓄还在，之后失控自爆）。正常放出时效果里的散去随后记 no_effect。
     if (!stateTick && ['放出', '中断'].includes(String(declaration?.skill?.元素积蓄 || '')) && previewRuntime.elementAccumOf?.(actor)) {
+      const accumOwn = ownSkillOf(declaration.skill, actor);
+      if (accumOwn) actor.__battleRuntime = { ...(actor.__battleRuntime || {}), accumReleasedSkill: cloneValue(accumOwn) };
       const spent = previewRuntime.endElementAccum(actor);
       writeMechanicEvent(combatData, { eventKind: 'element_accum', actionName: '元素积蓄', round: Number(combatData?.回合 || 0),
         actorId: previewRuntime.unitId(actor), actorName: previewRuntime.unitName(actor), targetId: previewRuntime.unitId(actor), targetName: previewRuntime.unitName(actor),
@@ -136165,7 +136182,11 @@ function conditionSubject(condition = {}, actor = {}, target = {}, context = {})
       // 那份按去掉后缀的原招认；招表里没有的（临时给的招）只能按这一次声明的记。
       const shownName = String(declaration.skill.魂技名 || declaration.skill.name || '').trim();
       const plainName = shownName.replace(/（(?:佯装蓄力|蓄力迎击)）$/, '');
-      const own = (plainName !== shownName ? ownSkillOf(plainName, actor) : undefined) || ownSkillOf(declaration.skill, actor);
+      // 元素积蓄的放出 / 中断：宣告时积蓄已经撤了，招表里没有这招，用撤之前记下的那份（12-30）。
+      const accumOwn = actor.__battleRuntime.accumReleasedSkill;
+      if (accumOwn) delete actor.__battleRuntime.accumReleasedSkill;
+      const own = (plainName !== shownName ? ownSkillOf(plainName, actor) : undefined) || ownSkillOf(declaration.skill, actor) ||
+        (accumOwn && String(accumOwn.魂技名 || accumOwn.name || '').trim() === plainName ? accumOwn : undefined);
       const source = own && Array.isArray(own._效果数组) ? own : declaration.skill;
       actor.__battleRuntime.lastReleasedSkill = {
         魂技名: String(source.魂技名 || source.name || declaration.skill.魂技名 || declaration.skill.name || '').trim(),
@@ -146438,6 +146459,11 @@ function conditionSubject(condition = {}, actor = {}, target = {}, context = {})
               payMentalCognition({ combatData, actor, declaration, ctx: { kind: 'CHARGE_START' }, action: { actionName, actionKind: 'RELEASE_SKILL', actorControl: node?.actorControl || 'AI' },
                 actionEvent: chargeStart, actionRole: String(node?.actionRole || 'ACTIVE') });
               roundActsOf(combatData, actor).acted = true;
+              // 召唤物指令不占行动、不耗资源（Z28），起蓄那手带的也照样执行（12-30，原来只在出手那条路上执行，起蓄时丢了）。
+              if (String(node?.actionRole || 'ACTIVE') === 'ACTIVE' && declaration?.summonCommand) {
+                const commandFact = applySummonCommand(combatData, actor, declaration.summonCommand, { actorControl: node?.actorControl || 'AI', actionId: chargeStart.actionId, chainNodeId: chargeStart.chainNodeId });
+                if (commandFact) payMentalCognition({ combatData, actor, declaration, ctx: { kind: 'SUMMON_COMMAND' }, action: { actionName, actionKind: 'RELEASE_SKILL', actorControl: node?.actorControl || 'AI' }, actionEvent: chargeStart, actionRole: 'ACTIVE' });
+              }
               if (chargeFusion?.required) {
                 actor.蓄力技能.fusionKey = chargeFusion.fusionKey;
                 actor.蓄力技能.fusionPartnerIds = [...chargeFusion.partnerIds];
