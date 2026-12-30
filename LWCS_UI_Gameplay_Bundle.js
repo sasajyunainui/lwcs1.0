@@ -1,6 +1,6 @@
 /* 此文件由 Build_Runtime_Bundles.cjs 生成，禁止直接编辑。 */
 ;
-/* sources-sha256: LWCS_Location_Path.js:d483d4dfbbe0ae338fc379acba9fb7b6a2cdeedb16573650dd58930ab08dd205|TradeUI_Module.js:c0421946e544aa53bc6035e4787ae28e391fa0281d47dd971eb0fb8a879ede74|ProfessionUI_Module.js:ba25aa1b65bb9da7020e3730ee57b7ecb92d06cdad338293cb5cb43ccb541afa|CompetitionPrivilegeUI_Module.js:8f21922d81f3b5b5de09a7e109ed8ad2978495b3910d5a2fb57274736174eca2|BattlePreview_Module.js:837bffd753c15936f05beff6534a8c83dce390805e322918f1848b8d01c23157|BehaviorDecisionPipeline_Module.js:c5bf45e392869a6ab1e0f7c46d9b3277f1517f3e7f090e7fdd8f58a360cb47f7|BattleDecision_Module.js:3243d61487fb2109ac3224ed1d880f74b82d9c542205c2391a855b6d1f8c43b8|BattleRuntime_Module.js:9e0b2390fa184158b95f3e040da88416f1d10edccdfe152df7e18ee659c15980|BattleReport_Module.js:32d4e8bf977623428cd95e4a6a09833a1903516525bfe91cea1f8a55b4f45049|BattleUI_Module.js:6d0cf767e14cc08a9177510eeee186fb053a7655fff5d06eaac145b736e5b889 */
+/* sources-sha256: LWCS_Location_Path.js:d483d4dfbbe0ae338fc379acba9fb7b6a2cdeedb16573650dd58930ab08dd205|TradeUI_Module.js:c0421946e544aa53bc6035e4787ae28e391fa0281d47dd971eb0fb8a879ede74|ProfessionUI_Module.js:ba25aa1b65bb9da7020e3730ee57b7ecb92d06cdad338293cb5cb43ccb541afa|CompetitionPrivilegeUI_Module.js:8f21922d81f3b5b5de09a7e109ed8ad2978495b3910d5a2fb57274736174eca2|BattlePreview_Module.js:837bffd753c15936f05beff6534a8c83dce390805e322918f1848b8d01c23157|BehaviorDecisionPipeline_Module.js:c5bf45e392869a6ab1e0f7c46d9b3277f1517f3e7f090e7fdd8f58a360cb47f7|BattleDecision_Module.js:3243d61487fb2109ac3224ed1d880f74b82d9c542205c2391a855b6d1f8c43b8|BattleRuntime_Module.js:05ce43a2cd803d07363e45a5c833c1a358d1726b88d2f05bc05605555ce30b2d|BattleReport_Module.js:32d4e8bf977623428cd95e4a6a09833a1903516525bfe91cea1f8a55b4f45049|BattleUI_Module.js:6d0cf767e14cc08a9177510eeee186fb053a7655fff5d06eaac145b736e5b889 */
 ;
 /* source: LWCS_Location_Path.js */
 /* LWCS 地点路径：存档地点树的共用解析（交易模块、桥接、座舱共用） */
@@ -86078,10 +86078,20 @@ function conditionSubject(condition = {}, actor = {}, target = {}, context = {})
         parentNodeId: parentActionEvent.chainNodeId || '', reactionNodeId: parentActionEvent.chainNodeId || '' });
       joinContext.actionEvent.meta.engagementMode = 'JOINT_CLASH';
       joinContext.actionEvent.meta.jointWith = previewRuntime.unitId(reactor);
-      const joined = executeStructuredDeclaration({ combatData, declaration: entry.declaration, actionContext: joinContext,
+      let joined = null;
+      // 主将那一招付账时可能把队友的魂力一起抽走（消耗分摊），轮到他已经付不起：没能出手，不中断整场（同换血还手，12-31）。
+      try { joined = executeStructuredDeclaration({ combatData, declaration: entry.declaration, actionContext: joinContext,
         ...(clashResult === 'WIN' && row.landScale > 0 ? { reactionByTarget: { [sourceId]: { actionKind: 'CLASH', damageMultiplier: row.landScale, forceHit: true } } }
           : clashResult === 'EVEN' && row.outScale > 0 ? { reactionByTarget: { [sourceId]: { actionKind: 'CLASH', damageMultiplier: row.outScale, forceHit: true, shockOnly: true } }, shockOnlyTargetId: sourceId }
             : { voidEffects: true }) });
+      } catch (error) {
+        if (!/^battle_(?:structured_(?:resource_insufficient|item_unavailable)|mechanism_grant_state_unavailable):/.test(String(error?.message || ''))) throw error;
+        writeLedgerEvent(combatData, { eventKind: 'blocked_action', round: Number(combatData?.回合 || 0), actorId: previewRuntime.unitId(entry.unit), actorName: previewRuntime.unitName(entry.unit),
+          targetId: sourceId, targetName: previewRuntime.unitName(sourceActor), actionName: '合力对轰', actionType: 'joint_clash_join', actorControl: 'SYSTEM', actionRole: 'REACTION',
+          sourceActionId: parentActionEvent.actionId, result: 'resource_insufficient', resultState: 'ABORTED', ruleCode: 'RESOURCE_INSUFFICIENT_AT_SETTLEMENT',
+          meta: { source: 'structured_runtime', reasonCode: 'RESOURCE_INSUFFICIENT_AT_SETTLEMENT', reasonText: '轮到他时资源已不足，没能一起出手', detail: String(error.message).slice(0, 160) } });
+        continue;
+      }
       jointFacts.push(...(Array.isArray(joined?.facts) ? joined.facts : []));
       previewRuntime.setAttackOpening(entry.unit, previewRuntime.attackOpeningStrength(combatData, entry.unit, entry.declaration), String(joinContext.actionEvent?.actionId || ''));
       if (row.shockIn > 0) jointFacts.push(...applyJointClashShock({ combatData, joiner: entry.unit, attacker: sourceActor, incomingDeclaration, factor: row.shockIn, parentActionEvent }));

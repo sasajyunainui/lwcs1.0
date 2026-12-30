@@ -1,6 +1,6 @@
 /* 此文件由 Build_Runtime_Bundles.cjs 生成，禁止直接编辑。 */
 ;
-/* sources-sha256: MVU_Skill_Runtime.js:6b6cd561308ca0466ac3830e5ec88fb957920fd971582d37d0f551464ee51ee1|MVU_Schema_Runtime.js:30c847752adb01f54c50d3bba510b35a5ec52b0f1082aa98992d7667340a26c2|BattlePreview_Module.js:837bffd753c15936f05beff6534a8c83dce390805e322918f1848b8d01c23157|BehaviorDecisionPipeline_Module.js:c5bf45e392869a6ab1e0f7c46d9b3277f1517f3e7f090e7fdd8f58a360cb47f7|BattleDecision_Module.js:3243d61487fb2109ac3224ed1d880f74b82d9c542205c2391a855b6d1f8c43b8|BattleRuntime_Module.js:9e0b2390fa184158b95f3e040da88416f1d10edccdfe152df7e18ee659c15980 */
+/* sources-sha256: MVU_Skill_Runtime.js:6b6cd561308ca0466ac3830e5ec88fb957920fd971582d37d0f551464ee51ee1|MVU_Schema_Runtime.js:30c847752adb01f54c50d3bba510b35a5ec52b0f1082aa98992d7667340a26c2|BattlePreview_Module.js:837bffd753c15936f05beff6534a8c83dce390805e322918f1848b8d01c23157|BehaviorDecisionPipeline_Module.js:c5bf45e392869a6ab1e0f7c46d9b3277f1517f3e7f090e7fdd8f58a360cb47f7|BattleDecision_Module.js:3243d61487fb2109ac3224ed1d880f74b82d9c542205c2391a855b6d1f8c43b8|BattleRuntime_Module.js:05ce43a2cd803d07363e45a5c833c1a358d1726b88d2f05bc05605555ce30b2d */
 ;
 /* source: MVU_Skill_Runtime.js */
 // 从 MVU.js 机械拆分：技能机制注册表、技能生成、COST、预算、技能编译、基础属性与派生结算。
@@ -118538,10 +118538,20 @@ function conditionSubject(condition = {}, actor = {}, target = {}, context = {})
         parentNodeId: parentActionEvent.chainNodeId || '', reactionNodeId: parentActionEvent.chainNodeId || '' });
       joinContext.actionEvent.meta.engagementMode = 'JOINT_CLASH';
       joinContext.actionEvent.meta.jointWith = previewRuntime.unitId(reactor);
-      const joined = executeStructuredDeclaration({ combatData, declaration: entry.declaration, actionContext: joinContext,
+      let joined = null;
+      // 主将那一招付账时可能把队友的魂力一起抽走（消耗分摊），轮到他已经付不起：没能出手，不中断整场（同换血还手，12-31）。
+      try { joined = executeStructuredDeclaration({ combatData, declaration: entry.declaration, actionContext: joinContext,
         ...(clashResult === 'WIN' && row.landScale > 0 ? { reactionByTarget: { [sourceId]: { actionKind: 'CLASH', damageMultiplier: row.landScale, forceHit: true } } }
           : clashResult === 'EVEN' && row.outScale > 0 ? { reactionByTarget: { [sourceId]: { actionKind: 'CLASH', damageMultiplier: row.outScale, forceHit: true, shockOnly: true } }, shockOnlyTargetId: sourceId }
             : { voidEffects: true }) });
+      } catch (error) {
+        if (!/^battle_(?:structured_(?:resource_insufficient|item_unavailable)|mechanism_grant_state_unavailable):/.test(String(error?.message || ''))) throw error;
+        writeLedgerEvent(combatData, { eventKind: 'blocked_action', round: Number(combatData?.回合 || 0), actorId: previewRuntime.unitId(entry.unit), actorName: previewRuntime.unitName(entry.unit),
+          targetId: sourceId, targetName: previewRuntime.unitName(sourceActor), actionName: '合力对轰', actionType: 'joint_clash_join', actorControl: 'SYSTEM', actionRole: 'REACTION',
+          sourceActionId: parentActionEvent.actionId, result: 'resource_insufficient', resultState: 'ABORTED', ruleCode: 'RESOURCE_INSUFFICIENT_AT_SETTLEMENT',
+          meta: { source: 'structured_runtime', reasonCode: 'RESOURCE_INSUFFICIENT_AT_SETTLEMENT', reasonText: '轮到他时资源已不足，没能一起出手', detail: String(error.message).slice(0, 160) } });
+        continue;
+      }
       jointFacts.push(...(Array.isArray(joined?.facts) ? joined.facts : []));
       previewRuntime.setAttackOpening(entry.unit, previewRuntime.attackOpeningStrength(combatData, entry.unit, entry.declaration), String(joinContext.actionEvent?.actionId || ''));
       if (row.shockIn > 0) jointFacts.push(...applyJointClashShock({ combatData, joiner: entry.unit, attacker: sourceActor, incomingDeclaration, factor: row.shockIn, parentActionEvent }));
