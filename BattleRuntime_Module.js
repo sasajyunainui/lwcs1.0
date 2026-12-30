@@ -16706,10 +16706,20 @@
         parentNodeId: parentActionEvent.chainNodeId || '', reactionNodeId: parentActionEvent.chainNodeId || '' });
       joinContext.actionEvent.meta.engagementMode = 'JOINT_CLASH';
       joinContext.actionEvent.meta.jointWith = previewRuntime.unitId(reactor);
-      const joined = executeStructuredDeclaration({ combatData, declaration: entry.declaration, actionContext: joinContext,
+      let joined = null;
+      // 主将那一招付账时可能把队友的魂力一起抽走（消耗分摊），轮到他已经付不起：没能出手，不中断整场（同换血还手，12-31）。
+      try { joined = executeStructuredDeclaration({ combatData, declaration: entry.declaration, actionContext: joinContext,
         ...(clashResult === 'WIN' && row.landScale > 0 ? { reactionByTarget: { [sourceId]: { actionKind: 'CLASH', damageMultiplier: row.landScale, forceHit: true } } }
           : clashResult === 'EVEN' && row.outScale > 0 ? { reactionByTarget: { [sourceId]: { actionKind: 'CLASH', damageMultiplier: row.outScale, forceHit: true, shockOnly: true } }, shockOnlyTargetId: sourceId }
             : { voidEffects: true }) });
+      } catch (error) {
+        if (!/^battle_(?:structured_(?:resource_insufficient|item_unavailable)|mechanism_grant_state_unavailable):/.test(String(error?.message || ''))) throw error;
+        writeLedgerEvent(combatData, { eventKind: 'blocked_action', round: Number(combatData?.回合 || 0), actorId: previewRuntime.unitId(entry.unit), actorName: previewRuntime.unitName(entry.unit),
+          targetId: sourceId, targetName: previewRuntime.unitName(sourceActor), actionName: '合力对轰', actionType: 'joint_clash_join', actorControl: 'SYSTEM', actionRole: 'REACTION',
+          sourceActionId: parentActionEvent.actionId, result: 'resource_insufficient', resultState: 'ABORTED', ruleCode: 'RESOURCE_INSUFFICIENT_AT_SETTLEMENT',
+          meta: { source: 'structured_runtime', reasonCode: 'RESOURCE_INSUFFICIENT_AT_SETTLEMENT', reasonText: '轮到他时资源已不足，没能一起出手', detail: String(error.message).slice(0, 160) } });
+        continue;
+      }
       jointFacts.push(...(Array.isArray(joined?.facts) ? joined.facts : []));
       previewRuntime.setAttackOpening(entry.unit, previewRuntime.attackOpeningStrength(combatData, entry.unit, entry.declaration), String(joinContext.actionEvent?.actionId || ''));
       if (row.shockIn > 0) jointFacts.push(...applyJointClashShock({ combatData, joiner: entry.unit, attacker: sourceActor, incomingDeclaration, factor: row.shockIn, parentActionEvent }));
