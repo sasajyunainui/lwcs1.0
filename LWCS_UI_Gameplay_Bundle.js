@@ -1,6 +1,6 @@
 /* 此文件由 Build_Runtime_Bundles.cjs 生成，禁止直接编辑。 */
 ;
-/* sources-sha256: LWCS_Location_Path.js:d483d4dfbbe0ae338fc379acba9fb7b6a2cdeedb16573650dd58930ab08dd205|TradeUI_Module.js:c0421946e544aa53bc6035e4787ae28e391fa0281d47dd971eb0fb8a879ede74|ProfessionUI_Module.js:ba25aa1b65bb9da7020e3730ee57b7ecb92d06cdad338293cb5cb43ccb541afa|CompetitionPrivilegeUI_Module.js:8f21922d81f3b5b5de09a7e109ed8ad2978495b3910d5a2fb57274736174eca2|BattlePreview_Module.js:be0958aa16afbaf3132f39e5d47e33f017799564dd9ceb92111e2ec8408f816e|BehaviorDecisionPipeline_Module.js:c5bf45e392869a6ab1e0f7c46d9b3277f1517f3e7f090e7fdd8f58a360cb47f7|BattleDecision_Module.js:a02747e51a0b61c7d9b536582745291322be8652b527407912709cea712bd60f|BattleRuntime_Module.js:36b0d4dcb5085682c8aa7eaefa850bda525f96387e55a03c72e08c12713f1003|BattleReport_Module.js:07b6f8676ea94dc43fe77358f338e9f58c629c68208324cc20f56ebfaa0abc08|BattleUI_Module.js:6d0cf767e14cc08a9177510eeee186fb053a7655fff5d06eaac145b736e5b889 */
+/* sources-sha256: LWCS_Location_Path.js:d483d4dfbbe0ae338fc379acba9fb7b6a2cdeedb16573650dd58930ab08dd205|TradeUI_Module.js:c0421946e544aa53bc6035e4787ae28e391fa0281d47dd971eb0fb8a879ede74|ProfessionUI_Module.js:ba25aa1b65bb9da7020e3730ee57b7ecb92d06cdad338293cb5cb43ccb541afa|CompetitionPrivilegeUI_Module.js:8f21922d81f3b5b5de09a7e109ed8ad2978495b3910d5a2fb57274736174eca2|BattlePreview_Module.js:837bffd753c15936f05beff6534a8c83dce390805e322918f1848b8d01c23157|BehaviorDecisionPipeline_Module.js:c5bf45e392869a6ab1e0f7c46d9b3277f1517f3e7f090e7fdd8f58a360cb47f7|BattleDecision_Module.js:3243d61487fb2109ac3224ed1d880f74b82d9c542205c2391a855b6d1f8c43b8|BattleRuntime_Module.js:9e0b2390fa184158b95f3e040da88416f1d10edccdfe152df7e18ee659c15980|BattleReport_Module.js:32d4e8bf977623428cd95e4a6a09833a1903516525bfe91cea1f8a55b4f45049|BattleUI_Module.js:6d0cf767e14cc08a9177510eeee186fb053a7655fff5d06eaac145b736e5b889 */
 ;
 /* source: LWCS_Location_Path.js */
 /* LWCS 地点路径：存档地点树的共用解析（交易模块、桥接、座舱共用） */
@@ -9219,7 +9219,8 @@ window.mountProfessionUI = function(containerElement, snapshot, options = {}) {
     const next = position === POSITION_BACK ? POSITION_BACK : POSITION_FRONT;
     // 出界判负：被打飞退到后排的记 pushedBack，回到前排就清掉。
     if (next === POSITION_FRONT && unit.__battleRuntime?.pushedBack !== undefined) { const { pushedBack, ...rest } = unit.__battleRuntime; unit.__battleRuntime = rest; }
-    if (unitPosition(unit) === next && unit.__battleRuntime?.position) return false;
+    const closed = dropOpenLine(unit);
+    if (unitPosition(unit) === next && unit.__battleRuntime?.position) return closed;
     unit.__battleRuntime = { ...(unit.__battleRuntime || {}), position: next };
     return true;
   }
@@ -9245,8 +9246,19 @@ window.mountProfessionUI = function(containerElement, snapshot, options = {}) {
     const id = String(unitId(leaver));
     return lockedOpponentsOf(world, pursuer).some(other => String(unitId(other)) !== id && !disengageIsSafe(world, pursuer, other));
   }
+  // 开场先站好（12-31；推演里四场都是照面先站好）：开场站在前排、第 1 回合里还没动过的记 openLine；两个这样的人之间还隔着一段，照样要冲。
+  // 谁冲出去了、前压了，他就算接上了；过了第 1 回合一律算接上（BattleRuntime syncBattlePositions 清掉）。
+  function dropOpenLine(unit = {}) {
+    if (unit?.__battleRuntime?.openLine === undefined || Object.isFrozen(unit)) return false;
+    const { openLine, ...rest } = unit.__battleRuntime; unit.__battleRuntime = rest;
+    return true;
+  }
+  function takeOpenLine(unit = {}) {
+    if (!unit || Object.isFrozen(unit)) return;
+    unit.__battleRuntime = { ...(unit.__battleRuntime || {}), position: POSITION_FRONT, openLine: true };
+  }
   function unitsEngaged(left = {}, right = {}) {
-    return unitPosition(left) === POSITION_FRONT && unitPosition(right) === POSITION_FRONT || pairHeld(left, right);
+    return unitPosition(left) === POSITION_FRONT && unitPosition(right) === POSITION_FRONT && !(left?.__battleRuntime?.openLine === true && right?.__battleRuntime?.openLine === true) || pairHeld(left, right);
   }
   // 近身攻击打 target 要多走的赶路时间；贴身、非近身、没有目标为 0。
   function advanceWindupFor(actor = {}, target = null, declaration = {}) {
@@ -35113,15 +35125,17 @@ function conditionSubject(condition = {}, actor = {}, target = {}, context = {})
 
   // 从站在前排的 interceptor 身边擦过去的几率：脱身判定那条曲线，拦的人占着路，和应对来招一样宽 REACTION_DEFENDER_MARGIN；
   // 一样快的约两成擦得过去，快五成的多半过得去。拦的人动不了（被控住）他必过。
-  function frontPassOdds(attacker = {}, interceptor = {}) {
+  // flank：绕侧面过去（用户 2026-12-30「也可以绕过前排偷后排，只是可能被提前挡下」），前排的人占不着路，宽的那一份反过来算给绕的人。
+  const FLANK_PASS = true;
+  function frontPassOdds(attacker = {}, interceptor = {}, flank = false) {
     const estimate = estimateWithdrawal(attacker, interceptor);
     if (!(estimate.ratio > 0)) return 0;
     if (!(estimate.pursuitScore > 0)) return 1;
-    return Math.max(WITHDRAWAL_MIN_SUCCESS, 1 / (1 + Math.pow(WITHDRAWAL_PARITY_RATIO * (1 + REACTION_DEFENDER_MARGIN) / estimate.ratio, WITHDRAWAL_ODDS_STEEPNESS)));
+    return Math.max(WITHDRAWAL_MIN_SUCCESS, 1 / (1 + Math.pow(WITHDRAWAL_PARITY_RATIO * (flank ? 1 / (1 + REACTION_DEFENDER_MARGIN) : 1 + REACTION_DEFENDER_MARGIN) / estimate.ratio, WITHDRAWAL_ODDS_STEEPNESS)));
   }
   // interceptor 去替 target 挡这一下，拦得住的几率：站前排拦冲后排的要比快慢；站在后排的人身边挡、打前排的，照旧只看赶不赶得上（1）。
   function frontHoldOdds(attacker = {}, declaration = {}, interceptor = {}, target = null) {
-    return interceptor && unitPosition(interceptor) === POSITION_FRONT && crossesFront(attacker, declaration, target) ? 1 - frontPassOdds(attacker, interceptor) : 1;
+    return interceptor && unitPosition(interceptor) === POSITION_FRONT && crossesFront(attacker, declaration, target) ? 1 - frontPassOdds(attacker, interceptor, declaration?.flank === true) : 1;
   }
   // 能拿来隔空拦的一招：放魂技、不用近身，带着对轰或抢先的打法；不是就返回空串。
   function rushStopMode(declaration = {}) {
@@ -36674,7 +36688,7 @@ function conditionSubject(condition = {}, actor = {}, target = {}, context = {})
     suppressionBlocksSkill,
     meditationOptions, meditationSafe, MEDITATION_KEY, guardHoldFor,
     // 两档距离（T25）
-    FRONT_LINE, crossesFront, frontPassOdds, frontHoldOdds, rushStopMode, ROW_PAIR, pursuitTied, unitsEngaged, POSITION_FRONT, POSITION_BACK, ADVANCE_WINDUP_BASE, bodyCondensation, elementDamageProfile, attackElementsOf, bodyElementOf, elementPair, humanShieldOptions, BAIT_OPENING, BAIT_COUNTER_BONUS, FEINT_STRIKE_STAMINA, FEINT_STRIKE_WINDOW, feintStrikeFooled, answerWindup, canFeintStrike, canDeflect, deflectForce, deflectOutcome, deflectedShare, applyDeflectUnbalance, DEFLECT_UNBALANCE, DEFLECT_CATCH_BONUS, isEntityControl, entityControls, controlDurability, controlHpLeft, controlStrikeDamage, controlStrikeOptions, controlStrikeOf, applyControlStrike, CONTROL_STRIKE_STATE, advanceStaminaCost, advanceStaminaShares, chaseStaminaCost, retreatShares, declarationDisengages, classifyDamageType, canFlank, flankDetourFor, pincerCut, besiegeFactor, pressTime, pressThreat, basicAttackEffect, PRESS_THREAT_BASE, PRESS_TAKE_SHARE, HIT_RUN_WINDUP, HIT_RUN_COUNTER_MULT, PRESS_SPEED_MIN, PRESS_SPEED_MAX, pressedBudget, isPressedOut, pressedOpportunityOutcome, BESIEGE_KEEP, PRESS_SHARE, FLANK_SURPRISE, unitPosition, setUnitPosition, unitsEngaged, unitsLocked, lockedOpponentsOf, disengageIsSafe, disengageCost, advanceWindupFor, withAdvanceWindup, positionOptions,
+    OPEN_LINE: true, takeOpenLine, dropOpenLine, FRONT_LINE, FLANK_PASS, crossesFront, frontPassOdds, frontHoldOdds, rushStopMode, ROW_PAIR, pursuitTied, unitsEngaged, POSITION_FRONT, POSITION_BACK, ADVANCE_WINDUP_BASE, bodyCondensation, elementDamageProfile, attackElementsOf, bodyElementOf, elementPair, humanShieldOptions, BAIT_OPENING, BAIT_COUNTER_BONUS, FEINT_STRIKE_STAMINA, FEINT_STRIKE_WINDOW, feintStrikeFooled, answerWindup, canFeintStrike, canDeflect, deflectForce, deflectOutcome, deflectedShare, applyDeflectUnbalance, DEFLECT_UNBALANCE, DEFLECT_CATCH_BONUS, isEntityControl, entityControls, controlDurability, controlHpLeft, controlStrikeDamage, controlStrikeOptions, controlStrikeOf, applyControlStrike, CONTROL_STRIKE_STATE, advanceStaminaCost, advanceStaminaShares, chaseStaminaCost, retreatShares, declarationDisengages, classifyDamageType, canFlank, flankDetourFor, pincerCut, besiegeFactor, pressTime, pressThreat, basicAttackEffect, PRESS_THREAT_BASE, PRESS_TAKE_SHARE, HIT_RUN_WINDUP, HIT_RUN_COUNTER_MULT, PRESS_SPEED_MIN, PRESS_SPEED_MAX, pressedBudget, isPressedOut, pressedOpportunityOutcome, BESIEGE_KEEP, PRESS_SHARE, FLANK_SURPRISE, unitPosition, setUnitPosition, unitsEngaged, unitsLocked, lockedOpponentsOf, disengageIsSafe, disengageCost, advanceWindupFor, withAdvanceWindup, positionOptions,
     positionMoveOf, positionShiftOf,
     isFeint,
     feintRecord,
@@ -46845,7 +46859,7 @@ function conditionSubject(condition = {}, actor = {}, target = {}, context = {})
       states: states.map(state => String(state?.状态 || state?.状态名称 || '').trim()).filter(Boolean).sort(),
       guards: states.map(state => String(state?.防御对象 || '').trim()).filter(Boolean).sort(),
       shield: states.some(state => Number(state?.shield_value) > 0),
-      position: preview.unitPosition(unit),
+      position: preview.unitPosition(unit), openLine: runtime.openLine === true,
       locked: preview.lockedOpponentsOf(world, unit).map(other => String(preview.unitId(other))).sort(),
       guardBroken: preview.guardBrokenOf(unit, round), blockOnly: runtime.blockOnly === true,
       stance: !!runtime.activeDefenseStance, opening: !!runtime.attackOpening,
@@ -46940,7 +46954,7 @@ function conditionSubject(condition = {}, actor = {}, target = {}, context = {})
       const source = sourceUnit?.__battleRuntime;
       if (!source || typeof source !== 'object') return {};
       const runtime = {
-        ...(source.position ? { position: source.position } : {}),
+        ...(source.position ? { position: source.position } : {}), ...(source.openLine === true ? { openLine: true } : {}),
         ...(source.pushedBack === true ? { pushedBack: true } : {}),
         ...(source.naturalOpportunity && typeof source.naturalOpportunity === 'object' ? { naturalOpportunity: { round: source.naturalOpportunity.round, status: source.naturalOpportunity.status } } : {}),
         ...(source.closeStruck ? { closeStruck: cloneValue(source.closeStruck) } : {}),
@@ -47150,7 +47164,7 @@ function conditionSubject(condition = {}, actor = {}, target = {}, context = {})
           sourceUnit?.__battleRuntime?.activeDefenseStance || sourceUnit?.__battleRuntime?.position || sourceUnit?.__battleRuntime?.closeStruck || sourceUnit?.__battleRuntime?.engaged ||
           sourceUnit?.__battleRuntime?.pressure || sourceUnit?.__battleRuntime?.pressedTurn || sourceUnit?.__battleRuntime?.attackLog || sourceUnit?.__battleRuntime?.turnLog || sourceUnit?.__battleRuntime?.intentLog || sourceUnit?.__battleRuntime?.supportLog || sourceUnit?.__battleRuntime?.moveLog || sourceUnit?.__battleRuntime?.dealtLog || sourceUnit?.__battleRuntime?.pressLog || sourceUnit?.__battleRuntime?.answerTimeLog || sourceUnit?.__battleRuntime?.lastTarget || sourceUnit?.__battleRuntime?.answerLog || sourceUnit?.__battleRuntime?.counterLog || sourceUnit?.__battleRuntime?.pushedBack || sourceUnit?.__battleRuntime?.turnLogRound !== undefined ||
           (sourceUnit?.__battleRuntime?.naturalOpportunity && typeof sourceUnit.__battleRuntime.naturalOpportunity === 'object') ? { __battleRuntime: {
-          ...(sourceUnit.__battleRuntime.position ? { position: sourceUnit.__battleRuntime.position } : {}),
+          ...(sourceUnit.__battleRuntime.position ? { position: sourceUnit.__battleRuntime.position } : {}), ...(sourceUnit.__battleRuntime.openLine === true ? { openLine: true } : {}),
           // 被敌人打飞退到后排（出界判负 BattlePreview ringOutShift 读）、出手记录记的是哪一回合（turnLog 配套）、本回合有没有用掉自然行动——都看得见（规则副本方案 1，12-05）。
           ...(sourceUnit.__battleRuntime.pushedBack === true ? { pushedBack: true } : {}),
           ...(sourceUnit.__battleRuntime.turnLogRound !== undefined ? { turnLogRound: sourceUnit.__battleRuntime.turnLogRound } : {}),
@@ -47369,6 +47383,7 @@ function conditionSubject(condition = {}, actor = {}, target = {}, context = {})
         stub.系别 = system;
         const runtime = {};
         if (source.position) runtime.position = source.position;
+        if (source.openLine === true) runtime.openLine = true;
         if (source.engaged) runtime.engaged = { ...source.engaged };
         if (source.naturalOpportunity && typeof source.naturalOpportunity === 'object') runtime.naturalOpportunity = { round: source.naturalOpportunity.round, status: source.naturalOpportunity.status };
         if (source.activeDefenseStance?.bait === true && !seenThroughBy(worldSnapshot, actorId, source.activeDefenseStance.seenBy, source.activeDefenseStance.seenRound)) {
@@ -50549,6 +50564,32 @@ function conditionSubject(condition = {}, actor = {}, target = {}, context = {})
     return best;
   }
   const INTERCEPT_RACE_MARGIN = 0.01;
+
+  // 开场怎么站（12-31）：近身手和远程手哪个重（打同一个对手，防不防都算在里面）。
+  function openingReach(unit, foe) {
+    let near = 0, far = 0;
+    const weigh = (declaration, skill) => {
+      const worth = Math.max(0, Number(preview.calculateBaseActionValue(unit, foe, { actionKind: declaration.actionKind, skill, worldSnapshot: null, targetIds: [preview.unitId(foe)] })) || 0);
+      if (preview.declarationDamageClass(declaration) === 'MELEE') near = Math.max(near, worth); else far = Math.max(far, worth);
+    };
+    weigh({ actionKind: 'BASIC_ATTACK', targetIds: [preview.unitId(foe)], skill: basicAttackSkill(unit) }, null);
+    for (const entry of affordablePreparedSkills(unit)) {
+      if (entry.fusionMetadata || !['HOSTILE_SINGLE', 'ANY_SINGLE', 'HOSTILE_GROUP'].includes(targetProfile(entry.skill)) || !directImmediateSkillEffects(entry.skill).some(effect => effect?.原型 === '伤害结算')) continue;
+      weigh({ actionKind: 'RELEASE_SKILL', targetIds: [preview.unitId(foe)], skill: entry.skill }, entry.skill);
+    }
+    return { near, far };
+  }
+  // 照面先站好：近身手更重、又不比队里平均脆的站前排，别的站后排；近身手更重的都偏脆时，让其中最扛打的那个站前排。只看招和面板，不看系别。
+  // 扛打 = 血和盾够挨对手几下普攻。返回站前排的编号。
+  function chooseOpeningRows(team = [], foe = null) {
+    if (!foe || !team.length) return [];
+    const world = { 参战者: {} };
+    const rows = team.map(unit => ({ id: preview.unitId(unit), ...openingReach(unit, foe),
+      tough: (Math.max(0, preview.readHp(unit)) + Math.max(0, preview.readShield(unit))) / Math.max(1, Number(preview.incomingMoveDamage(foe, { actionKind: 'BASIC_ATTACK', targetIds: [preview.unitId(unit)] }, unit, world)) || 0) }));
+    const mean = rows.reduce((sum, row) => sum + row.tough, 0) / rows.length, close = rows.filter(row => row.near > 0 && row.near >= row.far);
+    const front = close.filter(row => row.tough >= mean - 1e-9);
+    return (front.length ? front : close.sort((a, b) => b.tough - a.tough).slice(0, 1)).map(row => row.id);
+  }
 
   // 隔空拦（用户 2026-12-30「也可以用远程魂技拦」）：attacker 冲着 target 去的路上，ally 手里来得及、放得起、不用近身的招（控制照抢先，伤害照对轰）。
   function rushStopOptions(world, attacker, declaration, ally) {
@@ -69232,7 +69273,7 @@ function conditionSubject(condition = {}, actor = {}, target = {}, context = {})
     actionCompletesWithinBattleHorizon,
     chooseInterceptor,
     chooseClashJoiners,
-    chooseRushStop, rushStopOptions,
+    chooseRushStop, rushStopOptions, chooseOpeningRows, openingReach,
     collectPassiveSkills: unit => typeof preview.collectPassiveSkills === 'function' ? preview.collectPassiveSkills(unit) : Object.freeze([]),
     buildPassiveConsumerEvidence: (worldSnapshot, unit, options) =>
       typeof preview.buildPassiveConsumerEvidence === 'function'
@@ -70878,6 +70919,7 @@ function conditionSubject(condition = {}, actor = {}, target = {}, context = {})
     // 夹击的「这回合挨过谁的近身攻击」只管一回合（T30）；卖破绽换来的反击加成（T32 baitCounter）没用上也只管这一回合。
     listCombatUnits(combatData).forEach(unit => {
       if (unit?.__battleRuntime?.baitCounter) { const { baitCounter, ...rest } = unit.__battleRuntime; unit.__battleRuntime = rest; }
+      if (Number(combatData?.回合) !== 1) previewRuntime.dropOpenLine?.(unit); // 开场两边前排隔着的那一段只管第 1 回合
       if (unit?.__battleRuntime?.closeStruck && Number(unit.__battleRuntime.closeStruck.round) !== Number(combatData?.回合)) {
         const { closeStruck, ...rest } = unit.__battleRuntime; unit.__battleRuntime = rest;
       }
@@ -70895,6 +70937,15 @@ function conditionSubject(condition = {}, actor = {}, target = {}, context = {})
     units.forEach(unit => previewRuntime.setUnitPosition(unit,
       names.has(String(previewRuntime.unitName(unit) || '').trim()) || names.has(String(previewRuntime.unitId(unit) || '').trim())
         ? previewRuntime.POSITION_FRONT : previewRuntime.POSITION_BACK));
+    // 照面先站好（12-31，BattleDecision chooseOpeningRows）：每边自己站；先攻点名的已经贴上去了，不动。
+    if (typeof decisionRuntime?.chooseOpeningRows === 'function' && previewRuntime.takeOpenLine) {
+      const sides = new Map();
+      units.forEach(unit => { const side = inferUnitSide(combatData, unit); if (side) sides.set(side, [...(sides.get(side) || []), unit]); });
+      for (const [side, team] of sides) {
+        const foe = units.find(unit => inferUnitSide(combatData, unit) !== side), front = new Set(decisionRuntime.chooseOpeningRows(team, foe || null).map(String));
+        team.forEach(unit => { if (front.has(String(previewRuntime.unitId(unit))) && previewRuntime.unitPosition(unit) !== previewRuntime.POSITION_FRONT) previewRuntime.takeOpenLine(unit); });
+      }
+    }
     recordBattlePositions(combatData);
     // 战报事实（POSITION opening）：开场谁在前、谁在后。
     const named = position => units.filter(unit => previewRuntime.unitPosition(unit) === position).map(unit => previewRuntime.unitName(unit));
@@ -88441,7 +88492,7 @@ function conditionSubject(condition = {}, actor = {}, target = {}, context = {})
                   writeMechanicEvent(combatData, { eventKind: 'front_line', actionName: '拦路', actionRole: 'REACTION', actorControl: 'AI', actorId: blockerId, actorName: previewRuntime.unitName(interceptor),
                     targetId: previewRuntime.unitId(actor), targetName: previewRuntime.unitName(actor), targetIds: [previewRuntime.unitId(actor)], sourceActionId: actionContext.actionEvent.actionId,
                     parentNodeId: actionContext.actionEvent.chainNodeId || '', sourceNodeId: actionContext.actionEvent.chainNodeId || '', result: held ? 'held' : 'passed', ruleCode: held ? 'FRONT_LINE_HELD' : 'FRONT_LINE_PASSED',
-                    meta: { frontLine, protectedId: previewRuntime.unitId(target), protectedName: previewRuntime.unitName(target) } });
+                    meta: { frontLine, ...(resolvedDeclaration?.flank === true ? { flank: true } : {}), protectedId: previewRuntime.unitId(target), protectedName: previewRuntime.unitName(target) } });
                   if (held) break;
                   passed.add(blockerId); frontLine = null; interceptor = null;
                 }
@@ -98693,7 +98744,7 @@ function conditionSubject(condition = {}, actor = {}, target = {}, context = {})
     // 冲后排要过前排这一关（12-30）：伸手拦比快慢；隔空拦。几率不露（敌方隐藏面板）。
     if (kind === 'front_line') {
       return { kind: 'POSITION', phase: result === 'held' ? 'front_held' : 'front_passed', subjectIds: [actorId, targetId].filter(Boolean),
-        values: { blocker: publicEntityName(directory, actorId, event?.actorName), attacker: publicEntityName(directory, targetId, event?.targetName), protected: playerSafeText(text(meta?.protectedName), directory) },
+        values: { blocker: publicEntityName(directory, actorId, event?.actorName), attacker: publicEntityName(directory, targetId, event?.targetName), protected: playerSafeText(text(meta?.protectedName), directory), ...(meta?.flank === true ? { flank: true } : {}) },
         judgement: null, visibility: { player: 'FULL', ai: 'FULL' } };
     }
     if (kind === 'rush_stop') {
@@ -98832,6 +98883,8 @@ function conditionSubject(condition = {}, actor = {}, target = {}, context = {})
       }
       if (mechanic.phase === 'advance' && values.flank) return `这一击是${values.attacker || actor}绕到${values.target || target}侧后打的（${mechanic.judgement?.outcome || '绕后'}），打完两人缠在一起`;
       if (mechanic.phase === 'advance') return `这一击是${values.attacker || actor}突进到${values.target || target}身前打的（${mechanic.judgement?.outcome || '突进'}），打完两人缠在一起`;
+      if (mechanic.phase === 'front_held' && values.flank) return `${values.attacker || target}想从侧面绕过去打${values.protected || '后排'}，被${values.blocker || actor}看破，半路截下`;
+      if (mechanic.phase === 'front_passed' && values.flank) return `${values.attacker || target}从侧面绕过了${values.blocker || actor}，直扑${values.protected || '后排'}`;
       if (mechanic.phase === 'front_held') return `${values.blocker || actor}拦住去路，截下了冲向${values.protected || '后排'}的${values.attacker || target}`;
       if (mechanic.phase === 'front_passed') return `${values.blocker || actor}想拦，${values.attacker || target}太快，从他身边擦过去直扑${values.protected || '后排'}`;
       if (mechanic.phase === 'rush_stopped') return `${values.attacker || target}还没冲到${values.protected || '后排'}身前，就被${values.blocker || actor}隔着用${values.move ? `【${values.move}】` : '魂技'}拦了下来`;
