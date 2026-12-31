@@ -13612,7 +13612,7 @@
         if (/生命|HP/i.test(String(resource || ''))) {
           // 治疗反转 (BattlePreview healInversionEffect): a heal landing on a unit under it takes the HP instead, held at
           // the line an opponent's loss is held at.
-          const turned = preview.healInversionEffect(effect, recipient);
+          const turned = preview.healInversionEffect(effect, recipient) || preview.healToDamageEffect(effect, recipient);
           const amount = preview.parseSignedValue((turned || effect).数值, maximum);
           const request = amount >= 0 ? amount * preview.healingMultiplierForUnit(recipient, '生命') : 0;
           const lossFloor = turned ? Math.min(hp, preview.calculateNonlethalHpFloor(worldSnapshot, recipient, {})) : 0;

@@ -8326,7 +8326,7 @@
         const defenseWithout = Math.max(
           1,
           rawDefenseWithout -
-            Number(penetration?.flatPenetrationValue || 0) -
+            (rawDefense > 0 ? Number(penetration?.flatPenetrationValue || 0) / rawDefense * rawDefenseWithout : 0) -
             rawDefenseWithout * armorPenRatioWithout -
             rawDefenseWithout * defenseStripWithout,
         );
@@ -8473,7 +8473,7 @@
       rawDefense,
       projectionContext,
     );
-    const penetrationValue = rawOnly ? flatPenetrationOf(effect) + Math.max(0, Number(rawDefense || 0)) * armorPenRatioOf(actor, projectionContext) : penetration.penetrationValue;
+    const penetrationValue = rawOnly ? flatPenetrationOf(effect, rawDefense) + Math.max(0, Number(rawDefense || 0)) * armorPenRatioOf(actor, projectionContext) : penetration.penetrationValue;
     const defenseStripRatio = clamp(targetProfile
       ? Number(targetProfile[damageClass === 'MENTAL' ? 'incomingSpiritStripRatio' : 'incomingDefenseStripRatio'] || 0)
       : damageClass === 'MENTAL' ? taking.spiritStrip : taking.defenseStrip, 0, 1);
@@ -8850,7 +8850,8 @@
     );
   }
 
-  const flatPenetrationOf = effect => Math.max(0, Number(effect?.防穿 ?? effect?.穿透 ?? effect?.防御穿透 ?? 0));
+  // 招上写的防御穿透是百分数（收价 0～100、说明写「穿透比例」）：无视对方这么多成的防御（2026-12-31，原来当点数减，等于白写）。
+  const flatPenetrationOf = (effect, rawDefense) => Math.max(0, Number(rawDefense || 0)) * clamp((Number(effect?.防穿 ?? effect?.穿透 ?? effect?.防御穿透 ?? 0) || 0) / 100, 0, 1);
   function armorPenRatioOf(actor, projectionContext) {
     const actorProfile = mechanicalProjectionProfile(projectionContext, actor);
     return clamp(Number.isFinite(Number(actorProfile?.outgoingArmorPenRatio)) ? Number(actorProfile.outgoingArmorPenRatio) : unitOnce(actor, 'dealing', dealingOf).armorPen, 0, 1);
@@ -8861,7 +8862,7 @@
     rawDefense = 0,
     projectionContext = null,
   ) {
-    const flatPenetrationValue = flatPenetrationOf(effect);
+    const flatPenetrationValue = flatPenetrationOf(effect, rawDefense);
     const stateArmorPenRatio = armorPenRatioOf(actor, projectionContext);
     const stateArmorPenetrationValue =
       Math.max(0, Number(rawDefense || 0)) * stateArmorPenRatio;
@@ -29911,6 +29912,7 @@ function conditionSubject(condition = {}, actor = {}, target = {}, context = {})
     healingMultiplierForUnit,
     healInversionOf,
     healInversionEffect,
+    healToDamageEffect,
     healStrikeEffect,
     equipmentSealEffect,
     equipmentSealChance,

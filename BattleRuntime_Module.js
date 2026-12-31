@@ -14086,7 +14086,8 @@
           const resourceKeys = persistentResourceKeys(effect?.资源 || '魂力');
           // 治疗反转 (BattlePreview healInversionEffect): a heal of HP alone landing on a unit under it takes that HP
           // instead, held at the line an opponent's loss is held at, and the inverting unit is the one who took it.
-          const healTurned = typeof previewRuntime.healInversionEffect === 'function' ? previewRuntime.healInversionEffect(effect, target) : null;
+          // 治疗转伤害 (healToDamageEffect) is read here the way the preview reads it (2026-12-31: only the preview did).
+          const healTurned = typeof previewRuntime.healInversionEffect === 'function' ? previewRuntime.healInversionEffect(effect, target) || previewRuntime.healToDamageEffect?.(effect, target) || null : null;
           const healTurnedBy = healTurned ? listCombatUnits(combatData).find(unit => isUnitIdentityMatch(unit, healTurned.__healInversionSourceId)) || null : null;
           let primaryResolved = false, restoreLanded = false;
           resourceKeys.forEach(key => {
