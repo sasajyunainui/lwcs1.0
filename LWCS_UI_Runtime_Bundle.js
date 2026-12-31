@@ -1,6 +1,6 @@
 /* 此文件由 Build_Runtime_Bundles.cjs 生成，禁止直接编辑。 */
 ;
-/* sources-sha256: LWCS_Location_Path.js:d483d4dfbbe0ae338fc379acba9fb7b6a2cdeedb16573650dd58930ab08dd205|LWCS_Message_Semantics.js:e5f1994102ba6f4952bcb26b7738625c71017973f2394702fc741fcb512c074a|LWCS_Host_Compatibility.js:79f8a996a913b1ebd6f50fdbd3e11653e67142c69ddfda4e46f8ac55b7e8a608|LWCS_TT_AutoUpdate_Debug.js:eac053d8254946452ab7dd84782ebd3ef6051da9fdd2cbcff5318e5d22f8847e|LWCS_Database_Adapter.js:bd356163d184e6a6190653498cdc4e7f869cc218300cda0b611dfd26ec3c572a|mvu_logic_bridge.js:c1da7790f045d52aefffe9edf17cd7db322bcbd3bc85ac9784a48eec6279c44a|cockpit/designer-model.js:09c05123dece0cb7693eb567a26e8f0355e684bee918995e2fc989c78e80f112|cockpit/locations.js:643eb8e5b8825c411b5467585e53e126be2f27cd4bf7ce247fe292a085a1ccf7|cockpit/cockpit.js:3918de44bc55238469a281fd0110d658159a97e0dc087f0e5f13c614b414d141|cockpit/pages-role.js:27bf5ed939a8ef0de80a10bb5a6c2114c41cd6f6ce0d8344d37fbfec3b95a0eb|cockpit/designer-sim.js:17f7d4c4048c846074f0ef7c06050b2addd43616466175bd38c370bc00c8dde4|cockpit/designer-ui.js:3186f2fe7ee869fba3ae8c23982d2557a0128152974a1f2763b82690b6be954b|cockpit/pages-ability.js:0e2f7742875eccd30fc2e63ced7c66c61a7efc26947ab7fbcb8f5c5cb2f67630|cockpit/pages-supplies.js:4a0c021d1c0b4e4038dafb49ce66259c6d7230e0ba28cadbb23f833d01b7dfd5|cockpit/pages-map.js:af5f7b677e110ae261456d28dada635e23967a18104ea09ee189bc2961ba44d0|cockpit/pages-world.js:14f0089a4d639c1aa625e70295bd5fba84299910f5f7cfe26747547d47adac82|cockpit/pages-terminal.js:8aabecf5ea039b0619e36c13bbb6f2b7b2053e8d730c69cf90b8ff1f6adb6af1|TradeUI_Module.js:c0421946e544aa53bc6035e4787ae28e391fa0281d47dd971eb0fb8a879ede74|ProfessionUI_Module.js:ba25aa1b65bb9da7020e3730ee57b7ecb92d06cdad338293cb5cb43ccb541afa|CompetitionPrivilegeUI_Module.js:8f21922d81f3b5b5de09a7e109ed8ad2978495b3910d5a2fb57274736174eca2|BattlePreview_Module.js:837bffd753c15936f05beff6534a8c83dce390805e322918f1848b8d01c23157|BehaviorDecisionPipeline_Module.js:c5bf45e392869a6ab1e0f7c46d9b3277f1517f3e7f090e7fdd8f58a360cb47f7|BattleDecision_Module.js:3243d61487fb2109ac3224ed1d880f74b82d9c542205c2391a855b6d1f8c43b8|BattleRuntime_Module.js:05ce43a2cd803d07363e45a5c833c1a358d1726b88d2f05bc05605555ce30b2d|BattleReport_Module.js:32d4e8bf977623428cd95e4a6a09833a1903516525bfe91cea1f8a55b4f45049|BattleUI_Module.js:6d0cf767e14cc08a9177510eeee186fb053a7655fff5d06eaac145b736e5b889|Database_Module.js:8d26f2b0aa9d71f29415d5e2b75dce414eeadb9918d10e36db49d54d6829f60f */
+/* sources-sha256: LWCS_Location_Path.js:d483d4dfbbe0ae338fc379acba9fb7b6a2cdeedb16573650dd58930ab08dd205|LWCS_Message_Semantics.js:e5f1994102ba6f4952bcb26b7738625c71017973f2394702fc741fcb512c074a|LWCS_Host_Compatibility.js:79f8a996a913b1ebd6f50fdbd3e11653e67142c69ddfda4e46f8ac55b7e8a608|LWCS_TT_AutoUpdate_Debug.js:eac053d8254946452ab7dd84782ebd3ef6051da9fdd2cbcff5318e5d22f8847e|LWCS_Database_Adapter.js:bd356163d184e6a6190653498cdc4e7f869cc218300cda0b611dfd26ec3c572a|mvu_logic_bridge.js:c1da7790f045d52aefffe9edf17cd7db322bcbd3bc85ac9784a48eec6279c44a|cockpit/designer-model.js:09c05123dece0cb7693eb567a26e8f0355e684bee918995e2fc989c78e80f112|cockpit/locations.js:643eb8e5b8825c411b5467585e53e126be2f27cd4bf7ce247fe292a085a1ccf7|cockpit/cockpit.js:3918de44bc55238469a281fd0110d658159a97e0dc087f0e5f13c614b414d141|cockpit/pages-role.js:27bf5ed939a8ef0de80a10bb5a6c2114c41cd6f6ce0d8344d37fbfec3b95a0eb|cockpit/designer-sim.js:17f7d4c4048c846074f0ef7c06050b2addd43616466175bd38c370bc00c8dde4|cockpit/designer-ui.js:3186f2fe7ee869fba3ae8c23982d2557a0128152974a1f2763b82690b6be954b|cockpit/pages-ability.js:0e2f7742875eccd30fc2e63ced7c66c61a7efc26947ab7fbcb8f5c5cb2f67630|cockpit/pages-supplies.js:4a0c021d1c0b4e4038dafb49ce66259c6d7230e0ba28cadbb23f833d01b7dfd5|cockpit/pages-map.js:af5f7b677e110ae261456d28dada635e23967a18104ea09ee189bc2961ba44d0|cockpit/pages-world.js:14f0089a4d639c1aa625e70295bd5fba84299910f5f7cfe26747547d47adac82|cockpit/pages-terminal.js:8aabecf5ea039b0619e36c13bbb6f2b7b2053e8d730c69cf90b8ff1f6adb6af1|TradeUI_Module.js:c0421946e544aa53bc6035e4787ae28e391fa0281d47dd971eb0fb8a879ede74|ProfessionUI_Module.js:ba25aa1b65bb9da7020e3730ee57b7ecb92d06cdad338293cb5cb43ccb541afa|CompetitionPrivilegeUI_Module.js:8f21922d81f3b5b5de09a7e109ed8ad2978495b3910d5a2fb57274736174eca2|BattlePreview_Module.js:b038b6e8427762df9aca6fd3538ef0c20f831859aba34cb038b3d11a9867bc13|BehaviorDecisionPipeline_Module.js:c5bf45e392869a6ab1e0f7c46d9b3277f1517f3e7f090e7fdd8f58a360cb47f7|BattleDecision_Module.js:fa908dd9e315b1ab4deb3d5096868550203c34b448c965a29131c3542fbac33c|BattleRuntime_Module.js:81ba74f4cf137231c7cdfa7d9adde38446d9b51464ae4b0fe555a82935afc474|BattleReport_Module.js:3936ba14ea6e3df23d20cc3f4be4953af795443e84a2476db632c83173d2394f|BattleUI_Module.js:6d0cf767e14cc08a9177510eeee186fb053a7655fff5d06eaac145b736e5b889|Database_Module.js:8d26f2b0aa9d71f29415d5e2b75dce414eeadb9918d10e36db49d54d6829f60f */
 ;
 /* source: LWCS_Location_Path.js */
 /* LWCS 地点路径：存档地点树的共用解析（交易模块、桥接、座舱共用） */
@@ -64171,6 +64171,12 @@ window.mountProfessionUI = function(containerElement, snapshot, options = {}) {
     const id = String(unitId(leaver));
     return lockedOpponentsOf(world, pursuer).some(other => String(unitId(other)) !== id && !disengageIsSafe(world, pursuer, other));
   }
+  // 守着谁就站到谁身边（用户 2026-12-31「可以这样改」；改 11-22～11-23 定的持续守护）：和被守的人站同一排、手上没被来犯者以外还能动手的敌人缠着，
+  // 才替他接得下单体招；手上空着就跟着他走（BattleRuntime followWards）。只管守护这个动作，技能挂的护卫、召唤物挡刀照旧。
+  const GUARD_BESIDE = true;
+  function guardBeside(world = {}, guard = {}, ward = {}, attacker = {}) {
+    return unitPosition(guard) === unitPosition(ward) && !pursuitTied(world, attacker, guard);
+  }
   // 开场先站好（12-31；推演里四场都是照面先站好）：开场站在前排、第 1 回合里还没动过的记 openLine；两个这样的人之间还隔着一段，照样要冲。
   // 谁冲出去了、前压了，他就算接上了；过了第 1 回合一律算接上（BattleRuntime syncBattlePositions 清掉）。
   function dropOpenLine(unit = {}) {
@@ -73122,7 +73128,8 @@ function conditionSubject(condition = {}, actor = {}, target = {}, context = {})
     if (!worldSnapshot) return true;
     const own = sideOf(worldSnapshot, unit), id = String(unitId(unit));
     const guarded = Object.values(unit?.状态效果 || {}).some(state => state?.__守护 && Number(state.duration ?? state.持续回合 ?? 1) > 0 &&
-      listUnits(worldSnapshot).some(entry => String(unitId(entry.unit)) === String(state.来源ID || '') && isBattleCapable(entry.unit)));
+      listUnits(worldSnapshot).some(entry => String(unitId(entry.unit)) === String(state.来源ID || '') && isBattleCapable(entry.unit) &&
+        guardBeside(worldSnapshot, entry.unit, unit, {}))); // 守的人在身边、手上空着才算（12-31）
     if (guarded) return true;
     for (const { unit: other } of listUnits(worldSnapshot)) {
       if (!other || other === unit || !isBattleCapable(other) || sideOf(worldSnapshot, other) === own) continue;
@@ -74119,6 +74126,7 @@ function conditionSubject(condition = {}, actor = {}, target = {}, context = {})
       const guardName = String(state?.来源角色 || '').trim();
       const guard = guardName && guardUnitOf(worldSnapshot, state, target);
       if (!guard || sideOf(worldSnapshot, guard) !== side || !isBattleCapable(guard) || unitId(guard) === unitId(actor)) continue;
+      if (state?.__守护 === true && !guardBeside(worldSnapshot, guard, target, actor)) continue; // 站不在一起、或手上缠着别人：顾不上
       const free = 1 - unitControlChance(stateEntries(guard).map(([, entry]) => entry), CONTROL_ACT);
       if (!(free > 0)) continue;
       const hold = (Number.isFinite(Number(state?.__守护挡下)) ? clamp(Number(state.__守护挡下), 0, 1) : 1) * free;
@@ -74137,6 +74145,7 @@ function conditionSubject(condition = {}, actor = {}, target = {}, context = {})
     const guard = guardUnitOf(worldSnapshot, state, target);
     if (!guard || sideOf(worldSnapshot, guard) !== side || !isBattleCapable(guard)) return { kind: 'guardDown', hold: 0 };
     if (unitId(guard) === unitId(actor)) return { kind: 'guardIsActor', hold: 0 };
+    if (state?.__守护 === true && !guardBeside(worldSnapshot, guard, target, actor)) return { kind: 'guardAway', hold: 0 };
     const free = 1 - unitControlChance(stateEntries(guard).map(([, entry]) => entry), CONTROL_ACT);
     if (!(free > 0)) return { kind: 'guardControlled', hold: 0 };
     const hold = (Number.isFinite(Number(state?.__守护挡下)) ? clamp(Number(state.__守护挡下), 0, 1) : 1) * free;
@@ -91613,7 +91622,7 @@ function conditionSubject(condition = {}, actor = {}, target = {}, context = {})
     suppressionBlocksSkill,
     meditationOptions, meditationSafe, MEDITATION_KEY, guardHoldFor,
     // 两档距离（T25）
-    OPEN_LINE: true, takeOpenLine, dropOpenLine, FRONT_LINE, FLANK_PASS, crossesFront, frontPassOdds, frontHoldOdds, rushStopMode, ROW_PAIR, pursuitTied, unitsEngaged, POSITION_FRONT, POSITION_BACK, ADVANCE_WINDUP_BASE, bodyCondensation, elementDamageProfile, attackElementsOf, bodyElementOf, elementPair, humanShieldOptions, BAIT_OPENING, BAIT_COUNTER_BONUS, FEINT_STRIKE_STAMINA, FEINT_STRIKE_WINDOW, feintStrikeFooled, answerWindup, canFeintStrike, canDeflect, deflectForce, deflectOutcome, deflectedShare, applyDeflectUnbalance, DEFLECT_UNBALANCE, DEFLECT_CATCH_BONUS, isEntityControl, entityControls, controlDurability, controlHpLeft, controlStrikeDamage, controlStrikeOptions, controlStrikeOf, applyControlStrike, CONTROL_STRIKE_STATE, advanceStaminaCost, advanceStaminaShares, chaseStaminaCost, retreatShares, declarationDisengages, classifyDamageType, canFlank, flankDetourFor, pincerCut, besiegeFactor, pressTime, pressThreat, basicAttackEffect, PRESS_THREAT_BASE, PRESS_TAKE_SHARE, HIT_RUN_WINDUP, HIT_RUN_COUNTER_MULT, PRESS_SPEED_MIN, PRESS_SPEED_MAX, pressedBudget, isPressedOut, pressedOpportunityOutcome, BESIEGE_KEEP, PRESS_SHARE, FLANK_SURPRISE, unitPosition, setUnitPosition, unitsEngaged, unitsLocked, lockedOpponentsOf, disengageIsSafe, disengageCost, advanceWindupFor, withAdvanceWindup, positionOptions,
+    OPEN_LINE: true, takeOpenLine, dropOpenLine, FRONT_LINE, FLANK_PASS, crossesFront, frontPassOdds, frontHoldOdds, rushStopMode, ROW_PAIR, pursuitTied, GUARD_BESIDE, guardBeside, unitsEngaged, POSITION_FRONT, POSITION_BACK, ADVANCE_WINDUP_BASE, bodyCondensation, elementDamageProfile, attackElementsOf, bodyElementOf, elementPair, humanShieldOptions, BAIT_OPENING, BAIT_COUNTER_BONUS, FEINT_STRIKE_STAMINA, FEINT_STRIKE_WINDOW, feintStrikeFooled, answerWindup, canFeintStrike, canDeflect, deflectForce, deflectOutcome, deflectedShare, applyDeflectUnbalance, DEFLECT_UNBALANCE, DEFLECT_CATCH_BONUS, isEntityControl, entityControls, controlDurability, controlHpLeft, controlStrikeDamage, controlStrikeOptions, controlStrikeOf, applyControlStrike, CONTROL_STRIKE_STATE, advanceStaminaCost, advanceStaminaShares, chaseStaminaCost, retreatShares, declarationDisengages, classifyDamageType, canFlank, flankDetourFor, pincerCut, besiegeFactor, pressTime, pressThreat, basicAttackEffect, PRESS_THREAT_BASE, PRESS_TAKE_SHARE, HIT_RUN_WINDUP, HIT_RUN_COUNTER_MULT, PRESS_SPEED_MIN, PRESS_SPEED_MAX, pressedBudget, isPressedOut, pressedOpportunityOutcome, BESIEGE_KEEP, PRESS_SHARE, FLANK_SURPRISE, unitPosition, setUnitPosition, unitsEngaged, unitsLocked, lockedOpponentsOf, disengageIsSafe, disengageCost, advanceWindupFor, withAdvanceWindup, positionOptions,
     positionMoveOf, positionShiftOf,
     isFeint,
     feintRecord,
@@ -116127,6 +116136,13 @@ function conditionSubject(condition = {}, actor = {}, target = {}, context = {})
   // 「保护关系被打破」：推演原先不知道护卫，只有候选那一下转给护卫者，此后照打被护者).
   const r20SummonOrders = (units, ids) => { const out = {}; units.forEach((unit, row) => { const target = String(unit?.__集火目标 || ''), at = target ? ids.indexOf(target) : -1; if (at >= 0) out[row] = at; }); return Object.keys(out).length ? out : null; };
   const r20GuardOnly = unit => preview.isSummonUnit(unit) && String(unit?.行动模式 || '').trim() === '护卫';
+  // 守着谁就站到谁身边（12-31，BattlePreview guardBeside）：守的人护得到几成——手上空着全护得到；只缠着一个敌人，同排时只拦得住那一个；缠着两个以上谁也顾不上。
+  const r20GuardNear = (units, sides, guard, ward) => {
+    if (!preview.GUARD_BESIDE) return 1;
+    const foes = units.filter((other, index) => sides[index] !== sides[guard] && preview.isBattleCapable(other)), world = { 回合: r20Round };
+    const tied = foes.filter(other => preview.unitsLocked(world, units[guard], other) && !preview.disengageIsSafe(world, units[guard], other)).length;
+    return !tied ? 1 : tied === 1 && preview.unitPosition(units[guard]) === preview.unitPosition(units[ward]) ? 1 / Math.max(1, foes.length) : 0;
+  };
   const r20Cover = (unit, units, sides, row) => {
     for (const state of Object.values(unit?.状态效果 || {})) {
       if (String(state?.状态 || state?.状态名称 || '').trim() !== '护卫') continue;
@@ -116136,7 +116152,7 @@ function conditionSubject(condition = {}, actor = {}, target = {}, context = {})
       if (guard < 0) continue;
       const rounds = Number(state.duration ?? state.持续回合);
       // 持续守护（运行时 11-23 起照此）：一直护着，守护者出手后按份额拦（与守护候选同一种掩护，guard: true）。
-      if (state.__守护 === true) return { row: guard, until: Infinity, guard: true, hold: r20GuardHold(units[guard]) };
+      if (state.__守护 === true) return { row: guard, until: Infinity, guard: true, hold: r20GuardHold(units[guard]) * r20GuardNear(units, sides, guard, row) };
       return { row: guard, until: Number.isFinite(rounds) && rounds > 0 ? rounds : Infinity };
     }
     return null;
@@ -120975,7 +120991,7 @@ function conditionSubject(condition = {}, actor = {}, target = {}, context = {})
     let guarding = false;
     if (String(candidate?.declaration?.actionKind || '').toUpperCase() === 'GUARD' && String(request.actionOpportunity?.role || 'ACTIVE').toUpperCase() === 'ACTIVE' && actorRow !== undefined) {
       const ward = table.index.get(String(candidate.declaration.targetIds?.[0] || ''));
-      if (ward !== undefined && ward !== actorRow && table.sides[ward] === table.sides[actorRow]) { cover[ward] = { row: actorRow, until: Infinity, guard: true, hold: r20GuardHold(table.units[actorRow]) }; seen += 1; guarding = true; }
+      if (ward !== undefined && ward !== actorRow && table.sides[ward] === table.sides[actorRow]) { cover[ward] = { row: actorRow, until: Infinity, guard: true, hold: r20GuardHold(table.units[actorRow]) * r20GuardNear(table.units, table.sides, actorRow, ward) }; seen += 1; guarding = true; }
     }
     for (const [row, next] of rebuilt) cover[row] = r20Cover(next, table.units, table.sides, row);
     // 守护放手（用户 11-23 定 A）：r20GuardReleaseValue 推演「这一手同时放开自己施加的守护」时，掩护从这一手起不再算。
@@ -136218,6 +136234,7 @@ function conditionSubject(condition = {}, actor = {}, target = {}, context = {})
         note('召回武器', `${previewRuntime.unitName(actor)}召回【${name}】，顺势打了一下`);
       }
     }
+    if (String(actionEvent?.actionRole || '').toUpperCase() !== 'REACTION') facts.push(...followWards(combatData, actionEvent));
     const end = ensureLedger(combatData).at(-1) || actionEvent;
     actionEvent.meta.declarationSettlement = {
       phase: 'POST_EFFECTS_PRE_FOLLOWUPS', status: 'CLOSED',
@@ -136535,6 +136552,7 @@ function conditionSubject(condition = {}, actor = {}, target = {}, context = {})
       }
       if (actionRole === 'ACTIVE') {
         sweepFallenGuards(combatData);
+        facts.push(...followWards(combatData, actionEvent));
         // 守护放手（用户 11-23 定 A）：决策推演「放手」更好时声明带 releaseGuard，这一手同时撤掉自己施加的守护。
         if (actionKind === 'GUARD' || declaration?.releaseGuard === true) liftOwnGuard(combatData, actor);
         else setOwnGuardHold(combatData, actor, previewRuntime.guardHoldFor(actor, declaration));
@@ -136554,7 +136572,7 @@ function conditionSubject(condition = {}, actor = {}, target = {}, context = {})
           ward.状态效果 = ward.状态效果 && typeof ward.状态效果 === 'object' ? ward.状态效果 : {};
           ward.状态效果[`守护·${previewRuntime.unitName(actor)}`] = { 状态: '护卫', 状态名称: '护卫', 类型: 'buff', 来源角色: previewRuntime.unitName(actor), 来源ID: previewRuntime.unitId(actor),
             duration: 1000000, 持续回合: 1000000, __守护挡下: 1,
-            战斗效果: { guarded: true }, __守护: true, 描述: `${previewRuntime.unitName(actor)}守在身前，单体攻击先落到守护者身上` };
+            战斗效果: { guarded: true }, __守护: true, 描述: `${previewRuntime.unitName(actor)}守在身边，单体攻击先落到守护者身上；两人不在一排、或他被别的敌人缠住时护不到` };
         }
       }
       const preparedDefense = allowPreparedDefense !== false &&
@@ -138884,6 +138902,7 @@ function conditionSubject(condition = {}, actor = {}, target = {}, context = {})
           const parted = leaving && Object.keys(target?.__battleRuntime?.engaged || {}).length > 0;
           if (leaving) clearEngagementsOf(combatData, target);
           const moved = previewRuntime.setUnitPosition(target, positionMove) || parted;
+          if (moved) leaveWardBehind(combatData, target);
           facts.push(writeLedgerEvent(combatData, {
             eventKind: 'state_apply', round: Number(combatData?.回合 || 0), actorName: previewRuntime.unitName(actor), targetName: previewRuntime.unitName(target),
             actionName, actionType: actionKind, actorControl, actionRole, actionId: actionEvent.actionId, sourceActionId: actionEvent.actionId,
@@ -139487,6 +139506,7 @@ function conditionSubject(condition = {}, actor = {}, target = {}, context = {})
     // 打完就走（BattlePreview HIT_RUN_*，用户 11-24）：近身出手后同一次行动退回后排（走不掉的留在面前）。
     if (declaration?.hitAndRun === true && hitRunOutcome !== 'FAILURE' && previewRuntime.declarationDamageClass?.(declaration) === 'MELEE' && previewRuntime.setUnitPosition &&
       structuredActorPhysicallyAlive(actor) && previewRuntime.setUnitPosition(actor, previewRuntime.POSITION_BACK)) {
+      leaveWardBehind(combatData, actor);
       facts.push(writeMechanicEvent(combatData, { eventKind: 'position_shift', actionName: '打完就走', actionRole: String(actionEvent?.actionRole || 'ACTIVE'), actorControl: String(actionEvent?.actorControl || 'AI'),
         actorId: previewRuntime.unitId(actor), actorName: previewRuntime.unitName(actor), targetId: previewRuntime.unitId(actor), targetName: previewRuntime.unitName(actor),
         actionId: actionEvent.actionId, sourceActionId: actionEvent.actionId, parentNodeId: actionEvent.chainNodeId || '', sourceNodeId: actionEvent.chainNodeId || '',
@@ -140341,6 +140361,34 @@ function conditionSubject(condition = {}, actor = {}, target = {}, context = {})
         unit.状态效果[key] = { ...state, __守护挡下: hold, 描述: `${state.来源角色 || ''}守在身前，正忙于出招时约 ${Math.round((1 - hold) * 100)}% 的单体攻击来不及拦下` };
       }
     }
+  }
+  // 守着谁就站到谁身边（用户 12-31，BattlePreview guardBeside）：守的人手上空着、能动、没在蓄力，被守的人在另一排就跟过去，付一段跑路的体力。
+  // 每次行动收尾、每回合开头各看一次；被打退的先缓不过来（pushedBack），要自己前压回去。
+  function followWards(combatData = {}, source = {}) {
+    if (!previewRuntime.GUARD_BESIDE) return [];
+    const units = listCombatUnits(combatData), facts = [];
+    for (const ward of units) for (const state of Object.values(ward?.状态效果 || {})) {
+      if (state?.__守护 !== true || !previewRuntime.isBattleCapable(ward)) continue;
+      const guard = units.find(unit => String(previewRuntime.unitId(unit)) === String(state.来源ID || ''));
+      if (!guard || guard === ward || !previewRuntime.isBattleCapable(guard) || previewRuntime.unitPosition(guard) === previewRuntime.unitPosition(ward)) continue;
+      if (guard.__battleRuntime?.pushedBack === true || previewRuntime.isCharging(combatData, guard) || previewRuntime.pursuitTied(combatData, {}, guard)) continue;
+      if (Object.values(guard.状态效果 || {}).some(entry => entry && typeof entry === 'object' && previewRuntime.unitStateBlocksMove(entry, null))) continue;
+      const row = previewRuntime.unitPosition(ward), actionId = String(source?.actionId || `guard-follow:${Number(combatData?.回合 || 0)}:${previewRuntime.unitId(guard)}`);
+      if (row === previewRuntime.POSITION_BACK) clearEngagementsOf(combatData, guard);
+      if (row === previewRuntime.POSITION_FRONT && ward.__battleRuntime?.openLine === true) previewRuntime.takeOpenLine(guard); else previewRuntime.setUnitPosition(guard, row);
+      facts.push(writeMechanicEvent(combatData, { eventKind: 'guard_follow', actionName: '跟着护住', actionRole: 'REACTION', actorControl: 'SYSTEM', actorId: previewRuntime.unitId(guard), actorName: previewRuntime.unitName(guard),
+        targetId: previewRuntime.unitId(ward), targetName: previewRuntime.unitName(ward), actionId, sourceActionId: actionId, parentNodeId: source?.chainNodeId || '', sourceNodeId: source?.chainNodeId || '',
+        result: row === previewRuntime.POSITION_BACK ? 'back' : 'front', ruleCode: 'GUARD_FOLLOW', meta: { position: row } }),
+        ...payChaseStamina({ combatData, unit: guard, actionName: '跟着护住·跑动', actionKind: 'GUARD', actionEvent: { ...source, actionId } }));
+    }
+    return facts;
+  }
+  // 守的人自己换到别的排（前压、后撤、打完就走）：不守了。
+  function leaveWardBehind(combatData = {}, guard = {}) {
+    if (!previewRuntime.GUARD_BESIDE) return;
+    const guardId = String(previewRuntime.unitId(guard)), row = previewRuntime.unitPosition(guard);
+    for (const unit of listCombatUnits(combatData)) for (const [key, state] of Object.entries(unit?.状态效果 || {}))
+      if (state?.__守护 === true && String(state.来源ID || '') === guardId && previewRuntime.unitPosition(unit) !== row) delete unit.状态效果[key];
   }
   // 守护: the guard's own 守护 states lifted (it guards another ally).
   function liftOwnGuard(combatData = {}, guard = {}) {
@@ -143005,6 +143053,7 @@ function conditionSubject(condition = {}, actor = {}, target = {}, context = {})
         invalidateRouteUnitHashes(combatData);
         settleStaminaExhaustion(combatData);
         settleSoulExhaustion(combatData);
+        followWards(combatData);
         }
         const queueTrace = runtime.actionQueueTrace;
         const naturalEntries = resuming ? [] : buildActionQueue(combatData);
@@ -153682,6 +153731,12 @@ function conditionSubject(condition = {}, actor = {}, target = {}, context = {})
         values: { blocker: publicEntityName(directory, actorId, event?.actorName), attacker: publicEntityName(directory, targetId, event?.targetName), protected: playerSafeText(text(meta?.protectedName), directory), ...(meta?.flank === true ? { flank: true } : {}) },
         judgement: null, visibility: { player: 'FULL', ai: 'FULL' } };
     }
+    // 守着谁就站到谁身边（12-31）。
+    if (kind === 'guard_follow') {
+      return { kind: 'POSITION', phase: 'guard_follow', subjectIds: [actorId, targetId].filter(Boolean),
+        values: { guard: publicEntityName(directory, actorId, event?.actorName), ward: publicEntityName(directory, targetId, event?.targetName), position: text(meta?.position) },
+        judgement: null, visibility: { player: 'FULL', ai: 'FULL' } };
+    }
     if (kind === 'rush_stop') {
       return { kind: 'POSITION', phase: result === 'stopped' ? 'rush_stopped' : result === 'weakened' ? 'rush_weakened' : 'rush_through', subjectIds: [actorId, targetId].filter(Boolean),
         values: { blocker: publicEntityName(directory, actorId, event?.actorName), attacker: publicEntityName(directory, targetId, event?.targetName), protected: playerSafeText(text(meta?.protectedName), directory), move: playerSafeText(text(meta?.moveName), directory) },
@@ -153822,6 +153877,7 @@ function conditionSubject(condition = {}, actor = {}, target = {}, context = {})
       if (mechanic.phase === 'front_passed' && values.flank) return `${values.attacker || target}从侧面绕过了${values.blocker || actor}，直扑${values.protected || '后排'}`;
       if (mechanic.phase === 'front_held') return `${values.blocker || actor}拦住去路，截下了冲向${values.protected || '后排'}的${values.attacker || target}`;
       if (mechanic.phase === 'front_passed') return `${values.blocker || actor}想拦，${values.attacker || target}太快，从他身边擦过去直扑${values.protected || '后排'}`;
+      if (mechanic.phase === 'guard_follow') return `${values.guard || actor}跟到${values.position === '后' ? '后排' : '前排'}，守在${values.ward || target}身边`;
       if (mechanic.phase === 'rush_stopped') return `${values.attacker || target}还没冲到${values.protected || '后排'}身前，就被${values.blocker || actor}隔着用${values.move ? `【${values.move}】` : '魂技'}拦了下来`;
       if (mechanic.phase === 'rush_weakened') return `${values.blocker || actor}隔着放${values.move ? `【${values.move}】` : '魂技'}，没拦住冲向${values.protected || '后排'}的${values.attacker || target}，只削掉几分力道`;
       if (mechanic.phase === 'rush_through') return `${values.blocker || actor}隔着放${values.move ? `【${values.move}】` : '魂技'}，没能拦住冲向${values.protected || '后排'}的${values.attacker || target}`;
