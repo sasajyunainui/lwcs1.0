@@ -1,6 +1,6 @@
 /* 此文件由 Build_Runtime_Bundles.cjs 生成，禁止直接编辑。 */
 ;
-/* sources-sha256: LWCS_Location_Path.js:d483d4dfbbe0ae338fc379acba9fb7b6a2cdeedb16573650dd58930ab08dd205|TradeUI_Module.js:c0421946e544aa53bc6035e4787ae28e391fa0281d47dd971eb0fb8a879ede74|ProfessionUI_Module.js:ba25aa1b65bb9da7020e3730ee57b7ecb92d06cdad338293cb5cb43ccb541afa|CompetitionPrivilegeUI_Module.js:8f21922d81f3b5b5de09a7e109ed8ad2978495b3910d5a2fb57274736174eca2|BattlePreview_Module.js:b038b6e8427762df9aca6fd3538ef0c20f831859aba34cb038b3d11a9867bc13|BehaviorDecisionPipeline_Module.js:c5bf45e392869a6ab1e0f7c46d9b3277f1517f3e7f090e7fdd8f58a360cb47f7|BattleDecision_Module.js:c015de1307eb557ba0d1246beda0c02f41c89313f72a4fea963f9b65c0c35471|BattleRuntime_Module.js:225da1c39ac283b882469f2cb660f0f0d7044a8567f94ece927e6df29d9d6e87|BattleReport_Module.js:3936ba14ea6e3df23d20cc3f4be4953af795443e84a2476db632c83173d2394f|BattleUI_Module.js:6d0cf767e14cc08a9177510eeee186fb053a7655fff5d06eaac145b736e5b889 */
+/* sources-sha256: LWCS_Location_Path.js:d483d4dfbbe0ae338fc379acba9fb7b6a2cdeedb16573650dd58930ab08dd205|TradeUI_Module.js:c0421946e544aa53bc6035e4787ae28e391fa0281d47dd971eb0fb8a879ede74|ProfessionUI_Module.js:ba25aa1b65bb9da7020e3730ee57b7ecb92d06cdad338293cb5cb43ccb541afa|CompetitionPrivilegeUI_Module.js:8f21922d81f3b5b5de09a7e109ed8ad2978495b3910d5a2fb57274736174eca2|BattlePreview_Module.js:8f4e707d507a99194dc11c0cd2320e09a4607eb8bd260065e51122dfffb2975a|BehaviorDecisionPipeline_Module.js:c5bf45e392869a6ab1e0f7c46d9b3277f1517f3e7f090e7fdd8f58a360cb47f7|BattleDecision_Module.js:40133338c1bd8c329f5f21f3bf794617035892cd85b3a7140af8799921c5b4fd|BattleRuntime_Module.js:81dc36dde98b3750add29bb9fcb6f96155c69a2d89ca0281be1115a89f77efb5|BattleReport_Module.js:3936ba14ea6e3df23d20cc3f4be4953af795443e84a2476db632c83173d2394f|BattleUI_Module.js:6d0cf767e14cc08a9177510eeee186fb053a7655fff5d06eaac145b736e5b889 */
 ;
 /* source: LWCS_Location_Path.js */
 /* LWCS 地点路径：存档地点树的共用解析（交易模块、桥接、座舱共用） */
@@ -23119,6 +23119,15 @@ function conditionSubject(condition = {}, actor = {}, target = {}, context = {})
       duration: turns, 持续回合: turns, __本回合新附加: true, 来源角色: String(meta.actorName || ''), 来源动作ID: String(meta.actionId || ''), 来源效果ID: String(meta.effectId || ''), 来源技能: String(meta.skillName || ''),
       战斗效果: {}, 面板修改比例: {}, 面板固定修正: {} } };
   }
+  // 给自己人补血、补魂（资源变化，正数）的招，送到了就算成功，不看补上了多少（用户 2026-12-31「2要」：队友满血时，回血招带的盾、回魂照样生效），
+  // 「跟随主原型」的附带照样落上。成功率由叫它的地方先判；对敌人的主效果照旧（用户 11-15 判命中）；倒下的人、被反转成掉血的不算。结算与预演共用这一份。
+  function restoreDelivered(worldSnapshot = {}, actor = {}, target = {}, requested = 0) {
+    if (!(Number(requested) > 0) || !(readHp(target) > 0)) return false;
+    if (unitId(actor) === unitId(target)) return true;
+    const side = sideOf(worldSnapshot, actor);
+    return !!side && side === sideOf(worldSnapshot, target);
+  }
+
   function resourceOutcome(effect, target, overlay, ledger, context) {
     let currentTarget = overlay.readUnit(unitId(target));
     const selectedResourceKeys = normalizedResourceKeys(effect?.资源 || '魂力');
@@ -23210,6 +23219,8 @@ function conditionSubject(condition = {}, actor = {}, target = {}, context = {})
       const realizedNext = Math.max(resourceHpFloor, jointStrengthOutcomes && resourceKeys[0] === 'hp'
         ? jointStrengthOutcomes.reduce((sum, row) => sum + row.probability * row.resources[resourceKey].balance, 0)
         : range ? meanResourceRangeBalance(current, maximum, range, healingMultiplier) : roundNumber(settledNext));
+      const delivered = (range ? range.lower > 0 : requestedDelta > 0 && Math.abs(realizedNext - current) <= 1e-9) &&
+        restoreDelivered(context?.worldSnapshot || overlay.snapshot(), context.actor, currentTarget, range ? range.lower : requestedDelta);
       const resourceStrengthOutcomes = jointStrengthOutcomes
         ? jointStrengthOutcomes.map(row => ({ outcomeId: row.outcomeId, probability: row.probability, balance: row.resources[resourceKey].balance,
           ...(row.resources[resourceKey].current !== current ? { current: row.resources[resourceKey].current } : {}),
@@ -23222,6 +23233,7 @@ function conditionSubject(condition = {}, actor = {}, target = {}, context = {})
       const rangeTransition = rangePrefix ? {
           outcomeKey: [context.rootActionId, context.effectInstanceId, context.windowId, unitId(target), resource, 'range-resolution'].join('|'),
           primaryKey: context.outcomeAssignmentKeyByTarget?.get(unitId(target)) || '',
+          ...(delivered ? { delivered: true } : {}),
         } : null;
       if (rangeTransition && resolveResourceOutcome) {
         // The outer continuation owns this trial's probability. Select from
@@ -23255,7 +23267,7 @@ function conditionSubject(condition = {}, actor = {}, target = {}, context = {})
         outcomeDistribution = Object.freeze([
           ...resourceStrengthOutcomes.map(row => Object.freeze({ branchKey: `strength:${row.outcomeId}`,
             probability: row.probability * applicationProbability,
-            assignments: { [strengthPrimaryKey]: row.outcomeId === 'UNCHANGED' ? 'MISS' : 'HIT', [applicationKey]: 'SUCCESS' },
+            assignments: { [strengthPrimaryKey]: row.outcomeId === 'UNCHANGED' && !delivered ? 'MISS' : 'HIT', [applicationKey]: 'SUCCESS' },
             delta: row.balance - (row.current ?? current) })),
           ...(applicationProbability < 1 ? [Object.freeze({ branchKey: 'strength:FAILURE', probability: 1 - applicationProbability,
             assignments: { [strengthPrimaryKey]: 'MISS', [applicationKey]: 'FAILURE' }, delta: 0 })] : []),
@@ -23273,6 +23285,7 @@ function conditionSubject(condition = {}, actor = {}, target = {}, context = {})
             targetEligibility,
             ...(multiResource && targetEligibility !== 'SELF' ? { targetEligibilityKey:
               [context.rootActionId, context.effectInstanceId, context.windowId, unitId(target)].join('|') } : {}) },
+          ...(delivered ? { restoreDelivered: true } : {}),
           ...(multiResource ? { resourceKey } : {}),
           current,
           next,
@@ -23411,6 +23424,7 @@ function conditionSubject(condition = {}, actor = {}, target = {}, context = {})
         !outcomeKinds.has(String(entry?.outcomeKind || '').trim())
       ) return maximum;
       const realizedDelta = Number(entry?.evidence?.realizedDelta ?? entry?.evidence?.delta ?? 0);
+      if (entry.evidence?.restoreDelivered === true) return Math.max(maximum, clamp(Number(entry.evidence.applicationProbability ?? 1), 0, 1)); // 送到了就算
       if (entry.evidence?.resourceStrengthOutcomes) return Math.max(maximum,
         clamp(Number(entry.evidence.applicationProbability ?? 1), 0, 1) * entry.evidence.resourceStrengthOutcomes
           .filter(row => row.outcomeId !== 'UNCHANGED').reduce((sum, row) => sum + row.probability, 0));
@@ -32715,7 +32729,7 @@ function conditionSubject(condition = {}, actor = {}, target = {}, context = {})
           retainDeterministicOutcome: true,
           outcomes: [...evidence.resourceStrengthOutcomes.map(row => ({ outcomeId: row.outcomeId,
             probability: probability * row.probability, assignments: { [applicationKey]: 'SUCCESS',
-              ...(primaryKey ? { [primaryKey]: row.outcomeId === 'UNCHANGED' ? 'MISS' : 'HIT' } : {}) } })),
+              ...(primaryKey ? { [primaryKey]: row.outcomeId === 'UNCHANGED' && evidence.restoreDelivered !== true ? 'MISS' : 'HIT' } : {}) } })),
           ...(probability < 1 ? [{ outcomeId: 'FAILURE', probability: 1 - probability,
             assignments: { [applicationKey]: 'FAILURE', ...(primaryKey ? { [primaryKey]: 'MISS' } : {}) } }] : [])] });
         return;
@@ -33985,7 +33999,7 @@ function conditionSubject(condition = {}, actor = {}, target = {}, context = {})
             if (eligibility) resourceEffectEligibilityByOverlay.set(overlay, new Map(eligibility));
             const branch = { ...current, probability: current.probability * (forced ? 1 : outcome.probability), overlay,
               assignments: { ...current.assignments, [transition.outcomeKey]: outcome.outcomeId,
-                ...(transition.primaryKey && (outcome.baseOutcomeId || outcome.outcomeId) !== 'UNCHANGED' ? { [transition.primaryKey]: 'HIT' } : {}) },
+                ...(transition.primaryKey && (transition.delivered === true || (outcome.baseOutcomeId || outcome.outcomeId) !== 'UNCHANGED') ? { [transition.primaryKey]: 'HIT' } : {}) },
               locks: new Set(current.locks), opportunityState: new Map(current.opportunityState),
               roundedResourceSupports: new Map(current.roundedResourceSupports), consumedEventIds: new Set(current.consumedEventIds),
               appliedEventIds: [...current.appliedEventIds], skippedEventIds: [...current.skippedEventIds] };
@@ -36662,7 +36676,7 @@ function conditionSubject(condition = {}, actor = {}, target = {}, context = {})
     inventoryEntryIndex, grantRideKind, declarationStrikes, GRANT_RIDES: true,
     REACTION_SPAN: true, answerSpanKey, answerHoldsSpan, // 应对是一段时间（用户 2026-12-29），见 answerHoldsSpan
     COVER_CONTINUED: true, // 接着动的单体来招也问援护（BattleRuntime 同名注释）
-    remainingRestoreState,
+    remainingRestoreState, restoreDelivered,
     // 认输与撤离.
     LEFT_BATTLE_REASONS,
     hasLeftBattle,
@@ -58548,7 +58562,7 @@ function conditionSubject(condition = {}, actor = {}, target = {}, context = {})
           const current = name === '生命' ? preview.readHp(recipient) : preview.readResource(recipient, name);
           const maximum = name === '生命' ? preview.readHpMax(recipient) : preview.readResourceMax(recipient, name);
           const amount = preview.parseSignedValue(main.数值, maximum);
-          return amount > 0 ? current < maximum : amount < 0 && current > 0;
+          return amount > 0 ? current < maximum || preview.restoreDelivered(world, actor, recipient, amount) : amount < 0 && current > 0; // 送到了就算（用户 12-31）
         });
         return changes ? chance : 0;
       }
@@ -83659,7 +83673,8 @@ function conditionSubject(condition = {}, actor = {}, target = {}, context = {})
               };
               facts.push(resourceFact);
             }
-            primaryResolved = primaryResolved || (resourceSample.succeeded && Math.abs(actual) > 1e-9);
+            // 给自己人补的，送到了就算成功，不看补上了多少（用户 12-31，BattlePreview restoreDelivered）。
+            primaryResolved = primaryResolved || (resourceSample.succeeded && (Math.abs(actual) > 1e-9 || previewRuntime.restoreDelivered(combatData, actor, target, baseRequestedDelta)));
             if (resourceSample.succeeded) restoreLanded = true;
           });
           // 写了持续回合的，剩下的几次挂成状态、每个回合末结算（BattlePreview remainingRestoreState）；治疗被反转的那一下不挂。
