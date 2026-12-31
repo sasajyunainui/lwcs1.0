@@ -16425,6 +16425,13 @@
   // 「保护关系被打破」：推演原先不知道护卫，只有候选那一下转给护卫者，此后照打被护者).
   const r20SummonOrders = (units, ids) => { const out = {}; units.forEach((unit, row) => { const target = String(unit?.__集火目标 || ''), at = target ? ids.indexOf(target) : -1; if (at >= 0) out[row] = at; }); return Object.keys(out).length ? out : null; };
   const r20GuardOnly = unit => preview.isSummonUnit(unit) && String(unit?.行动模式 || '').trim() === '护卫';
+  // 守着谁就站到谁身边（12-31，BattlePreview guardBeside）：守的人护得到几成——手上空着全护得到；只缠着一个敌人，同排时只拦得住那一个；缠着两个以上谁也顾不上。
+  const r20GuardNear = (units, sides, guard, ward) => {
+    if (!preview.GUARD_BESIDE) return 1;
+    const foes = units.filter((other, index) => sides[index] !== sides[guard] && preview.isBattleCapable(other)), world = { 回合: r20Round };
+    const tied = foes.filter(other => preview.unitsLocked(world, units[guard], other) && !preview.disengageIsSafe(world, units[guard], other)).length;
+    return !tied ? 1 : tied === 1 && preview.unitPosition(units[guard]) === preview.unitPosition(units[ward]) ? 1 / Math.max(1, foes.length) : 0;
+  };
   const r20Cover = (unit, units, sides, row) => {
     for (const state of Object.values(unit?.状态效果 || {})) {
       if (String(state?.状态 || state?.状态名称 || '').trim() !== '护卫') continue;
@@ -16434,7 +16441,7 @@
       if (guard < 0) continue;
       const rounds = Number(state.duration ?? state.持续回合);
       // 持续守护（运行时 11-23 起照此）：一直护着，守护者出手后按份额拦（与守护候选同一种掩护，guard: true）。
-      if (state.__守护 === true) return { row: guard, until: Infinity, guard: true, hold: r20GuardHold(units[guard]) };
+      if (state.__守护 === true) return { row: guard, until: Infinity, guard: true, hold: r20GuardHold(units[guard]) * r20GuardNear(units, sides, guard, row) };
       return { row: guard, until: Number.isFinite(rounds) && rounds > 0 ? rounds : Infinity };
     }
     return null;
@@ -21273,7 +21280,7 @@
     let guarding = false;
     if (String(candidate?.declaration?.actionKind || '').toUpperCase() === 'GUARD' && String(request.actionOpportunity?.role || 'ACTIVE').toUpperCase() === 'ACTIVE' && actorRow !== undefined) {
       const ward = table.index.get(String(candidate.declaration.targetIds?.[0] || ''));
-      if (ward !== undefined && ward !== actorRow && table.sides[ward] === table.sides[actorRow]) { cover[ward] = { row: actorRow, until: Infinity, guard: true, hold: r20GuardHold(table.units[actorRow]) }; seen += 1; guarding = true; }
+      if (ward !== undefined && ward !== actorRow && table.sides[ward] === table.sides[actorRow]) { cover[ward] = { row: actorRow, until: Infinity, guard: true, hold: r20GuardHold(table.units[actorRow]) * r20GuardNear(table.units, table.sides, actorRow, ward) }; seen += 1; guarding = true; }
     }
     for (const [row, next] of rebuilt) cover[row] = r20Cover(next, table.units, table.sides, row);
     // 守护放手（用户 11-23 定 A）：r20GuardReleaseValue 推演「这一手同时放开自己施加的守护」时，掩护从这一手起不再算。

@@ -2512,6 +2512,12 @@
     const id = String(unitId(leaver));
     return lockedOpponentsOf(world, pursuer).some(other => String(unitId(other)) !== id && !disengageIsSafe(world, pursuer, other));
   }
+  // 守着谁就站到谁身边（用户 2026-12-31「可以这样改」；改 11-22～11-23 定的持续守护）：和被守的人站同一排、手上没被来犯者以外还能动手的敌人缠着，
+  // 才替他接得下单体招；手上空着就跟着他走（BattleRuntime followWards）。只管守护这个动作，技能挂的护卫、召唤物挡刀照旧。
+  const GUARD_BESIDE = true;
+  function guardBeside(world = {}, guard = {}, ward = {}, attacker = {}) {
+    return unitPosition(guard) === unitPosition(ward) && !pursuitTied(world, attacker, guard);
+  }
   // 开场先站好（12-31；推演里四场都是照面先站好）：开场站在前排、第 1 回合里还没动过的记 openLine；两个这样的人之间还隔着一段，照样要冲。
   // 谁冲出去了、前压了，他就算接上了；过了第 1 回合一律算接上（BattleRuntime syncBattlePositions 清掉）。
   function dropOpenLine(unit = {}) {
@@ -11463,7 +11469,8 @@ function conditionSubject(condition = {}, actor = {}, target = {}, context = {})
     if (!worldSnapshot) return true;
     const own = sideOf(worldSnapshot, unit), id = String(unitId(unit));
     const guarded = Object.values(unit?.状态效果 || {}).some(state => state?.__守护 && Number(state.duration ?? state.持续回合 ?? 1) > 0 &&
-      listUnits(worldSnapshot).some(entry => String(unitId(entry.unit)) === String(state.来源ID || '') && isBattleCapable(entry.unit)));
+      listUnits(worldSnapshot).some(entry => String(unitId(entry.unit)) === String(state.来源ID || '') && isBattleCapable(entry.unit) &&
+        guardBeside(worldSnapshot, entry.unit, unit, {}))); // 守的人在身边、手上空着才算（12-31）
     if (guarded) return true;
     for (const { unit: other } of listUnits(worldSnapshot)) {
       if (!other || other === unit || !isBattleCapable(other) || sideOf(worldSnapshot, other) === own) continue;
@@ -12460,6 +12467,7 @@ function conditionSubject(condition = {}, actor = {}, target = {}, context = {})
       const guardName = String(state?.来源角色 || '').trim();
       const guard = guardName && guardUnitOf(worldSnapshot, state, target);
       if (!guard || sideOf(worldSnapshot, guard) !== side || !isBattleCapable(guard) || unitId(guard) === unitId(actor)) continue;
+      if (state?.__守护 === true && !guardBeside(worldSnapshot, guard, target, actor)) continue; // 站不在一起、或手上缠着别人：顾不上
       const free = 1 - unitControlChance(stateEntries(guard).map(([, entry]) => entry), CONTROL_ACT);
       if (!(free > 0)) continue;
       const hold = (Number.isFinite(Number(state?.__守护挡下)) ? clamp(Number(state.__守护挡下), 0, 1) : 1) * free;
@@ -12478,6 +12486,7 @@ function conditionSubject(condition = {}, actor = {}, target = {}, context = {})
     const guard = guardUnitOf(worldSnapshot, state, target);
     if (!guard || sideOf(worldSnapshot, guard) !== side || !isBattleCapable(guard)) return { kind: 'guardDown', hold: 0 };
     if (unitId(guard) === unitId(actor)) return { kind: 'guardIsActor', hold: 0 };
+    if (state?.__守护 === true && !guardBeside(worldSnapshot, guard, target, actor)) return { kind: 'guardAway', hold: 0 };
     const free = 1 - unitControlChance(stateEntries(guard).map(([, entry]) => entry), CONTROL_ACT);
     if (!(free > 0)) return { kind: 'guardControlled', hold: 0 };
     const hold = (Number.isFinite(Number(state?.__守护挡下)) ? clamp(Number(state.__守护挡下), 0, 1) : 1) * free;
@@ -29954,7 +29963,7 @@ function conditionSubject(condition = {}, actor = {}, target = {}, context = {})
     suppressionBlocksSkill,
     meditationOptions, meditationSafe, MEDITATION_KEY, guardHoldFor,
     // 两档距离（T25）
-    OPEN_LINE: true, takeOpenLine, dropOpenLine, FRONT_LINE, FLANK_PASS, crossesFront, frontPassOdds, frontHoldOdds, rushStopMode, ROW_PAIR, pursuitTied, unitsEngaged, POSITION_FRONT, POSITION_BACK, ADVANCE_WINDUP_BASE, bodyCondensation, elementDamageProfile, attackElementsOf, bodyElementOf, elementPair, humanShieldOptions, BAIT_OPENING, BAIT_COUNTER_BONUS, FEINT_STRIKE_STAMINA, FEINT_STRIKE_WINDOW, feintStrikeFooled, answerWindup, canFeintStrike, canDeflect, deflectForce, deflectOutcome, deflectedShare, applyDeflectUnbalance, DEFLECT_UNBALANCE, DEFLECT_CATCH_BONUS, isEntityControl, entityControls, controlDurability, controlHpLeft, controlStrikeDamage, controlStrikeOptions, controlStrikeOf, applyControlStrike, CONTROL_STRIKE_STATE, advanceStaminaCost, advanceStaminaShares, chaseStaminaCost, retreatShares, declarationDisengages, classifyDamageType, canFlank, flankDetourFor, pincerCut, besiegeFactor, pressTime, pressThreat, basicAttackEffect, PRESS_THREAT_BASE, PRESS_TAKE_SHARE, HIT_RUN_WINDUP, HIT_RUN_COUNTER_MULT, PRESS_SPEED_MIN, PRESS_SPEED_MAX, pressedBudget, isPressedOut, pressedOpportunityOutcome, BESIEGE_KEEP, PRESS_SHARE, FLANK_SURPRISE, unitPosition, setUnitPosition, unitsEngaged, unitsLocked, lockedOpponentsOf, disengageIsSafe, disengageCost, advanceWindupFor, withAdvanceWindup, positionOptions,
+    OPEN_LINE: true, takeOpenLine, dropOpenLine, FRONT_LINE, FLANK_PASS, crossesFront, frontPassOdds, frontHoldOdds, rushStopMode, ROW_PAIR, pursuitTied, GUARD_BESIDE, guardBeside, unitsEngaged, POSITION_FRONT, POSITION_BACK, ADVANCE_WINDUP_BASE, bodyCondensation, elementDamageProfile, attackElementsOf, bodyElementOf, elementPair, humanShieldOptions, BAIT_OPENING, BAIT_COUNTER_BONUS, FEINT_STRIKE_STAMINA, FEINT_STRIKE_WINDOW, feintStrikeFooled, answerWindup, canFeintStrike, canDeflect, deflectForce, deflectOutcome, deflectedShare, applyDeflectUnbalance, DEFLECT_UNBALANCE, DEFLECT_CATCH_BONUS, isEntityControl, entityControls, controlDurability, controlHpLeft, controlStrikeDamage, controlStrikeOptions, controlStrikeOf, applyControlStrike, CONTROL_STRIKE_STATE, advanceStaminaCost, advanceStaminaShares, chaseStaminaCost, retreatShares, declarationDisengages, classifyDamageType, canFlank, flankDetourFor, pincerCut, besiegeFactor, pressTime, pressThreat, basicAttackEffect, PRESS_THREAT_BASE, PRESS_TAKE_SHARE, HIT_RUN_WINDUP, HIT_RUN_COUNTER_MULT, PRESS_SPEED_MIN, PRESS_SPEED_MAX, pressedBudget, isPressedOut, pressedOpportunityOutcome, BESIEGE_KEEP, PRESS_SHARE, FLANK_SURPRISE, unitPosition, setUnitPosition, unitsEngaged, unitsLocked, lockedOpponentsOf, disengageIsSafe, disengageCost, advanceWindupFor, withAdvanceWindup, positionOptions,
     positionMoveOf, positionShiftOf,
     isFeint,
     feintRecord,

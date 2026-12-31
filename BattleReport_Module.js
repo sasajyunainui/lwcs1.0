@@ -1432,6 +1432,12 @@
         values: { blocker: publicEntityName(directory, actorId, event?.actorName), attacker: publicEntityName(directory, targetId, event?.targetName), protected: playerSafeText(text(meta?.protectedName), directory), ...(meta?.flank === true ? { flank: true } : {}) },
         judgement: null, visibility: { player: 'FULL', ai: 'FULL' } };
     }
+    // 守着谁就站到谁身边（12-31）。
+    if (kind === 'guard_follow') {
+      return { kind: 'POSITION', phase: 'guard_follow', subjectIds: [actorId, targetId].filter(Boolean),
+        values: { guard: publicEntityName(directory, actorId, event?.actorName), ward: publicEntityName(directory, targetId, event?.targetName), position: text(meta?.position) },
+        judgement: null, visibility: { player: 'FULL', ai: 'FULL' } };
+    }
     if (kind === 'rush_stop') {
       return { kind: 'POSITION', phase: result === 'stopped' ? 'rush_stopped' : result === 'weakened' ? 'rush_weakened' : 'rush_through', subjectIds: [actorId, targetId].filter(Boolean),
         values: { blocker: publicEntityName(directory, actorId, event?.actorName), attacker: publicEntityName(directory, targetId, event?.targetName), protected: playerSafeText(text(meta?.protectedName), directory), move: playerSafeText(text(meta?.moveName), directory) },
@@ -1572,6 +1578,7 @@
       if (mechanic.phase === 'front_passed' && values.flank) return `${values.attacker || target}从侧面绕过了${values.blocker || actor}，直扑${values.protected || '后排'}`;
       if (mechanic.phase === 'front_held') return `${values.blocker || actor}拦住去路，截下了冲向${values.protected || '后排'}的${values.attacker || target}`;
       if (mechanic.phase === 'front_passed') return `${values.blocker || actor}想拦，${values.attacker || target}太快，从他身边擦过去直扑${values.protected || '后排'}`;
+      if (mechanic.phase === 'guard_follow') return `${values.guard || actor}跟到${values.position === '后' ? '后排' : '前排'}，守在${values.ward || target}身边`;
       if (mechanic.phase === 'rush_stopped') return `${values.attacker || target}还没冲到${values.protected || '后排'}身前，就被${values.blocker || actor}隔着用${values.move ? `【${values.move}】` : '魂技'}拦了下来`;
       if (mechanic.phase === 'rush_weakened') return `${values.blocker || actor}隔着放${values.move ? `【${values.move}】` : '魂技'}，没拦住冲向${values.protected || '后排'}的${values.attacker || target}，只削掉几分力道`;
       if (mechanic.phase === 'rush_through') return `${values.blocker || actor}隔着放${values.move ? `【${values.move}】` : '魂技'}，没能拦住冲向${values.protected || '后排'}的${values.attacker || target}`;
