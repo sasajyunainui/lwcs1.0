@@ -5802,16 +5802,33 @@
     }
     return { near, far };
   }
-  // 照面先站好：近身手更重、又不比队里平均脆的站前排，别的站后排；近身手更重的都偏脆时，让其中最扛打的那个站前排。只看招和面板，不看系别。
+  // 本行是什么（12-31）：近身的伤害招、不用近身的伤害招、帮队友的招各有几招。
+  function openingTrade(unit, foe) {
+    let near = 0, far = 0, help = 0;
+    for (const entry of affordablePreparedSkills(unit)) {
+      const profile = targetProfile(entry.skill);
+      if (profile === 'FRIENDLY_SINGLE' || profile === 'FRIENDLY_GROUP') { help += 1; continue; }
+      if (entry.fusionMetadata || !['HOSTILE_SINGLE', 'ANY_SINGLE', 'HOSTILE_GROUP'].includes(profile) || !directImmediateSkillEffects(entry.skill).some(effect => effect?.原型 === '伤害结算')) continue;
+      if (preview.declarationDamageClass({ actionKind: 'RELEASE_SKILL', targetIds: [preview.unitId(foe)], skill: entry.skill }) === 'MELEE') near += 1; else far += 1;
+    }
+    return { near, far, help };
+  }
+  // 照面先站好：本行是近身打人的站前排，别的站后排。只看招和面板，不看系别。
+  //   本行近身 = 近身的伤害招不比不用近身的少，也不比帮队友的少；一招伤害招都没有、只会普攻的，看是不是靠力气吃饭（自己的力量比防御、敏捷都高）；
+  //   靠速度吃饭的（自己的敏捷比力量、防御都高）从侧面绕，不站前排；
+  //   队里最扛打的那个，只要不是不用近身的伤害招更多，也站前排（没有近身伤害招的防御就是这样）。一个都没有时，退而让本行近身里最扛打的站。
+  //   12-31 前拿全队平均扛打当线，队里有防御时强攻被挤到后排；只比最重的一手，强攻有一招不用近身的最重就去了后排。一个人单挑没有前后排可分，照最重的一手看。
   // 扛打 = 血和盾够挨对手几下普攻。返回站前排的编号。
   function chooseOpeningRows(team = [], foe = null) {
     if (!foe || !team.length) return [];
-    const world = { 参战者: {} };
-    const rows = team.map(unit => ({ id: preview.unitId(unit), ...openingReach(unit, foe),
+    if (team.length === 1) { const reach = openingReach(team[0], foe); return reach.near > 0 && reach.near >= reach.far ? [preview.unitId(team[0])] : []; }
+    const world = { 参战者: {} }, stat = (unit, key) => Number(preview.readCombatStat(unit, key)) || 0;
+    const rows = team.map(unit => ({ id: preview.unitId(unit), ...openingTrade(unit, foe),
+      flanker: stat(unit, 'agi') > Math.max(stat(unit, 'str'), stat(unit, 'def')), strong: stat(unit, 'str') > Math.max(stat(unit, 'def'), stat(unit, 'agi')),
       tough: (Math.max(0, preview.readHp(unit)) + Math.max(0, preview.readShield(unit))) / Math.max(1, Number(preview.incomingMoveDamage(foe, { actionKind: 'BASIC_ATTACK', targetIds: [preview.unitId(unit)] }, unit, world)) || 0) }));
-    const mean = rows.reduce((sum, row) => sum + row.tough, 0) / rows.length, close = rows.filter(row => row.near > 0 && row.near >= row.far);
-    const front = close.filter(row => row.tough >= mean - 1e-9);
-    return (front.length ? front : close.sort((a, b) => b.tough - a.tough).slice(0, 1)).map(row => row.id);
+    const toughest = list => list.slice().sort((a, b) => b.tough - a.tough).slice(0, 1), close = row => row.near >= row.far, trade = row => close(row) && (row.near > 0 ? row.near >= row.help : row.strong);
+    const wall = toughest(rows)[0], front = rows.filter(row => !row.flanker && (trade(row) || row === wall && close(row)));
+    return (front.length ? front : rows.some(trade) ? toughest(rows.filter(trade)) : toughest(rows.filter(close))).map(row => row.id);
   }
 
   // 隔空拦（用户 2026-12-30「也可以用远程魂技拦」）：attacker 冲着 target 去的路上，ally 手里来得及、放得起、不用近身的招（控制照抢先，伤害照对轰）。
@@ -24503,7 +24520,7 @@
     actionCompletesWithinBattleHorizon,
     chooseInterceptor,
     chooseClashJoiners,
-    chooseRushStop, rushStopOptions, chooseOpeningRows, openingReach,
+    chooseRushStop, rushStopOptions, chooseOpeningRows, openingReach, openingTrade,
     collectPassiveSkills: unit => typeof preview.collectPassiveSkills === 'function' ? preview.collectPassiveSkills(unit) : Object.freeze([]),
     buildPassiveConsumerEvidence: (worldSnapshot, unit, options) =>
       typeof preview.buildPassiveConsumerEvidence === 'function'

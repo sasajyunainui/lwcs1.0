@@ -16053,11 +16053,11 @@
   // 每次行动收尾、每回合开头各看一次；被打退的先缓不过来（pushedBack），要自己前压回去。
   function followWards(combatData = {}, source = {}) {
     if (!previewRuntime.GUARD_BESIDE) return [];
-    const units = listCombatUnits(combatData), facts = [];
-    for (const ward of units) for (const state of Object.values(ward?.状态效果 || {})) {
+    const units = listCombatUnits(combatData), facts = [], went = new Set(); // 连着守（甲守乙、乙守丙）：有人动了就再过一遍；一个人一次检查里最多换一次排
+    for (let again = true; again;) { again = false; for (const ward of units) for (const state of Object.values(ward?.状态效果 || {})) {
       if (state?.__守护 !== true || !previewRuntime.isBattleCapable(ward)) continue;
       const guard = units.find(unit => String(previewRuntime.unitId(unit)) === String(state.来源ID || ''));
-      if (!guard || guard === ward || !previewRuntime.isBattleCapable(guard) || previewRuntime.unitPosition(guard) === previewRuntime.unitPosition(ward)) continue;
+      if (!guard || guard === ward || went.has(guard) || !previewRuntime.isBattleCapable(guard) || previewRuntime.unitPosition(guard) === previewRuntime.unitPosition(ward)) continue;
       if (guard.__battleRuntime?.pushedBack === true || previewRuntime.isCharging(combatData, guard) || previewRuntime.pursuitTied(combatData, {}, guard)) continue;
       if (Object.values(guard.状态效果 || {}).some(entry => entry && typeof entry === 'object' && previewRuntime.unitStateBlocksMove(entry, null))) continue;
       const row = previewRuntime.unitPosition(ward), actionId = String(source?.actionId || `guard-follow:${Number(combatData?.回合 || 0)}:${previewRuntime.unitId(guard)}`);
@@ -16067,7 +16067,8 @@
         targetId: previewRuntime.unitId(ward), targetName: previewRuntime.unitName(ward), actionId, sourceActionId: actionId, parentNodeId: source?.chainNodeId || '', sourceNodeId: source?.chainNodeId || '',
         result: row === previewRuntime.POSITION_BACK ? 'back' : 'front', ruleCode: 'GUARD_FOLLOW', meta: { position: row } }),
         ...payChaseStamina({ combatData, unit: guard, actionName: '跟着护住·跑动', actionKind: 'GUARD', actionEvent: { ...source, actionId } }));
-    }
+      went.add(guard); again = true;
+    } }
     return facts;
   }
   // 守的人自己换到别的排（前压、后撤、打完就走）：不守了。
