@@ -1,6 +1,6 @@
 /* 此文件由 Build_Runtime_Bundles.cjs 生成，禁止直接编辑。 */
 ;
-/* sources-sha256: MVU_Skill_Runtime.js:6b6cd561308ca0466ac3830e5ec88fb957920fd971582d37d0f551464ee51ee1|MVU_Schema_Runtime.js:30c847752adb01f54c50d3bba510b35a5ec52b0f1082aa98992d7667340a26c2|BattlePreview_Module.js:20d74a5f2db623dc7de7c15926d544d5cd33fe124c2fcc006d41bd1da16b8e02|BehaviorDecisionPipeline_Module.js:c5bf45e392869a6ab1e0f7c46d9b3277f1517f3e7f090e7fdd8f58a360cb47f7|BattleDecision_Module.js:7fbeabb1610b8208243a024fa98aa39d76878baee8d0cfe8aadd7e0c89a7301b|BattleRuntime_Module.js:a01278c1ca947046d8293b9266d3a9920f7acf80136fb53232e11e52b0711d35 */
+/* sources-sha256: MVU_Skill_Runtime.js:6b6cd561308ca0466ac3830e5ec88fb957920fd971582d37d0f551464ee51ee1|MVU_Schema_Runtime.js:30c847752adb01f54c50d3bba510b35a5ec52b0f1082aa98992d7667340a26c2|BattlePreview_Module.js:0150733f0a51526483246bba705ccde1afcad117f6ef0d8a8f37df7b8ebd3ff7|BehaviorDecisionPipeline_Module.js:c5bf45e392869a6ab1e0f7c46d9b3277f1517f3e7f090e7fdd8f58a360cb47f7|BattleDecision_Module.js:7fbeabb1610b8208243a024fa98aa39d76878baee8d0cfe8aadd7e0c89a7301b|BattleRuntime_Module.js:9599b7cb1e84776941e19ae49ba9cc5f99e4e81ab9475639cfc5e478223514ea */
 ;
 /* source: MVU_Skill_Runtime.js */
 // 从 MVU.js 机械拆分：技能机制注册表、技能生成、COST、预算、技能编译、基础属性与派生结算。
@@ -49892,6 +49892,7 @@ function conditionSubject(condition = {}, actor = {}, target = {}, context = {})
 
   function stealthBlocksSingleTarget(actor = {}, target = {}, effect = {}, declaration = {}) {
     if (!unitHasStealth(target) || unitCanCounterStealth(actor, effect, declaration)) return false;
+    if (String(effect?.原型 || '').trim() === '状态移除' && /隐匿|隐身|潜行/.test(String(effect?.状态 || ''))) return false; // 破隐就是冲藏着的人去的（2026-12-31，原来单体的打不中）
     const stealthState = stateEntries(target, 'CONDITION').find(([, state]) =>
       /隐匿|隐身|潜行/.test(stateName(state)) ||
       Number(state?.战斗效果?.stealth_level || 0) > 0 ||
@@ -52569,9 +52570,11 @@ function conditionSubject(condition = {}, actor = {}, target = {}, context = {})
   }
   function negativeEffectIsImmune(unit = {}, effect = {}) {
     const immunity = unitOnce(unit, 'immunity', immunityOf);
-    if (immunity === 0 || effectPolarity(effect) >= 0) return false;
+    // 位移（落在对方身上的）、决策干扰没有正负号，单独认：都是对方强加的（2026-12-31，原来算 0 直接放行）。
+    const prototype = String(effect?.原型 || '').trim(), forced = prototype === '决策干扰' || prototype === '位移执行' && (effect.__位移接收者 ? effect.__位移接收者 === 'enemy' : !effectTargetsAllies(effect) && !/自身|自己|友/.test(String(effect.位移对象 || '')));
+    if (immunity === 0 || !forced && effectPolarity(effect) >= 0) return false;
     if (immunity === 2) return true;
-    return SUPER_ARMOR_BLOCKS.test(String(effect?.状态 || effect?.状态名称 || '')) || String(effect?.原型 || '').trim() === '位移执行';
+    return SUPER_ARMOR_BLOCKS.test(String(effect?.状态 || effect?.状态名称 || '')) || prototype === '位移执行';
   }
 
   // 驱动属性 × 影响方向（用户 2026-11-15 第 22 条「其余方向也需要实现」）: an effect driven by an attribute (力量 / 防御 / 敏捷 /
@@ -54481,7 +54484,7 @@ function conditionSubject(condition = {}, actor = {}, target = {}, context = {})
         Number(combatEffect?.dot_damage_ratio || state?.dot_damage_ratio || 0),
       ),
     );
-    const healingPerTick = readHpMax(unit) *
+    const healingRaw = readHpMax(unit) *
       Math.max(0, Number(combatEffect?.hot_heal_ratio || state?.hot_heal_ratio || 0));
     // 两侧必须各自按生命上限裁剪，口径与状态施加主路径（见本文件 4142-4151）一致。
     // 未裁剪时 duration * damagePerTick 可以任意倍于剩余生命——damagePerTick 本身含
@@ -54491,7 +54494,8 @@ function conditionSubject(condition = {}, actor = {}, target = {}, context = {})
     const currentHp = readHp(unit);
     // 治疗反转: the periodic heal is dealt instead (healInversionOf), held at the floor given (the state's own source's);
     // the settlement (BattleRuntime settlePeriodicHpValues) holds it at the inverting unit's.
-    const inversion = healingPerTick > 0 ? healInversionOf(unit) : null;
+    const inversion = healingRaw > 0 ? healInversionOf(unit) : null;
+    const healingPerTick = inversion || !(healingRaw > 0) ? healingRaw : healingRaw * healingMultiplierForUnit(unit, '生命'); // 每跳也认禁疗（同结算，2026-12-31）
     const totalDamage = Math.min(Math.max(0, currentHp - Math.max(0, Number(hpFloor) || 0)),
       damagePerTick * duration + (inversion ? healingPerTick * inversion.ratio * duration : 0));
     const totalHealing = inversion ? 0 : Math.min(
@@ -54543,8 +54547,9 @@ function conditionSubject(condition = {}, actor = {}, target = {}, context = {})
 
   function matchingStates(unit, selector = '任意状态') {
     const wanted = String(selector || '任意状态').trim();
-    return stateEntries(unit).filter(([, state]) => {
+    return stateEntries(unit).filter(([key, state]) => {
       if (isInjuryState(state)) return false;
+      if (String(key).startsWith('__auto__:') && (!wanted || /^任意/.test(wanted))) return false; // 系统标记不是能搬的状态（2026-12-31）
       if (!wanted || wanted === '任意状态') return true;
       if (wanted === '任意负面') return heldPolarity(state) < 0;
       if (wanted === '任意增益') return statePolarity(state) > 0;
@@ -55114,7 +55119,10 @@ function conditionSubject(condition = {}, actor = {}, target = {}, context = {})
       for (const sourceId of sources) {
         const destinationId = destinations.find(id => id !== sourceId);
         if (!destinationId) continue;
-        for (const [key, state] of matchingStates(overlay.readUnit(sourceId), effect.状态 || '任意状态').filter(([key]) => key !== context.persistentStateKey).filter(movable).slice(0, Math.max(0, limit - moves.length))) {
+        // 「任意状态」由施放者挑：丢给对方只丢坏的，从对方拿只拿好的（2026-12-31）
+        const ownFrom = sideOf(context.worldSnapshot, overlay.readUnit(sourceId)) === sideOf(context.worldSnapshot, actor), ownTo = sideOf(context.worldSnapshot, overlay.readUnit(destinationId)) === sideOf(context.worldSnapshot, actor);
+        const worth = ([, state]) => ownFrom === ownTo || String(effect.状态 || '任意状态').trim() !== '任意状态' || (ownFrom ? heldPolarity(state) < 0 : heldPolarity(state) > 0);
+        for (const [key, state] of matchingStates(overlay.readUnit(sourceId), effect.状态 || '任意状态').filter(worth).filter(([key]) => key !== context.persistentStateKey).filter(movable).slice(0, Math.max(0, limit - moves.length))) {
           moves.push({ sourceId, destinationId, key, state });
         }
         if (moves.length >= limit) break;
@@ -108804,7 +108812,7 @@ function conditionSubject(condition = {}, actor = {}, target = {}, context = {})
       const hot = Math.floor(maxHp * hotRatio);
       const inversion = Math.max(0, Number(effects.heal_inversion_ratio || 0), Number(healTurn?.ratio || 0));
       if (inversion > 0) {
-        const damage = Math.max(1, Math.floor(hot * Math.max(1, inversion)));
+        const damage = Math.max(1, Math.floor(hot * inversion)); // 按写的成数（同当场那一下 healInversionEffect；2026-12-31 前不到一倍也按一倍）
         const before = previewRuntime.readHp(unit);
         const transition = resourceTransition?.({ resource: '生命', resourceKey: 'hp',
           maximum: maxHp, requestedDelta: -damage });
@@ -108814,13 +108822,14 @@ function conditionSubject(condition = {}, actor = {}, target = {}, context = {})
         onSettlement?.({ kind: 'inversion', actual });
       } else {
         const before = previewRuntime.readHp(unit);
-        const next = Math.min(maxHp, before + hot);
+        const healed = Math.floor(hot * Math.max(0, Number(previewRuntime.healingMultiplierForUnit?.(unit, '生命') ?? 1))); // 每跳也认禁疗、治疗增减（同当场那一下，2026-12-31）
+        const next = Math.min(maxHp, before + healed);
         const actual = Math.max(0, next - before);
         if (actual > 0 && findResourceSuppression(unit, '生命')) {
           onSettlement?.({ kind: 'hot', blocked: true, actual });
           return { totalDot, stopCondition: true };
         }
-        const transition = resourceTransition?.({ resource: '生命', resourceKey: 'hp', maximum: maxHp, requestedDelta: hot });
+        const transition = resourceTransition?.({ resource: '生命', resourceKey: 'hp', maximum: maxHp, requestedDelta: healed });
         if (transition) transition();
         else writeCombatResource(unit, 'hp', next);
         onSettlement?.({ kind: 'hot', actual });
@@ -108845,7 +108854,7 @@ function conditionSubject(condition = {}, actor = {}, target = {}, context = {})
       const before = resourceKey === 'hp' ? previewRuntime.readHp(unit) : previewRuntime.readResource(unit, resource);
       const turned = !!healTurn && resourceKey === 'hp' && signedValue > 0;
       const requestedDelta = turned ? -Math.max(0, Math.min(before - healTurn.floor, Math.floor(amount * healTurn.ratio)))
-        : signedValue > 0 ? amount : -amount;
+        : signedValue > 0 ? Math.floor(amount * Math.max(0, Number(previewRuntime.healingMultiplierForUnit?.(unit, resource) ?? 1))) /* 每跳也认禁疗、回复锁定（2026-12-31） */ : -amount;
       const transition = resourceTransition?.({ resource, resourceKey, maximum, requestedDelta });
       if (transition) { transition(); continue; }
       const after = Math.max(0, Math.min(maximum, before + requestedDelta));
@@ -115515,7 +115524,7 @@ function conditionSubject(condition = {}, actor = {}, target = {}, context = {})
             ? Number(previewRuntime.pincerCut?.(target, actor) || 0) : 0;
           positionOnceAttacked = true;
           struckHere.add(String(previewRuntime.unitId(target)));
-          if (reaction?.evaded !== true) positionOnceRolledTargets.add(target);
+          positionOnceRolledTargets.add(target); // 闪开了也算来过一次（2026-12-31：原来闪开就不取走，瞬移、脱离能连躲两下）
           let anySegmentHit = false, shieldTookHere = 0, shieldPassedHere = 0;
           // 接战链 阶段三: what a referee's guard skill leaves of this effect's damage on this unit (structuredRefereeIntervention).
           let refereeHitScale = 1;
