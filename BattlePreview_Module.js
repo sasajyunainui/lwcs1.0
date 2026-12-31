@@ -10698,6 +10698,7 @@ function conditionSubject(condition = {}, actor = {}, target = {}, context = {})
 
   function stealthBlocksSingleTarget(actor = {}, target = {}, effect = {}, declaration = {}) {
     if (!unitHasStealth(target) || unitCanCounterStealth(actor, effect, declaration)) return false;
+    if (String(effect?.原型 || '').trim() === '状态移除' && /隐匿|隐身|潜行/.test(String(effect?.状态 || ''))) return false; // 破隐就是冲藏着的人去的（2026-12-31，原来单体的打不中）
     const stealthState = stateEntries(target, 'CONDITION').find(([, state]) =>
       /隐匿|隐身|潜行/.test(stateName(state)) ||
       Number(state?.战斗效果?.stealth_level || 0) > 0 ||
@@ -13375,9 +13376,11 @@ function conditionSubject(condition = {}, actor = {}, target = {}, context = {})
   }
   function negativeEffectIsImmune(unit = {}, effect = {}) {
     const immunity = unitOnce(unit, 'immunity', immunityOf);
-    if (immunity === 0 || effectPolarity(effect) >= 0) return false;
+    // 位移（落在对方身上的）、决策干扰没有正负号，单独认：都是对方强加的（2026-12-31，原来算 0 直接放行）。
+    const prototype = String(effect?.原型 || '').trim(), forced = prototype === '决策干扰' || prototype === '位移执行' && (effect.__位移接收者 ? effect.__位移接收者 === 'enemy' : !effectTargetsAllies(effect) && !/自身|自己|友/.test(String(effect.位移对象 || '')));
+    if (immunity === 0 || !forced && effectPolarity(effect) >= 0) return false;
     if (immunity === 2) return true;
-    return SUPER_ARMOR_BLOCKS.test(String(effect?.状态 || effect?.状态名称 || '')) || String(effect?.原型 || '').trim() === '位移执行';
+    return SUPER_ARMOR_BLOCKS.test(String(effect?.状态 || effect?.状态名称 || '')) || prototype === '位移执行';
   }
 
   // 驱动属性 × 影响方向（用户 2026-11-15 第 22 条「其余方向也需要实现」）: an effect driven by an attribute (力量 / 防御 / 敏捷 /
@@ -15287,7 +15290,7 @@ function conditionSubject(condition = {}, actor = {}, target = {}, context = {})
         Number(combatEffect?.dot_damage_ratio || state?.dot_damage_ratio || 0),
       ),
     );
-    const healingPerTick = readHpMax(unit) *
+    const healingRaw = readHpMax(unit) *
       Math.max(0, Number(combatEffect?.hot_heal_ratio || state?.hot_heal_ratio || 0));
     // 两侧必须各自按生命上限裁剪，口径与状态施加主路径（见本文件 4142-4151）一致。
     // 未裁剪时 duration * damagePerTick 可以任意倍于剩余生命——damagePerTick 本身含
@@ -15297,7 +15300,8 @@ function conditionSubject(condition = {}, actor = {}, target = {}, context = {})
     const currentHp = readHp(unit);
     // 治疗反转: the periodic heal is dealt instead (healInversionOf), held at the floor given (the state's own source's);
     // the settlement (BattleRuntime settlePeriodicHpValues) holds it at the inverting unit's.
-    const inversion = healingPerTick > 0 ? healInversionOf(unit) : null;
+    const inversion = healingRaw > 0 ? healInversionOf(unit) : null;
+    const healingPerTick = inversion || !(healingRaw > 0) ? healingRaw : healingRaw * healingMultiplierForUnit(unit, '生命'); // 每跳也认禁疗（同结算，2026-12-31）
     const totalDamage = Math.min(Math.max(0, currentHp - Math.max(0, Number(hpFloor) || 0)),
       damagePerTick * duration + (inversion ? healingPerTick * inversion.ratio * duration : 0));
     const totalHealing = inversion ? 0 : Math.min(
@@ -15349,8 +15353,9 @@ function conditionSubject(condition = {}, actor = {}, target = {}, context = {})
 
   function matchingStates(unit, selector = '任意状态') {
     const wanted = String(selector || '任意状态').trim();
-    return stateEntries(unit).filter(([, state]) => {
+    return stateEntries(unit).filter(([key, state]) => {
       if (isInjuryState(state)) return false;
+      if (String(key).startsWith('__auto__:') && (!wanted || /^任意/.test(wanted))) return false; // 系统标记不是能搬的状态（2026-12-31）
       if (!wanted || wanted === '任意状态') return true;
       if (wanted === '任意负面') return heldPolarity(state) < 0;
       if (wanted === '任意增益') return statePolarity(state) > 0;
@@ -15920,7 +15925,10 @@ function conditionSubject(condition = {}, actor = {}, target = {}, context = {})
       for (const sourceId of sources) {
         const destinationId = destinations.find(id => id !== sourceId);
         if (!destinationId) continue;
-        for (const [key, state] of matchingStates(overlay.readUnit(sourceId), effect.状态 || '任意状态').filter(([key]) => key !== context.persistentStateKey).filter(movable).slice(0, Math.max(0, limit - moves.length))) {
+        // 「任意状态」由施放者挑：丢给对方只丢坏的，从对方拿只拿好的（2026-12-31）
+        const ownFrom = sideOf(context.worldSnapshot, overlay.readUnit(sourceId)) === sideOf(context.worldSnapshot, actor), ownTo = sideOf(context.worldSnapshot, overlay.readUnit(destinationId)) === sideOf(context.worldSnapshot, actor);
+        const worth = ([, state]) => ownFrom === ownTo || String(effect.状态 || '任意状态').trim() !== '任意状态' || (ownFrom ? heldPolarity(state) < 0 : heldPolarity(state) > 0);
+        for (const [key, state] of matchingStates(overlay.readUnit(sourceId), effect.状态 || '任意状态').filter(worth).filter(([key]) => key !== context.persistentStateKey).filter(movable).slice(0, Math.max(0, limit - moves.length))) {
           moves.push({ sourceId, destinationId, key, state });
         }
         if (moves.length >= limit) break;

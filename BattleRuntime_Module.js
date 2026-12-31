@@ -6918,7 +6918,7 @@
       const hot = Math.floor(maxHp * hotRatio);
       const inversion = Math.max(0, Number(effects.heal_inversion_ratio || 0), Number(healTurn?.ratio || 0));
       if (inversion > 0) {
-        const damage = Math.max(1, Math.floor(hot * Math.max(1, inversion)));
+        const damage = Math.max(1, Math.floor(hot * inversion)); // 按写的成数（同当场那一下 healInversionEffect；2026-12-31 前不到一倍也按一倍）
         const before = previewRuntime.readHp(unit);
         const transition = resourceTransition?.({ resource: '生命', resourceKey: 'hp',
           maximum: maxHp, requestedDelta: -damage });
@@ -6928,13 +6928,14 @@
         onSettlement?.({ kind: 'inversion', actual });
       } else {
         const before = previewRuntime.readHp(unit);
-        const next = Math.min(maxHp, before + hot);
+        const healed = Math.floor(hot * Math.max(0, Number(previewRuntime.healingMultiplierForUnit?.(unit, '生命') ?? 1))); // 每跳也认禁疗、治疗增减（同当场那一下，2026-12-31）
+        const next = Math.min(maxHp, before + healed);
         const actual = Math.max(0, next - before);
         if (actual > 0 && findResourceSuppression(unit, '生命')) {
           onSettlement?.({ kind: 'hot', blocked: true, actual });
           return { totalDot, stopCondition: true };
         }
-        const transition = resourceTransition?.({ resource: '生命', resourceKey: 'hp', maximum: maxHp, requestedDelta: hot });
+        const transition = resourceTransition?.({ resource: '生命', resourceKey: 'hp', maximum: maxHp, requestedDelta: healed });
         if (transition) transition();
         else writeCombatResource(unit, 'hp', next);
         onSettlement?.({ kind: 'hot', actual });
@@ -6959,7 +6960,7 @@
       const before = resourceKey === 'hp' ? previewRuntime.readHp(unit) : previewRuntime.readResource(unit, resource);
       const turned = !!healTurn && resourceKey === 'hp' && signedValue > 0;
       const requestedDelta = turned ? -Math.max(0, Math.min(before - healTurn.floor, Math.floor(amount * healTurn.ratio)))
-        : signedValue > 0 ? amount : -amount;
+        : signedValue > 0 ? Math.floor(amount * Math.max(0, Number(previewRuntime.healingMultiplierForUnit?.(unit, resource) ?? 1))) /* 每跳也认禁疗、回复锁定（2026-12-31） */ : -amount;
       const transition = resourceTransition?.({ resource, resourceKey, maximum, requestedDelta });
       if (transition) { transition(); continue; }
       const after = Math.max(0, Math.min(maximum, before + requestedDelta));
@@ -13629,7 +13630,7 @@
             ? Number(previewRuntime.pincerCut?.(target, actor) || 0) : 0;
           positionOnceAttacked = true;
           struckHere.add(String(previewRuntime.unitId(target)));
-          if (reaction?.evaded !== true) positionOnceRolledTargets.add(target);
+          positionOnceRolledTargets.add(target); // 闪开了也算来过一次（2026-12-31：原来闪开就不取走，瞬移、脱离能连躲两下）
           let anySegmentHit = false, shieldTookHere = 0, shieldPassedHere = 0;
           // 接战链 阶段三: what a referee's guard skill leaves of this effect's damage on this unit (structuredRefereeIntervention).
           let refereeHitScale = 1;
