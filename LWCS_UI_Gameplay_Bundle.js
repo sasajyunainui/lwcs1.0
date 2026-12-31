@@ -1,6 +1,6 @@
 /* 此文件由 Build_Runtime_Bundles.cjs 生成，禁止直接编辑。 */
 ;
-/* sources-sha256: LWCS_Location_Path.js:d483d4dfbbe0ae338fc379acba9fb7b6a2cdeedb16573650dd58930ab08dd205|TradeUI_Module.js:c0421946e544aa53bc6035e4787ae28e391fa0281d47dd971eb0fb8a879ede74|ProfessionUI_Module.js:ba25aa1b65bb9da7020e3730ee57b7ecb92d06cdad338293cb5cb43ccb541afa|CompetitionPrivilegeUI_Module.js:8f21922d81f3b5b5de09a7e109ed8ad2978495b3910d5a2fb57274736174eca2|BattlePreview_Module.js:0150733f0a51526483246bba705ccde1afcad117f6ef0d8a8f37df7b8ebd3ff7|BehaviorDecisionPipeline_Module.js:c5bf45e392869a6ab1e0f7c46d9b3277f1517f3e7f090e7fdd8f58a360cb47f7|BattleDecision_Module.js:7fbeabb1610b8208243a024fa98aa39d76878baee8d0cfe8aadd7e0c89a7301b|BattleRuntime_Module.js:9599b7cb1e84776941e19ae49ba9cc5f99e4e81ab9475639cfc5e478223514ea|BattleReport_Module.js:3936ba14ea6e3df23d20cc3f4be4953af795443e84a2476db632c83173d2394f|BattleUI_Module.js:6d0cf767e14cc08a9177510eeee186fb053a7655fff5d06eaac145b736e5b889 */
+/* sources-sha256: LWCS_Location_Path.js:d483d4dfbbe0ae338fc379acba9fb7b6a2cdeedb16573650dd58930ab08dd205|TradeUI_Module.js:c0421946e544aa53bc6035e4787ae28e391fa0281d47dd971eb0fb8a879ede74|ProfessionUI_Module.js:ba25aa1b65bb9da7020e3730ee57b7ecb92d06cdad338293cb5cb43ccb541afa|CompetitionPrivilegeUI_Module.js:8f21922d81f3b5b5de09a7e109ed8ad2978495b3910d5a2fb57274736174eca2|BattlePreview_Module.js:833bd57d4fda9c478745c6a7299ddbd045c66a6ceea00d18404001b70f9d7082|BehaviorDecisionPipeline_Module.js:c5bf45e392869a6ab1e0f7c46d9b3277f1517f3e7f090e7fdd8f58a360cb47f7|BattleDecision_Module.js:7fbeabb1610b8208243a024fa98aa39d76878baee8d0cfe8aadd7e0c89a7301b|BattleRuntime_Module.js:61541ace38bfe203cb8505ac7e7a5a984cf27ae08ee8ceecb59337c1c985cb7b|BattleReport_Module.js:3936ba14ea6e3df23d20cc3f4be4953af795443e84a2476db632c83173d2394f|BattleUI_Module.js:6d0cf767e14cc08a9177510eeee186fb053a7655fff5d06eaac145b736e5b889 */
 ;
 /* source: LWCS_Location_Path.js */
 /* LWCS 地点路径：存档地点树的共用解析（交易模块、桥接、座舱共用） */
@@ -21875,7 +21875,7 @@ function conditionSubject(condition = {}, actor = {}, target = {}, context = {})
     const partners = standing.filter(({ unit }) => linked(unit)).map(({ unit }) => unit);
     if (partners.length) return partners;
     const caster = standing.find(({ unit }) => sourceActor && (unitId(unit) === sourceActor || unitName(unit) === sourceActor));
-    return caster ? [caster.unit] : [];
+    return caster ? [caster.unit] : kind === 'share' ? [holder] : []; // 没有伙伴由施术者扛；施术者就是他自己（或已倒下）时那份还给他，不凭空消失（2026-12-31）
   }
   // 伤害转移's receiver: 攻击者 the attacker; 攻击方队友 the attacker's sturdiest standing ally (the attacker when it has none);
   // 攻击方任意 the sturdiest standing unit of the attacker's side; 防守方队友 the holder's sturdiest standing ally.
@@ -23992,7 +23992,7 @@ function conditionSubject(condition = {}, actor = {}, target = {}, context = {})
             }));
           }
         }
-        const targetCount = primaryTargetCounts?.length === 1 ? primaryTargetCounts[0].targetCount : targets.length;
+        const targetCount = primaryTargetCounts?.length === 1 ? primaryTargetCounts[0].targetCount : targets.length + Math.max(0, Number(context?.takenTargetCount) || 0);
         const shareFactor = guardShareFactor(effect, targets) ?? 1;
         const damageContext = context, damageActor = actor;
         const damageTargets = typeof context.damagePreludeResolver === 'function' || typeof context.specialPassiveResolver === 'function'
@@ -24220,7 +24220,7 @@ function conditionSubject(condition = {}, actor = {}, target = {}, context = {})
                 basisView: context?.basisView || 'DECISION_VISIBLE',
                 effectInstanceId: context.effectInstanceId, sourceEffectId: context.effectInstanceId,
                 sourceActionId: context.rootActionId, snapshotRevision: context.snapshotRevision,
-                actionDamageMultiplier: context?.actionDamageMultiplier, targetCount: branchCoverage?.targetCount ?? targets.length,
+                actionDamageMultiplier: context?.actionDamageMultiplier, targetCount: branchCoverage?.targetCount ?? targets.length + Math.max(0, Number(context?.takenTargetCount) || 0),
                 reactionDamageMultiplier: branchReactionMultiplier,
                 resourceDriveEnabled: String(context?.declaration?.actionKind || '').trim().toUpperCase() !== 'BASIC_ATTACK',
               });
@@ -31779,6 +31779,7 @@ function conditionSubject(condition = {}, actor = {}, target = {}, context = {})
       const context = {
         actor: effectActor,
         declaration,
+        takenTargetCount: String(effect?.原型 || '').trim() === '伤害结算' ? resolvedTargets.length - (nullifiedTargetIds ? resolvedTargets.filter(target => !nullifiedTargetIds.has(unitId(target))).length : resolvedTargets.length) : 0, // 被对轰顶掉的照算进摊薄人数（同结算，2026-12-31）
         deliveredEats, deliveryServed,
         ...(index === 0 && committedTargetIds ? { poolTargetBinding: true } : {}),
         worldSnapshot: effectWorldSnapshot,
@@ -79034,9 +79035,11 @@ function conditionSubject(condition = {}, actor = {}, target = {}, context = {})
       receivers.forEach(receiver => {
         const share = amount / receivers.length, before = previewRuntime.readHp(receiver);
         if (entry.kind === 'heal' && !(before > 0) && isFallenUnit(receiver)) return; // 倒下的人不被这一下的回血扶起来（W12）
-        const next = entry.kind === 'heal' ? Math.min(previewRuntime.readHpMax(receiver), before + share) : Math.max(0, before - share);
+        const ownFloor = entry.kind === 'share' && receiver === target ? knockdownFloorOf(combatData, target) : 0; // 没人分、还给自己的那份：不越过出局线（同间接掉血，2026-12-31）
+        const next = entry.kind === 'heal' ? Math.min(previewRuntime.readHpMax(receiver), before + share) : Math.max(0, before - (ownFloor > 0 ? knockdownHeldLoss(receiver, share, ownFloor) : share));
         if (Math.abs(next - before) <= 1e-9) return;
         writeCombatResource(receiver, 'hp', next);
+        if (ownFloor > 0) settleKnockdownExit(combatData, receiver, ownFloor, { actorId: previewRuntime.unitId(actor), actorName: previewRuntime.unitName(actor), actionName: action?.actionName || '', actionId: actionEvent?.actionId || '' });
         const fact = writeStructuredResourceFact(combatData, actor, receiver, action, actionEvent, 'hp', next - before, actionRole,
           next > before ? 'RESTORE' : 'REDUCE', { before, after: next, sourceEffectId, effectPrototype: '结算修正', factType: 'RESOURCE' });
         if (fact) { fact.meta = { ...(fact.meta || {}), redirect: entry.kind, redirectedFrom: previewRuntime.unitId(target) }; facts.push(fact); }
@@ -82532,6 +82535,7 @@ function conditionSubject(condition = {}, actor = {}, target = {}, context = {})
       // a skill's primary effect on an enemy that is not damage — a state, a 判定/属性 debuff, a 位移 — rolls to hit as damage does
       // (BattlePreview estimateHitProbability) and misses an enemy that evaded it; the effects that follow it (跟随主原型) go with it.
       // Effects of their own (独立生效) beyond the primary do not roll. Until 11-15 a control skill landed on an enemy that dodged.
+      const spreadTaken = prototype === '伤害结算' ? Math.max(0, Number(conditionalMeta?.takenCount) || 0) + reachedTargets.length - unrolledTargets.length : 0; // 摊薄人数里照算被拿走的（2026-12-31）
       const resolvedTargets = isPrimaryEffect && prototype !== '伤害结算' && !effect?.条件分支?.length
         ? unrolledTargets.filter(target => {
             const targetId = previewRuntime.unitId(target);
@@ -82972,7 +82976,7 @@ function conditionSubject(condition = {}, actor = {}, target = {}, context = {})
                 actor, target, null, {
                   basisView: 'RUNTIME_ACTUAL', effectInstanceId: sourceEffectId, sourceEffectId, sourceActionId: actionEvent.actionId,
                   snapshotRevision: `runtime-threat:${String(actionEvent?.actionId || '').trim()}`, actionDamageMultiplier,
-                  targetCount: resolvedTargets.length, reactionDamageMultiplier: threatMultiplier,
+                  targetCount: resolvedTargets.length + spreadTaken, reactionDamageMultiplier: threatMultiplier,
                   resourceDriveEnabled: String(declaration?.actionKind || '').trim().toUpperCase() !== 'BASIC_ATTACK',
                 });
               const threatMode = String(combatData?.战斗意图 || '').trim();
@@ -83015,7 +83019,7 @@ function conditionSubject(condition = {}, actor = {}, target = {}, context = {})
               sourceActionId: actionEvent.actionId,
               snapshotRevision: actualSnapshotRevision,
               actionDamageMultiplier,
-              targetCount: resolvedTargets.length,
+              targetCount: resolvedTargets.length + spreadTaken,
               reactionDamageMultiplier,
               resourceDriveEnabled: String(declaration?.actionKind || '').trim().toUpperCase() !== 'BASIC_ATTACK',
               captureModifierAttribution: true,
@@ -83216,7 +83220,7 @@ function conditionSubject(condition = {}, actor = {}, target = {}, context = {})
             const refereeAct = protectedBattle && !sparring && !alreadyOut && threatDamage > threatShield + Math.max(0, before - refereeFloor) + 1e-9
               ? structuredRefereeIntervention({ combatData, attacker: actor, declaration, target, effect, segmentDamage: threatDamage, segments, segment,
                 shieldBefore: threatShield, before, lifeFloor: refereeFloor, actionEvent, actionRole,
-                damageOptions: { targetCount: resolvedTargets.length, actionDamageMultiplier,
+                damageOptions: { targetCount: resolvedTargets.length + spreadTaken, actionDamageMultiplier,
                   resourceDriveEnabled: String(declaration?.actionKind || '').trim().toUpperCase() !== 'BASIC_ATTACK' } })
               : null;
             if (refereeAct) facts.push(...refereeAct.facts);
@@ -84490,9 +84494,10 @@ function conditionSubject(condition = {}, actor = {}, target = {}, context = {})
       .forEach(({ effect: sourceEffect, sourceEffectIndex }) => {
       economicInventory.rootVisits++;
       const prototype = String(sourceEffect?.原型 || '').trim();
-      const rawTargets = (prototype
+      const aimedTargets = prototype
         ? resolveStructuredTargets(combatData, actor, declaration, sourceEffect)
-        : [primaryTarget].filter(Boolean)).filter(target => !nullifiedTarget(target) && !shockTarget(target, prototype));
+        : [primaryTarget].filter(Boolean), rawTargets = aimedTargets.filter(target => !nullifiedTarget(target) && !shockTarget(target, prototype));
+      const takenCount = prototype === '伤害结算' ? aimedTargets.filter(target => nullifiedTarget(target)).length : 0; // 被对轰顶掉、被拿走的：他那份就没了，不摊给旁人（2026-12-31）
       const groups = resolveCurrentConditionalGroups(sourceEffect, rawTargets);
       groups.forEach(group => {
         group.plan.forEach((entry, planIndex) => {
@@ -84500,7 +84505,7 @@ function conditionSubject(condition = {}, actor = {}, target = {}, context = {})
             entry.effect,
             sourceEffectIndex,
             group.targets,
-            { ...entry, planIndex, sourceEffect },
+            { ...entry, planIndex, sourceEffect, takenCount },
           );
         });
       });
