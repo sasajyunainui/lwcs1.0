@@ -7736,7 +7736,7 @@
   // 同日「打平也受到50%」: an even mental clash deals each side MENTAL_CLASH_SHOCK of the other's move (CLASH_SHOCK otherwise).
   const MENTAL_DODGE_MULT = 0.5, MENTAL_COUNTER_MULT = 0.4, MENTAL_CLASH_LOSS_MULT = 2, MENTAL_CLASH_SHOCK = 0.5;
   // 近身、范围攻击更难躲（用户 2026-11-24「可以加强一点精神力锁定的作用和近身攻击，范围攻击的命中」）：近身来招 命中判定的落空 ×MELEE_DODGE_MULT（闪避应对另见 MELEE_REACT_DODGE_MULT）；
-  // 范围来招 命中判定 +AREA_HIT_BONUS（闪避应对 DODGE_AREA_PENALTY 0.1 → 0.2）。11-24 实测后定：近身 0.85；范围两项在 1v1 测不出、3v3 样本太小，保持 0 / 0.1。
+  // 范围来招 命中判定 +AREA_HIT_BONUS（闪避应对 DODGE_AREA_PENALTY 0.1 → 0.2）。11-24 实测后定：近身 0.85；范围两项在 1v1 测不出、3v3 样本太小，保持 0 / 0.1。12-31 用户定闪避那项 0.1 → 0.2。
   // 11-24 定：近身 0.85（只改命中判定；对照 tune-001/002、pr-001，用户「直接测」）。
   const MELEE_DODGE_MULT = Number(root.__LWCS_TUNE__?.MELEE_DODGE_MULT ?? 0.85), AREA_HIT_BONUS = Number(root.__LWCS_TUNE__?.AREA_HIT_BONUS ?? 0);
   // 近身来招的闪避应对另乘 MELEE_REACT_DODGE_MULT（上面「闪避应对也乘」原先没接上，单独成项对照用，默认 1）。
@@ -28641,7 +28641,7 @@ function conditionSubject(condition = {}, actor = {}, target = {}, context = {})
   //     in the same exchange. No cap on the chain (ENGAGEMENT_CHAIN_LIMIT in the runtime only stops a runaway loop).
   // Every number is a starting value.
   const DODGE_BASE = 0.35, DODGE_SHARE_SLOPE = 1.1, DODGE_BASE_FLOOR = 0.05, DODGE_BASE_CAP = 0.85;
-  const DODGE_WINDUP_SWING = 0.15, DODGE_AREA_PENALTY = Number(root.__LWCS_TUNE__?.DODGE_AREA_PENALTY ?? 0.1), DODGE_FLOOR = 0.05, DODGE_CAP = 0.9;
+  const DODGE_WINDUP_SWING = 0.15, DODGE_AREA_PENALTY = Number(root.__LWCS_TUNE__?.DODGE_AREA_PENALTY ?? 0.2) /* 0.1 → 0.2：用户 2026-12-31「可以加倍」，范围攻击不容易被闪避 */, DODGE_FLOOR = 0.05, DODGE_CAP = 0.9;
   // The windup swing of a move: clamp((windup − WINDUP_PIVOT) / WINDUP_SPAN, −1, 1); a basic attack (20) is the pivot,
   // a charged release counts as CONTINUOUS_ACTION_BUDGET (40).
   const WINDUP_PIVOT = 20, WINDUP_SPAN = 20;
