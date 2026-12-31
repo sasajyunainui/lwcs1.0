@@ -1,6 +1,6 @@
 /* 此文件由 Build_Runtime_Bundles.cjs 生成，禁止直接编辑。 */
 ;
-/* sources-sha256: LWCS_Location_Path.js:d483d4dfbbe0ae338fc379acba9fb7b6a2cdeedb16573650dd58930ab08dd205|TradeUI_Module.js:c0421946e544aa53bc6035e4787ae28e391fa0281d47dd971eb0fb8a879ede74|ProfessionUI_Module.js:ba25aa1b65bb9da7020e3730ee57b7ecb92d06cdad338293cb5cb43ccb541afa|CompetitionPrivilegeUI_Module.js:8f21922d81f3b5b5de09a7e109ed8ad2978495b3910d5a2fb57274736174eca2|BattlePreview_Module.js:8f4e707d507a99194dc11c0cd2320e09a4607eb8bd260065e51122dfffb2975a|BehaviorDecisionPipeline_Module.js:c5bf45e392869a6ab1e0f7c46d9b3277f1517f3e7f090e7fdd8f58a360cb47f7|BattleDecision_Module.js:40133338c1bd8c329f5f21f3bf794617035892cd85b3a7140af8799921c5b4fd|BattleRuntime_Module.js:81dc36dde98b3750add29bb9fcb6f96155c69a2d89ca0281be1115a89f77efb5|BattleReport_Module.js:3936ba14ea6e3df23d20cc3f4be4953af795443e84a2476db632c83173d2394f|BattleUI_Module.js:6d0cf767e14cc08a9177510eeee186fb053a7655fff5d06eaac145b736e5b889 */
+/* sources-sha256: LWCS_Location_Path.js:d483d4dfbbe0ae338fc379acba9fb7b6a2cdeedb16573650dd58930ab08dd205|TradeUI_Module.js:c0421946e544aa53bc6035e4787ae28e391fa0281d47dd971eb0fb8a879ede74|ProfessionUI_Module.js:ba25aa1b65bb9da7020e3730ee57b7ecb92d06cdad338293cb5cb43ccb541afa|CompetitionPrivilegeUI_Module.js:8f21922d81f3b5b5de09a7e109ed8ad2978495b3910d5a2fb57274736174eca2|BattlePreview_Module.js:4c753ce7c21a7e59e22a53151cc4af45ead22eec263fd02fcc2b4452add61c86|BehaviorDecisionPipeline_Module.js:c5bf45e392869a6ab1e0f7c46d9b3277f1517f3e7f090e7fdd8f58a360cb47f7|BattleDecision_Module.js:34eb897fc7a13c428f54f2064ca75356c69c8984a639c228601ff01e3437ed47|BattleRuntime_Module.js:81dc36dde98b3750add29bb9fcb6f96155c69a2d89ca0281be1115a89f77efb5|BattleReport_Module.js:3936ba14ea6e3df23d20cc3f4be4953af795443e84a2476db632c83173d2394f|BattleUI_Module.js:6d0cf767e14cc08a9177510eeee186fb053a7655fff5d06eaac145b736e5b889 */
 ;
 /* source: LWCS_Location_Path.js */
 /* LWCS 地点路径：存档地点树的共用解析（交易模块、桥接、座舱共用） */
@@ -10058,15 +10058,15 @@ window.mountProfessionUI = function(containerElement, snapshot, options = {}) {
   // a move of no windup).
   function engagementAgilityBounds({ mode = '', attacker = {}, reactor = {}, incoming = {}, declaration = {}, intercept = false, inTime = false } = {}) {
     const attackerProfile = naturalActionOrderProfile(attacker), reactorProfile = naturalActionOrderProfile(reactor);
-    const inc = answerWindup(attacker, incoming, reactor), own = actionWindup(reactor, declaration);
+    const inc = answerWindup(attacker, incoming, reactor), own = answerOwnWindup(reactor, declaration); // 补 107 CLT A：己方按应对前摇（和判定同一份）
     let factor = 0; // attacker effective ≤ (in time) or > (late) reactor effective × factor
     if (String(mode).toUpperCase() === 'CLASH') {
-      const room = own * (1 - CLASH_LATE_LIMIT) + (intercept ? INTERCEPT_WINDUP : 0); // 晚出手上限以内都算对上
-      if (!(inc > 0) || inc > CONTINUOUS_ACTION_BUDGET || !(room > 0)) return null;
+      const keep = intercept ? 1 : besiegeFactor(reactor, attacker), room = own * (1 - CLASH_LATE_LIMIT) / keep + (intercept ? INTERCEPT_WINDUP : 0); // 晚出手上限以内都算对上；围攻折减、插手扣减同 clashTiming
+      if (!(inc > 0) || inc > CONTINUOUS_ACTION_BUDGET || !(own > 0) || !(room > 0) || room > CONTINUOUS_ACTION_BUDGET) return null; // 要的窗口超过封顶：不管对方多快都对不上，说不出对方快慢
       factor = inc * (1 + CLASH_READ_MARGIN) / room;
     } else if (String(mode).toUpperCase() === 'PREEMPT') {
       const theirs = Math.min(CONTINUOUS_ACTION_BUDGET, inc);
-      if (!(own > 0) || !(theirs > 0)) return null;
+      if (!(own > 0) || own > CONTINUOUS_ACTION_BUDGET || !(theirs > 0)) return null; // 己方前摇超过一次行动：抢不到先，说不出对方快慢
       factor = theirs / own;
     } else return null;
     const attackerSpeed = attackerProfile.baseAgility > 0 ? attackerProfile.effectiveAgility / attackerProfile.baseAgility : 1;
@@ -36025,6 +36025,7 @@ function conditionSubject(condition = {}, actor = {}, target = {}, context = {})
       outScale: result === 'WIN' && mine > 0 ? Math.min(1, (mine - theirs) / mine * loss) : result === 'EVEN' ? shock : 0,
       landScale: result === 'WIN' && whole > 0 ? Math.min(1, (mine - theirs) / mine * loss) * mine / whole : result === 'EVEN' ? shock : 0,
       inScale: result === 'LOSE' && theirs > 0 ? Math.min(1, (theirs - mine) / theirs * loss) : result === 'EVEN' ? shock : 0,
+      shockShare: shock, lossMult: loss, // 补 107 CLT：只读
       answered: result !== 'LOSE',
     });
   }
@@ -36217,15 +36218,15 @@ function conditionSubject(condition = {}, actor = {}, target = {}, context = {})
     const worldSnapshot = input.worldSnapshot;
     const reactor = findUnit(worldSnapshot, input.actorId || declaration.actorId);
     const attacker = findUnit(worldSnapshot, engagement.sourceActorId);
-    const clash = reactor && attacker ? clashOutcome(reactor, declaration, attacker, engagement.incoming, worldSnapshot) : null;
+    const clash = reactor && attacker ? clashOutcome(reactor, declaration, attacker, engagement.incoming, worldSnapshot, { intercept: engagement.intercept === true }) : null; // 补 107 CLT E3：插手标记
     if (!clash) return { ...input, __engagementResolved: true };
     // 收招（pullBackChoice）：出手者看到这一下对轰占不到便宜、又收得住就收——迎击照付代价，效果落空（BattleRuntime 同口径）。
     if (pullBackChoice(attacker, engagement.incoming, reactor, declaration, worldSnapshot)?.pull === true) return { ...input, __engagementResolved: true, __engagementVoidEffects: true };
     if (!(clash.outScale > 0)) return { ...input, __engagementResolved: true, __engagementVoidEffects: true };
     const attackerId = unitId(attacker), resolver = input.hitProbabilityResolver, given = input.damageMultiplierByTarget;
     return { ...input, __engagementResolved: true, ...(clash.shock ? { __engagementShockTargetId: attackerId } : {}),
-      damageMultiplierByTarget: typeof given?.get === 'function' ? new Map([...given, [attackerId, clash.outScale]])
-        : { ...(given || {}), [attackerId]: clash.outScale },
+      damageMultiplierByTarget: typeof given?.get === 'function' ? new Map([...given, [attackerId, clash.landScale]]) // 补 107 CLT E3：乘整招的倍数用 landScale
+        : { ...(given || {}), [attackerId]: clash.landScale },
       hitProbabilityResolver: request => String(request?.targetId || '') === attackerId ? 1
         : typeof resolver === 'function' ? resolver(request) : null };
   }
@@ -36443,7 +36444,7 @@ function conditionSubject(condition = {}, actor = {}, target = {}, context = {})
     ABYSS_REPELLED,
     isAbyssUnit,
     abyssKillingBlow,
-    engagementAgilityBounds,
+    engagementAgilityBounds, engagementPreviewInput, // 补 107 CLT：预演入口放进接口（只读，考题用）
     basicAttackWindup, enterReadMemo, registerReadMemo, clashWindupBudget, answerOwnWindup, answerCastTime, CLASH_LATE_LIMIT,
     CONTINUOUS_ACTION_BUDGET,
     refreshStaminaAdjustedFinal,
@@ -51151,8 +51152,12 @@ function conditionSubject(condition = {}, actor = {}, target = {}, context = {})
       sideOf(worldSnapshot, source) === sideOf(worldSnapshot, actor)) return [];
     const actorId = preview.unitId(actor);
     const incomingMove = Object.freeze({ actorId: sourceId, actionKind: String(incoming.actionKind || '').trim().toUpperCase(),
-      targetIds: Object.freeze((Array.isArray(incoming.targetIds) ? incoming.targetIds : []).map(String)), skill: incoming.skill || null });
-    const engagement = mode => Object.freeze({ mode, sourceActorId: sourceId, incoming: incomingMove });
+      targetIds: Object.freeze((Array.isArray(incoming.targetIds) ? incoming.targetIds : []).map(String)), skill: incoming.skill || null,
+      // 补 107 CLT G2：来招自己声明里决定「看到的前摇」的三项，和结算同一份（BattlePreview answerWindup 读它们）。
+      ...(Number(incoming.advanceWindup) > 0 ? { advanceWindup: Number(incoming.advanceWindup) } : {}),
+      ...(Number(incoming.flankDetour) > 0 ? { flankDetour: Number(incoming.flankDetour) } : {}),
+      ...(incoming.feintStrike && typeof incoming.feintStrike === 'object' ? { feintStrike: incoming.feintStrike } : {}) });
+    const engagement = mode => Object.freeze({ mode, sourceActorId: sourceId, incoming: incomingMove, ...(opportunity.intercept === true ? { intercept: true } : {}) /* 补 107 CLT E3：插手标记，预演读 */ });
     const clashable = preview.incomingMoveDamage(source, incomingMove, actor, worldSnapshot) !== null;
     const preemptAllowed = opportunity.intercept !== true;
     // 接战链 阶段 2c: a clash has its own, narrower window (BattlePreview clashWindupBudget: no defender's margin, × (1 +

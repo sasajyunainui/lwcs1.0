@@ -1,6 +1,6 @@
 /* 此文件由 Build_Runtime_Bundles.cjs 生成，禁止直接编辑。 */
 ;
-/* sources-sha256: LWCS_Location_Path.js:d483d4dfbbe0ae338fc379acba9fb7b6a2cdeedb16573650dd58930ab08dd205|LWCS_Message_Semantics.js:e5f1994102ba6f4952bcb26b7738625c71017973f2394702fc741fcb512c074a|LWCS_Host_Compatibility.js:79f8a996a913b1ebd6f50fdbd3e11653e67142c69ddfda4e46f8ac55b7e8a608|LWCS_TT_AutoUpdate_Debug.js:eac053d8254946452ab7dd84782ebd3ef6051da9fdd2cbcff5318e5d22f8847e|LWCS_Database_Adapter.js:bd356163d184e6a6190653498cdc4e7f869cc218300cda0b611dfd26ec3c572a|mvu_logic_bridge.js:c1da7790f045d52aefffe9edf17cd7db322bcbd3bc85ac9784a48eec6279c44a|cockpit/designer-model.js:09c05123dece0cb7693eb567a26e8f0355e684bee918995e2fc989c78e80f112|cockpit/locations.js:643eb8e5b8825c411b5467585e53e126be2f27cd4bf7ce247fe292a085a1ccf7|cockpit/cockpit.js:3918de44bc55238469a281fd0110d658159a97e0dc087f0e5f13c614b414d141|cockpit/pages-role.js:27bf5ed939a8ef0de80a10bb5a6c2114c41cd6f6ce0d8344d37fbfec3b95a0eb|cockpit/designer-sim.js:17f7d4c4048c846074f0ef7c06050b2addd43616466175bd38c370bc00c8dde4|cockpit/designer-ui.js:3186f2fe7ee869fba3ae8c23982d2557a0128152974a1f2763b82690b6be954b|cockpit/pages-ability.js:0e2f7742875eccd30fc2e63ced7c66c61a7efc26947ab7fbcb8f5c5cb2f67630|cockpit/pages-supplies.js:4a0c021d1c0b4e4038dafb49ce66259c6d7230e0ba28cadbb23f833d01b7dfd5|cockpit/pages-map.js:af5f7b677e110ae261456d28dada635e23967a18104ea09ee189bc2961ba44d0|cockpit/pages-world.js:14f0089a4d639c1aa625e70295bd5fba84299910f5f7cfe26747547d47adac82|cockpit/pages-terminal.js:8aabecf5ea039b0619e36c13bbb6f2b7b2053e8d730c69cf90b8ff1f6adb6af1|TradeUI_Module.js:c0421946e544aa53bc6035e4787ae28e391fa0281d47dd971eb0fb8a879ede74|ProfessionUI_Module.js:ba25aa1b65bb9da7020e3730ee57b7ecb92d06cdad338293cb5cb43ccb541afa|CompetitionPrivilegeUI_Module.js:8f21922d81f3b5b5de09a7e109ed8ad2978495b3910d5a2fb57274736174eca2|BattlePreview_Module.js:8f4e707d507a99194dc11c0cd2320e09a4607eb8bd260065e51122dfffb2975a|BehaviorDecisionPipeline_Module.js:c5bf45e392869a6ab1e0f7c46d9b3277f1517f3e7f090e7fdd8f58a360cb47f7|BattleDecision_Module.js:40133338c1bd8c329f5f21f3bf794617035892cd85b3a7140af8799921c5b4fd|BattleRuntime_Module.js:81dc36dde98b3750add29bb9fcb6f96155c69a2d89ca0281be1115a89f77efb5|BattleReport_Module.js:3936ba14ea6e3df23d20cc3f4be4953af795443e84a2476db632c83173d2394f|BattleUI_Module.js:6d0cf767e14cc08a9177510eeee186fb053a7655fff5d06eaac145b736e5b889|Database_Module.js:8d26f2b0aa9d71f29415d5e2b75dce414eeadb9918d10e36db49d54d6829f60f */
+/* sources-sha256: LWCS_Location_Path.js:d483d4dfbbe0ae338fc379acba9fb7b6a2cdeedb16573650dd58930ab08dd205|LWCS_Message_Semantics.js:e5f1994102ba6f4952bcb26b7738625c71017973f2394702fc741fcb512c074a|LWCS_Host_Compatibility.js:79f8a996a913b1ebd6f50fdbd3e11653e67142c69ddfda4e46f8ac55b7e8a608|LWCS_TT_AutoUpdate_Debug.js:eac053d8254946452ab7dd84782ebd3ef6051da9fdd2cbcff5318e5d22f8847e|LWCS_Database_Adapter.js:bd356163d184e6a6190653498cdc4e7f869cc218300cda0b611dfd26ec3c572a|mvu_logic_bridge.js:c1da7790f045d52aefffe9edf17cd7db322bcbd3bc85ac9784a48eec6279c44a|cockpit/designer-model.js:09c05123dece0cb7693eb567a26e8f0355e684bee918995e2fc989c78e80f112|cockpit/locations.js:643eb8e5b8825c411b5467585e53e126be2f27cd4bf7ce247fe292a085a1ccf7|cockpit/cockpit.js:3918de44bc55238469a281fd0110d658159a97e0dc087f0e5f13c614b414d141|cockpit/pages-role.js:27bf5ed939a8ef0de80a10bb5a6c2114c41cd6f6ce0d8344d37fbfec3b95a0eb|cockpit/designer-sim.js:17f7d4c4048c846074f0ef7c06050b2addd43616466175bd38c370bc00c8dde4|cockpit/designer-ui.js:3186f2fe7ee869fba3ae8c23982d2557a0128152974a1f2763b82690b6be954b|cockpit/pages-ability.js:0e2f7742875eccd30fc2e63ced7c66c61a7efc26947ab7fbcb8f5c5cb2f67630|cockpit/pages-supplies.js:4a0c021d1c0b4e4038dafb49ce66259c6d7230e0ba28cadbb23f833d01b7dfd5|cockpit/pages-map.js:af5f7b677e110ae261456d28dada635e23967a18104ea09ee189bc2961ba44d0|cockpit/pages-world.js:14f0089a4d639c1aa625e70295bd5fba84299910f5f7cfe26747547d47adac82|cockpit/pages-terminal.js:8aabecf5ea039b0619e36c13bbb6f2b7b2053e8d730c69cf90b8ff1f6adb6af1|TradeUI_Module.js:c0421946e544aa53bc6035e4787ae28e391fa0281d47dd971eb0fb8a879ede74|ProfessionUI_Module.js:ba25aa1b65bb9da7020e3730ee57b7ecb92d06cdad338293cb5cb43ccb541afa|CompetitionPrivilegeUI_Module.js:8f21922d81f3b5b5de09a7e109ed8ad2978495b3910d5a2fb57274736174eca2|BattlePreview_Module.js:4c753ce7c21a7e59e22a53151cc4af45ead22eec263fd02fcc2b4452add61c86|BehaviorDecisionPipeline_Module.js:c5bf45e392869a6ab1e0f7c46d9b3277f1517f3e7f090e7fdd8f58a360cb47f7|BattleDecision_Module.js:34eb897fc7a13c428f54f2064ca75356c69c8984a639c228601ff01e3437ed47|BattleRuntime_Module.js:81dc36dde98b3750add29bb9fcb6f96155c69a2d89ca0281be1115a89f77efb5|BattleReport_Module.js:3936ba14ea6e3df23d20cc3f4be4953af795443e84a2476db632c83173d2394f|BattleUI_Module.js:6d0cf767e14cc08a9177510eeee186fb053a7655fff5d06eaac145b736e5b889|Database_Module.js:8d26f2b0aa9d71f29415d5e2b75dce414eeadb9918d10e36db49d54d6829f60f */
 ;
 /* source: LWCS_Location_Path.js */
 /* LWCS 地点路径：存档地点树的共用解析（交易模块、桥接、座舱共用） */
@@ -64983,15 +64983,15 @@ window.mountProfessionUI = function(containerElement, snapshot, options = {}) {
   // a move of no windup).
   function engagementAgilityBounds({ mode = '', attacker = {}, reactor = {}, incoming = {}, declaration = {}, intercept = false, inTime = false } = {}) {
     const attackerProfile = naturalActionOrderProfile(attacker), reactorProfile = naturalActionOrderProfile(reactor);
-    const inc = answerWindup(attacker, incoming, reactor), own = actionWindup(reactor, declaration);
+    const inc = answerWindup(attacker, incoming, reactor), own = answerOwnWindup(reactor, declaration); // 补 107 CLT A：己方按应对前摇（和判定同一份）
     let factor = 0; // attacker effective ≤ (in time) or > (late) reactor effective × factor
     if (String(mode).toUpperCase() === 'CLASH') {
-      const room = own * (1 - CLASH_LATE_LIMIT) + (intercept ? INTERCEPT_WINDUP : 0); // 晚出手上限以内都算对上
-      if (!(inc > 0) || inc > CONTINUOUS_ACTION_BUDGET || !(room > 0)) return null;
+      const keep = intercept ? 1 : besiegeFactor(reactor, attacker), room = own * (1 - CLASH_LATE_LIMIT) / keep + (intercept ? INTERCEPT_WINDUP : 0); // 晚出手上限以内都算对上；围攻折减、插手扣减同 clashTiming
+      if (!(inc > 0) || inc > CONTINUOUS_ACTION_BUDGET || !(own > 0) || !(room > 0) || room > CONTINUOUS_ACTION_BUDGET) return null; // 要的窗口超过封顶：不管对方多快都对不上，说不出对方快慢
       factor = inc * (1 + CLASH_READ_MARGIN) / room;
     } else if (String(mode).toUpperCase() === 'PREEMPT') {
       const theirs = Math.min(CONTINUOUS_ACTION_BUDGET, inc);
-      if (!(own > 0) || !(theirs > 0)) return null;
+      if (!(own > 0) || own > CONTINUOUS_ACTION_BUDGET || !(theirs > 0)) return null; // 己方前摇超过一次行动：抢不到先，说不出对方快慢
       factor = theirs / own;
     } else return null;
     const attackerSpeed = attackerProfile.baseAgility > 0 ? attackerProfile.effectiveAgility / attackerProfile.baseAgility : 1;
@@ -90950,6 +90950,7 @@ function conditionSubject(condition = {}, actor = {}, target = {}, context = {})
       outScale: result === 'WIN' && mine > 0 ? Math.min(1, (mine - theirs) / mine * loss) : result === 'EVEN' ? shock : 0,
       landScale: result === 'WIN' && whole > 0 ? Math.min(1, (mine - theirs) / mine * loss) * mine / whole : result === 'EVEN' ? shock : 0,
       inScale: result === 'LOSE' && theirs > 0 ? Math.min(1, (theirs - mine) / theirs * loss) : result === 'EVEN' ? shock : 0,
+      shockShare: shock, lossMult: loss, // 补 107 CLT：只读
       answered: result !== 'LOSE',
     });
   }
@@ -91142,15 +91143,15 @@ function conditionSubject(condition = {}, actor = {}, target = {}, context = {})
     const worldSnapshot = input.worldSnapshot;
     const reactor = findUnit(worldSnapshot, input.actorId || declaration.actorId);
     const attacker = findUnit(worldSnapshot, engagement.sourceActorId);
-    const clash = reactor && attacker ? clashOutcome(reactor, declaration, attacker, engagement.incoming, worldSnapshot) : null;
+    const clash = reactor && attacker ? clashOutcome(reactor, declaration, attacker, engagement.incoming, worldSnapshot, { intercept: engagement.intercept === true }) : null; // 补 107 CLT E3：插手标记
     if (!clash) return { ...input, __engagementResolved: true };
     // 收招（pullBackChoice）：出手者看到这一下对轰占不到便宜、又收得住就收——迎击照付代价，效果落空（BattleRuntime 同口径）。
     if (pullBackChoice(attacker, engagement.incoming, reactor, declaration, worldSnapshot)?.pull === true) return { ...input, __engagementResolved: true, __engagementVoidEffects: true };
     if (!(clash.outScale > 0)) return { ...input, __engagementResolved: true, __engagementVoidEffects: true };
     const attackerId = unitId(attacker), resolver = input.hitProbabilityResolver, given = input.damageMultiplierByTarget;
     return { ...input, __engagementResolved: true, ...(clash.shock ? { __engagementShockTargetId: attackerId } : {}),
-      damageMultiplierByTarget: typeof given?.get === 'function' ? new Map([...given, [attackerId, clash.outScale]])
-        : { ...(given || {}), [attackerId]: clash.outScale },
+      damageMultiplierByTarget: typeof given?.get === 'function' ? new Map([...given, [attackerId, clash.landScale]]) // 补 107 CLT E3：乘整招的倍数用 landScale
+        : { ...(given || {}), [attackerId]: clash.landScale },
       hitProbabilityResolver: request => String(request?.targetId || '') === attackerId ? 1
         : typeof resolver === 'function' ? resolver(request) : null };
   }
@@ -91368,7 +91369,7 @@ function conditionSubject(condition = {}, actor = {}, target = {}, context = {})
     ABYSS_REPELLED,
     isAbyssUnit,
     abyssKillingBlow,
-    engagementAgilityBounds,
+    engagementAgilityBounds, engagementPreviewInput, // 补 107 CLT：预演入口放进接口（只读，考题用）
     basicAttackWindup, enterReadMemo, registerReadMemo, clashWindupBudget, answerOwnWindup, answerCastTime, CLASH_LATE_LIMIT,
     CONTINUOUS_ACTION_BUDGET,
     refreshStaminaAdjustedFinal,
@@ -106076,8 +106077,12 @@ function conditionSubject(condition = {}, actor = {}, target = {}, context = {})
       sideOf(worldSnapshot, source) === sideOf(worldSnapshot, actor)) return [];
     const actorId = preview.unitId(actor);
     const incomingMove = Object.freeze({ actorId: sourceId, actionKind: String(incoming.actionKind || '').trim().toUpperCase(),
-      targetIds: Object.freeze((Array.isArray(incoming.targetIds) ? incoming.targetIds : []).map(String)), skill: incoming.skill || null });
-    const engagement = mode => Object.freeze({ mode, sourceActorId: sourceId, incoming: incomingMove });
+      targetIds: Object.freeze((Array.isArray(incoming.targetIds) ? incoming.targetIds : []).map(String)), skill: incoming.skill || null,
+      // 补 107 CLT G2：来招自己声明里决定「看到的前摇」的三项，和结算同一份（BattlePreview answerWindup 读它们）。
+      ...(Number(incoming.advanceWindup) > 0 ? { advanceWindup: Number(incoming.advanceWindup) } : {}),
+      ...(Number(incoming.flankDetour) > 0 ? { flankDetour: Number(incoming.flankDetour) } : {}),
+      ...(incoming.feintStrike && typeof incoming.feintStrike === 'object' ? { feintStrike: incoming.feintStrike } : {}) });
+    const engagement = mode => Object.freeze({ mode, sourceActorId: sourceId, incoming: incomingMove, ...(opportunity.intercept === true ? { intercept: true } : {}) /* 补 107 CLT E3：插手标记，预演读 */ });
     const clashable = preview.incomingMoveDamage(source, incomingMove, actor, worldSnapshot) !== null;
     const preemptAllowed = opportunity.intercept !== true;
     // 接战链 阶段 2c: a clash has its own, narrower window (BattlePreview clashWindupBudget: no defender's margin, × (1 +
