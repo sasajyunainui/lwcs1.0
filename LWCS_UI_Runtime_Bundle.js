@@ -1,6 +1,6 @@
 /* 此文件由 Build_Runtime_Bundles.cjs 生成，禁止直接编辑。 */
 ;
-/* sources-sha256: LWCS_Location_Path.js:d483d4dfbbe0ae338fc379acba9fb7b6a2cdeedb16573650dd58930ab08dd205|LWCS_Message_Semantics.js:e5f1994102ba6f4952bcb26b7738625c71017973f2394702fc741fcb512c074a|LWCS_Host_Compatibility.js:79f8a996a913b1ebd6f50fdbd3e11653e67142c69ddfda4e46f8ac55b7e8a608|LWCS_TT_AutoUpdate_Debug.js:eac053d8254946452ab7dd84782ebd3ef6051da9fdd2cbcff5318e5d22f8847e|LWCS_Database_Adapter.js:bd356163d184e6a6190653498cdc4e7f869cc218300cda0b611dfd26ec3c572a|mvu_logic_bridge.js:c1da7790f045d52aefffe9edf17cd7db322bcbd3bc85ac9784a48eec6279c44a|cockpit/designer-model.js:09c05123dece0cb7693eb567a26e8f0355e684bee918995e2fc989c78e80f112|cockpit/locations.js:643eb8e5b8825c411b5467585e53e126be2f27cd4bf7ce247fe292a085a1ccf7|cockpit/cockpit.js:3918de44bc55238469a281fd0110d658159a97e0dc087f0e5f13c614b414d141|cockpit/pages-role.js:27bf5ed939a8ef0de80a10bb5a6c2114c41cd6f6ce0d8344d37fbfec3b95a0eb|cockpit/designer-sim.js:17f7d4c4048c846074f0ef7c06050b2addd43616466175bd38c370bc00c8dde4|cockpit/designer-ui.js:3186f2fe7ee869fba3ae8c23982d2557a0128152974a1f2763b82690b6be954b|cockpit/pages-ability.js:0e2f7742875eccd30fc2e63ced7c66c61a7efc26947ab7fbcb8f5c5cb2f67630|cockpit/pages-supplies.js:4a0c021d1c0b4e4038dafb49ce66259c6d7230e0ba28cadbb23f833d01b7dfd5|cockpit/pages-map.js:af5f7b677e110ae261456d28dada635e23967a18104ea09ee189bc2961ba44d0|cockpit/pages-world.js:14f0089a4d639c1aa625e70295bd5fba84299910f5f7cfe26747547d47adac82|cockpit/pages-terminal.js:8aabecf5ea039b0619e36c13bbb6f2b7b2053e8d730c69cf90b8ff1f6adb6af1|TradeUI_Module.js:c0421946e544aa53bc6035e4787ae28e391fa0281d47dd971eb0fb8a879ede74|ProfessionUI_Module.js:ba25aa1b65bb9da7020e3730ee57b7ecb92d06cdad338293cb5cb43ccb541afa|CompetitionPrivilegeUI_Module.js:8f21922d81f3b5b5de09a7e109ed8ad2978495b3910d5a2fb57274736174eca2|BattlePreview_Module.js:b038b6e8427762df9aca6fd3538ef0c20f831859aba34cb038b3d11a9867bc13|BehaviorDecisionPipeline_Module.js:c5bf45e392869a6ab1e0f7c46d9b3277f1517f3e7f090e7fdd8f58a360cb47f7|BattleDecision_Module.js:fa908dd9e315b1ab4deb3d5096868550203c34b448c965a29131c3542fbac33c|BattleRuntime_Module.js:81ba74f4cf137231c7cdfa7d9adde38446d9b51464ae4b0fe555a82935afc474|BattleReport_Module.js:3936ba14ea6e3df23d20cc3f4be4953af795443e84a2476db632c83173d2394f|BattleUI_Module.js:6d0cf767e14cc08a9177510eeee186fb053a7655fff5d06eaac145b736e5b889|Database_Module.js:8d26f2b0aa9d71f29415d5e2b75dce414eeadb9918d10e36db49d54d6829f60f */
+/* sources-sha256: LWCS_Location_Path.js:d483d4dfbbe0ae338fc379acba9fb7b6a2cdeedb16573650dd58930ab08dd205|LWCS_Message_Semantics.js:e5f1994102ba6f4952bcb26b7738625c71017973f2394702fc741fcb512c074a|LWCS_Host_Compatibility.js:79f8a996a913b1ebd6f50fdbd3e11653e67142c69ddfda4e46f8ac55b7e8a608|LWCS_TT_AutoUpdate_Debug.js:eac053d8254946452ab7dd84782ebd3ef6051da9fdd2cbcff5318e5d22f8847e|LWCS_Database_Adapter.js:bd356163d184e6a6190653498cdc4e7f869cc218300cda0b611dfd26ec3c572a|mvu_logic_bridge.js:c1da7790f045d52aefffe9edf17cd7db322bcbd3bc85ac9784a48eec6279c44a|cockpit/designer-model.js:09c05123dece0cb7693eb567a26e8f0355e684bee918995e2fc989c78e80f112|cockpit/locations.js:643eb8e5b8825c411b5467585e53e126be2f27cd4bf7ce247fe292a085a1ccf7|cockpit/cockpit.js:3918de44bc55238469a281fd0110d658159a97e0dc087f0e5f13c614b414d141|cockpit/pages-role.js:27bf5ed939a8ef0de80a10bb5a6c2114c41cd6f6ce0d8344d37fbfec3b95a0eb|cockpit/designer-sim.js:17f7d4c4048c846074f0ef7c06050b2addd43616466175bd38c370bc00c8dde4|cockpit/designer-ui.js:3186f2fe7ee869fba3ae8c23982d2557a0128152974a1f2763b82690b6be954b|cockpit/pages-ability.js:0e2f7742875eccd30fc2e63ced7c66c61a7efc26947ab7fbcb8f5c5cb2f67630|cockpit/pages-supplies.js:4a0c021d1c0b4e4038dafb49ce66259c6d7230e0ba28cadbb23f833d01b7dfd5|cockpit/pages-map.js:af5f7b677e110ae261456d28dada635e23967a18104ea09ee189bc2961ba44d0|cockpit/pages-world.js:14f0089a4d639c1aa625e70295bd5fba84299910f5f7cfe26747547d47adac82|cockpit/pages-terminal.js:8aabecf5ea039b0619e36c13bbb6f2b7b2053e8d730c69cf90b8ff1f6adb6af1|TradeUI_Module.js:c0421946e544aa53bc6035e4787ae28e391fa0281d47dd971eb0fb8a879ede74|ProfessionUI_Module.js:ba25aa1b65bb9da7020e3730ee57b7ecb92d06cdad338293cb5cb43ccb541afa|CompetitionPrivilegeUI_Module.js:8f21922d81f3b5b5de09a7e109ed8ad2978495b3910d5a2fb57274736174eca2|BattlePreview_Module.js:b038b6e8427762df9aca6fd3538ef0c20f831859aba34cb038b3d11a9867bc13|BehaviorDecisionPipeline_Module.js:c5bf45e392869a6ab1e0f7c46d9b3277f1517f3e7f090e7fdd8f58a360cb47f7|BattleDecision_Module.js:c015de1307eb557ba0d1246beda0c02f41c89313f72a4fea963f9b65c0c35471|BattleRuntime_Module.js:225da1c39ac283b882469f2cb660f0f0d7044a8567f94ece927e6df29d9d6e87|BattleReport_Module.js:3936ba14ea6e3df23d20cc3f4be4953af795443e84a2476db632c83173d2394f|BattleUI_Module.js:6d0cf767e14cc08a9177510eeee186fb053a7655fff5d06eaac145b736e5b889|Database_Module.js:8d26f2b0aa9d71f29415d5e2b75dce414eeadb9918d10e36db49d54d6829f60f */
 ;
 /* source: LWCS_Location_Path.js */
 /* LWCS 地点路径：存档地点树的共用解析（交易模块、桥接、座舱共用） */
@@ -105513,16 +105513,33 @@ function conditionSubject(condition = {}, actor = {}, target = {}, context = {})
     }
     return { near, far };
   }
-  // 照面先站好：近身手更重、又不比队里平均脆的站前排，别的站后排；近身手更重的都偏脆时，让其中最扛打的那个站前排。只看招和面板，不看系别。
+  // 本行是什么（12-31）：近身的伤害招、不用近身的伤害招、帮队友的招各有几招。
+  function openingTrade(unit, foe) {
+    let near = 0, far = 0, help = 0;
+    for (const entry of affordablePreparedSkills(unit)) {
+      const profile = targetProfile(entry.skill);
+      if (profile === 'FRIENDLY_SINGLE' || profile === 'FRIENDLY_GROUP') { help += 1; continue; }
+      if (entry.fusionMetadata || !['HOSTILE_SINGLE', 'ANY_SINGLE', 'HOSTILE_GROUP'].includes(profile) || !directImmediateSkillEffects(entry.skill).some(effect => effect?.原型 === '伤害结算')) continue;
+      if (preview.declarationDamageClass({ actionKind: 'RELEASE_SKILL', targetIds: [preview.unitId(foe)], skill: entry.skill }) === 'MELEE') near += 1; else far += 1;
+    }
+    return { near, far, help };
+  }
+  // 照面先站好：本行是近身打人的站前排，别的站后排。只看招和面板，不看系别。
+  //   本行近身 = 近身的伤害招不比不用近身的少，也不比帮队友的少；一招伤害招都没有、只会普攻的，看是不是靠力气吃饭（自己的力量比防御、敏捷都高）；
+  //   靠速度吃饭的（自己的敏捷比力量、防御都高）从侧面绕，不站前排；
+  //   队里最扛打的那个，只要不是不用近身的伤害招更多，也站前排（没有近身伤害招的防御就是这样）。一个都没有时，退而让本行近身里最扛打的站。
+  //   12-31 前拿全队平均扛打当线，队里有防御时强攻被挤到后排；只比最重的一手，强攻有一招不用近身的最重就去了后排。一个人单挑没有前后排可分，照最重的一手看。
   // 扛打 = 血和盾够挨对手几下普攻。返回站前排的编号。
   function chooseOpeningRows(team = [], foe = null) {
     if (!foe || !team.length) return [];
-    const world = { 参战者: {} };
-    const rows = team.map(unit => ({ id: preview.unitId(unit), ...openingReach(unit, foe),
+    if (team.length === 1) { const reach = openingReach(team[0], foe); return reach.near > 0 && reach.near >= reach.far ? [preview.unitId(team[0])] : []; }
+    const world = { 参战者: {} }, stat = (unit, key) => Number(preview.readCombatStat(unit, key)) || 0;
+    const rows = team.map(unit => ({ id: preview.unitId(unit), ...openingTrade(unit, foe),
+      flanker: stat(unit, 'agi') > Math.max(stat(unit, 'str'), stat(unit, 'def')), strong: stat(unit, 'str') > Math.max(stat(unit, 'def'), stat(unit, 'agi')),
       tough: (Math.max(0, preview.readHp(unit)) + Math.max(0, preview.readShield(unit))) / Math.max(1, Number(preview.incomingMoveDamage(foe, { actionKind: 'BASIC_ATTACK', targetIds: [preview.unitId(unit)] }, unit, world)) || 0) }));
-    const mean = rows.reduce((sum, row) => sum + row.tough, 0) / rows.length, close = rows.filter(row => row.near > 0 && row.near >= row.far);
-    const front = close.filter(row => row.tough >= mean - 1e-9);
-    return (front.length ? front : close.sort((a, b) => b.tough - a.tough).slice(0, 1)).map(row => row.id);
+    const toughest = list => list.slice().sort((a, b) => b.tough - a.tough).slice(0, 1), close = row => row.near >= row.far, trade = row => close(row) && (row.near > 0 ? row.near >= row.help : row.strong);
+    const wall = toughest(rows)[0], front = rows.filter(row => !row.flanker && (trade(row) || row === wall && close(row)));
+    return (front.length ? front : rows.some(trade) ? toughest(rows.filter(trade)) : toughest(rows.filter(close))).map(row => row.id);
   }
 
   // 隔空拦（用户 2026-12-30「也可以用远程魂技拦」）：attacker 冲着 target 去的路上，ally 手里来得及、放得起、不用近身的招（控制照抢先，伤害照对轰）。
@@ -124214,7 +124231,7 @@ function conditionSubject(condition = {}, actor = {}, target = {}, context = {})
     actionCompletesWithinBattleHorizon,
     chooseInterceptor,
     chooseClashJoiners,
-    chooseRushStop, rushStopOptions, chooseOpeningRows, openingReach,
+    chooseRushStop, rushStopOptions, chooseOpeningRows, openingReach, openingTrade,
     collectPassiveSkills: unit => typeof preview.collectPassiveSkills === 'function' ? preview.collectPassiveSkills(unit) : Object.freeze([]),
     buildPassiveConsumerEvidence: (worldSnapshot, unit, options) =>
       typeof preview.buildPassiveConsumerEvidence === 'function'
@@ -140366,11 +140383,11 @@ function conditionSubject(condition = {}, actor = {}, target = {}, context = {})
   // 每次行动收尾、每回合开头各看一次；被打退的先缓不过来（pushedBack），要自己前压回去。
   function followWards(combatData = {}, source = {}) {
     if (!previewRuntime.GUARD_BESIDE) return [];
-    const units = listCombatUnits(combatData), facts = [];
-    for (const ward of units) for (const state of Object.values(ward?.状态效果 || {})) {
+    const units = listCombatUnits(combatData), facts = [], went = new Set(); // 连着守（甲守乙、乙守丙）：有人动了就再过一遍；一个人一次检查里最多换一次排
+    for (let again = true; again;) { again = false; for (const ward of units) for (const state of Object.values(ward?.状态效果 || {})) {
       if (state?.__守护 !== true || !previewRuntime.isBattleCapable(ward)) continue;
       const guard = units.find(unit => String(previewRuntime.unitId(unit)) === String(state.来源ID || ''));
-      if (!guard || guard === ward || !previewRuntime.isBattleCapable(guard) || previewRuntime.unitPosition(guard) === previewRuntime.unitPosition(ward)) continue;
+      if (!guard || guard === ward || went.has(guard) || !previewRuntime.isBattleCapable(guard) || previewRuntime.unitPosition(guard) === previewRuntime.unitPosition(ward)) continue;
       if (guard.__battleRuntime?.pushedBack === true || previewRuntime.isCharging(combatData, guard) || previewRuntime.pursuitTied(combatData, {}, guard)) continue;
       if (Object.values(guard.状态效果 || {}).some(entry => entry && typeof entry === 'object' && previewRuntime.unitStateBlocksMove(entry, null))) continue;
       const row = previewRuntime.unitPosition(ward), actionId = String(source?.actionId || `guard-follow:${Number(combatData?.回合 || 0)}:${previewRuntime.unitId(guard)}`);
@@ -140380,7 +140397,8 @@ function conditionSubject(condition = {}, actor = {}, target = {}, context = {})
         targetId: previewRuntime.unitId(ward), targetName: previewRuntime.unitName(ward), actionId, sourceActionId: actionId, parentNodeId: source?.chainNodeId || '', sourceNodeId: source?.chainNodeId || '',
         result: row === previewRuntime.POSITION_BACK ? 'back' : 'front', ruleCode: 'GUARD_FOLLOW', meta: { position: row } }),
         ...payChaseStamina({ combatData, unit: guard, actionName: '跟着护住·跑动', actionKind: 'GUARD', actionEvent: { ...source, actionId } }));
-    }
+      went.add(guard); again = true;
+    } }
     return facts;
   }
   // 守的人自己换到别的排（前压、后撤、打完就走）：不守了。
