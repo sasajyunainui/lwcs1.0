@@ -7335,7 +7335,7 @@
       for (let index = 0; index < rules.length; index += 1) {
         const object = rules[index]?.抹消对象;
         const matcher = object && typeof object === 'object' && !Array.isArray(object) ? object : { 原型: String(object || '').trim() };
-        if (String(matcher?.原型 || '机制授予').trim() !== prototype) continue;
+        if (String(matcher?.原型 || (matcher?.规则 ? '规则防御' : '机制授予')).trim() !== prototype) continue; // 只写了规则的按规则防御认（2026-12-31）
         const values = (Array.isArray(matcher?.[field]) ? matcher[field] : String(matcher?.[field] ?? '').split(/[、,，|/]/))
           .map(entry => String(entry || '').trim())
           .filter(Boolean);
@@ -13473,7 +13473,7 @@ function conditionSubject(condition = {}, actor = {}, target = {}, context = {})
       // 12-30 放开的那几类（目标自身、固定点数、写了对应等级、召唤 / 规则防御 / 反伤这些）：写了驱动属性也只记着，数值不按这个人自己的强弱缩放——不然 60 级以上精神力驱动的一下变 1.5 倍
       if (effect.驱动属性 && !effect.__驱动补填 && effect.原型 && root.__LWCS_SKILL_COST_HELPERS_V1__?.驱动随自身缩放_V1?.(effect) === false) effect.__驱动补填 = true;
       if (toOthers && !(Number(effect.__魂导器等级) > 0) && driveBenefits(effect) && !driveFlatAmount(effect)) {
-        const key = String(effect.驱动属性 || '').trim(), way = driveDirections(effect), want = costly ? '消耗' : '效果强度';
+        const key = String(effect.驱动属性 || '').trim(), way = driveDirections(effect), want = costly ? '消耗' : /^(?:判定修正|状态移除|决策干扰|机制抹消|资源锁定|规则改写)$/.test(String(effect.原型 || '').trim()) ? '成功率' /* 这几类没有「效果强度」（同生成器的缺省，2026-12-31；原来补错了整局报错） */ : '效果强度';
         if (!key || key === '无' || !way.length) { effect.驱动属性 = '魂力上限'; effect.影响方向 = want; effect.__驱动补填 = true; }
         else if (costly !== way.includes('消耗')) { effect.影响方向 = want; effect.__驱动补填 = true; }
       }
@@ -17880,7 +17880,7 @@ function conditionSubject(condition = {}, actor = {}, target = {}, context = {})
         const conversionRatio = clamp(Number.isFinite(parsedConversionRatio) ? parsedConversionRatio : 1, 0, 2);
         const actorId = unitId(actor);
         const registerFlow = (hostId, probabilityTargetId, probabilityProfile, transferGroupKey, participantIds = null, materialOutcomeDerived = false, poolFlowMembershipKey = '', poolStrengthSupport = null) => {
-          const duration = Number(effect.持续回合 || 0);
+          const duration = Number(effect.持续回合 || 0) - 1; // 当场已经转了一次，挂着的是剩下的次数（同资源变化，2026-12-31；原来多转一次）
           if (!(duration > 0) || !(probabilityProfile.applicationProbability > 0)) return;
           const sourceActionId = String(context.declaration?.__structuredSourceActionId || context.rootActionId || '');
           const sourceEffectId = String(context.declaration?.__structuredSourceEffectId || context.effectInstanceId || '');

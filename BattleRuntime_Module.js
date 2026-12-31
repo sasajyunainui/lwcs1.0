@@ -477,6 +477,7 @@
       existing.shield_value = before + amount;
       if (effect?.对应等级 !== undefined) existing.对应等级 = Math.max(0, Number(effect.对应等级 || 0));
       if (effect?.__魂导器来源) existing.__魂导器来源 = effect.__魂导器来源;
+      if (effect?.限定来源 !== undefined) existing.限定来源 = cloneValue(effect.限定来源); else delete existing.限定来源;
       return existing.shield_value - before;
     } else {
       unit.状态效果[stateName] = {
@@ -489,6 +490,7 @@
         ...(effect?.对应等级 !== undefined ? { 对应等级: Math.max(0, Number(effect.对应等级 || 0)) } : {}),
         // 魂导器展开的护盾（用户 2026-11-24）：挡下的伤害扣这件魂导器的耐久（absorbRuntimeShield 之后 drainSoulToolGear）
         ...(effect?.__魂导器来源 ? { __魂导器来源: effect.__魂导器来源 } : {}),
+        ...(effect?.限定来源 !== undefined ? { 限定来源: cloneValue(effect.限定来源) } : {}), // 只挡写明的来源（shieldGateAllowsIncoming 读，2026-12-31 前漏抄）
       };
     }
     return amount;
