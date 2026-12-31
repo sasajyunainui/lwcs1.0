@@ -13762,7 +13762,7 @@
           const current = name === '生命' ? preview.readHp(recipient) : preview.readResource(recipient, name);
           const maximum = name === '生命' ? preview.readHpMax(recipient) : preview.readResourceMax(recipient, name);
           const amount = preview.parseSignedValue(main.数值, maximum);
-          return amount > 0 ? current < maximum : amount < 0 && current > 0;
+          return amount > 0 ? current < maximum || preview.restoreDelivered(world, actor, recipient, amount) : amount < 0 && current > 0; // 送到了就算（用户 12-31）
         });
         return changes ? chance : 0;
       }

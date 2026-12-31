@@ -16385,6 +16385,15 @@ function conditionSubject(condition = {}, actor = {}, target = {}, context = {})
       duration: turns, 持续回合: turns, __本回合新附加: true, 来源角色: String(meta.actorName || ''), 来源动作ID: String(meta.actionId || ''), 来源效果ID: String(meta.effectId || ''), 来源技能: String(meta.skillName || ''),
       战斗效果: {}, 面板修改比例: {}, 面板固定修正: {} } };
   }
+  // 给自己人补血、补魂（资源变化，正数）的招，送到了就算成功，不看补上了多少（用户 2026-12-31「2要」：队友满血时，回血招带的盾、回魂照样生效），
+  // 「跟随主原型」的附带照样落上。成功率由叫它的地方先判；对敌人的主效果照旧（用户 11-15 判命中）；倒下的人、被反转成掉血的不算。结算与预演共用这一份。
+  function restoreDelivered(worldSnapshot = {}, actor = {}, target = {}, requested = 0) {
+    if (!(Number(requested) > 0) || !(readHp(target) > 0)) return false;
+    if (unitId(actor) === unitId(target)) return true;
+    const side = sideOf(worldSnapshot, actor);
+    return !!side && side === sideOf(worldSnapshot, target);
+  }
+
   function resourceOutcome(effect, target, overlay, ledger, context) {
     let currentTarget = overlay.readUnit(unitId(target));
     const selectedResourceKeys = normalizedResourceKeys(effect?.资源 || '魂力');
@@ -16476,6 +16485,8 @@ function conditionSubject(condition = {}, actor = {}, target = {}, context = {})
       const realizedNext = Math.max(resourceHpFloor, jointStrengthOutcomes && resourceKeys[0] === 'hp'
         ? jointStrengthOutcomes.reduce((sum, row) => sum + row.probability * row.resources[resourceKey].balance, 0)
         : range ? meanResourceRangeBalance(current, maximum, range, healingMultiplier) : roundNumber(settledNext));
+      const delivered = (range ? range.lower > 0 : requestedDelta > 0 && Math.abs(realizedNext - current) <= 1e-9) &&
+        restoreDelivered(context?.worldSnapshot || overlay.snapshot(), context.actor, currentTarget, range ? range.lower : requestedDelta);
       const resourceStrengthOutcomes = jointStrengthOutcomes
         ? jointStrengthOutcomes.map(row => ({ outcomeId: row.outcomeId, probability: row.probability, balance: row.resources[resourceKey].balance,
           ...(row.resources[resourceKey].current !== current ? { current: row.resources[resourceKey].current } : {}),
@@ -16488,6 +16499,7 @@ function conditionSubject(condition = {}, actor = {}, target = {}, context = {})
       const rangeTransition = rangePrefix ? {
           outcomeKey: [context.rootActionId, context.effectInstanceId, context.windowId, unitId(target), resource, 'range-resolution'].join('|'),
           primaryKey: context.outcomeAssignmentKeyByTarget?.get(unitId(target)) || '',
+          ...(delivered ? { delivered: true } : {}),
         } : null;
       if (rangeTransition && resolveResourceOutcome) {
         // The outer continuation owns this trial's probability. Select from
@@ -16521,7 +16533,7 @@ function conditionSubject(condition = {}, actor = {}, target = {}, context = {})
         outcomeDistribution = Object.freeze([
           ...resourceStrengthOutcomes.map(row => Object.freeze({ branchKey: `strength:${row.outcomeId}`,
             probability: row.probability * applicationProbability,
-            assignments: { [strengthPrimaryKey]: row.outcomeId === 'UNCHANGED' ? 'MISS' : 'HIT', [applicationKey]: 'SUCCESS' },
+            assignments: { [strengthPrimaryKey]: row.outcomeId === 'UNCHANGED' && !delivered ? 'MISS' : 'HIT', [applicationKey]: 'SUCCESS' },
             delta: row.balance - (row.current ?? current) })),
           ...(applicationProbability < 1 ? [Object.freeze({ branchKey: 'strength:FAILURE', probability: 1 - applicationProbability,
             assignments: { [strengthPrimaryKey]: 'MISS', [applicationKey]: 'FAILURE' }, delta: 0 })] : []),
@@ -16539,6 +16551,7 @@ function conditionSubject(condition = {}, actor = {}, target = {}, context = {})
             targetEligibility,
             ...(multiResource && targetEligibility !== 'SELF' ? { targetEligibilityKey:
               [context.rootActionId, context.effectInstanceId, context.windowId, unitId(target)].join('|') } : {}) },
+          ...(delivered ? { restoreDelivered: true } : {}),
           ...(multiResource ? { resourceKey } : {}),
           current,
           next,
@@ -16677,6 +16690,7 @@ function conditionSubject(condition = {}, actor = {}, target = {}, context = {})
         !outcomeKinds.has(String(entry?.outcomeKind || '').trim())
       ) return maximum;
       const realizedDelta = Number(entry?.evidence?.realizedDelta ?? entry?.evidence?.delta ?? 0);
+      if (entry.evidence?.restoreDelivered === true) return Math.max(maximum, clamp(Number(entry.evidence.applicationProbability ?? 1), 0, 1)); // 送到了就算
       if (entry.evidence?.resourceStrengthOutcomes) return Math.max(maximum,
         clamp(Number(entry.evidence.applicationProbability ?? 1), 0, 1) * entry.evidence.resourceStrengthOutcomes
           .filter(row => row.outcomeId !== 'UNCHANGED').reduce((sum, row) => sum + row.probability, 0));
@@ -25981,7 +25995,7 @@ function conditionSubject(condition = {}, actor = {}, target = {}, context = {})
           retainDeterministicOutcome: true,
           outcomes: [...evidence.resourceStrengthOutcomes.map(row => ({ outcomeId: row.outcomeId,
             probability: probability * row.probability, assignments: { [applicationKey]: 'SUCCESS',
-              ...(primaryKey ? { [primaryKey]: row.outcomeId === 'UNCHANGED' ? 'MISS' : 'HIT' } : {}) } })),
+              ...(primaryKey ? { [primaryKey]: row.outcomeId === 'UNCHANGED' && evidence.restoreDelivered !== true ? 'MISS' : 'HIT' } : {}) } })),
           ...(probability < 1 ? [{ outcomeId: 'FAILURE', probability: 1 - probability,
             assignments: { [applicationKey]: 'FAILURE', ...(primaryKey ? { [primaryKey]: 'MISS' } : {}) } }] : [])] });
         return;
@@ -27251,7 +27265,7 @@ function conditionSubject(condition = {}, actor = {}, target = {}, context = {})
             if (eligibility) resourceEffectEligibilityByOverlay.set(overlay, new Map(eligibility));
             const branch = { ...current, probability: current.probability * (forced ? 1 : outcome.probability), overlay,
               assignments: { ...current.assignments, [transition.outcomeKey]: outcome.outcomeId,
-                ...(transition.primaryKey && (outcome.baseOutcomeId || outcome.outcomeId) !== 'UNCHANGED' ? { [transition.primaryKey]: 'HIT' } : {}) },
+                ...(transition.primaryKey && (transition.delivered === true || (outcome.baseOutcomeId || outcome.outcomeId) !== 'UNCHANGED') ? { [transition.primaryKey]: 'HIT' } : {}) },
               locks: new Set(current.locks), opportunityState: new Map(current.opportunityState),
               roundedResourceSupports: new Map(current.roundedResourceSupports), consumedEventIds: new Set(current.consumedEventIds),
               appliedEventIds: [...current.appliedEventIds], skippedEventIds: [...current.skippedEventIds] };
@@ -29928,7 +29942,7 @@ function conditionSubject(condition = {}, actor = {}, target = {}, context = {})
     inventoryEntryIndex, grantRideKind, declarationStrikes, GRANT_RIDES: true,
     REACTION_SPAN: true, answerSpanKey, answerHoldsSpan, // 应对是一段时间（用户 2026-12-29），见 answerHoldsSpan
     COVER_CONTINUED: true, // 接着动的单体来招也问援护（BattleRuntime 同名注释）
-    remainingRestoreState,
+    remainingRestoreState, restoreDelivered,
     // 认输与撤离.
     LEFT_BATTLE_REASONS,
     hasLeftBattle,

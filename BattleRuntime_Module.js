@@ -14254,7 +14254,8 @@
               };
               facts.push(resourceFact);
             }
-            primaryResolved = primaryResolved || (resourceSample.succeeded && Math.abs(actual) > 1e-9);
+            // 给自己人补的，送到了就算成功，不看补上了多少（用户 12-31，BattlePreview restoreDelivered）。
+            primaryResolved = primaryResolved || (resourceSample.succeeded && (Math.abs(actual) > 1e-9 || previewRuntime.restoreDelivered(combatData, actor, target, baseRequestedDelta)));
             if (resourceSample.succeeded) restoreLanded = true;
           });
           // 写了持续回合的，剩下的几次挂成状态、每个回合末结算（BattlePreview remainingRestoreState）；治疗被反转的那一下不挂。
