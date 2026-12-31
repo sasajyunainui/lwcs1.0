@@ -6351,8 +6351,12 @@
       sideOf(worldSnapshot, source) === sideOf(worldSnapshot, actor)) return [];
     const actorId = preview.unitId(actor);
     const incomingMove = Object.freeze({ actorId: sourceId, actionKind: String(incoming.actionKind || '').trim().toUpperCase(),
-      targetIds: Object.freeze((Array.isArray(incoming.targetIds) ? incoming.targetIds : []).map(String)), skill: incoming.skill || null });
-    const engagement = mode => Object.freeze({ mode, sourceActorId: sourceId, incoming: incomingMove });
+      targetIds: Object.freeze((Array.isArray(incoming.targetIds) ? incoming.targetIds : []).map(String)), skill: incoming.skill || null,
+      // 补 107 CLT G2：来招自己声明里决定「看到的前摇」的三项，和结算同一份（BattlePreview answerWindup 读它们）。
+      ...(Number(incoming.advanceWindup) > 0 ? { advanceWindup: Number(incoming.advanceWindup) } : {}),
+      ...(Number(incoming.flankDetour) > 0 ? { flankDetour: Number(incoming.flankDetour) } : {}),
+      ...(incoming.feintStrike && typeof incoming.feintStrike === 'object' ? { feintStrike: incoming.feintStrike } : {}) });
+    const engagement = mode => Object.freeze({ mode, sourceActorId: sourceId, incoming: incomingMove, ...(opportunity.intercept === true ? { intercept: true } : {}) /* 补 107 CLT E3：插手标记，预演读 */ });
     const clashable = preview.incomingMoveDamage(source, incomingMove, actor, worldSnapshot) !== null;
     const preemptAllowed = opportunity.intercept !== true;
     // 接战链 阶段 2c: a clash has its own, narrower window (BattlePreview clashWindupBudget: no defender's margin, × (1 +
