@@ -9600,9 +9600,11 @@
       receivers.forEach(receiver => {
         const share = amount / receivers.length, before = previewRuntime.readHp(receiver);
         if (entry.kind === 'heal' && !(before > 0) && isFallenUnit(receiver)) return; // 倒下的人不被这一下的回血扶起来（W12）
-        const next = entry.kind === 'heal' ? Math.min(previewRuntime.readHpMax(receiver), before + share) : Math.max(0, before - share);
+        const ownFloor = entry.kind === 'share' && receiver === target ? knockdownFloorOf(combatData, target) : 0; // 没人分、还给自己的那份：不越过出局线（同间接掉血，2026-12-31）
+        const next = entry.kind === 'heal' ? Math.min(previewRuntime.readHpMax(receiver), before + share) : Math.max(0, before - (ownFloor > 0 ? knockdownHeldLoss(receiver, share, ownFloor) : share));
         if (Math.abs(next - before) <= 1e-9) return;
         writeCombatResource(receiver, 'hp', next);
+        if (ownFloor > 0) settleKnockdownExit(combatData, receiver, ownFloor, { actorId: previewRuntime.unitId(actor), actorName: previewRuntime.unitName(actor), actionName: action?.actionName || '', actionId: actionEvent?.actionId || '' });
         const fact = writeStructuredResourceFact(combatData, actor, receiver, action, actionEvent, 'hp', next - before, actionRole,
           next > before ? 'RESTORE' : 'REDUCE', { before, after: next, sourceEffectId, effectPrototype: '结算修正', factType: 'RESOURCE' });
         if (fact) { fact.meta = { ...(fact.meta || {}), redirect: entry.kind, redirectedFrom: previewRuntime.unitId(target) }; facts.push(fact); }
@@ -13098,6 +13100,7 @@
       // a skill's primary effect on an enemy that is not damage — a state, a 判定/属性 debuff, a 位移 — rolls to hit as damage does
       // (BattlePreview estimateHitProbability) and misses an enemy that evaded it; the effects that follow it (跟随主原型) go with it.
       // Effects of their own (独立生效) beyond the primary do not roll. Until 11-15 a control skill landed on an enemy that dodged.
+      const spreadTaken = prototype === '伤害结算' ? Math.max(0, Number(conditionalMeta?.takenCount) || 0) + reachedTargets.length - unrolledTargets.length : 0; // 摊薄人数里照算被拿走的（2026-12-31）
       const resolvedTargets = isPrimaryEffect && prototype !== '伤害结算' && !effect?.条件分支?.length
         ? unrolledTargets.filter(target => {
             const targetId = previewRuntime.unitId(target);
@@ -13538,7 +13541,7 @@
                 actor, target, null, {
                   basisView: 'RUNTIME_ACTUAL', effectInstanceId: sourceEffectId, sourceEffectId, sourceActionId: actionEvent.actionId,
                   snapshotRevision: `runtime-threat:${String(actionEvent?.actionId || '').trim()}`, actionDamageMultiplier,
-                  targetCount: resolvedTargets.length, reactionDamageMultiplier: threatMultiplier,
+                  targetCount: resolvedTargets.length + spreadTaken, reactionDamageMultiplier: threatMultiplier,
                   resourceDriveEnabled: String(declaration?.actionKind || '').trim().toUpperCase() !== 'BASIC_ATTACK',
                 });
               const threatMode = String(combatData?.战斗意图 || '').trim();
@@ -13581,7 +13584,7 @@
               sourceActionId: actionEvent.actionId,
               snapshotRevision: actualSnapshotRevision,
               actionDamageMultiplier,
-              targetCount: resolvedTargets.length,
+              targetCount: resolvedTargets.length + spreadTaken,
               reactionDamageMultiplier,
               resourceDriveEnabled: String(declaration?.actionKind || '').trim().toUpperCase() !== 'BASIC_ATTACK',
               captureModifierAttribution: true,
@@ -13782,7 +13785,7 @@
             const refereeAct = protectedBattle && !sparring && !alreadyOut && threatDamage > threatShield + Math.max(0, before - refereeFloor) + 1e-9
               ? structuredRefereeIntervention({ combatData, attacker: actor, declaration, target, effect, segmentDamage: threatDamage, segments, segment,
                 shieldBefore: threatShield, before, lifeFloor: refereeFloor, actionEvent, actionRole,
-                damageOptions: { targetCount: resolvedTargets.length, actionDamageMultiplier,
+                damageOptions: { targetCount: resolvedTargets.length + spreadTaken, actionDamageMultiplier,
                   resourceDriveEnabled: String(declaration?.actionKind || '').trim().toUpperCase() !== 'BASIC_ATTACK' } })
               : null;
             if (refereeAct) facts.push(...refereeAct.facts);
@@ -15056,9 +15059,10 @@
       .forEach(({ effect: sourceEffect, sourceEffectIndex }) => {
       economicInventory.rootVisits++;
       const prototype = String(sourceEffect?.原型 || '').trim();
-      const rawTargets = (prototype
+      const aimedTargets = prototype
         ? resolveStructuredTargets(combatData, actor, declaration, sourceEffect)
-        : [primaryTarget].filter(Boolean)).filter(target => !nullifiedTarget(target) && !shockTarget(target, prototype));
+        : [primaryTarget].filter(Boolean), rawTargets = aimedTargets.filter(target => !nullifiedTarget(target) && !shockTarget(target, prototype));
+      const takenCount = prototype === '伤害结算' ? aimedTargets.filter(target => nullifiedTarget(target)).length : 0; // 被对轰顶掉、被拿走的：他那份就没了，不摊给旁人（2026-12-31）
       const groups = resolveCurrentConditionalGroups(sourceEffect, rawTargets);
       groups.forEach(group => {
         group.plan.forEach((entry, planIndex) => {
@@ -15066,7 +15070,7 @@
             entry.effect,
             sourceEffectIndex,
             group.targets,
-            { ...entry, planIndex, sourceEffect },
+            { ...entry, planIndex, sourceEffect, takenCount },
           );
         });
       });

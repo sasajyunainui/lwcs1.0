@@ -15141,7 +15141,7 @@ function conditionSubject(condition = {}, actor = {}, target = {}, context = {})
     const partners = standing.filter(({ unit }) => linked(unit)).map(({ unit }) => unit);
     if (partners.length) return partners;
     const caster = standing.find(({ unit }) => sourceActor && (unitId(unit) === sourceActor || unitName(unit) === sourceActor));
-    return caster ? [caster.unit] : [];
+    return caster ? [caster.unit] : kind === 'share' ? [holder] : []; // 没有伙伴由施术者扛；施术者就是他自己（或已倒下）时那份还给他，不凭空消失（2026-12-31）
   }
   // 伤害转移's receiver: 攻击者 the attacker; 攻击方队友 the attacker's sturdiest standing ally (the attacker when it has none);
   // 攻击方任意 the sturdiest standing unit of the attacker's side; 防守方队友 the holder's sturdiest standing ally.
@@ -17258,7 +17258,7 @@ function conditionSubject(condition = {}, actor = {}, target = {}, context = {})
             }));
           }
         }
-        const targetCount = primaryTargetCounts?.length === 1 ? primaryTargetCounts[0].targetCount : targets.length;
+        const targetCount = primaryTargetCounts?.length === 1 ? primaryTargetCounts[0].targetCount : targets.length + Math.max(0, Number(context?.takenTargetCount) || 0);
         const shareFactor = guardShareFactor(effect, targets) ?? 1;
         const damageContext = context, damageActor = actor;
         const damageTargets = typeof context.damagePreludeResolver === 'function' || typeof context.specialPassiveResolver === 'function'
@@ -17486,7 +17486,7 @@ function conditionSubject(condition = {}, actor = {}, target = {}, context = {})
                 basisView: context?.basisView || 'DECISION_VISIBLE',
                 effectInstanceId: context.effectInstanceId, sourceEffectId: context.effectInstanceId,
                 sourceActionId: context.rootActionId, snapshotRevision: context.snapshotRevision,
-                actionDamageMultiplier: context?.actionDamageMultiplier, targetCount: branchCoverage?.targetCount ?? targets.length,
+                actionDamageMultiplier: context?.actionDamageMultiplier, targetCount: branchCoverage?.targetCount ?? targets.length + Math.max(0, Number(context?.takenTargetCount) || 0),
                 reactionDamageMultiplier: branchReactionMultiplier,
                 resourceDriveEnabled: String(context?.declaration?.actionKind || '').trim().toUpperCase() !== 'BASIC_ATTACK',
               });
@@ -25045,6 +25045,7 @@ function conditionSubject(condition = {}, actor = {}, target = {}, context = {})
       const context = {
         actor: effectActor,
         declaration,
+        takenTargetCount: String(effect?.原型 || '').trim() === '伤害结算' ? resolvedTargets.length - (nullifiedTargetIds ? resolvedTargets.filter(target => !nullifiedTargetIds.has(unitId(target))).length : resolvedTargets.length) : 0, // 被对轰顶掉的照算进摊薄人数（同结算，2026-12-31）
         deliveredEats, deliveryServed,
         ...(index === 0 && committedTargetIds ? { poolTargetBinding: true } : {}),
         worldSnapshot: effectWorldSnapshot,
