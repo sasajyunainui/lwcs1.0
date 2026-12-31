@@ -1,6 +1,6 @@
 /* 此文件由 Build_Runtime_Bundles.cjs 生成，禁止直接编辑。 */
 ;
-/* sources-sha256: LWCS_Location_Path.js:d483d4dfbbe0ae338fc379acba9fb7b6a2cdeedb16573650dd58930ab08dd205|LWCS_Message_Semantics.js:e5f1994102ba6f4952bcb26b7738625c71017973f2394702fc741fcb512c074a|LWCS_Host_Compatibility.js:79f8a996a913b1ebd6f50fdbd3e11653e67142c69ddfda4e46f8ac55b7e8a608|LWCS_TT_AutoUpdate_Debug.js:eac053d8254946452ab7dd84782ebd3ef6051da9fdd2cbcff5318e5d22f8847e|LWCS_Database_Adapter.js:bd356163d184e6a6190653498cdc4e7f869cc218300cda0b611dfd26ec3c572a|mvu_logic_bridge.js:c1da7790f045d52aefffe9edf17cd7db322bcbd3bc85ac9784a48eec6279c44a|cockpit/designer-model.js:09c05123dece0cb7693eb567a26e8f0355e684bee918995e2fc989c78e80f112|cockpit/locations.js:643eb8e5b8825c411b5467585e53e126be2f27cd4bf7ce247fe292a085a1ccf7|cockpit/cockpit.js:3918de44bc55238469a281fd0110d658159a97e0dc087f0e5f13c614b414d141|cockpit/pages-role.js:27bf5ed939a8ef0de80a10bb5a6c2114c41cd6f6ce0d8344d37fbfec3b95a0eb|cockpit/designer-sim.js:17f7d4c4048c846074f0ef7c06050b2addd43616466175bd38c370bc00c8dde4|cockpit/designer-ui.js:3186f2fe7ee869fba3ae8c23982d2557a0128152974a1f2763b82690b6be954b|cockpit/pages-ability.js:0e2f7742875eccd30fc2e63ced7c66c61a7efc26947ab7fbcb8f5c5cb2f67630|cockpit/pages-supplies.js:4a0c021d1c0b4e4038dafb49ce66259c6d7230e0ba28cadbb23f833d01b7dfd5|cockpit/pages-map.js:af5f7b677e110ae261456d28dada635e23967a18104ea09ee189bc2961ba44d0|cockpit/pages-world.js:14f0089a4d639c1aa625e70295bd5fba84299910f5f7cfe26747547d47adac82|cockpit/pages-terminal.js:8aabecf5ea039b0619e36c13bbb6f2b7b2053e8d730c69cf90b8ff1f6adb6af1|TradeUI_Module.js:c0421946e544aa53bc6035e4787ae28e391fa0281d47dd971eb0fb8a879ede74|ProfessionUI_Module.js:ba25aa1b65bb9da7020e3730ee57b7ecb92d06cdad338293cb5cb43ccb541afa|CompetitionPrivilegeUI_Module.js:8f21922d81f3b5b5de09a7e109ed8ad2978495b3910d5a2fb57274736174eca2|BattlePreview_Module.js:833bd57d4fda9c478745c6a7299ddbd045c66a6ceea00d18404001b70f9d7082|BehaviorDecisionPipeline_Module.js:c5bf45e392869a6ab1e0f7c46d9b3277f1517f3e7f090e7fdd8f58a360cb47f7|BattleDecision_Module.js:7fbeabb1610b8208243a024fa98aa39d76878baee8d0cfe8aadd7e0c89a7301b|BattleRuntime_Module.js:61541ace38bfe203cb8505ac7e7a5a984cf27ae08ee8ceecb59337c1c985cb7b|BattleReport_Module.js:3936ba14ea6e3df23d20cc3f4be4953af795443e84a2476db632c83173d2394f|BattleUI_Module.js:6d0cf767e14cc08a9177510eeee186fb053a7655fff5d06eaac145b736e5b889|Database_Module.js:8d26f2b0aa9d71f29415d5e2b75dce414eeadb9918d10e36db49d54d6829f60f */
+/* sources-sha256: LWCS_Location_Path.js:d483d4dfbbe0ae338fc379acba9fb7b6a2cdeedb16573650dd58930ab08dd205|LWCS_Message_Semantics.js:e5f1994102ba6f4952bcb26b7738625c71017973f2394702fc741fcb512c074a|LWCS_Host_Compatibility.js:79f8a996a913b1ebd6f50fdbd3e11653e67142c69ddfda4e46f8ac55b7e8a608|LWCS_TT_AutoUpdate_Debug.js:eac053d8254946452ab7dd84782ebd3ef6051da9fdd2cbcff5318e5d22f8847e|LWCS_Database_Adapter.js:bd356163d184e6a6190653498cdc4e7f869cc218300cda0b611dfd26ec3c572a|mvu_logic_bridge.js:c1da7790f045d52aefffe9edf17cd7db322bcbd3bc85ac9784a48eec6279c44a|cockpit/designer-model.js:09c05123dece0cb7693eb567a26e8f0355e684bee918995e2fc989c78e80f112|cockpit/locations.js:643eb8e5b8825c411b5467585e53e126be2f27cd4bf7ce247fe292a085a1ccf7|cockpit/cockpit.js:3918de44bc55238469a281fd0110d658159a97e0dc087f0e5f13c614b414d141|cockpit/pages-role.js:27bf5ed939a8ef0de80a10bb5a6c2114c41cd6f6ce0d8344d37fbfec3b95a0eb|cockpit/designer-sim.js:17f7d4c4048c846074f0ef7c06050b2addd43616466175bd38c370bc00c8dde4|cockpit/designer-ui.js:3186f2fe7ee869fba3ae8c23982d2557a0128152974a1f2763b82690b6be954b|cockpit/pages-ability.js:0e2f7742875eccd30fc2e63ced7c66c61a7efc26947ab7fbcb8f5c5cb2f67630|cockpit/pages-supplies.js:4a0c021d1c0b4e4038dafb49ce66259c6d7230e0ba28cadbb23f833d01b7dfd5|cockpit/pages-map.js:af5f7b677e110ae261456d28dada635e23967a18104ea09ee189bc2961ba44d0|cockpit/pages-world.js:14f0089a4d639c1aa625e70295bd5fba84299910f5f7cfe26747547d47adac82|cockpit/pages-terminal.js:8aabecf5ea039b0619e36c13bbb6f2b7b2053e8d730c69cf90b8ff1f6adb6af1|TradeUI_Module.js:c0421946e544aa53bc6035e4787ae28e391fa0281d47dd971eb0fb8a879ede74|ProfessionUI_Module.js:ba25aa1b65bb9da7020e3730ee57b7ecb92d06cdad338293cb5cb43ccb541afa|CompetitionPrivilegeUI_Module.js:8f21922d81f3b5b5de09a7e109ed8ad2978495b3910d5a2fb57274736174eca2|BattlePreview_Module.js:0e5aa6112ee0f9ad7859827f3d26be4c65b07119d5f60762928d3d7ad4b40564|BehaviorDecisionPipeline_Module.js:c5bf45e392869a6ab1e0f7c46d9b3277f1517f3e7f090e7fdd8f58a360cb47f7|BattleDecision_Module.js:7fbeabb1610b8208243a024fa98aa39d76878baee8d0cfe8aadd7e0c89a7301b|BattleRuntime_Module.js:72af5fd757a3ff4718ba2a03ab04d7031d73266008f092a32e447426c7c2f8cd|BattleReport_Module.js:3936ba14ea6e3df23d20cc3f4be4953af795443e84a2476db632c83173d2394f|BattleUI_Module.js:6d0cf767e14cc08a9177510eeee186fb053a7655fff5d06eaac145b736e5b889|Database_Module.js:8d26f2b0aa9d71f29415d5e2b75dce414eeadb9918d10e36db49d54d6829f60f */
 ;
 /* source: LWCS_Location_Path.js */
 /* LWCS 地点路径：存档地点树的共用解析（交易模块、桥接、座舱共用） */
@@ -68994,7 +68994,7 @@ window.mountProfessionUI = function(containerElement, snapshot, options = {}) {
       for (let index = 0; index < rules.length; index += 1) {
         const object = rules[index]?.抹消对象;
         const matcher = object && typeof object === 'object' && !Array.isArray(object) ? object : { 原型: String(object || '').trim() };
-        if (String(matcher?.原型 || '机制授予').trim() !== prototype) continue;
+        if (String(matcher?.原型 || (matcher?.规则 ? '规则防御' : '机制授予')).trim() !== prototype) continue; // 只写了规则的按规则防御认（2026-12-31）
         const values = (Array.isArray(matcher?.[field]) ? matcher[field] : String(matcher?.[field] ?? '').split(/[、,，|/]/))
           .map(entry => String(entry || '').trim())
           .filter(Boolean);
@@ -75132,7 +75132,7 @@ function conditionSubject(condition = {}, actor = {}, target = {}, context = {})
       // 12-30 放开的那几类（目标自身、固定点数、写了对应等级、召唤 / 规则防御 / 反伤这些）：写了驱动属性也只记着，数值不按这个人自己的强弱缩放——不然 60 级以上精神力驱动的一下变 1.5 倍
       if (effect.驱动属性 && !effect.__驱动补填 && effect.原型 && root.__LWCS_SKILL_COST_HELPERS_V1__?.驱动随自身缩放_V1?.(effect) === false) effect.__驱动补填 = true;
       if (toOthers && !(Number(effect.__魂导器等级) > 0) && driveBenefits(effect) && !driveFlatAmount(effect)) {
-        const key = String(effect.驱动属性 || '').trim(), way = driveDirections(effect), want = costly ? '消耗' : '效果强度';
+        const key = String(effect.驱动属性 || '').trim(), way = driveDirections(effect), want = costly ? '消耗' : /^(?:判定修正|状态移除|决策干扰|机制抹消|资源锁定|规则改写)$/.test(String(effect.原型 || '').trim()) ? '成功率' /* 这几类没有「效果强度」（同生成器的缺省，2026-12-31；原来补错了整局报错） */ : '效果强度';
         if (!key || key === '无' || !way.length) { effect.驱动属性 = '魂力上限'; effect.影响方向 = want; effect.__驱动补填 = true; }
         else if (costly !== way.includes('消耗')) { effect.影响方向 = want; effect.__驱动补填 = true; }
       }
@@ -79539,7 +79539,7 @@ function conditionSubject(condition = {}, actor = {}, target = {}, context = {})
         const conversionRatio = clamp(Number.isFinite(parsedConversionRatio) ? parsedConversionRatio : 1, 0, 2);
         const actorId = unitId(actor);
         const registerFlow = (hostId, probabilityTargetId, probabilityProfile, transferGroupKey, participantIds = null, materialOutcomeDerived = false, poolFlowMembershipKey = '', poolStrengthSupport = null) => {
-          const duration = Number(effect.持续回合 || 0);
+          const duration = Number(effect.持续回合 || 0) - 1; // 当场已经转了一次，挂着的是剩下的次数（同资源变化，2026-12-31；原来多转一次）
           if (!(duration > 0) || !(probabilityProfile.applicationProbability > 0)) return;
           const sourceActionId = String(context.declaration?.__structuredSourceActionId || context.rootActionId || '');
           const sourceEffectId = String(context.declaration?.__structuredSourceEffectId || context.effectInstanceId || '');
@@ -124837,6 +124837,7 @@ function conditionSubject(condition = {}, actor = {}, target = {}, context = {})
       existing.shield_value = before + amount;
       if (effect?.对应等级 !== undefined) existing.对应等级 = Math.max(0, Number(effect.对应等级 || 0));
       if (effect?.__魂导器来源) existing.__魂导器来源 = effect.__魂导器来源;
+      if (effect?.限定来源 !== undefined) existing.限定来源 = cloneValue(effect.限定来源); else delete existing.限定来源;
       return existing.shield_value - before;
     } else {
       unit.状态效果[stateName] = {
@@ -124849,6 +124850,7 @@ function conditionSubject(condition = {}, actor = {}, target = {}, context = {})
         ...(effect?.对应等级 !== undefined ? { 对应等级: Math.max(0, Number(effect.对应等级 || 0)) } : {}),
         // 魂导器展开的护盾（用户 2026-11-24）：挡下的伤害扣这件魂导器的耐久（absorbRuntimeShield 之后 drainSoulToolGear）
         ...(effect?.__魂导器来源 ? { __魂导器来源: effect.__魂导器来源 } : {}),
+        ...(effect?.限定来源 !== undefined ? { 限定来源: cloneValue(effect.限定来源) } : {}), // 只挡写明的来源（shieldGateAllowsIncoming 读，2026-12-31 前漏抄）
       };
     }
     return amount;

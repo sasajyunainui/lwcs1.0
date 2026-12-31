@@ -1,6 +1,6 @@
 /* 此文件由 Build_Runtime_Bundles.cjs 生成，禁止直接编辑。 */
 ;
-/* sources-sha256: LWCS_Location_Path.js:d483d4dfbbe0ae338fc379acba9fb7b6a2cdeedb16573650dd58930ab08dd205|TradeUI_Module.js:c0421946e544aa53bc6035e4787ae28e391fa0281d47dd971eb0fb8a879ede74|ProfessionUI_Module.js:ba25aa1b65bb9da7020e3730ee57b7ecb92d06cdad338293cb5cb43ccb541afa|CompetitionPrivilegeUI_Module.js:8f21922d81f3b5b5de09a7e109ed8ad2978495b3910d5a2fb57274736174eca2|BattlePreview_Module.js:833bd57d4fda9c478745c6a7299ddbd045c66a6ceea00d18404001b70f9d7082|BehaviorDecisionPipeline_Module.js:c5bf45e392869a6ab1e0f7c46d9b3277f1517f3e7f090e7fdd8f58a360cb47f7|BattleDecision_Module.js:7fbeabb1610b8208243a024fa98aa39d76878baee8d0cfe8aadd7e0c89a7301b|BattleRuntime_Module.js:61541ace38bfe203cb8505ac7e7a5a984cf27ae08ee8ceecb59337c1c985cb7b|BattleReport_Module.js:3936ba14ea6e3df23d20cc3f4be4953af795443e84a2476db632c83173d2394f|BattleUI_Module.js:6d0cf767e14cc08a9177510eeee186fb053a7655fff5d06eaac145b736e5b889 */
+/* sources-sha256: LWCS_Location_Path.js:d483d4dfbbe0ae338fc379acba9fb7b6a2cdeedb16573650dd58930ab08dd205|TradeUI_Module.js:c0421946e544aa53bc6035e4787ae28e391fa0281d47dd971eb0fb8a879ede74|ProfessionUI_Module.js:ba25aa1b65bb9da7020e3730ee57b7ecb92d06cdad338293cb5cb43ccb541afa|CompetitionPrivilegeUI_Module.js:8f21922d81f3b5b5de09a7e109ed8ad2978495b3910d5a2fb57274736174eca2|BattlePreview_Module.js:0e5aa6112ee0f9ad7859827f3d26be4c65b07119d5f60762928d3d7ad4b40564|BehaviorDecisionPipeline_Module.js:c5bf45e392869a6ab1e0f7c46d9b3277f1517f3e7f090e7fdd8f58a360cb47f7|BattleDecision_Module.js:7fbeabb1610b8208243a024fa98aa39d76878baee8d0cfe8aadd7e0c89a7301b|BattleRuntime_Module.js:72af5fd757a3ff4718ba2a03ab04d7031d73266008f092a32e447426c7c2f8cd|BattleReport_Module.js:3936ba14ea6e3df23d20cc3f4be4953af795443e84a2476db632c83173d2394f|BattleUI_Module.js:6d0cf767e14cc08a9177510eeee186fb053a7655fff5d06eaac145b736e5b889 */
 ;
 /* source: LWCS_Location_Path.js */
 /* LWCS 地点路径：存档地点树的共用解析（交易模块、桥接、座舱共用） */
@@ -14069,7 +14069,7 @@ window.mountProfessionUI = function(containerElement, snapshot, options = {}) {
       for (let index = 0; index < rules.length; index += 1) {
         const object = rules[index]?.抹消对象;
         const matcher = object && typeof object === 'object' && !Array.isArray(object) ? object : { 原型: String(object || '').trim() };
-        if (String(matcher?.原型 || '机制授予').trim() !== prototype) continue;
+        if (String(matcher?.原型 || (matcher?.规则 ? '规则防御' : '机制授予')).trim() !== prototype) continue; // 只写了规则的按规则防御认（2026-12-31）
         const values = (Array.isArray(matcher?.[field]) ? matcher[field] : String(matcher?.[field] ?? '').split(/[、,，|/]/))
           .map(entry => String(entry || '').trim())
           .filter(Boolean);
@@ -20207,7 +20207,7 @@ function conditionSubject(condition = {}, actor = {}, target = {}, context = {})
       // 12-30 放开的那几类（目标自身、固定点数、写了对应等级、召唤 / 规则防御 / 反伤这些）：写了驱动属性也只记着，数值不按这个人自己的强弱缩放——不然 60 级以上精神力驱动的一下变 1.5 倍
       if (effect.驱动属性 && !effect.__驱动补填 && effect.原型 && root.__LWCS_SKILL_COST_HELPERS_V1__?.驱动随自身缩放_V1?.(effect) === false) effect.__驱动补填 = true;
       if (toOthers && !(Number(effect.__魂导器等级) > 0) && driveBenefits(effect) && !driveFlatAmount(effect)) {
-        const key = String(effect.驱动属性 || '').trim(), way = driveDirections(effect), want = costly ? '消耗' : '效果强度';
+        const key = String(effect.驱动属性 || '').trim(), way = driveDirections(effect), want = costly ? '消耗' : /^(?:判定修正|状态移除|决策干扰|机制抹消|资源锁定|规则改写)$/.test(String(effect.原型 || '').trim()) ? '成功率' /* 这几类没有「效果强度」（同生成器的缺省，2026-12-31；原来补错了整局报错） */ : '效果强度';
         if (!key || key === '无' || !way.length) { effect.驱动属性 = '魂力上限'; effect.影响方向 = want; effect.__驱动补填 = true; }
         else if (costly !== way.includes('消耗')) { effect.影响方向 = want; effect.__驱动补填 = true; }
       }
@@ -24614,7 +24614,7 @@ function conditionSubject(condition = {}, actor = {}, target = {}, context = {})
         const conversionRatio = clamp(Number.isFinite(parsedConversionRatio) ? parsedConversionRatio : 1, 0, 2);
         const actorId = unitId(actor);
         const registerFlow = (hostId, probabilityTargetId, probabilityProfile, transferGroupKey, participantIds = null, materialOutcomeDerived = false, poolFlowMembershipKey = '', poolStrengthSupport = null) => {
-          const duration = Number(effect.持续回合 || 0);
+          const duration = Number(effect.持续回合 || 0) - 1; // 当场已经转了一次，挂着的是剩下的次数（同资源变化，2026-12-31；原来多转一次）
           if (!(duration > 0) || !(probabilityProfile.applicationProbability > 0)) return;
           const sourceActionId = String(context.declaration?.__structuredSourceActionId || context.rootActionId || '');
           const sourceEffectId = String(context.declaration?.__structuredSourceEffectId || context.effectInstanceId || '');
@@ -69912,6 +69912,7 @@ function conditionSubject(condition = {}, actor = {}, target = {}, context = {})
       existing.shield_value = before + amount;
       if (effect?.对应等级 !== undefined) existing.对应等级 = Math.max(0, Number(effect.对应等级 || 0));
       if (effect?.__魂导器来源) existing.__魂导器来源 = effect.__魂导器来源;
+      if (effect?.限定来源 !== undefined) existing.限定来源 = cloneValue(effect.限定来源); else delete existing.限定来源;
       return existing.shield_value - before;
     } else {
       unit.状态效果[stateName] = {
@@ -69924,6 +69925,7 @@ function conditionSubject(condition = {}, actor = {}, target = {}, context = {})
         ...(effect?.对应等级 !== undefined ? { 对应等级: Math.max(0, Number(effect.对应等级 || 0)) } : {}),
         // 魂导器展开的护盾（用户 2026-11-24）：挡下的伤害扣这件魂导器的耐久（absorbRuntimeShield 之后 drainSoulToolGear）
         ...(effect?.__魂导器来源 ? { __魂导器来源: effect.__魂导器来源 } : {}),
+        ...(effect?.限定来源 !== undefined ? { 限定来源: cloneValue(effect.限定来源) } : {}), // 只挡写明的来源（shieldGateAllowsIncoming 读，2026-12-31 前漏抄）
       };
     }
     return amount;
