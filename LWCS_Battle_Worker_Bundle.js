@@ -1,6 +1,6 @@
 /* 此文件由 Build_Runtime_Bundles.cjs 生成，禁止直接编辑。 */
 ;
-/* sources-sha256: MVU_Skill_Runtime.js:6b6cd561308ca0466ac3830e5ec88fb957920fd971582d37d0f551464ee51ee1|MVU_Schema_Runtime.js:30c847752adb01f54c50d3bba510b35a5ec52b0f1082aa98992d7667340a26c2|BattlePreview_Module.js:fa8c56521c565a74c53b17aa2a358afd919dc6f1b286b8e2ce012a0b4222fae4|BehaviorDecisionPipeline_Module.js:c5bf45e392869a6ab1e0f7c46d9b3277f1517f3e7f090e7fdd8f58a360cb47f7|BattleDecision_Module.js:34eb897fc7a13c428f54f2064ca75356c69c8984a639c228601ff01e3437ed47|BattleRuntime_Module.js:81dc36dde98b3750add29bb9fcb6f96155c69a2d89ca0281be1115a89f77efb5 */
+/* sources-sha256: MVU_Skill_Runtime.js:6b6cd561308ca0466ac3830e5ec88fb957920fd971582d37d0f551464ee51ee1|MVU_Schema_Runtime.js:30c847752adb01f54c50d3bba510b35a5ec52b0f1082aa98992d7667340a26c2|BattlePreview_Module.js:20d74a5f2db623dc7de7c15926d544d5cd33fe124c2fcc006d41bd1da16b8e02|BehaviorDecisionPipeline_Module.js:c5bf45e392869a6ab1e0f7c46d9b3277f1517f3e7f090e7fdd8f58a360cb47f7|BattleDecision_Module.js:7fbeabb1610b8208243a024fa98aa39d76878baee8d0cfe8aadd7e0c89a7301b|BattleRuntime_Module.js:a01278c1ca947046d8293b9266d3a9920f7acf80136fb53232e11e52b0711d35 */
 ;
 /* source: MVU_Skill_Runtime.js */
 // 从 MVU.js 机械拆分：技能机制注册表、技能生成、COST、预算、技能编译、基础属性与派生结算。
@@ -47520,7 +47520,7 @@ try {
         const defenseWithout = Math.max(
           1,
           rawDefenseWithout -
-            Number(penetration?.flatPenetrationValue || 0) -
+            (rawDefense > 0 ? Number(penetration?.flatPenetrationValue || 0) / rawDefense * rawDefenseWithout : 0) -
             rawDefenseWithout * armorPenRatioWithout -
             rawDefenseWithout * defenseStripWithout,
         );
@@ -47667,7 +47667,7 @@ try {
       rawDefense,
       projectionContext,
     );
-    const penetrationValue = rawOnly ? flatPenetrationOf(effect) + Math.max(0, Number(rawDefense || 0)) * armorPenRatioOf(actor, projectionContext) : penetration.penetrationValue;
+    const penetrationValue = rawOnly ? flatPenetrationOf(effect, rawDefense) + Math.max(0, Number(rawDefense || 0)) * armorPenRatioOf(actor, projectionContext) : penetration.penetrationValue;
     const defenseStripRatio = clamp(targetProfile
       ? Number(targetProfile[damageClass === 'MENTAL' ? 'incomingSpiritStripRatio' : 'incomingDefenseStripRatio'] || 0)
       : damageClass === 'MENTAL' ? taking.spiritStrip : taking.defenseStrip, 0, 1);
@@ -48044,7 +48044,8 @@ try {
     );
   }
 
-  const flatPenetrationOf = effect => Math.max(0, Number(effect?.防穿 ?? effect?.穿透 ?? effect?.防御穿透 ?? 0));
+  // 招上写的防御穿透是百分数（收价 0～100、说明写「穿透比例」）：无视对方这么多成的防御（2026-12-31，原来当点数减，等于白写）。
+  const flatPenetrationOf = (effect, rawDefense) => Math.max(0, Number(rawDefense || 0)) * clamp((Number(effect?.防穿 ?? effect?.穿透 ?? effect?.防御穿透 ?? 0) || 0) / 100, 0, 1);
   function armorPenRatioOf(actor, projectionContext) {
     const actorProfile = mechanicalProjectionProfile(projectionContext, actor);
     return clamp(Number.isFinite(Number(actorProfile?.outgoingArmorPenRatio)) ? Number(actorProfile.outgoingArmorPenRatio) : unitOnce(actor, 'dealing', dealingOf).armorPen, 0, 1);
@@ -48055,7 +48056,7 @@ try {
     rawDefense = 0,
     projectionContext = null,
   ) {
-    const flatPenetrationValue = flatPenetrationOf(effect);
+    const flatPenetrationValue = flatPenetrationOf(effect, rawDefense);
     const stateArmorPenRatio = armorPenRatioOf(actor, projectionContext);
     const stateArmorPenetrationValue =
       Math.max(0, Number(rawDefense || 0)) * stateArmorPenRatio;
@@ -69105,6 +69106,7 @@ function conditionSubject(condition = {}, actor = {}, target = {}, context = {})
     healingMultiplierForUnit,
     healInversionOf,
     healInversionEffect,
+    healToDamageEffect,
     healStrikeEffect,
     equipmentSealEffect,
     equipmentSealChance,
@@ -90873,7 +90875,7 @@ function conditionSubject(condition = {}, actor = {}, target = {}, context = {})
         if (/生命|HP/i.test(String(resource || ''))) {
           // 治疗反转 (BattlePreview healInversionEffect): a heal landing on a unit under it takes the HP instead, held at
           // the line an opponent's loss is held at.
-          const turned = preview.healInversionEffect(effect, recipient);
+          const turned = preview.healInversionEffect(effect, recipient) || preview.healToDamageEffect(effect, recipient);
           const amount = preview.parseSignedValue((turned || effect).数值, maximum);
           const request = amount >= 0 ? amount * preview.healingMultiplierForUnit(recipient, '生命') : 0;
           const lossFloor = turned ? Math.min(hp, preview.calculateNonlethalHpFloor(worldSnapshot, recipient, {})) : 0;
@@ -115970,7 +115972,8 @@ function conditionSubject(condition = {}, actor = {}, target = {}, context = {})
           const resourceKeys = persistentResourceKeys(effect?.资源 || '魂力');
           // 治疗反转 (BattlePreview healInversionEffect): a heal of HP alone landing on a unit under it takes that HP
           // instead, held at the line an opponent's loss is held at, and the inverting unit is the one who took it.
-          const healTurned = typeof previewRuntime.healInversionEffect === 'function' ? previewRuntime.healInversionEffect(effect, target) : null;
+          // 治疗转伤害 (healToDamageEffect) is read here the way the preview reads it (2026-12-31: only the preview did).
+          const healTurned = typeof previewRuntime.healInversionEffect === 'function' ? previewRuntime.healInversionEffect(effect, target) || previewRuntime.healToDamageEffect?.(effect, target) || null : null;
           const healTurnedBy = healTurned ? listCombatUnits(combatData).find(unit => isUnitIdentityMatch(unit, healTurned.__healInversionSourceId)) || null : null;
           let primaryResolved = false, restoreLanded = false;
           resourceKeys.forEach(key => {

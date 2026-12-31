@@ -1,6 +1,6 @@
 /* 此文件由 Build_Runtime_Bundles.cjs 生成，禁止直接编辑。 */
 ;
-/* sources-sha256: LWCS_Location_Path.js:d483d4dfbbe0ae338fc379acba9fb7b6a2cdeedb16573650dd58930ab08dd205|LWCS_Message_Semantics.js:e5f1994102ba6f4952bcb26b7738625c71017973f2394702fc741fcb512c074a|LWCS_Host_Compatibility.js:79f8a996a913b1ebd6f50fdbd3e11653e67142c69ddfda4e46f8ac55b7e8a608|LWCS_TT_AutoUpdate_Debug.js:eac053d8254946452ab7dd84782ebd3ef6051da9fdd2cbcff5318e5d22f8847e|LWCS_Database_Adapter.js:bd356163d184e6a6190653498cdc4e7f869cc218300cda0b611dfd26ec3c572a|mvu_logic_bridge.js:c1da7790f045d52aefffe9edf17cd7db322bcbd3bc85ac9784a48eec6279c44a|cockpit/designer-model.js:09c05123dece0cb7693eb567a26e8f0355e684bee918995e2fc989c78e80f112|cockpit/locations.js:643eb8e5b8825c411b5467585e53e126be2f27cd4bf7ce247fe292a085a1ccf7|cockpit/cockpit.js:3918de44bc55238469a281fd0110d658159a97e0dc087f0e5f13c614b414d141|cockpit/pages-role.js:27bf5ed939a8ef0de80a10bb5a6c2114c41cd6f6ce0d8344d37fbfec3b95a0eb|cockpit/designer-sim.js:17f7d4c4048c846074f0ef7c06050b2addd43616466175bd38c370bc00c8dde4|cockpit/designer-ui.js:3186f2fe7ee869fba3ae8c23982d2557a0128152974a1f2763b82690b6be954b|cockpit/pages-ability.js:0e2f7742875eccd30fc2e63ced7c66c61a7efc26947ab7fbcb8f5c5cb2f67630|cockpit/pages-supplies.js:4a0c021d1c0b4e4038dafb49ce66259c6d7230e0ba28cadbb23f833d01b7dfd5|cockpit/pages-map.js:af5f7b677e110ae261456d28dada635e23967a18104ea09ee189bc2961ba44d0|cockpit/pages-world.js:14f0089a4d639c1aa625e70295bd5fba84299910f5f7cfe26747547d47adac82|cockpit/pages-terminal.js:8aabecf5ea039b0619e36c13bbb6f2b7b2053e8d730c69cf90b8ff1f6adb6af1|TradeUI_Module.js:c0421946e544aa53bc6035e4787ae28e391fa0281d47dd971eb0fb8a879ede74|ProfessionUI_Module.js:ba25aa1b65bb9da7020e3730ee57b7ecb92d06cdad338293cb5cb43ccb541afa|CompetitionPrivilegeUI_Module.js:8f21922d81f3b5b5de09a7e109ed8ad2978495b3910d5a2fb57274736174eca2|BattlePreview_Module.js:fa8c56521c565a74c53b17aa2a358afd919dc6f1b286b8e2ce012a0b4222fae4|BehaviorDecisionPipeline_Module.js:c5bf45e392869a6ab1e0f7c46d9b3277f1517f3e7f090e7fdd8f58a360cb47f7|BattleDecision_Module.js:34eb897fc7a13c428f54f2064ca75356c69c8984a639c228601ff01e3437ed47|BattleRuntime_Module.js:81dc36dde98b3750add29bb9fcb6f96155c69a2d89ca0281be1115a89f77efb5|BattleReport_Module.js:3936ba14ea6e3df23d20cc3f4be4953af795443e84a2476db632c83173d2394f|BattleUI_Module.js:6d0cf767e14cc08a9177510eeee186fb053a7655fff5d06eaac145b736e5b889|Database_Module.js:8d26f2b0aa9d71f29415d5e2b75dce414eeadb9918d10e36db49d54d6829f60f */
+/* sources-sha256: LWCS_Location_Path.js:d483d4dfbbe0ae338fc379acba9fb7b6a2cdeedb16573650dd58930ab08dd205|LWCS_Message_Semantics.js:e5f1994102ba6f4952bcb26b7738625c71017973f2394702fc741fcb512c074a|LWCS_Host_Compatibility.js:79f8a996a913b1ebd6f50fdbd3e11653e67142c69ddfda4e46f8ac55b7e8a608|LWCS_TT_AutoUpdate_Debug.js:eac053d8254946452ab7dd84782ebd3ef6051da9fdd2cbcff5318e5d22f8847e|LWCS_Database_Adapter.js:bd356163d184e6a6190653498cdc4e7f869cc218300cda0b611dfd26ec3c572a|mvu_logic_bridge.js:c1da7790f045d52aefffe9edf17cd7db322bcbd3bc85ac9784a48eec6279c44a|cockpit/designer-model.js:09c05123dece0cb7693eb567a26e8f0355e684bee918995e2fc989c78e80f112|cockpit/locations.js:643eb8e5b8825c411b5467585e53e126be2f27cd4bf7ce247fe292a085a1ccf7|cockpit/cockpit.js:3918de44bc55238469a281fd0110d658159a97e0dc087f0e5f13c614b414d141|cockpit/pages-role.js:27bf5ed939a8ef0de80a10bb5a6c2114c41cd6f6ce0d8344d37fbfec3b95a0eb|cockpit/designer-sim.js:17f7d4c4048c846074f0ef7c06050b2addd43616466175bd38c370bc00c8dde4|cockpit/designer-ui.js:3186f2fe7ee869fba3ae8c23982d2557a0128152974a1f2763b82690b6be954b|cockpit/pages-ability.js:0e2f7742875eccd30fc2e63ced7c66c61a7efc26947ab7fbcb8f5c5cb2f67630|cockpit/pages-supplies.js:4a0c021d1c0b4e4038dafb49ce66259c6d7230e0ba28cadbb23f833d01b7dfd5|cockpit/pages-map.js:af5f7b677e110ae261456d28dada635e23967a18104ea09ee189bc2961ba44d0|cockpit/pages-world.js:14f0089a4d639c1aa625e70295bd5fba84299910f5f7cfe26747547d47adac82|cockpit/pages-terminal.js:8aabecf5ea039b0619e36c13bbb6f2b7b2053e8d730c69cf90b8ff1f6adb6af1|TradeUI_Module.js:c0421946e544aa53bc6035e4787ae28e391fa0281d47dd971eb0fb8a879ede74|ProfessionUI_Module.js:ba25aa1b65bb9da7020e3730ee57b7ecb92d06cdad338293cb5cb43ccb541afa|CompetitionPrivilegeUI_Module.js:8f21922d81f3b5b5de09a7e109ed8ad2978495b3910d5a2fb57274736174eca2|BattlePreview_Module.js:20d74a5f2db623dc7de7c15926d544d5cd33fe124c2fcc006d41bd1da16b8e02|BehaviorDecisionPipeline_Module.js:c5bf45e392869a6ab1e0f7c46d9b3277f1517f3e7f090e7fdd8f58a360cb47f7|BattleDecision_Module.js:7fbeabb1610b8208243a024fa98aa39d76878baee8d0cfe8aadd7e0c89a7301b|BattleRuntime_Module.js:a01278c1ca947046d8293b9266d3a9920f7acf80136fb53232e11e52b0711d35|BattleReport_Module.js:3936ba14ea6e3df23d20cc3f4be4953af795443e84a2476db632c83173d2394f|BattleUI_Module.js:6d0cf767e14cc08a9177510eeee186fb053a7655fff5d06eaac145b736e5b889|Database_Module.js:8d26f2b0aa9d71f29415d5e2b75dce414eeadb9918d10e36db49d54d6829f60f */
 ;
 /* source: LWCS_Location_Path.js */
 /* LWCS 地点路径：存档地点树的共用解析（交易模块、桥接、座舱共用） */
@@ -69985,7 +69985,7 @@ window.mountProfessionUI = function(containerElement, snapshot, options = {}) {
         const defenseWithout = Math.max(
           1,
           rawDefenseWithout -
-            Number(penetration?.flatPenetrationValue || 0) -
+            (rawDefense > 0 ? Number(penetration?.flatPenetrationValue || 0) / rawDefense * rawDefenseWithout : 0) -
             rawDefenseWithout * armorPenRatioWithout -
             rawDefenseWithout * defenseStripWithout,
         );
@@ -70132,7 +70132,7 @@ window.mountProfessionUI = function(containerElement, snapshot, options = {}) {
       rawDefense,
       projectionContext,
     );
-    const penetrationValue = rawOnly ? flatPenetrationOf(effect) + Math.max(0, Number(rawDefense || 0)) * armorPenRatioOf(actor, projectionContext) : penetration.penetrationValue;
+    const penetrationValue = rawOnly ? flatPenetrationOf(effect, rawDefense) + Math.max(0, Number(rawDefense || 0)) * armorPenRatioOf(actor, projectionContext) : penetration.penetrationValue;
     const defenseStripRatio = clamp(targetProfile
       ? Number(targetProfile[damageClass === 'MENTAL' ? 'incomingSpiritStripRatio' : 'incomingDefenseStripRatio'] || 0)
       : damageClass === 'MENTAL' ? taking.spiritStrip : taking.defenseStrip, 0, 1);
@@ -70509,7 +70509,8 @@ window.mountProfessionUI = function(containerElement, snapshot, options = {}) {
     );
   }
 
-  const flatPenetrationOf = effect => Math.max(0, Number(effect?.防穿 ?? effect?.穿透 ?? effect?.防御穿透 ?? 0));
+  // 招上写的防御穿透是百分数（收价 0～100、说明写「穿透比例」）：无视对方这么多成的防御（2026-12-31，原来当点数减，等于白写）。
+  const flatPenetrationOf = (effect, rawDefense) => Math.max(0, Number(rawDefense || 0)) * clamp((Number(effect?.防穿 ?? effect?.穿透 ?? effect?.防御穿透 ?? 0) || 0) / 100, 0, 1);
   function armorPenRatioOf(actor, projectionContext) {
     const actorProfile = mechanicalProjectionProfile(projectionContext, actor);
     return clamp(Number.isFinite(Number(actorProfile?.outgoingArmorPenRatio)) ? Number(actorProfile.outgoingArmorPenRatio) : unitOnce(actor, 'dealing', dealingOf).armorPen, 0, 1);
@@ -70520,7 +70521,7 @@ window.mountProfessionUI = function(containerElement, snapshot, options = {}) {
     rawDefense = 0,
     projectionContext = null,
   ) {
-    const flatPenetrationValue = flatPenetrationOf(effect);
+    const flatPenetrationValue = flatPenetrationOf(effect, rawDefense);
     const stateArmorPenRatio = armorPenRatioOf(actor, projectionContext);
     const stateArmorPenetrationValue =
       Math.max(0, Number(rawDefense || 0)) * stateArmorPenRatio;
@@ -91570,6 +91571,7 @@ function conditionSubject(condition = {}, actor = {}, target = {}, context = {})
     healingMultiplierForUnit,
     healInversionOf,
     healInversionEffect,
+    healToDamageEffect,
     healStrikeEffect,
     equipmentSealEffect,
     equipmentSealChance,
@@ -113338,7 +113340,7 @@ function conditionSubject(condition = {}, actor = {}, target = {}, context = {})
         if (/生命|HP/i.test(String(resource || ''))) {
           // 治疗反转 (BattlePreview healInversionEffect): a heal landing on a unit under it takes the HP instead, held at
           // the line an opponent's loss is held at.
-          const turned = preview.healInversionEffect(effect, recipient);
+          const turned = preview.healInversionEffect(effect, recipient) || preview.healToDamageEffect(effect, recipient);
           const amount = preview.parseSignedValue((turned || effect).数值, maximum);
           const request = amount >= 0 ? amount * preview.healingMultiplierForUnit(recipient, '生命') : 0;
           const lossFloor = turned ? Math.min(hp, preview.calculateNonlethalHpFloor(worldSnapshot, recipient, {})) : 0;
@@ -138435,7 +138437,8 @@ function conditionSubject(condition = {}, actor = {}, target = {}, context = {})
           const resourceKeys = persistentResourceKeys(effect?.资源 || '魂力');
           // 治疗反转 (BattlePreview healInversionEffect): a heal of HP alone landing on a unit under it takes that HP
           // instead, held at the line an opponent's loss is held at, and the inverting unit is the one who took it.
-          const healTurned = typeof previewRuntime.healInversionEffect === 'function' ? previewRuntime.healInversionEffect(effect, target) : null;
+          // 治疗转伤害 (healToDamageEffect) is read here the way the preview reads it (2026-12-31: only the preview did).
+          const healTurned = typeof previewRuntime.healInversionEffect === 'function' ? previewRuntime.healInversionEffect(effect, target) || previewRuntime.healToDamageEffect?.(effect, target) || null : null;
           const healTurnedBy = healTurned ? listCombatUnits(combatData).find(unit => isUnitIdentityMatch(unit, healTurned.__healInversionSourceId)) || null : null;
           let primaryResolved = false, restoreLanded = false;
           resourceKeys.forEach(key => {
